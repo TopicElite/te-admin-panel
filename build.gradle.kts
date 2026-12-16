@@ -32,7 +32,7 @@ dependencies {
     // Version = die okhttp-jvm-Version, die JDA mitbringt (JDA 6.7.0 → 5.5.0). Bleibt die BOM
     // dahinter, landen okhttp-jvm (5.5.0, aus JDA) und der Wrapper "okhttp" (BOM-Stand) auf
     // verschiedenen Versionen — beim nächsten JDA-Update also mit anheben.
-    implementation(platform("com.squareup.okhttp3:okhttp-bom:5.5.0"))
+    implementation(platform("com.squareup.okhttp3:okhttp-bom:5.5.1"))
     implementation("com.squareup.okhttp3:okhttp")
 
     // User guide under /docs: the Markdown of docs/handbook/, rendered with escaped HTML (handbook/HandbookMarkdown.kt)
