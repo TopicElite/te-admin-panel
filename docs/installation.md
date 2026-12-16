@@ -640,7 +640,9 @@ there is no automatic way back to an older version once the schema has changed.
 Each release on GitHub carries the JAR, its SHA-256 checksum and a software bill of materials
 (CycloneDX), and the FiveM resources as `te_bridge-<version>.zip`, `te_staff-<version>.zip`,
 `te_jobs-<version>.zip` and `te_world-<version>.zip`, each with its checksum and build provenance like the JAR.
-Images are signed with cosign (keyless, GitHub Actions identity) and carry build provenance:
+Images are signed with cosign (keyless, GitHub Actions identity; verify with cosign 3 or newer, older versions
+report "no signatures found") and carry the build provenance of Docker Buildx in the image itself; `gh attestation`
+applies to the JAR and the ZIPs:
 
 ```bash
 cosign verify ghcr.io/topicelite/te-admin-panel:<version> \
