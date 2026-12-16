@@ -48,9 +48,10 @@ interface PanelSettingRepository : JpaRepository<PanelSetting, String>
  * (subject `<integration>:<mapping>`), a Discord template (subject `<DiscordMessageKind>`), or a login provider
  * (subject `provider:<registration id>[:<field>]`) and a linked login identity (subject `identity:<registration id>:<discordId>`),
  * or rights: tool, IC and FiveM groups and the rights of a member (subjects in `RightsAuditTrail`), or the ticket
- * configuration (subjects in `TicketConfigAuditTrail`).
+ * configuration (subjects in `TicketConfigAuditTrail`), or a change to a character in the game database whose player
+ * has no panel user for the note (subject `character:<key>`, `GameDataAuditTrail`).
  */
-enum class AuditKind { SETTING, MODULE, ADMIN, SETUP, RECOVERY, DISCORD, SERVER, INTEGRATION, DISCORD_TEMPLATE, LOGIN, RIGHTS, TICKETS, TEAM }
+enum class AuditKind { SETTING, MODULE, ADMIN, SETUP, RECOVERY, DISCORD, SERVER, INTEGRATION, DISCORD_TEMPLATE, LOGIN, RIGHTS, TICKETS, TEAM, GAME_DATA }
 
 /**
  * Read-only audit log of settings, module switches, servers, admin grants, rights, setup and recovery (security

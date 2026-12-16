@@ -72,6 +72,16 @@ Unter **Profil → Design und Sprache** stellst du ein, was nur für dich gilt:
 
 Akzentfarbe und Ecken gelten auch für dein IC-Menü im Spiel, die Dichte nicht.
 
+### Neuerungen (Changelog) { #changelog }
+
+Nach einem Update des Panels erscheint einmal ein Fenster **Neue Änderungen** mit den Release-Notes der neuen
+Version. **Verstanden** schließt es für dich. Alle Einträge stehen unter **Changelog**; ist die Liste leer,
+führt ein Link zu den Release-Notes auf GitHub.
+
+Die Einträge legt das Panel beim Start selbst an, in der Systemsprache (sonst Englisch). Admins können sie wie
+eigene Einträge bearbeiten oder löschen; ein gelöschter Release-Eintrag kommt nicht wieder. Eigene Einträge
+(**+ Neuer Changelog**) bleiben daneben möglich.
+
 ## Hinweise { #notes }
 
 !!! tip "Fragen sind immer richtig"

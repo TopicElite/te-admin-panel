@@ -94,7 +94,8 @@ class FiveMSqlBackupService(
         sb.append("-- Ende Backup ($rowCount Zeilen)\n")
 
         Files.writeString(file, sb.toString())
-        logger.info("[GAMEDB-BACKUP] written: $file ($rowCount rows)")
+        // The file name carries the character key and name (the caller puts it into the note): not into the log.
+        logger.info("[GAMEDB-BACKUP] written: {} rows, {} scopes", rowCount, scopes.size)
         return file
     }
 

@@ -36,6 +36,11 @@ class CharacterIds(private val schemas: GameSchemaService, private val character
     /** [raw] is a whole character key in the main server's format. */
     fun isKey(raw: String?): Boolean = format().matches(raw)
 
+    /** [raw] shortened for a log line ([CharacterIdFormat.masked], `LogRedaction.characterKey`). */
+    fun masked(raw: String?): String = format().masked(raw)
+
+    fun masked(id: CharacterId?): String = format().masked(id?.value)
+
     /** A player can have several characters on the main server. */
     fun multiCharacter(): Boolean = format().multiCharacter
 

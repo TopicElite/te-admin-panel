@@ -495,7 +495,7 @@
         var s = form.querySelector('[data-pop-say="' + key + '"]');
         if (s) s.textContent = '≈ ' + say(key, v);
         form.querySelectorAll('[data-pop-set="' + key + '"]').forEach(function (b) {
-            b.classList.toggle('active', Number(b.getAttribute('data-value')) === v);
+            b.setAttribute('aria-pressed', String(Number(b.getAttribute('data-value')) === v));
         });
         load();
     }

@@ -2810,7 +2810,12 @@
 .world-pop-num { display: flex; align-items: center; gap: 6px; }
 .world-pop-num .form-input { width: 80px; text-align: right; }
 .world-pop-steps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.world-pop-steps .coin-chip { font: inherit; font-size: var(--te-t-meta); padding: 4px 10px; background: none; cursor: pointer; }
+.world-pop-step {
+    display: inline-flex; align-items: center; padding: 4px 10px; cursor: pointer; font: inherit; font-size: var(--te-t-meta);
+    color: var(--te-fg-2); background: var(--te-raised); border: 1px solid var(--te-line); border-radius: var(--te-r-ctrl);
+}
+.world-pop-step:hover, .world-pop-step:focus-visible { border-color: var(--te-line-hard); color: var(--te-fg); }
+.world-pop-step[aria-pressed="true"] { border-color: var(--te-accent); color: var(--te-fg); background: var(--te-accent-wash); }
 .world-pop-say { margin: 8px 0 0; color: var(--te-fg-2); }
 .world-pop-load { margin: 0; color: var(--te-fg-3); font-size: var(--te-t-meta); }
 form[data-world-population] .permission-item { margin-bottom: 8px; }

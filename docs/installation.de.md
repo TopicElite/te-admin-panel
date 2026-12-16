@@ -7,7 +7,8 @@ Das Panel gibt es in zwei Formen, beide aus demselben Code gebaut:
 | **Container-Image** `ghcr.io/topicelite/te-admin-panel:<version>` | Hosts mit Docker | [`deploy/docker-compose.yml`](../deploy/docker-compose.yml), [`deploy/.env.example`](../deploy/.env.example) |
 | **JAR** `te-admin-panel-<version>.jar` von der Release-Seite | Hosts, auf denen du Java selbst betreibst | [`deploy/systemd/te-admin-panel.service`](../deploy/systemd/te-admin-panel.service), [`deploy/jar/panel.env.example`](../deploy/jar/panel.env.example), [`deploy/jar/start.sh`](../deploy/jar/start.sh) |
 
-Wenn du am Code arbeiten willst, lies stattdessen [Entwicklung](development.de.md).
+Wenn du am Code arbeiten willst, lies stattdessen [Entwicklung](development.de.md). Panel oder Spielserver
+unter Windows: lies zuerst [Windows](windows.de.md), dort steht, was dort geht und was nicht.
 
 Egal, welche Form du wählst, das Panel braucht:
 
@@ -213,7 +214,7 @@ auf und funktioniert im Container nicht; der Rest des Grafana-Moduls schon ([Int
 
 ## Als JAR mit systemd
 
-Voraussetzungen: Linux mit systemd, eine Java-25-Laufzeit (neuere Java-Versionen sollten funktionieren),
+Voraussetzungen: Linux mit systemd (direkt unter Windows ist das JAR [nicht unterstützt](windows.de.md#panel-als-jar-direkt-unter-windows)), eine Java-25-Laufzeit (neuere Java-Versionen sollten funktionieren),
 `ssh` und `rsync`, wenn das Panel Server per SSH verwaltet oder Deploy-Anfragen ausführt. Eine
 Headless-Laufzeit genügt, ein JDK braucht das Panel nicht:
 
@@ -584,7 +585,8 @@ Panel-Host; die Server müssen einander nicht erreichen.
    setzen.
 
 2. Trag auf dem Spielserver `id_ed25519.pub` in `~/.ssh/authorized_keys` des Nutzers ein, dem die
-   FiveM-Dateien gehören. Der Spielserver braucht `bash`, GNU coreutils/findutils und `rsync`.
+   FiveM-Dateien gehören. Der Spielserver braucht `bash`, GNU coreutils/findutils und `rsync`, muss also
+   unter Linux laufen ([FXServer unter Windows](windows.de.md#spielserver-unter-windows)).
 3. Im Panel: Dateizugriff **SSH**, Host, Port, Nutzer und Schlüsselpfad (JAR:
    `/var/lib/te-panel/keys/id_ed25519`, Docker: `/ssh/id_ed25519`).
 4. **Host-Key abfragen**, einen Fingerabdruck **auf dem Spielserver** vergleichen, dann **bestätigen**.

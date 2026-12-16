@@ -12,6 +12,7 @@ import de.topicelite.admin_panel.models.fiveMDatabase.InventoryItem
 import de.topicelite.admin_panel.models.fiveMDatabase.VehicleDetailModel
 import de.topicelite.admin_panel.models.fiveMDatabase.VehicleListItem
 import de.topicelite.admin_panel.utils.Paging
+import de.topicelite.admin_panel.utils.LogRedaction
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.time.LocalDateTime
@@ -168,7 +169,7 @@ class FiveMVehicleService(
 
         val affected = vehicles.updateGarageIfParked(plate, target.key) ?: -1
         return if (affected > 0) {
-            logger.info("Vehicle {} moved to {}", plate, target.key)
+            logger.info("Vehicle {} moved to {}", LogRedaction.plate(plate), target.key)
             VehicleActionResult(true, UiMessage("fivem.vehicle.action.transferred", plate, target.label))
         } else {
             VehicleActionResult(false, UiMessage("fivem.vehicle.action.moved-out", plate))

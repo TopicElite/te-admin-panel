@@ -11,6 +11,7 @@ import de.topicelite.admin_panel.services.fivem.BridgeReplies.REQUEST_FAILED
 import de.topicelite.admin_panel.services.fivem.BridgeReplies.UNREADABLE
 import de.topicelite.admin_panel.services.fivem.BridgeReplies.serverErrorText
 import de.topicelite.admin_panel.services.settings.FiveMApiSettingsService
+import de.topicelite.admin_panel.utils.LogRedaction
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -259,8 +260,8 @@ class FiveMApiService(
 
     fun storeVehicleViaFivem(plate: String): Boolean =
         send("/v1/vehicle/store", mapOf("plate" to plate),
-            sent = { logger.info("[FiveM API] Vehicle store sent for plate: $plate") },
-            failed = { logger.warn("[FiveM API] Vehicle store failed for plate $plate: ${it.message}") })
+            sent = { logger.info("[FiveM API] Vehicle store sent for plate: {}", LogRedaction.plate(plate)) },
+            failed = { logger.warn("[FiveM API] Vehicle store failed for plate {}: {}", LogRedaction.plate(plate), it.message) })
 
     /**
      * Zieht den `ox_inventory`-Cache nach einem Kennzeichen-Wechsel nach.
@@ -273,8 +274,8 @@ class FiveMApiService(
      */
     fun updateVehiclePlateViaFivem(oldPlate: String, newPlate: String): Boolean =
         send("/v1/vehicle/plate", mapOf("oldPlate" to oldPlate, "newPlate" to newPlate),
-            sent = { logger.info("[FiveM API] Plate update sent: $oldPlate -> $newPlate") },
-            failed = { logger.warn("[FiveM API] Plate update failed ($oldPlate -> $newPlate): ${it.message}") })
+            sent = { logger.info("[FiveM API] Plate update sent: {} -> {}", LogRedaction.plate(oldPlate), LogRedaction.plate(newPlate)) },
+            failed = { logger.warn("[FiveM API] Plate update failed ({} -> {}): {}", LogRedaction.plate(oldPlate), LogRedaction.plate(newPlate), it.message) })
 
     // Multijob
 

@@ -2,6 +2,7 @@ package de.topicelite.admin_panel.services.fivem
 
 import de.topicelite.admin_panel.gameschema.GameCharacterRepository
 import de.topicelite.admin_panel.gameschema.CharacterId
+import de.topicelite.admin_panel.gameschema.CharacterIds
 import de.topicelite.admin_panel.entities.User
 import de.topicelite.admin_panel.i18n.UiMessage
 import de.topicelite.admin_panel.models.fiveMDatabase.PhoneAppResult
@@ -50,6 +51,7 @@ class FiveMPhoneAppsService(
     private val sqlBackupService: FiveMSqlBackupService,
     private val characterChangeNoteService: CharacterChangeNoteService,
     private val characters: GameCharacterRepository,
+    private val characterIds: CharacterIds,
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
     private val reads = PhoneAppReads(fiveMMySQLService, fiveMCharacterService, characters)
@@ -120,7 +122,7 @@ class FiveMPhoneAppsService(
                 strict = true,
             )
         } catch (e: IOException) {
-            logger.error("[PHONE-APPS] Backup failed ({}): {}", owner.identifier, e.message)
+            logger.error("[PHONE-APPS] Backup failed ({}): {}", characterIds.masked(owner.identifier), e.message)
             return PhoneAppResult(false, UiMessage("fivem.phone.backup-failed"))
         }
         var reason: String? = null
@@ -137,7 +139,8 @@ class FiveMPhoneAppsService(
             return PhoneAppResult(false, UiMessage("fivem.phone.write-failed", reason?.let { UiMessage("fivem.common.text", it) } ?: UiMessage("fivem.phone.db-error"), file.fileName.toString()))
         }
         characterChangeNoteService.note(owner.licenseHash, owner.characterId, owner.fullName, fromUser, "Handy: $summary")
-        logger.info("[PHONE-APPS] {} — {} by {} (backup {})", owner.identifier, summary, fromUser.username, file.fileName)
+        // The summary carries numbers, names and accounts, the backup file the key: both are in the note only.
+        logger.info("[PHONE-APPS] {} — {} by {}", characterIds.masked(owner.identifier), action, fromUser.username)
         return PhoneAppResult(true, UiMessage("fivem.phone.done", done, file.fileName.toString()))
     }
 

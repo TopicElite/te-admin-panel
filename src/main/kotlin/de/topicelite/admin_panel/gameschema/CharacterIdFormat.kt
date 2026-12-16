@@ -76,6 +76,30 @@ class CharacterIdFormat private constructor(val template: String) {
     fun allFor(licenseHash: String, maxSlots: Int = MAX_SLOT_SCAN): List<CharacterId> =
         if (hasSlot) (1..maxSlots).mapNotNull { build(it, licenseHash) } else listOfNotNull(build(null, licenseHash))
 
+    /**
+     * [raw] for a log line (`LogRedaction`): the form of the key stays, the license hash is cut to its first four
+     * characters (`char1:3f9a…`), a citizenid to its first two (`AB…`). A key that does not fit this format shows only
+     * its length (`?(12)`), `null` shows `—`. The full key belongs in the panel's own records, never in a log.
+     */
+    fun masked(raw: String?): String {
+        if (raw == null) return "—"
+        val match = regex.matchEntire(raw) ?: return "?(${raw.length})"
+        var group = 0
+        return parts.joinToString("") { part ->
+            when (part) {
+                is Part.Literal -> part.text
+                is Part.Placeholder -> {
+                    val value = match.groupValues[++group]
+                    when (part.name) {
+                        SLOT -> value.toIntOrNull()?.toString() ?: "?"
+                        LICENSE -> value.lowercase().take(4) + "…"
+                        else -> value.take(2) + "…"
+                    }
+                }
+            }
+        }
+    }
+
     override fun toString(): String = template
     override fun equals(other: Any?): Boolean = other is CharacterIdFormat && other.template == template
     override fun hashCode(): Int = template.hashCode()

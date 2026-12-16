@@ -3,34 +3,61 @@
 <html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
 <body>
 
-<!-- character.jobs: faction ban of a character (variable char); written through te_jobs, same right as jobs.
-     Hidden while te_jobs does not run or faction bans are switched off (JobFactionBans). -->
+<!-- character.data: faction ban of a character as a row of the card "Character data" (variable char); written through
+     te_jobs, same right as jobs. Hidden while te_jobs does not run or faction bans are switched off (JobFactionBans).
+     The button opens the dialog of the slot character.dialogs (set) or asks through data-te-confirm (lift). -->
 <th:block th:fragment="faction-ban" th:with="factionBan=${@jobFactionBans.state(char.identifier)}">
-<!-- Everything wraps (flex-wrap on all three levels): at 390 px the days field and button ran out of the page. -->
-<div th:if="${factionBan.reachable}" class="flex-between" style="flex-wrap:wrap;gap:12px;margin-bottom:12px;padding:10px 12px;border:1px solid color-mix(in srgb, var(--overlay-base) 10%, transparent);border-radius: var(--radius-md);">
-    <span>
-        <b th:text="#{jobs.faction-ban.label}">Fraktionssperre:</b>
+<div th:if="${factionBan.reachable}" class="info-field">
+    <span class="f-label" th:text="#{jobs.faction-ban.field}">Fraktionssperre</span>
+    <span class="f-val" th:title="${factionBan.hint}">
         <span th:if="${factionBan.until == null}" class="t-muted" th:text="#{jobs.faction-ban.none}">keine</span>
         <span class="t-bad" th:if="${factionBan.until != null}"
               th:text="#{jobs.faction-ban.until(${#times.format(factionBan.until, #messages.msg('format.date-time'))})}"></span>
-        <span class="t-meta t-muted"> · <th:block th:text="${factionBan.hint}"></th:block></span>
-        <span th:if="${factionBan.hitsNoJob}" class="t-meta t-warn"> · <th:block th:text="#{jobs.faction-ban.no-faction-job}"></th:block></span>
+        <span th:if="${factionBan.types != ''}" class="t-meta t-muted"> · <th:block th:text="${factionBan.types}"></th:block></span>
+        <span th:if="${factionBan.hitsNoJob}" class="t-meta t-warn" style="display:block;" th:text="#{jobs.faction-ban.no-faction-job}"></span>
     </span>
-    <span th:if="${webUser.permissions.canChangeJobForFiveMCharacter}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-        <form th:if="${factionBan.until == null}" method="post" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0;"
-              th:action="@{${char.path} + '/faction-ban'}">
-            <label for="faction-ban-days" class="t-body" th:text="#{jobs.faction-ban.days}">Tage</label>
-            <input id="faction-ban-days" type="number" name="days" min="1" th:max="${factionBan.rules.maxDays}" th:value="${factionBan.rules.defaultDays}" class="form-input" style="width:80px;"/>
-            <button type="submit" class="btn btn-danger btn-sm" th:text="#{jobs.faction-ban.set}">Fraktionssperre setzen</button>
-        </form>
+    <th:block th:if="${webUser.permissions.canChangeJobForFiveMCharacter}">
+        <button th:if="${factionBan.until == null}" type="button" class="edit-field-btn"
+                th:aria-label="#{jobs.faction-ban.set}" th:title="#{jobs.faction-ban.set}"
+                data-open-modal="factionBanModal">✎</button>
         <form th:if="${factionBan.until != null}" method="post" style="margin:0;"
               th:action="@{${char.path} + '/faction-ban/remove'}"
               th:data-te-confirm-title="#{jobs.faction-ban.remove}"
               th:data-te-confirm-label="#{jobs.faction-ban.remove.confirm-label}"
               th:data-te-confirm="#{jobs.faction-ban.remove.confirm}">
-            <button type="submit" class="btn btn-sm" th:text="#{jobs.faction-ban.remove}">Fraktionssperre aufheben</button>
+            <button type="submit" class="edit-field-btn" style="color: var(--te-bad-text);"
+                    th:aria-label="#{jobs.faction-ban.remove}" th:title="#{jobs.faction-ban.remove}">✕</button>
         </form>
-    </span>
+    </th:block>
+    <span th:unless="${webUser.permissions.canChangeJobForFiveMCharacter}" class="no-edit"></span>
+</div>
+</th:block>
+
+<!-- character.dialogs: dialog "Set faction ban" for the row above. Outside the card on purpose: the core page renders
+     this slot next to its own dialogs. Rules only (no read of the ban), so the page asks the database once. -->
+<th:block th:fragment="faction-ban-dialog" th:with="banDialog=${@jobFactionBans.dialog()}">
+<div th:if="${banDialog != null and webUser.permissions.canChangeJobForFiveMCharacter}" id="factionBanModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title" th:text="#{jobs.faction-ban.set}">Fraktionssperre setzen</h2>
+            <button type="button" th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="factionBanModal">&times;</button>
+        </div>
+        <form method="post" th:action="@{${char.path} + '/faction-ban'}">
+            <div class="modal-body">
+                <p class="t-body t-sub" style="margin-top:0;" th:text="${banDialog.hint}"></p>
+                <div class="form-group">
+                    <label for="faction-ban-days" th:text="#{jobs.faction-ban.days}">Tage</label>
+                    <input id="faction-ban-days" type="number" name="days" min="1" required class="form-input" style="width:120px;"
+                           th:max="${banDialog.rules.maxDays}" th:value="${banDialog.rules.defaultDays}"/>
+                    <div class="t-meta t-muted" style="margin-top:4px;" th:text="#{jobs.faction-ban.days-range(${banDialog.rules.maxDays})}"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="factionBanModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" class="btn btn-danger" th:text="#{jobs.faction-ban.set}">Fraktionssperre setzen</button>
+            </div>
+        </form>
+    </div>
 </div>
 </th:block>
 

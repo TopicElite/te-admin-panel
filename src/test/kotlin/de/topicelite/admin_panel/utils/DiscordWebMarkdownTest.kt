@@ -19,7 +19,7 @@ class DiscordWebMarkdownTest {
     @Test
     fun `Changelog-Aufbau wird umgesetzt`() {
         val html = DiscordWebMarkdown.toHtml(
-            "### 🖥️ Skripts\n- 🆕 Neues **Housing**\n- 🔧 Fix\n-# Example RP | Dev-Team | ||<@&1373034550799761529>||"
+            "### 🖥️ Skripts\n- 🆕 Neues **Housing**\n- 🔧 Fix\n-# Example RP | Dev-Team | ||<@&123456789012345678>||"
         )
         assertEquals(
             "<h4>🖥️ Skripts</h4><ul><li>🆕 Neues <strong>Housing</strong></li><li>🔧 Fix</li></ul><p class=\"cl-sub\">Example RP | Dev-Team |</p>",

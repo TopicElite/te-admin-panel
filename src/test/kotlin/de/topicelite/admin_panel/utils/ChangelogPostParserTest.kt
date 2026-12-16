@@ -19,7 +19,7 @@ class ChangelogPostParserTest {
         ❌ Galaxy Club Gebäude wurde entfernt
         ### 🚗 Fahrzeuge
         - 🔧 serrstr: **Kickstartweelie** behoben <script>
-        -# Example RP | Dev-Team | ||<@&1373034550799761529>||
+        -# Example RP | Dev-Team | ||<@&123456789012345678>||
     """.trimIndent()
 
     @Test

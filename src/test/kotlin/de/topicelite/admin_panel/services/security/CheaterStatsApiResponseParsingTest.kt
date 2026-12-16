@@ -23,10 +23,10 @@ class CheaterStatsApiResponseParsingTest {
 
     /** Wortlaut der Antwort, die den Fehler am 06.08.2026 um 20:01 ausgeloest hat. */
     private val realResponse = """
-        {"game":"gta","user":"1218266440390672494","type":"cheating","blacklistedCount":1,
-         "data":[{"serverId":"914375192246112257","serverName":"Fuzzy's Family",
-         "roles":[{"id":"914379920711491617","name":"Family","roleDetected":"2025-09-13T12:32:08.164Z"},
-                  {"id":"949506924192333856","name":"Self Roles","roleDetected":"2025-09-13T12:32:08.164Z"}],
+        {"game":"gta","user":"100000000000000001","type":"cheating","blacklistedCount":1,
+         "data":[{"serverId":"100000000000000002","serverName":"Example Community",
+         "roles":[{"id":"100000000000000003","name":"Member","roleDetected":"2025-09-13T12:32:08.164Z"},
+                  {"id":"100000000000000004","name":"Self Roles","roleDetected":"2025-09-13T12:32:08.164Z"}],
          "messageCount":0,"joinedTimestamp":"2025-09-13T12:27:59.000Z"}]}
     """.trimIndent()
 
@@ -39,13 +39,13 @@ class CheaterStatsApiResponseParsingTest {
         assertEquals(1, parsed.data.size)
 
         val entry = parsed.data.first()
-        assertEquals("914375192246112257", entry.serverId)
-        assertEquals("Fuzzy's Family", entry.serverName)
+        assertEquals("100000000000000002", entry.serverId)
+        assertEquals("Example Community", entry.serverName)
         assertEquals("2025-09-13T12:27:59.000Z", entry.joinedTimestamp)
         assertEquals(2, entry.roles.size)
         // Die Rollen kommen als "id"/"name" herein und werden per @JsonProperty umbenannt.
-        assertEquals("914379920711491617", entry.roles.first().roleId)
-        assertEquals("Family", entry.roles.first().roleName)
+        assertEquals("100000000000000003", entry.roles.first().roleId)
+        assertEquals("Member", entry.roles.first().roleName)
         assertEquals("2025-09-13T12:32:08.164Z", entry.roles.first().roleDetected)
     }
 

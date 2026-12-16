@@ -208,7 +208,7 @@
                     </span>
                 </div>
                 <div class="world-pop-steps" th:if="${canManagePopulation}">
-                    <button type="button" class="coin-chip" th:each="st : ${ { {'0','off'}, {'10','very-low'}, {'25','low'}, {'50','medium'}, {'100','story'} } }"
+                    <button type="button" class="world-pop-step" aria-pressed="false" th:each="st : ${ { {'0','off'}, {'10','very-low'}, {'25','low'}, {'50','medium'}, {'100','story'} } }"
                             th:with="stepLabel=#{${'world.population.step.' + st[1]}}"
                             th:attr="data-pop-set=${key},data-value=${st[0]}" th:text="#{world.population.step(${stepLabel}, ${st[0]})}"></button>
                 </div>

@@ -7,7 +7,8 @@ The panel ships in two forms built from the same code:
 | **Container image** `ghcr.io/topicelite/te-admin-panel:<version>` | Hosts with Docker | [`deploy/docker-compose.yml`](../deploy/docker-compose.yml), [`deploy/.env.example`](../deploy/.env.example) |
 | **JAR** `te-admin-panel-<version>.jar` from the release page | Hosts where you run Java yourself | [`deploy/systemd/te-admin-panel.service`](../deploy/systemd/te-admin-panel.service), [`deploy/jar/panel.env.example`](../deploy/jar/panel.env.example), [`deploy/jar/start.sh`](../deploy/jar/start.sh) |
 
-To work on the code, see [development](development.md) instead.
+To work on the code, see [development](development.md) instead. Panel or game servers on Windows:
+read [Windows](windows.md) first, it lists what works there and what does not.
 
 Whichever you pick, the panel needs:
 
@@ -207,7 +208,7 @@ does not work in the container; the rest of the Grafana module does ([integratio
 
 ## As a JAR with systemd
 
-Requirements: Linux with systemd, a Java 25 runtime (newer Java versions should work), `ssh` and
+Requirements: Linux with systemd (directly on Windows the JAR is [not supported](windows.md#panel-as-a-jar-directly-on-windows)), a Java 25 runtime (newer Java versions should work), `ssh` and
 `rsync` if the panel manages servers over SSH or carries out deploy requests. A headless runtime is
 enough; the panel needs no JDK:
 
@@ -571,7 +572,8 @@ servers need not reach each other.
    (`C:/Program Files/Git/ssh/…: No such file`); there, put `MSYS_NO_PATHCONV=1 ` in front of the command.
 
 2. On the game server, add `id_ed25519.pub` to `~/.ssh/authorized_keys` of the user that owns the FiveM
-   files. The game server needs `bash`, GNU coreutils/findutils and `rsync`.
+   files. The game server needs `bash`, GNU coreutils/findutils and `rsync`, so it must run Linux
+   ([FXServer on Windows](windows.md#game-servers-on-windows)).
 3. In the panel: file access **SSH**, host, port, user and the key path (JAR:
    `/var/lib/te-panel/keys/id_ed25519`, Docker: `/ssh/id_ed25519`).
 4. **Query host key**, compare a fingerprint **on the game server**, then **confirm**. Without a

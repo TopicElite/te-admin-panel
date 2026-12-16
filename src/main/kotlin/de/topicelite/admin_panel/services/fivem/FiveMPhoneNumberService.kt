@@ -4,11 +4,13 @@ import de.topicelite.admin_panel.gameschema.GameCharacterRepository
 import de.topicelite.admin_panel.gameschema.GamePhoneRepository
 import de.topicelite.admin_panel.gameschema.GameSchemaService
 import de.topicelite.admin_panel.gameschema.CharacterId
+import de.topicelite.admin_panel.gameschema.CharacterIds
 import de.topicelite.admin_panel.entities.User
 import de.topicelite.admin_panel.entities.UserNote
 import de.topicelite.admin_panel.i18n.UiMessage
 import de.topicelite.admin_panel.models.fiveMDatabase.PhoneChangeResult
 import de.topicelite.admin_panel.services.database.UserNoteService
+import de.topicelite.admin_panel.utils.LogRedaction
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.io.IOException
@@ -45,6 +47,8 @@ class FiveMPhoneNumberService(
     private val characters: GameCharacterRepository,
     private val phones: GamePhoneRepository,
     private val gameSchemas: GameSchemaService,
+    private val characterIds: CharacterIds,
+    private val gameDataAudit: GameDataAuditTrail,
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
     private val picker = PhoneNumberPicker(fiveMMySQLService)
@@ -162,9 +166,11 @@ class FiveMPhoneNumberService(
             backupFileName = backupName,
         )
 
+        // Full values (name, key, numbers, backup file) are in the note; the log line only masks them.
         logger.info(
-            "[PHONE-CHANGE] ${ctx.charIdentifier} (${ctx.fullName}): ${ctx.oldNumber} -> $newNumber " +
-                "($modeLabel) | $affectedRows rows in ${tables.size} tables | Backup: ${backupFile.fileName}"
+            "[PHONE-CHANGE] {}: {} -> {} (keep data: {}) | {} rows in {} tables",
+            characterIds.masked(ctx.charIdentifier), LogRedaction.phone(ctx.oldNumber), LogRedaction.phone(newNumber),
+            keepData, affectedRows, tables.size,
         )
 
         val noteHint = saveNote(
@@ -263,8 +269,8 @@ Tabellen: ${tables.joinToString(", ")}""",
         )
 
         logger.info(
-            "[PHONE-REMOVE] ${ctx.charIdentifier} (${ctx.fullName}): phone ${ctx.oldNumber} removed | " +
-                "$affectedRows rows in ${tables.size} tables | Backup: ${backupFile.fileName}"
+            "[PHONE-REMOVE] {}: phone {} removed | {} rows in {} tables",
+            characterIds.masked(ctx.charIdentifier), LogRedaction.phone(ctx.oldNumber), affectedRows, tables.size,
         )
 
         val noteHint = saveNote(
@@ -431,8 +437,9 @@ Tabellen: ${tables.joinToString(", ")}""",
             userNoteService.save(UserNote(affectedUser = affectedUser, fromUser = fromUser, note = noteText))
             return null
         }
-        // Ohne Panel-User darf der Audit-Text nicht verloren gehen
-        logger.warn("[$logPrefix] No panel user for $charIdentifier — UserNote skipped. Content:\n$noteText")
+        // Ohne Panel-User darf der Audit-Text nicht verloren gehen: er geht ins Protokoll des Panels, nicht ins Log
+        gameDataAudit.noteWithoutUser(charIdentifier, noteText, fromUser)
+        logger.info("[{}] No panel user for {} — note kept in the panel audit log", logPrefix, characterIds.masked(charIdentifier))
         return UiMessage("fivem.common.hint.no-user-note")
     }
 
