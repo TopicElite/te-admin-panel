@@ -68,7 +68,7 @@ dependencies {
     implementation("org.apache.httpcomponents.client5:httpclient5")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     // Zeilen-Diff für den Verlauf der txAdmin-Configs (services/txadmin/TxAdminConfigService)
-    implementation("io.github.java-diff-utils:java-diff-utils:4.12")
+    implementation("io.github.java-diff-utils:java-diff-utils:4.18")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core")
 
     developmentOnly("org.springframework.boot:spring-boot-devtools")
