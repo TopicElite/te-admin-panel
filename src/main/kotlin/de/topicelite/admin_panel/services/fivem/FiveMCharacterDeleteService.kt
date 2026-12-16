@@ -15,6 +15,7 @@ import de.topicelite.admin_panel.models.fiveMDatabase.CharDeleteResult
 import de.topicelite.admin_panel.models.fiveMDatabase.StashedVehicle
 import de.topicelite.admin_panel.services.database.UserNoteService
 import de.topicelite.admin_panel.utils.ConfirmName
+import de.topicelite.admin_panel.utils.LogRedaction
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.io.IOException
@@ -46,6 +47,7 @@ class FiveMCharacterDeleteService(
     private val vehicles: GameVehicleRepository,
     private val characterIds: CharacterIds,
     private val characters: GameCharacterRepository,
+    private val gameDataAudit: GameDataAuditTrail,
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
 
@@ -59,7 +61,7 @@ class FiveMCharacterDeleteService(
         val hash = characterIds.licenseHash(id) ?: return false
         val count = vehicles.transfer(plate, from = "stash:$hash", to = id.value) ?: 0
         if (count > 0) {
-            logger.info("[CHAR-DELETE] Stashed vehicle $plate assigned to ${id.value}")
+            logger.info("[CHAR-DELETE] Stashed vehicle {} assigned to {}", LogRedaction.plate(plate), characterIds.masked(id))
         }
         return count > 0
     }
@@ -98,7 +100,11 @@ class FiveMCharacterDeleteService(
         }
 
         val run = runDeletes(plan)
-        logger.info("[CHAR-DELETE] ${target.identifier} (${target.fullName}) deleted: ${run.deletedRows} rows in ${run.tables.size} tables | Backup: ${backupFile.fileName}")
+        // Name, full key and backup file are in the note; the log line masks the key.
+        logger.info(
+            "[CHAR-DELETE] {} deleted: {} rows in {} tables",
+            characterIds.masked(target.identifier), run.deletedRows, run.tables.size,
+        )
         val noteHint = saveNote(target, run, stashedPlates, backupFile, affectedUser, fromUser)
         return result(target, run, stashedPlates, backupFile, noteHint)
     }
@@ -155,9 +161,9 @@ class FiveMCharacterDeleteService(
             val count = vehicles.transfer(plate, from = target.identifier, to = target.stashOwner, park = true) ?: 0
             if (count > 0) {
                 stashed.add(plate)
-                logger.info("[CHAR-DELETE] Vehicle $plate stashed (${target.identifier} -> ${target.stashOwner})")
+                logger.info("[CHAR-DELETE] Vehicle {} stashed ({})", LogRedaction.plate(plate), characterIds.masked(target.identifier))
             } else {
-                logger.warn("[CHAR-DELETE] Vehicle $plate does not belong to ${target.identifier} — not stashed")
+                logger.warn("[CHAR-DELETE] Vehicle {} does not belong to {} — not stashed", LogRedaction.plate(plate), characterIds.masked(target.identifier))
             }
         }
         return stashed
@@ -235,7 +241,7 @@ class FiveMCharacterDeleteService(
         return DeleteRun(deletedRows, tables, failedTables)
     }
 
-    /** Notiz in der Akte; ohne Panel-User nur ins Log, dann mit Hinweis für die Meldung. */
+    /** Notiz in der Akte; ohne Panel-User ins Protokoll des Panels (`GameDataAuditTrail`), dann mit Hinweis für die Meldung. */
     private fun saveNote(
         target: DeleteTarget,
         run: DeleteRun,
@@ -251,7 +257,8 @@ Backup: ${backupFile.fileName}
 Fehlgeschlagene Tabellen: ${run.failedTables.ifEmpty { listOf("keine") }.joinToString(", ")}
 Tabellen: ${run.tables.sorted().joinToString(", ")}"""
         if (affectedUser == null) {
-            logger.warn("[CHAR-DELETE] No panel user for ${target.identifier} — UserNote skipped. Note content:\n$noteText")
+            gameDataAudit.noteWithoutUser(target.identifier, noteText, fromUser)
+            logger.info("[CHAR-DELETE] No panel user for {} — note kept in the panel audit log", characterIds.masked(target.identifier))
             return UiMessage("fivem.common.hint.no-user-note")
         }
         userNoteService.save(UserNote(affectedUser = affectedUser, fromUser = fromUser, note = noteText))

@@ -27,10 +27,14 @@ jobs:
     name: Version
     if: github.repository == 'TopicElite/te-admin-panel'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write        # release notes into the release body
     outputs:
       version: ${{ steps.v.outputs.version }}
       prerelease: ${{ steps.v.outputs.prerelease }}
     steps:
+      - uses: actions/checkout@v7
+
       - id: v
         env:
           TAG: ${{ github.event.release.tag_name }}
@@ -44,6 +48,38 @@ jobs:
           case "$version" in *-*) prerelease=true ;; esac
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+      # The body of the release is the English release note of this version, the same text the panel shows in its
+      # changelog after the update (src/main/resources/release-notes/, CONTRIBUTING.md#releases). A final release
+      # without its note stops here, before anything is built. A pre-release (1.1.0-rc.1) uses the note of its
+      # final version when there is one and otherwise keeps the body it was published with.
+      - name: Release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          VERSION: ${{ steps.v.outputs.version }}
+          PRERELEASE: ${{ steps.v.outputs.prerelease }}
+        run: |
+          notes="src/main/resources/release-notes/${VERSION%%-*}.md"
+          if [ ! -f "$notes" ]; then
+            if [ "$PRERELEASE" = true ]; then
+              echo "::notice::No $notes yet, the pre-release keeps its body"
+              exit 0
+            fi
+            echo "::error::$notes is missing: every release needs its release note before the tag (CONTRIBUTING.md#releases)"
+            exit 1
+          fi
+          # The heading is the title in the panel; on GitHub the release has its own title.
+          sed '/./,$!d' "$notes" | sed '1{/^# /d;}' | sed '/./,$!d' > "$RUNNER_TEMP/release-notes.md"
+          # Last line: link to the comparison with the previous final release (none for the first release).
+          prev=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 100 \
+                   --json tagName --jq '.[].tagName' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vxF "$TAG" \
+                   | { cat; echo "$TAG"; } | sort -V | grep -B1 -xF "$TAG" | head -n 1) || true   # pipefail: an empty list is no error
+          if [ -n "$prev" ] && [ "$prev" != "$TAG" ]; then
+            printf '\n**Full changelog:** https://github.com/%s/compare/%s...%s\n' \
+              "$GITHUB_REPOSITORY" "$prev" "$TAG" >> "$RUNNER_TEMP/release-notes.md"
+          fi
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md" --repo "$GITHUB_REPOSITORY"
 
   jar:
     name: JAR

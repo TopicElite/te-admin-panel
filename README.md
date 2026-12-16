@@ -64,6 +64,7 @@ it (`docs/<page>.de.md`).
 | Topic | |
 |---|---|
 | [Installation](docs/installation.md) | Docker, JAR with systemd, one server, two servers, SSH |
+| [Windows](docs/windows.md) | What works with the panel and with game servers on Windows, and what does not yet |
 | [Configuration](docs/configuration.md) | Required properties, secret key, settings |
 | [Owners and permissions](docs/owner-and-permissions.md) | First start, owners, admins, rights, recovery |
 | [Setup guide](docs/setup-guide.md) | The step-by-step setup inside the panel |

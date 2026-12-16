@@ -267,6 +267,7 @@ class SettingsController(
             AuditKind.LOGIN -> UiMessage("settings.log.subject.login", entry.subject)
             AuditKind.RIGHTS, AuditKind.TEAM -> AuditLogLabels.subject(entry.subject, names) ?: UiMessage("settings.log.subject.other", entry.subject)
             AuditKind.TICKETS -> ticketsSubject(entry.subject)
+            AuditKind.GAME_DATA -> UiMessage("settings.log.subject.game-data")
             else -> SettingsRegistry.find(entry.subject)?.labelMessage
                 ?: ModuleRegistry.find(entry.subject)?.let { UiMessage("settings.log.subject.module", it.labelMessage) }
                 ?: UiMessage("settings.log.subject.other", entry.subject)

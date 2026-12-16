@@ -1,0 +1,13 @@
+# Release notes in the panel changelog (690-699): every release brings its notes (src/main/resources/release-notes/);
+# at the start the panel creates a changelog entry for each version up to the running one. This table remembers
+# which versions were handled, also after the operator deleted the entry, so a deleted entry never comes back.
+databaseChangeLog:
+  - changeSet:
+      id: 690-table-changelog_release_import
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: changelog_release_import
+            columns:
+              - column: { name: release_version, type: VARCHAR(64), constraints: { primaryKey: true, primaryKeyName: pk_changelog_release_import, nullable: false } }
+              - column: { name: imported_at, type: "${type.datetime}", constraints: { nullable: false } }

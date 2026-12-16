@@ -7,6 +7,8 @@ import de.topicelite.admin_panel.i18n.UiMessage
 import de.topicelite.admin_panel.repositories.ChangelogRepository
 import de.topicelite.admin_panel.services.database.WebUserService
 import de.topicelite.admin_panel.services.login.DiscordOAuth2Service
+import de.topicelite.admin_panel.settings.SettingsService
+import de.topicelite.admin_panel.settings.UpdateCheckSettings
 import de.topicelite.admin_panel.utils.ChangelogMarkdown
 import org.springframework.security.core.Authentication
 import org.springframework.stereotype.Controller
@@ -25,6 +27,7 @@ class ChangelogController(
     private val webUserService: WebUserService,
     private val changelogMarkdown: ChangelogMarkdown,
     private val messages: PanelMessages,
+    private val settings: SettingsService,
 ) {
 
     @GetMapping("/changelog")
@@ -32,8 +35,11 @@ class ChangelogController(
         val webUser = discordOAuth2Service.getWebUser(authentication)
         model.addAttribute("webUser", webUser)
         model.addAttribute("canEdit", webUser.administrator)
-        model.addAttribute("changelogs", changelogRepository.findAllByOrderByCreatedAtDesc())
+        model.addAttribute("changelogs", changelogRepository.findAllByOrderByCreatedAtDescIdDesc())
         model.addAttribute("categories", ChangelogCategory.entries)
+        // Release notes are added at the start (ReleaseNotesImporter); when there are none (development build, or all
+        // deleted) the empty page points to the release notes on GitHub.
+        model.addAttribute("releasesUrl", "https://github.com/${settings.get(UpdateCheckSettings.REPOSITORY)}/releases")
         return "changelog/list"
     }
 

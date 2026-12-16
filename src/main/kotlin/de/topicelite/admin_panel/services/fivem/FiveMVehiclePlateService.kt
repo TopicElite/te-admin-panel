@@ -19,6 +19,7 @@ import de.topicelite.admin_panel.models.fiveMDatabase.PlateOccurrence
 import de.topicelite.admin_panel.models.fiveMDatabase.PlateScanResult
 import de.topicelite.admin_panel.models.fiveMDatabase.VehicleDetailModel
 import de.topicelite.admin_panel.services.database.UserNoteService
+import de.topicelite.admin_panel.utils.LogRedaction
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.io.IOException
@@ -49,6 +50,7 @@ class FiveMVehiclePlateService(
     private val settings: PlateSettings,
     private val primary: PrimaryServer,
     private val databases: GameDatabases,
+    private val gameDataAudit: GameDataAuditTrail,
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
 
@@ -187,10 +189,11 @@ class FiveMVehiclePlateService(
 
         // Ohne den Aufruf schriebe ox_inventory Kofferraum und Handschuhfach auf das alte Kennzeichen zurück.
         val cacheSynced = fiveMApiService.updateVehiclePlateViaFivem(oldPlate, newPlate)
+        // Full plates, owner and backup file are in the note; the log line masks the plates.
         logger.info(
-            "[PLATE-CHANGE] $oldPlate -> $newPlate | $affectedRows rows in ${tables.size} tables | " +
-                "ox_inventory cache: ${if (cacheSynced) "updated" else "NOT reachable"} | " +
-                "left as is: ${kept.map { it.label }} | Backup: ${backupFile.fileName}"
+            "[PLATE-CHANGE] {} -> {} | {} rows in {} tables | ox_inventory cache: {} | left as is: {}",
+            LogRedaction.plate(oldPlate), LogRedaction.plate(newPlate), affectedRows, tables.size,
+            if (cacheSynced) "updated" else "NOT reachable", kept.map { it.label },
         )
         val noteHint = writeNote(oldPlate, newPlate, vehicle, affectedRows, tables, kept, backupFile, affectedUser, fromUser)
         val cacheHint = if (cacheSynced) null else UiMessage("fivem.plate.hint.cache")
@@ -329,7 +332,7 @@ class FiveMVehiclePlateService(
         }
     }
 
-    /** Notiz in der Akte des Besitzers; ohne Panel-User nur ins Log, dann mit Hinweis für die Meldung. */
+    /** Notiz in der Akte des Besitzers; ohne Panel-User ins Protokoll des Panels (`GameDataAuditTrail`), dann mit Hinweis für die Meldung. */
     private fun writeNote(
         oldPlate: String,
         newPlate: String,
@@ -348,7 +351,8 @@ Betroffene Tabellen: ${tables.size} | Datensätze: $affectedRows
 Backup: ${backupFile.fileName}
 Tabellen: ${tables.joinToString(", ")}""" + keptLine
         if (affectedUser == null) {
-            logger.warn("[PLATE-CHANGE] No panel user for vehicle $newPlate — UserNote skipped. Content:\n$noteText")
+            gameDataAudit.vehicleNoteWithoutUser(newPlate, noteText, fromUser)
+            logger.info("[PLATE-CHANGE] No panel user for vehicle {} — note kept in the panel audit log", LogRedaction.plate(newPlate))
             return UiMessage("fivem.plate.hint.no-owner-user")
         }
         userNoteService.save(UserNote(affectedUser = affectedUser, fromUser = fromUser, note = noteText))

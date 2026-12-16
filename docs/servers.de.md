@@ -136,7 +136,8 @@ Nicht erlaubt als Ordner: ganze Laufwerke und Ordner der obersten Ebene, `/etc`,
 
 Voraussetzungen auf dem Server: ein SSH-Benutzer mit Zugriff auf die Ordner, `bash`, GNU coreutils und
 findutils (`realpath`, `stat`, `find -printf`, `sha256sum`), dazu `rsync` für Deploy-Anfragen. Der
-Panel-Rechner braucht `ssh`, `ssh-keyscan` und `rsync` (im Docker-Image enthalten).
+Panel-Rechner braucht `ssh`, `ssh-keyscan` und `rsync` (im Docker-Image enthalten). Ein Spielserver unter
+Windows erfüllt das nicht; was ohne Dateizugriff geht, steht unter [Windows](windows.de.md#spielserver-unter-windows).
 
 1. Lege für das Panel ein Schlüsselpaar ohne Passphrase an und leg den privaten Schlüssel dort ab, wo
    das Panel ihn lesen kann (Docker: der unter `/ssh` eingebundene Ordner, lesbar für `PUID`).

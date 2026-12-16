@@ -273,6 +273,9 @@
                               th:text="'$ ' + ${#numbers.formatInteger(char.account.blackMoney, 1, 'DEFAULT')}">€ 0</span>
                         <span class="no-edit"></span>
                     </div>
+                    <!-- Rows of script modules in this card (page slot "character.data", e.g. the faction ban); each
+                         contribution is one div.info-field, variable char -->
+                    <th:block th:each="slot : ${@pageSlots.of('character.data', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
                     <div class="info-field">
                         <span class="f-label" th:text="#{fivem.char.last}">Zuletzt</span>
                         <span class="f-val mono muted"
@@ -444,9 +447,6 @@
             <span class="icon">✕</span> <span th:text="#{${charJobs.problemKey}}">FiveM-Datenbank nicht erreichbar — Jobs können nicht angezeigt werden.</span>
         </div>
 
-        <!-- Contributions of script modules to the job area (page slot "character.jobs", e.g. the faction lock); variable char -->
-        <th:block th:each="slot : ${@pageSlots.of('character.jobs', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
-
         <table th:if="${charJobs.dbReachable and !#lists.isEmpty(charJobs.rows)}" class="user-table">
             <thead>
             <tr>
@@ -518,15 +518,6 @@
                 Dieser Charakter ist im Multijob-System bei keiner Fraktion angestellt.
             </p>
         </div>
-    </div>
-
-    <!--/*
-        Without the module multijob there is no job table, but the contributions of script modules to the job area
-        (the faction ban of te_jobs) do not depend on it. Each contribution brings its own frame and renders
-        nothing when it has nothing to show, so no frame of its own here.
-    */-->
-    <div style="margin-top:20px;" th:unless="${multijobEnabled}">
-        <th:block th:each="slot : ${@pageSlots.of('character.jobs', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
     </div>
 
     <!--
@@ -608,6 +599,9 @@
         </div>
     </div>
 </main>
+
+<!-- Dialogs of script modules (page slot "character.dialogs", e.g. setting the faction ban); variable char -->
+<th:block th:each="slot : ${@pageSlots.of('character.dialogs', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
 
 <!-- Birthdate Change Modal -->
 <div th:if="${webUser.permissions.canChangeBirthdateForFiveMCharacter}" id="birthdateModal" class="modal-overlay">

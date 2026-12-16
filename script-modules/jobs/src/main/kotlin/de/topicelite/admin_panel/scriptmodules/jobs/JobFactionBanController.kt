@@ -21,8 +21,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes
 import java.time.LocalDateTime
 
 /**
- * Faction ban of a character (te_jobs), on the character page through the page slot `character.jobs`
- * (fragment `fivem/job-slots :: faction-ban`). Same right as changing jobs (`canChangeJobForFiveMCharacter`).
+ * Faction ban of a character (te_jobs), on the character page as a row of the card "Character data" (page slot
+ * `character.data`, fragment `fivem/job-slots :: faction-ban`) with its dialog in the slot `character.dialogs`
+ * (`fivem/job-slots :: faction-ban-dialog`). Same right as changing jobs (`canChangeJobForFiveMCharacter`).
  * Duration limits and the switch come from the game rules of te_jobs ([JobRulesService]); te_jobs checks them again.
  */
 @Controller
@@ -105,8 +106,9 @@ class JobFactionBanController(
 }
 
 /**
- * Bean `jobFactionBans`: state of the faction ban for the fragment on the character page. Nothing to show
- * (`reachable = false`) while te_jobs does not run, faction bans are switched off or the database is not reachable.
+ * Bean `jobFactionBans`: state of the faction ban for the fragments on the character page. Nothing to show
+ * (`reachable = false`, [dialog] `null`) while te_jobs does not run, faction bans are switched off or the database
+ * is not reachable.
  */
 @Component("jobFactionBans")
 class JobFactionBans(
@@ -115,13 +117,17 @@ class JobFactionBans(
     private val scriptResources: ScriptResources,
     private val messages: PanelMessages,
 ) {
-    /** [hint] = the job types the ban keeps the character out of, in the user's language. */
-    /** [hitsNoJob] = the ban is on, but no job has one of its types ([factionBanHitsNoJob]). */
+    /**
+     * [hint] = the sentence naming the job types the ban keeps the character out of, [types] = only those types
+     * (short, for the row), both in the user's language. [hitsNoJob] = the ban is on, but no job has one of its
+     * types ([factionBanHitsNoJob]).
+     */
     data class View(
         val state: FiveMJobService.FactionBanState,
         val rules: JobRules,
         val hint: String,
         val hitsNoJob: Boolean = false,
+        val types: String = "",
     ) {
         val reachable: Boolean get() = state.reachable
         val until: LocalDateTime? get() = state.until
@@ -134,6 +140,19 @@ class JobFactionBans(
         if (!current.factionBanEnabled) return hidden
         val ban = runCatching { jobService.getFactionBan(identifier) }.getOrDefault(FiveMJobService.FactionBanState(false, null))
         val types = if (ban.reachable) runCatching { jobService.jobTypes() }.getOrNull() else null
-        return View(ban, current, factionBanHint(current, messages), types != null && factionBanHitsNoJob(current, types))
+        return View(ban, current, factionBanHint(current, messages), types != null && factionBanHitsNoJob(current, types),
+            typeLabels(current))
     }
+
+    /** Rules and hint for the dialog "Set faction ban"; no read of the ban itself. `null` when the row is hidden. */
+    data class Dialog(val rules: JobRules, val hint: String)
+
+    fun dialog(): Dialog? {
+        if (scriptResources.state(JobsModule.KEY) != ResourceState.RUNNING) return null
+        val current = runCatching { rules.read() }.getOrNull() ?: return null
+        if (!current.factionBanEnabled) return null
+        return Dialog(current, factionBanHint(current, messages))
+    }
+
+    private fun typeLabels(rules: JobRules): String = rules.factionBanTypeList.joinToString(", ") { messages.get(it.labelKey) }
 }

@@ -72,6 +72,16 @@ Under **Profile → Design and language** you set what applies to you only:
 
 Accent color and corners also apply to your in-game menu, density does not.
 
+### What's new (changelog) { #changelog }
+
+After an update of the panel a window **What’s new** shows the release notes of the new version once.
+**Got it** closes it for you. All entries are under **Changelog**; when the list is empty, a link leads to the
+release notes on GitHub.
+
+The panel adds these entries itself at the start, in the system language (English otherwise). Admins can edit
+or delete them like their own entries; a deleted release entry does not come back. Own entries
+(**+ New changelog**) stay possible next to them.
+
 ## Notes { #notes }
 
 !!! tip "Asking is always permission"

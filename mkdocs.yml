@@ -172,6 +172,7 @@ nav:
       - Overview: index.md
       - Getting started:
           - Installation: installation.md
+          - Windows: windows.md
           - Configuration: configuration.md
           - Owners and the first start: owner-and-permissions.md
           - Setup guide: setup-guide.md

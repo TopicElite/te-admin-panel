@@ -39,7 +39,8 @@ object JobsModule : ScriptModule {
     )
 
     override val slots = listOf(
-        PageSlot("character.jobs", KEY, "fivem/job-slots :: faction-ban"),
+        PageSlot("character.data", KEY, "fivem/job-slots :: faction-ban"),
+        PageSlot("character.dialogs", KEY, "fivem/job-slots :: faction-ban-dialog"),
         PageSlot("faction.tabs", KEY, "fivem/job-slots :: faction-tabs"),
         PageSlot("faction.tab", KEY, "fivem/job-slots :: faction-content"),
     )

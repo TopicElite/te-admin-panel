@@ -31,7 +31,7 @@ This documentation has three parts, shown as tabs at the top:
 
 | You want to … | Read |
 |---|---|
-| install the panel | [Installation](installation.md), then [Configuration](configuration.md) |
+| install the panel | [Installation](installation.md), then [Configuration](configuration.md); on Windows first [Windows](windows.md) |
 | get through the first start | [Owners, admins and the first start](owner-and-permissions.md) and the [setup guide](setup-guide.md) |
 | connect your game server | [Servers](servers.md), [te_bridge](bridge.md), [te_staff](te-staff.md) and [game database mapping](game-database.md) |
 | set up Discord | [Discord](discord.md) and, for SSO, [login providers](login-providers.md) |

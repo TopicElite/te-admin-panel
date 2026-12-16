@@ -140,15 +140,16 @@ If a row shows **⚠ differs**, the stored grade of the active job does not matc
 
 ### Faction ban { #faction-ban data-rights="canChangeJobForFiveMCharacter" }
 
-With the module **Jobs** (resource `te_jobs`) the character page shows whether the character has a **faction ban** and
-until when: in the **Jobs** block with the module **Multijob**, otherwise on its own at the same place. While it runs, the character gets no job of a faction type (by default State and Illegal): whoever gives
-them one, `te_jobs` sets them back to the default job at once. The line below the ban names the types.
+With the module **Jobs** (resource `te_jobs`) the card **Character data** shows in the row **Faction ban** whether
+the character has a ban and until when, followed by the job types it applies to. While it runs, the character gets no
+job of a faction type (by default State and Illegal): whoever gives them one, `te_jobs` sets them back to the default
+job at once.
 
-- **Set:** enter the duration in **Days** (1–365 and 5 suggested, unless the [game rules](jobs-world.md#rules) say
-  otherwise) and click **Set faction ban**.
-- **Lift:** click **Lift faction ban** and confirm.
+- **Set:** click **✎** in the row, enter the duration in **Days** in the dialog (1–365 and 5 suggested, unless the
+  [game rules](jobs-world.md#rules) say otherwise) and click **Set faction ban**.
+- **Lift:** click **✕** in the row and confirm.
 
-If faction bans are switched off in the game rules or `te_jobs` does not run, the block is not shown.
+If faction bans are switched off in the game rules or `te_jobs` does not run, the row is not shown.
 
 This only works through the FiveM server. If it cannot be reached, nothing changes.
 

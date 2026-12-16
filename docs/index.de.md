@@ -34,7 +34,7 @@ Diese Doku hat drei Teile, oben als Reiter:
 
 | Du willst … | Lies |
 |---|---|
-| das Panel installieren | [Installation](installation.de.md), dann [Konfiguration](configuration.de.md) |
+| das Panel installieren | [Installation](installation.de.md), dann [Konfiguration](configuration.de.md); unter Windows zuerst [Windows](windows.de.md) |
 | den ersten Start hinter dich bringen | [Owner, Admins und der erste Start](owner-and-permissions.de.md) und die [Einrichtungs-Führung](setup-guide.de.md) |
 | deinen Spielserver anbinden | [Server](servers.de.md), [te_bridge](bridge.de.md), [te_staff](te-staff.de.md) und [Zuordnung der Spiel-Datenbank](game-database.de.md) |
 | Discord einrichten | [Discord](discord.de.md) und, für Single Sign-on, [Login-Anbieter](login-providers.de.md) |

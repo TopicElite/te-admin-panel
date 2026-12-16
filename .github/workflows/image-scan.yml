@@ -6,7 +6,8 @@ name: Image scan
 
 on:
   push:
-    branches: [main, open-source-project]
+    branches:
+      - main
     paths:
       - 'Dockerfile'
       - 'docker/entrypoint.sh'

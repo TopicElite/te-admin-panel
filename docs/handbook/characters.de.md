@@ -144,16 +144,16 @@ ihn über **Rang**.
 
 ### Fraktionssperre { #faction-ban data-rights="canChangeJobForFiveMCharacter" }
 
-Mit dem Modul **Jobs** (Resource `te_jobs`) steht in der Akte, ob der Charakter eine **Fraktionssperre** hat
-und bis wann: mit dem Modul **Multijob** im Block **Jobs**, sonst für sich an derselben Stelle. Solange sie läuft, bekommt er keinen Job eines Fraktions-Typs (Standard: Staatlich und Illegal): wer
-ihm einen gibt, setzt ihn damit nicht durch, `te_jobs` stellt ihn sofort auf den Standard-Job zurück. Die Zeile neben
-der Sperre nennt die Typen.
+Mit dem Modul **Jobs** (Resource `te_jobs`) zeigt die Karte **Charakter-Daten** in der Zeile **Fraktionssperre**, ob
+der Charakter eine Sperre hat und bis wann, dahinter die Job-Typen, für die sie gilt. Solange sie läuft, bekommt er
+keinen Job eines Fraktions-Typs (Standard: Staatlich und Illegal): wer ihm einen gibt, setzt ihn damit nicht durch,
+`te_jobs` stellt ihn sofort auf den Standard-Job zurück.
 
-- **Setzen:** Dauer bei **Tage** eintragen (1–365, Vorschlag 5, sofern die [Spielregeln](jobs-world.md#rules) nichts
-  anderes sagen) und **Fraktionssperre setzen** klicken.
-- **Aufheben:** **Fraktionssperre aufheben** klicken und bestätigen.
+- **Setzen:** in der Zeile auf **✎** klicken, im Dialog die Dauer bei **Tage** eintragen (1–365, Vorschlag 5, sofern
+  die [Spielregeln](jobs-world.md#rules) nichts anderes sagen) und **Fraktionssperre setzen** klicken.
+- **Aufheben:** in der Zeile auf **✕** klicken und bestätigen.
 
-Sind Fraktionssperren in den Spielregeln ausgeschaltet oder läuft `te_jobs` nicht, fehlt der Block.
+Sind Fraktionssperren in den Spielregeln ausgeschaltet oder läuft `te_jobs` nicht, fehlt die Zeile.
 
 Das geht nur über den FiveM-Server. Ist er nicht erreichbar, wird nichts geändert.
 

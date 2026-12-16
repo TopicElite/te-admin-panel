@@ -10,6 +10,7 @@ import de.topicelite.admin_panel.entities.User
 import de.topicelite.admin_panel.entities.UserNote
 import de.topicelite.admin_panel.enums.BundleDelivery
 import de.topicelite.admin_panel.gameschema.CharacterId
+import de.topicelite.admin_panel.gameschema.CharacterIds
 import de.topicelite.admin_panel.gameschema.GameCharacterRepository
 import de.topicelite.admin_panel.gameschema.InventoryChange
 import de.topicelite.admin_panel.i18n.UiMessage
@@ -47,6 +48,8 @@ class CharBundleService(
     private val userNoteService: UserNoteService,
     private val inventoryConfig: FiveMInventoryConfig,
     private val weaponCatalogService: WeaponCatalogService,
+    private val characterIds: CharacterIds,
+    private val gameDataAudit: GameDataAuditTrail,
 ) {
     private val logger = LoggerFactory.getLogger(CharBundleService::class.java)
     private val objectMapper = jacksonObjectMapper()
@@ -162,7 +165,7 @@ class CharBundleService(
             }
             is BundleGrantCallResult.Rejected -> return fail(UiMessage("fivem.bundle.rejected", call.reason))
             is BundleGrantCallResult.Uncertain -> {
-                logger.error("[Bundle] Outcome unknown — {} to {}: {}", bundleId, identifier, call.reason)
+                logger.error("[Bundle] Outcome unknown — {} to {}: {}", bundleId, characterIds.masked(identifier), call.reason)
                 return fail(UiMessage("fivem.bundle.uncertain", call.reason, bundleId))
             }
             is BundleGrantCallResult.Unreachable -> if (wasOnline) return fail(UiMessage("fivem.bundle.online-unreachable"))
@@ -355,7 +358,8 @@ class CharBundleService(
             append("Grund: ").append(reason).append('\n')
             append("Bundle-ID: ").append(bundleId)
         }
-        logger.info("[Bundle] {} ({}) by {}: {}", bundleId, delivery, fromUser.username, noteText.replace("\n", " | "))
+        // Recipient, contents and reason are in the grant table and the note; the log line names the bundle only.
+        logger.info("[Bundle] {} ({}) by {} to {}: {} item(s)", bundleId, delivery, fromUser.username, characterIds.masked(identifier), contents.size)
 
         // Das Bundle IST zugestellt — ein Fehler beim Protokollieren darf nicht als Fehlschlag
         // zurückkommen, sonst vergibt der Nächste es ein zweites Mal.
@@ -377,11 +381,15 @@ class CharBundleService(
             if (affectedUser != null) {
                 userNoteService.save(UserNote(affectedUser = affectedUser, fromUser = fromUser, note = noteText))
             } else {
-                logger.warn("[Bundle] No panel user for {} — UserNote skipped. Content:\n{}", identifier, noteText)
+                gameDataAudit.noteWithoutUser(identifier, noteText, fromUser)
+                logger.info("[Bundle] No panel user for {} — note kept in the panel audit log", characterIds.masked(identifier))
                 hint = UiMessage("fivem.bundle.hint.no-user")
             }
         } catch (e: Exception) {
-            logger.error("[Bundle] Log for {} failed — bundle was delivered anyway: {}\n{}", bundleId, e.message, noteText)
+            logger.error("[Bundle] Log for {} failed — bundle was delivered anyway: {}", bundleId, e.message)
+            // Last try to keep the record (the grant table or the note failed): the panel audit log.
+            runCatching { gameDataAudit.noteWithoutUser(identifier, noteText, fromUser) }
+                .onFailure { logger.error("[Bundle] Audit record for {} failed as well: {}", bundleId, it.message) }
             hint = UiMessage("fivem.bundle.hint.log-failed")
         }
 

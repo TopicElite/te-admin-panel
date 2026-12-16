@@ -210,6 +210,17 @@ und die `logging.*`-Properties (`logging.pattern.console`, `logging.file.name`,
 behält den Schutz, solange es `%m` nutzt und das Exception-Wort nicht mit `%ex`/`%wEx` überschreibt.
 Strukturiertes Logging (JSON) escapt Zeilenumbrüche von selbst.
 
+### Spielerdaten im Log
+
+Das Log enthält keine Charakter-Kennungen, Telefonnummern, Kennzeichen oder Charakternamen im Klartext. Wo eine
+Admin-Aktion in der Game-DB geloggt wird (Charakter löschen, Telefonnummer oder Kennzeichen ändern, Handy-Apps,
+Bundles, Backups), zeigt die Zeile kurze Masken: eine Charakter-Kennung behält ihre Form und die ersten vier
+Zeichen der Lizenz (`char1:3f9a…`, eine citizenid `AB…`), eine Telefonnummer die letzten vier Ziffern (`…1234`),
+ein Kennzeichen die ersten zwei Zeichen (`AB…`); Namen und Backup-Dateinamen fehlen. Den vollständigen Nachweis,
+wer was geändert hat, hält die Notiz in der Akte des Spielers im Panel. Hat der Spieler keinen Panel-Nutzer, geht
+die Notiz ins Protokoll des Panels (Einstellungen → Protokoll, Art „Spieldaten ohne Akten-Notiz“) statt ins
+Text-Log.
+
 ### Fehlerseiten { #error-pages }
 
 Ein Browser bekommt nie eine leere oder halbe Seite: Jeder Fehler (unbekannte Adresse, fehlende Berechtigung,

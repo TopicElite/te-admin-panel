@@ -13,6 +13,7 @@ import de.topicelite.admin_panel.models.fiveMDatabase.VehicleDeleteMode
 import de.topicelite.admin_panel.models.fiveMDatabase.VehicleDeleteResult
 import de.topicelite.admin_panel.models.fiveMDatabase.VehicleDeleteTarget
 import de.topicelite.admin_panel.models.fiveMDatabase.VehicleDetailModel
+import de.topicelite.admin_panel.utils.LogRedaction
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.io.IOException
@@ -118,8 +119,8 @@ class FiveMVehicleDeleteService(
 
         val untouched = targets.filter { it.mode == VehicleDeleteMode.UNTOUCHED }.map { it.occurrence.label }
         logger.info(
-            "[VEHICLE-DELETE] $dbPlate deleted by ${fromUser.username} | $deletedRows rows in " +
-                "${touchedTables.size} tables | deselected: $kept | untouched: $untouched | Backup: ${backupFile.fileName}"
+            "[VEHICLE-DELETE] {} deleted by {} | {} rows in {} tables | deselected: {} | untouched: {}",
+            LogRedaction.plate(dbPlate), fromUser.username, deletedRows, touchedTables.size, kept, untouched,
         )
 
         val done = UiMessage("fivem.vehicle.delete.done", dbPlate, touchedTables.size, deletedRows, backupName)

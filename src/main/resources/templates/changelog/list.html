@@ -40,7 +40,10 @@
             <button th:if="${canEdit}" class="btn btn-primary" type="button" data-action="openCreate" th:text="#{deploy.panel-changelog.new}">+ Neuer Changelog</button>
         </div>
 
-        <div th:if="${#lists.isEmpty(changelogs)}" class="empty-state" th:text="#{deploy.panel-changelog.empty}">Noch keine Changelogs vorhanden.</div>
+        <div th:if="${#lists.isEmpty(changelogs)}" class="empty-state">
+            <p th:text="#{deploy.panel-changelog.empty}">Noch keine Changelogs vorhanden.</p>
+            <a th:href="${releasesUrl}" target="_blank" rel="noopener noreferrer" th:text="#{deploy.panel-changelog.releases}">Neuerungen jeder Version (GitHub)</a>
+        </div>
 
         <div th:each="cl : ${changelogs}" class="cl-card"
              th:style="'--cl-accent: var(' + ${cl.category.accentVar} + ')'">

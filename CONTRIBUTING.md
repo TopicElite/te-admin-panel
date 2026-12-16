@@ -116,6 +116,20 @@ module or area. A breaking change gets a `!` after the type and a `BREAKING CHAN
   squashed when merging.
 - Accepted changes are released with the next version; your authorship is kept.
 
+## Releases
+
+Every version brings its release notes along: `src/main/resources/release-notes/<version>.md` (English,
+required, for example `1.0.1.md`) and optionally a translation `<version>.<language>.md` (`1.0.1.de.md`).
+The first line `# Title` is the title, the rest a short list of points (`- `) written for the team that
+uses the panel, not for developers. No other headings.
+
+- The note is committed **before** the tag. Publishing a release `vX.Y.Z` without
+  `release-notes/X.Y.Z.md` stops the release workflow; its text becomes the body of the GitHub release
+  (nothing generated is added, only a last line linking to the comparison with the previous release).
+  A pre-release (`vX.Y.Z-rc.1`) uses the note of `X.Y.Z` when it exists.
+- After an update the panel adds the note of every new version to its changelog (**Changelog** in the
+  panel) in the system language, falling back to English, and shows it once to every team member.
+
 ## Reporting bugs well
 
 Include the version (shown on the login page), how you run the panel (JAR or Docker, panel database),

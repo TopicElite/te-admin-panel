@@ -139,11 +139,26 @@ abstract class PanelDbTestBase {
     @Autowired lateinit var ingameReportRepository: de.topicelite.admin_panel.repositories.IngameReportRepository
     @Autowired lateinit var ingameReportPlayerRepository: de.topicelite.admin_panel.repositories.IngameReportPlayerRepository
     @Autowired lateinit var teamActionRepository: de.topicelite.admin_panel.teamlog.TeamActionRepository
+    @Autowired lateinit var changelogRepository: de.topicelite.admin_panel.repositories.ChangelogRepository
+    @Autowired lateinit var releaseImportRepository: de.topicelite.admin_panel.repositories.ChangelogReleaseImportRepository
 
     @Test
     fun `Liquibase schema passes Hibernate validation`() {
         // Der Kontext startet nur, wenn Liquibase durchläuft und validate nichts findet.
         assertEquals(0, fiveMUserRepository.count())
+    }
+
+    @Test
+    fun `release notes are remembered by version and the list breaks ties by id`() {
+        releaseImportRepository.saveAll(listOf("1.0.0", "1.0.1").map { de.topicelite.admin_panel.entities.ChangelogReleaseImport(releaseVersion = it) })
+        val at = java.time.LocalDateTime.of(2026, 12, 16, 12, 0)
+        val older = changelogRepository.save(de.topicelite.admin_panel.entities.Changelog(title = "A", version = "1.0.0", createdAt = at))
+        val newer = changelogRepository.save(de.topicelite.admin_panel.entities.Changelog(title = "B", version = "1.0.1", createdAt = at))
+        entityManager.flush()
+        entityManager.clear()
+
+        assertEquals(setOf("1.0.0", "1.0.1"), releaseImportRepository.findAll().map { it.releaseVersion }.toSet())
+        assertEquals(listOf(newer.id, older.id), changelogRepository.findAllByOrderByCreatedAtDescIdDesc().map { it.id })
     }
 
     @Test

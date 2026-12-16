@@ -121,7 +121,7 @@ class ApiV1ChangelogController(
     @GetMapping("/panel-changelog")
     fun panelChangelog(authentication: Authentication, @RequestParam(defaultValue = "20") limit: Int): Map<String, Any?> {
         requireAdmin(ApiV1.principal(authentication))
-        val entries = changelogRepository.findAllByOrderByCreatedAtDesc().take(limit.coerceIn(1, 200))
+        val entries = changelogRepository.findAllByOrderByCreatedAtDescIdDesc().take(limit.coerceIn(1, 200))
         return linkedMapOf("count" to entries.size, "entries" to entries.map { panelDto(it) })
     }
 
@@ -139,7 +139,7 @@ class ApiV1ChangelogController(
         val text = panelBody(body, required = true)!!
         val category = ApiV1.enumValue<ChangelogCategory>(body, "category", required = true)!!
         // Wie das NOT EXISTS der alten SQL-Dateien: ein zweiter Lauf legt nichts doppelt an
-        changelogRepository.findAllByOrderByCreatedAtDesc().firstOrNull { it.version == version && it.title == title }?.let {
+        changelogRepository.findAllByOrderByCreatedAtDescIdDesc().firstOrNull { it.version == version && it.title == title }?.let {
             throw ApiRequestException(409, "DUPLICATE", "Einen Eintrag „$title“ für Version „$version“ gibt es schon (ID ${it.id}).",
                 mapOf("id" to it.id))
         }

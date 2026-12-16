@@ -24,15 +24,16 @@ dependencies {
     implementation("net.dv8tion:JDA:6.7.0")
 
     // Twitch (Helix + ClientHelper-Polling für Live-/Titel-Events)
-    implementation("com.github.twitch4j:twitch4j:1.25.0")
+    implementation("com.github.twitch4j:twitch4j:1.27.0")
     // JDA 6 zieht okhttp-jvm:5.x, twitch4j dagegen okhttp:4.12 — beide Jars enthalten die
     // okhttp3-Klassen, im Fat-Jar gewinnt sonst zufällig eines davon. Ab 5.x ist "okhttp" nur
     // noch ein Wrapper auf "okhttp-jvm", damit liegt jede Klasse wieder genau einmal vor.
     // Die BOM zieht auch logging-interceptor & Co. auf denselben Stand.
-    // Version = die okhttp-jvm-Version, die JDA mitbringt (JDA 6.7.0 → 5.5.0). Bleibt die BOM
-    // dahinter, landen okhttp-jvm (5.5.0, aus JDA) und der Wrapper "okhttp" (BOM-Stand) auf
-    // verschiedenen Versionen — beim nächsten JDA-Update also mit anheben.
-    implementation(platform("com.squareup.okhttp3:okhttp-bom:5.5.0"))
+    // Version = mindestens die okhttp-jvm-Version, die JDA mitbringt (JDA 6.7.0 → 5.5.0); als
+    // Plattform hebt die BOM okhttp-jvm mit an (heute 5.5.1). Bleibt die BOM dahinter, landen
+    // okhttp-jvm (aus JDA) und der Wrapper "okhttp" (BOM-Stand) auf verschiedenen Versionen —
+    // beim nächsten JDA-Update also mit anheben.
+    implementation(platform("com.squareup.okhttp3:okhttp-bom:5.5.1"))
     implementation("com.squareup.okhttp3:okhttp")
 
     // User guide under /docs: the Markdown of docs/handbook/, rendered with escaped HTML (handbook/HandbookMarkdown.kt)
@@ -68,7 +69,7 @@ dependencies {
     implementation("org.apache.httpcomponents.client5:httpclient5")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     // Zeilen-Diff für den Verlauf der txAdmin-Configs (services/txadmin/TxAdminConfigService)
-    implementation("io.github.java-diff-utils:java-diff-utils:4.12")
+    implementation("io.github.java-diff-utils:java-diff-utils:4.18")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core")
 
     developmentOnly("org.springframework.boot:spring-boot-devtools")

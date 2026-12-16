@@ -127,7 +127,8 @@ and (local) anything that overlaps the panel's own data folder.
 
 Requirements on the server: an SSH user with access to the folders, `bash`, GNU coreutils and
 findutils (`realpath`, `stat`, `find -printf`, `sha256sum`), plus `rsync` for deploy requests. The panel
-host needs `ssh`, `ssh-keyscan` and `rsync` (included in the Docker image).
+host needs `ssh`, `ssh-keyscan` and `rsync` (included in the Docker image). A game server on Windows does
+not meet these requirements; what works without file access is listed under [Windows](windows.md#game-servers-on-windows).
 
 1. Create a key pair without passphrase for the panel and put the private key where the panel can read
    it (Docker: the folder mounted at `/ssh`, readable for `PUID`).

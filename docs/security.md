@@ -197,6 +197,16 @@ and the `logging.*` properties (`logging.pattern.console`, `logging.file.name`,
 as long as it uses `%m` and does not override the exception word with `%ex`/`%wEx`. Structured logging
 (JSON) escapes line breaks on its own.
 
+### Player data in the log
+
+The log does not carry character keys, phone numbers, plates or character names in full. Where an admin action
+in the game database is logged (deleting a character, changing a phone number or plate, phone apps, bundles,
+backups), the line shows short masks: a character key keeps its form and the first four characters of the
+license (`char1:3f9a…`, a citizenid `AB…`), a phone number its last four digits (`…1234`), a plate its first
+two characters (`AB…`); names and backup file names are left out. The full record of who changed what is the
+note in the player's file in the panel. When the player has no panel user, the note goes to the panel's audit
+log (Settings → Log, kind “Game data without a user note”) instead of the text log.
+
 ### Error pages { #error-pages }
 
 A browser never gets a blank or half page: every error (unknown address, missing permission, wrong
