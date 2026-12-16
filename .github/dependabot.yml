@@ -18,6 +18,13 @@ updates:
         patterns: ["org.jetbrains.kotlin*", "org.jetbrains.kotlinx*"]
       testcontainers:
         patterns: ["org.testcontainers*"]
+    ignore:
+      # CodeQL supports only Kotlin versions it knows (2.5.0 was rejected as "too recent"); take new Kotlin
+      # minors by hand once CodeQL supports them. Patch releases still come in.
+      - dependency-name: "org.jetbrains.kotlin.*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "org.jetbrains.kotlin:*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   # Base images of the Dockerfile (JDK build stage, JRE runtime).
   - package-ecosystem: docker
