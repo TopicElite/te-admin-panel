@@ -166,7 +166,7 @@ services:
   # refreshes te_bridge, te_staff and te.cfg; changed pins deploy the recipe from scratch.
   # The game database imports that SQL on its first start only: after changed pins, delete its volume.
   qbcore-setup:
-    image: python:3.13-slim
+    image: python:3.15-slim
     profiles: ["qbcore"]
     command: ["python", "/frameworks/recipe.py", "run", "/frameworks/qbcore.pins"]
     environment: &framework-setup-env
@@ -225,7 +225,7 @@ services:
     restart: unless-stopped
 
   qbox-setup:
-    image: python:3.13-slim
+    image: python:3.15-slim
     profiles: ["qbox"]
     command: ["python", "/frameworks/recipe.py", "run", "/frameworks/qbox.pins"]
     environment:
