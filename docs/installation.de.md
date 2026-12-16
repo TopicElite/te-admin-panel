@@ -655,7 +655,9 @@ Version.
 Jedes Release auf GitHub enthält die JAR, ihre SHA-256-Prüfsumme und eine Software-Stückliste
 (CycloneDX), dazu die FiveM-Resources als `te_bridge-<version>.zip`, `te_staff-<version>.zip`,
 `te_jobs-<version>.zip` und `te_world-<version>.zip`, jede mit Prüfsumme und Build-Provenienz wie die JAR.
-Images sind mit cosign signiert (keyless, Identität von GitHub Actions) und tragen eine Build-Provenienz:
+Images sind mit cosign signiert (keyless, Identität von GitHub Actions; prüfen mit cosign 3 oder neuer, ältere
+Versionen melden „no signatures found“) und tragen die Build-Provenienz von Docker Buildx im Image selbst;
+`gh attestation` gilt für die JAR und die ZIPs:
 
 ```bash
 cosign verify ghcr.io/topicelite/te-admin-panel:<version> \
