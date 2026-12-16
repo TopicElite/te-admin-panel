@@ -24,7 +24,7 @@ dependencies {
     implementation("net.dv8tion:JDA:6.7.0")
 
     // Twitch (Helix + ClientHelper-Polling für Live-/Titel-Events)
-    implementation("com.github.twitch4j:twitch4j:1.25.0")
+    implementation("com.github.twitch4j:twitch4j:1.27.0")
     // JDA 6 zieht okhttp-jvm:5.x, twitch4j dagegen okhttp:4.12 — beide Jars enthalten die
     // okhttp3-Klassen, im Fat-Jar gewinnt sonst zufällig eines davon. Ab 5.x ist "okhttp" nur
     // noch ein Wrapper auf "okhttp-jvm", damit liegt jede Klasse wieder genau einmal vor.
