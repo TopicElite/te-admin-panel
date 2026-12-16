@@ -42,7 +42,7 @@ jobs:
       # into site/. Works on GitHub-hosted and self-hosted runners alike (only Docker needed).
       - name: Build (strict, both languages)
         run: scripts/docs/mkdocs.sh build
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         if: github.repository == 'TopicElite/te-admin-panel' && github.ref == 'refs/heads/main'
         with:
           path: site
@@ -59,4 +59,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
