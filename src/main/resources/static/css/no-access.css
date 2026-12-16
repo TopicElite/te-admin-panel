@@ -1,0 +1,78 @@
+﻿/* =============================================
+   TE Admin Panel - No Access Page Styles
+   ============================================= */
+
+/* No sidebar — card centred in the whole window, footer fixed at the bottom (like login.css). Without
+   a fixed footer its margin-top: auto pushes the card to the top. */
+body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-left: 0;
+}
+
+.site-footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 10px 24px;
+}
+
+.no-access-container {
+    background: var(--bg-card);
+    border: 1px solid var(--border-mid);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-sm);
+    padding: 44px;
+    text-align: center;
+    max-width: 500px;
+    width: 90%;
+}
+
+.no-access-container .icon {
+    font-size: var(--te-t-figure);
+    margin-bottom: 22px;
+    color: var(--accent);
+}
+
+.no-access-container .title {
+    font-size: var(--te-t-h1);
+    line-height: var(--te-lh-h1);
+    letter-spacing: var(--te-ls-h1);
+    font-weight: 700;
+    margin-bottom: 14px;
+    color: var(--te-accent-text);
+}
+
+.no-access-container .message {
+    color: var(--text-sub);
+    margin-bottom: 28px;
+    font-size: var(--te-t-lead);
+    line-height: var(--te-lh-lead);
+    letter-spacing: var(--te-ls-lead);
+}
+
+.btn-back-login {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 18px;
+    background: color-mix(in srgb, var(--accent-blue) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent-blue) 25%, transparent);
+    border-radius: 6px;
+    color: var(--accent-blue);
+    font-size: var(--te-t-ui);
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.12s, border-color 0.12s;
+}
+
+.btn-back-login:hover {
+    background: color-mix(in srgb, var(--accent-blue) 13%, transparent);
+    border-color: color-mix(in srgb, var(--accent-blue) 40%, transparent);
+    color: var(--accent-blue);
+    text-decoration: none;
+}

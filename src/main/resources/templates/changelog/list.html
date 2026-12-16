@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-users(#{deploy.panel-changelog.title})}"></head>
+<style>
+    .cl-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--cl-accent, var(--accent));
+        border-radius: var(--radius-md);
+        padding: 16px 18px;
+        margin-bottom: 14px;
+    }
+    .cl-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+    .cl-title { font-size: 1.05rem; font-weight: 700; letter-spacing: -0.02em; }
+    .cl-badge {
+        display: inline-block; padding: 2px 10px; border-radius: var(--radius-sm);
+        font-size: 0.72rem; font-weight: 600;
+        color: var(--cl-accent, var(--accent));
+        background: color-mix(in srgb, var(--cl-accent, var(--accent)) 12%, transparent);
+        border: 1px solid color-mix(in srgb, var(--cl-accent, var(--accent)) 25%, transparent);
+    }
+    .cl-version { font-size: 0.75rem; color: var(--text-muted); font-family: 'DM Mono', monospace; }
+    .cl-meta { margin-left: auto; font-size: 0.75rem; color: var(--text-muted); }
+    .cl-body { font-size: 0.9rem; color: var(--text-sub); line-height: 1.55; white-space: pre-line; }
+    .cl-admin { display: flex; gap: 6px; margin-top: 12px; }
+</style>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <div id="csrf-holder" th:data-token="${_csrf.token}" th:data-header="${_csrf.headerName}" style="display:none"></div>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{deploy.panel-changelog.title}">Changelog</h1>
+                <p class="page-desc" th:text="#{deploy.panel-changelog.intro}">Alle Änderungen am Panel und IC-Menü.</p>
+            </div>
+            <button th:if="${canEdit}" class="btn btn-primary" type="button" data-action="openCreate" th:text="#{deploy.panel-changelog.new}">+ Neuer Changelog</button>
+        </div>
+
+        <div th:if="${#lists.isEmpty(changelogs)}" class="empty-state" th:text="#{deploy.panel-changelog.empty}">Noch keine Changelogs vorhanden.</div>
+
+        <div th:each="cl : ${changelogs}" class="cl-card"
+             th:style="'--cl-accent: var(' + ${cl.category.accentVar} + ')'">
+            <div class="cl-head">
+                <span class="cl-title" th:text="${cl.title}">Titel</span>
+                <span class="cl-badge" th:text="#{${cl.category.labelKey}}">Panel</span>
+                <span th:if="${!#strings.isEmpty(cl.version)}" class="cl-version" th:text="#{deploy.panel-changelog.version(${cl.version})}">v1.0.0</span>
+                <span class="cl-meta">
+                    <span th:text="${#times.format(cl.createdAt, #messages.msg('format.date'))}">01.01.2026</span>
+                    <span th:if="${!#strings.isEmpty(cl.authorName)}" th:text="' · ' + ${cl.authorName}"></span>
+                </span>
+            </div>
+            <!-- th:utext is allowed here BECAUSE ChangelogMarkdown escapes the text completely first and only
+                 then inserts the allowed markup. Never th:utext directly on cl.body. The edit modal below
+                 needs the RAW Markdown (data-body), otherwise one edits HTML. -->
+            <div class="cl-body" th:with="bodyHtml=${@changelogMarkdown.toHtml(cl.body)}" th:utext="${bodyHtml}">Beschreibung…</div>
+            <div th:if="${canEdit}" class="cl-admin">
+                <button class="btn btn-sm"
+                        th:data-id="${cl.id}"
+                        th:data-title="${cl.title}"
+                        th:data-category="${cl.category.name()}"
+                        th:data-version="${cl.version}"
+                        th:data-body="${cl.body}"
+                        type="button" data-action="openEditFromBtn" th:text="#{deploy.panel-changelog.edit}">Bearbeiten</button>
+                <form th:action="@{'/changelog/' + ${cl.id} + '/delete'}" method="post" style="margin:0;"
+                      th:data-te-confirm-title="#{deploy.panel-changelog.delete.title}"
+                      th:data-te-confirm="#{deploy.panel-changelog.delete.text(${cl.version})}"
+                      th:data-te-confirm-label="#{deploy.panel-changelog.delete}">
+                    <button type="submit" class="btn btn-sm btn-danger" th:text="#{deploy.panel-changelog.delete}">Löschen</button>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <div th:if="${canEdit}" id="clModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" id="clModalTitle" th:text="#{deploy.panel-changelog.modal.new}">Neuer Changelog</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" type="button" data-close-modal="clModal">&times;</button>
+            </div>
+            <form id="clForm" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="clTitle" th:text="#{deploy.panel-changelog.field.title}">Titel</label>
+                        <input type="text" name="title" id="clTitle" class="form-input" required maxlength="200"/>
+                    </div>
+                    <div class="form-group">
+                        <label for="clCategory" th:text="#{deploy.panel-changelog.field.category}">Kategorie</label>
+                        <select name="category" id="clCategory" class="form-input">
+                            <option th:each="c : ${categories}" th:value="${c.name()}" th:text="#{${c.labelKey}}"></option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="clVersion"><span th:text="#{deploy.panel-changelog.field.version}">Version</span> <span class="text-hint" th:text="#{deploy.roadmap.optional}">(optional)</span></label>
+                        <input type="text" name="version" id="clVersion" class="form-input" th:placeholder="#{deploy.panel-changelog.field.version.placeholder}"/>
+                    </div>
+                    <div class="form-group">
+                        <label for="clBody" th:text="#{deploy.panel-changelog.field.body}">Beschreibung</label>
+                        <textarea name="body" id="clBody" class="form-input" rows="8" required
+                                  style="resize:vertical;"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" data-close-modal="clModal" th:text="#{deploy.panel-changelog.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn-submit" th:text="#{deploy.panel-changelog.save}">Speichern</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:nonce="${cspNonce}" th:if="${canEdit}">
+        function openCreate() {
+            document.getElementById('clModalTitle').textContent = TEI18n.t('js.deploy.panel-changelog.new');
+            document.getElementById('clForm').action = '/changelog';
+            document.getElementById('clTitle').value = '';
+            document.getElementById('clCategory').value = 'PANEL';
+            document.getElementById('clVersion').value = '';
+            document.getElementById('clBody').value = '';
+            openModal('clModal');
+        }
+        function openEditFromBtn(btn) {
+            document.getElementById('clModalTitle').textContent = TEI18n.t('js.deploy.panel-changelog.edit');
+            document.getElementById('clForm').action = '/changelog/' + btn.dataset.id + '/save';
+            document.getElementById('clTitle').value = btn.dataset.title;
+            document.getElementById('clCategory').value = btn.dataset.category;
+            document.getElementById('clVersion').value = btn.dataset.version;
+            document.getElementById('clBody').value = btn.dataset.body;
+            openModal('clModal');
+        }
+        TEActions.register({ openCreate, openEditFromBtn });
+    </script>
+</body>
+</html>

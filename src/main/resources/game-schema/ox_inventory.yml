@@ -1,0 +1,21 @@
+# ox_inventory: stashes in the table ox_inventory, glovebox and trunk as columns of the vehicle table.
+key: ox_inventory
+label: ox_inventory
+kind: script
+resources: [ox_inventory]
+detect: [ox_inventory.data]
+entities:
+  vehicle:
+    fields:
+      trunk: trunk
+      glovebox: glovebox
+  stash:
+    table: ox_inventory
+    fields:
+      name: name
+      owner: owner
+      data: data
+      lastUpdated: lastupdated
+references:
+  - { kind: PLATE, table: ox_inventory, column: data, match: embedded, note: "vehicle keys and evidence carry the plate in their metadata; the row is a whole stash" }
+  - { kind: CHARACTER_ID, table: ox_inventory, column: owner }

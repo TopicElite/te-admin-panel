@@ -1,0 +1,7 @@
+# LB Picchat: lbpicchat_logged_in hangs on the phone number by foreign key, lbpicchat_accounts does not.
+key: lbpicchat
+label: LB Picchat
+kind: script
+detect: [lbpicchat_accounts.phone_number]
+references:
+  - { kind: PHONE_NUMBER, table: lbpicchat_accounts, column: phone_number }

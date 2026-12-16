@@ -1,0 +1,124 @@
+# Import area (phase 4c, docs/import.md): one row per import run (import_batch), one row per entity a
+# run created or changed (import_entry, the ledger that "undo" works from and that detects duplicates by
+# source + external id), saved field mappings of the file import, the txAdmin admin accounts (name ->
+# Discord ID, read from admins.json) and the right can_import_data.
+databaseChangeLog:
+  - changeSet:
+      id: 080-table-import_batch
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: import_batch
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_import_batch, nullable: false } }
+              - column: { name: source, type: VARCHAR(16), constraints: { nullable: false } }
+              - column: { name: label, type: VARCHAR(255), constraints: { nullable: false } }
+              - column: { name: status, type: VARCHAR(16), constraints: { nullable: false } }
+              - column: { name: options, type: "${type.text}" }
+              - column: { name: total, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: processed, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: created_count, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: duplicate_count, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: unmatched_count, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: filtered_count, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: failed_count, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: log, type: "${type.text}" }
+              - column: { name: created_by_id, type: BIGINT }
+              - column: { name: created_at, type: "${type.datetime}", constraints: { nullable: false } }
+              - column: { name: finished_at, type: "${type.datetime}" }
+              - column: { name: undone_by_id, type: BIGINT }
+              - column: { name: undone_at, type: "${type.datetime}" }
+        - addForeignKeyConstraint:
+            baseTableName: import_batch
+            baseColumnNames: created_by_id
+            referencedTableName: users
+            referencedColumnNames: id
+            constraintName: fk_import_batch_created_by
+            onDelete: SET NULL
+        - addForeignKeyConstraint:
+            baseTableName: import_batch
+            baseColumnNames: undone_by_id
+            referencedTableName: users
+            referencedColumnNames: id
+            constraintName: fk_import_batch_undone_by
+            onDelete: SET NULL
+        - createIndex:
+            tableName: import_batch
+            indexName: idx_import_batch_created_at
+            columns:
+              - column: { name: created_at }
+  - changeSet:
+      id: 080-table-import_entry
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: import_entry
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_import_entry, nullable: false } }
+              - column: { name: batch_id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: source, type: VARCHAR(16), constraints: { nullable: false } }
+              - column: { name: external_id, type: VARCHAR(191), constraints: { nullable: false } }
+              - column: { name: kind, type: VARCHAR(24), constraints: { nullable: false } }
+              - column: { name: entity_id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: detail, type: VARCHAR(255) }
+        - addForeignKeyConstraint:
+            baseTableName: import_entry
+            baseColumnNames: batch_id
+            referencedTableName: import_batch
+            referencedColumnNames: id
+            constraintName: fk_import_entry_batch
+            onDelete: CASCADE
+        - createIndex:
+            tableName: import_entry
+            indexName: idx_import_entry_source_external
+            columns:
+              - column: { name: source }
+              - column: { name: external_id }
+        - createIndex:
+            tableName: import_entry
+            indexName: idx_import_entry_batch
+            columns:
+              - column: { name: batch_id }
+  - changeSet:
+      id: 080-table-import_mapping
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: import_mapping
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_import_mapping, nullable: false } }
+              - column: { name: name, type: VARCHAR(60), constraints: { nullable: false, unique: true, uniqueConstraintName: uk_import_mapping_name } }
+              - column: { name: definition, type: "${type.text}", constraints: { nullable: false } }
+              - column: { name: updated_by, type: VARCHAR(255) }
+              - column: { name: updated_at, type: "${type.datetime}", constraints: { nullable: false } }
+  - changeSet:
+      id: 080-table-tx_admin_admin
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: tx_admin_admin
+            columns:
+              - column: { name: name, type: VARCHAR(64), constraints: { primaryKey: true, primaryKeyName: pk_tx_admin_admin, nullable: false } }
+              - column: { name: discord_id, type: BIGINT }
+              - column: { name: updated_at, type: "${type.datetime}", constraints: { nullable: false } }
+  - changeSet:
+      id: 080-right-can_import_data
+      author: te-admin-panel
+      changes:
+        - addColumn:
+            tableName: web_user_permissions
+            columns:
+              - column: { name: can_import_data, type: "${type.boolean}", defaultValueBoolean: false, constraints: { nullable: false } }
+        - addColumn:
+            tableName: tool_permission_groups
+            columns:
+              - column: { name: can_import_data, type: "${type.boolean}", defaultValueBoolean: false, constraints: { nullable: false } }
+  - changeSet:
+      id: 080-game_server-tx_admin_profile_path
+      author: te-admin-panel
+      comment: txAdmin profile folder (admins.json, data/playersDB.json); empty = <txData>/default next to the data folder
+      changes:
+        - addColumn:
+            tableName: game_server
+            columns:
+              - column: { name: tx_admin_profile_path, type: VARCHAR(255) }

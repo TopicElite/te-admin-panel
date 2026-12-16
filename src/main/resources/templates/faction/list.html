@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-users(#{faction.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <div th:if="${param.errorFactionNotFound != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{faction.not-found}">Die angeforderte Fraktion wurde nicht gefunden.</span>
+        </div>
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <h1 th:text="#{faction.title}">Fraktionen</h1>
+            <span class="status-badge count" id="factionCount" th:text="#{faction.count(${#lists.size(factions)})}">0</span>
+            <button th:if="${canManage}" type="button" class="btn btn-primary" style="margin-left:auto;"
+                    data-open-modal="createFactionModal" th:text="#{faction.new}">+ Neue Fraktion</button>
+        </div>
+
+        <!-- Filter — THREE groups combined with AND; WITHIN a group OR applies. The group is in data-group,
+             otherwise the button does not tell which column it counts against ("Active" and "Legal" are both
+             one word but mean different columns). An empty group means no restriction, so "All" is simply
+             "deselect everything". -->
+        <div class="filter-buttons">
+            <button aria-pressed="true" class="filter-btn active" data-filter-reset="1" th:text="#{faction.filter.all}">Alle</button>
+            <span class="filter-divider"></span>
+            <button aria-pressed="false" class="filter-btn" data-group="status" data-filter="ACTIVE" style="--filter-color: var(--accent-green)" th:text="#{faction.status.active}">Aktiv</button>
+            <button aria-pressed="false" class="filter-btn" data-group="status" data-filter="TEST_PHASE" style="--filter-color: var(--accent-blue)" th:text="#{faction.status.test-phase}">Testphase</button>
+            <button aria-pressed="false" class="filter-btn" data-group="status" data-filter="PAUSED" style="--filter-color: var(--te-fg-3)" th:text="#{faction.status.paused}">Pausiert</button>
+            <button aria-pressed="false" class="filter-btn" data-group="status" data-filter="DISSOLVED" style="--filter-color: var(--danger)" th:text="#{faction.status.dissolved}">Aufgelöst</button>
+            <span class="filter-divider"></span>
+            <button aria-pressed="false" class="filter-btn" data-group="type" data-filter="LEGAL" style="--filter-color: var(--accent-green)" th:text="#{faction.type.legal}">Legal</button>
+            <button aria-pressed="false" class="filter-btn" data-group="type" data-filter="ILLEGAL" style="--filter-color: var(--danger)" th:text="#{faction.type.illegal}">Illegal</button>
+            <button aria-pressed="false" class="filter-btn" data-group="type" data-filter="NEUTRAL" style="--filter-color: var(--te-fg-3)" th:text="#{faction.type.neutral}">Neutral</button>
+            <span class="filter-divider"></span>
+            <button th:if="${warnsEnabled}" aria-pressed="false" class="filter-btn" data-group="warns" data-filter="WARNS" style="--filter-color: var(--accent-orange)" th:text="#{faction.filter.with-warns}">Mit aktiven Warns</button>
+        </div>
+
+        <div class="search-container">
+            <input th:aria-label="#{faction.search.label}" type="text" id="factionSearch" class="search-input"
+                   th:placeholder="#{faction.search.placeholder}">
+        </div>
+
+        <div class="user-table-container">
+            <table class="user-table" id="factionTable">
+                <thead>
+                    <tr>
+                        <th scope="col" class="sortable" data-sort="0"><span th:text="#{faction.col.faction}">Fraktion</span> <span class="sort-icon">↕</span></th>
+                        <th scope="col" class="sortable" data-sort="1"><span th:text="#{faction.col.type}">Typ</span> <span class="sort-icon">↕</span></th>
+                        <th scope="col" class="sortable" data-sort="2"><span th:text="#{faction.col.status}">Status</span> <span class="sort-icon">↕</span></th>
+                        <th scope="col" th:text="#{faction.col.job}">Job</th>
+                        <th scope="col" class="sortable" data-sort="4"><span th:text="#{faction.col.members}">Mitglieder</span> <span class="sort-icon">↕</span></th>
+                        <th th:if="${warnsEnabled}" scope="col" class="sortable" data-sort="5"><span th:text="#{faction.col.warns}">Warns</span> <span class="sort-icon">↕</span></th>
+                        <th th:if="${trialEnabled}" scope="col" th:text="#{faction.col.trial}">Testphase</th>
+                        <th scope="col" th:text="#{faction.col.action}">Aktion</th>
+                    </tr>
+                </thead>
+                <tbody id="factionTableBody">
+                    <tr th:each="f : ${factions}"
+                        th:attr="data-status=${f.status.name()},data-type=${f.type.name()},
+                                 data-warns=${f.activeWarnCount},
+                                 data-search=${#strings.toLowerCase(f.name + ' ' + (f.shortName != null ? f.shortName : '') + ' ' + (f.jobName != null ? f.jobName : '') + ' ' + (f.jobLabel != null ? f.jobLabel : ''))}">
+                        <td>
+                            <div style="display:flex; align-items:center; gap:10px;">
+                                <span class="dot dot--md" th:style="'--state-color:' + ${f.color}"></span>
+                                <div>
+                                    <a class="t-strong" th:href="@{'/factions/' + ${f.id} + '/view'}" th:text="${f.name}">Fraktion</a>
+                                    <div th:if="${f.shortName != null}" class="text-muted t-meta"
+                                         th:text="${f.shortName}"></div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="status-badge badge--state"
+                                  th:style="'--state-color:' + ${f.type.color}"
+                                  th:text="#{${f.type.labelKey}}"></span>
+                        </td>
+                        <td>
+                            <span class="status-badge badge--state"
+                                  th:style="'--state-color:' + ${f.status.color}"
+                                  th:text="#{${f.status.labelKey}}"></span>
+                        </td>
+                        <td>
+                            <!-- Name only: the job page belongs to the script module jobs (tab "Job" on the faction page). -->
+                            <span th:if="${f.jobName != null}" th:text="${f.jobLabel != null ? f.jobLabel : f.jobName}"></span>
+                            <span th:if="${f.jobName == null}" class="text-muted">—</span>
+                        </td>
+                        <td>
+                            <span th:if="${f.memberCount != null}" th:text="${f.memberCount}"></span>
+                            <span th:if="${f.memberCount == null}" class="text-muted">—</span>
+                            <span th:if="${f.manualMemberCount > 0}" class="text-muted t-meta"
+                                  th:text="' ' + #{faction.list.manual(${f.manualMemberCount})}"
+                                  th:title="#{faction.list.manual-title}"></span>
+                        </td>
+                        <td th:if="${warnsEnabled}">
+                            <span th:if="${f.activeWarnCount > 0}" class="status-badge badge--state"
+                                  style="--state-color: var(--accent-orange)"
+                                  th:text="#{faction.list.warns-active(${f.activeWarnCount})}"></span>
+                            <span th:if="${f.activeWarnCount == 0}" class="text-muted">—</span>
+                            <span th:if="${f.totalWarnCount > 0}" class="text-muted t-meta"
+                                  th:text="' / ' + #{faction.list.warns-total(${f.totalWarnCount})}"
+                                  th:title="#{faction.list.warns-total-title}"></span>
+                        </td>
+                        <td th:if="${trialEnabled}">
+                            <span th:if="${f.trialExpired}" class="status-badge t-bad"
+                                  style="background:color-mix(in srgb, var(--danger) 15%, transparent);"
+                                  th:text="#{faction.list.trial-expired}">abgelaufen</span>
+                            <span th:if="${!f.trialExpired and f.trialRemainingDays != null and f.status.name() == 'TEST_PHASE'}"
+                                  th:text="#{faction.days(${f.trialRemainingDays})}"></span>
+                            <span th:if="${f.trialRemainingDays == null or (!f.trialExpired and f.status.name() != 'TEST_PHASE')}"
+                                  class="text-muted">—</span>
+                        </td>
+                        <td>
+                            <a th:href="@{'/factions/' + ${f.id} + '/view'}" class="btn btn-sm" th:text="#{faction.open}">Öffnen</a>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(factions)}">
+                        <td colspan="7" class="empty-state" th:text="#{faction.list.empty}">Keine Fraktionen angelegt.</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div th:if="${#lists.isEmpty(factions)}" class="no-results">
+                <p th:text="#{faction.list.empty-yet}">Noch keine Fraktionen angelegt.</p>
+            </div>
+            <div id="noResults" class="no-results" style="display:none;">
+                <p th:text="#{faction.list.no-results}">Keine Fraktion gefunden.</p>
+            </div>
+        </div>
+    </main>
+
+    <div th:if="${canManage}" id="createFactionModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{faction.create.title}">Neue Fraktion</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" type="button" data-close-modal="createFactionModal">&times;</button>
+            </div>
+            <form th:action="@{/factions}" method="post">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="faction-name" th:text="#{faction.field.name}">Name</label>
+                        <input id="faction-name" type="text" name="name" class="form-input" required maxlength="120"/>
+                    </div>
+                    <div class="form-group">
+                        <label for="short-name"><span th:text="#{faction.field.short-name}">Kürzel</span> <span class="text-hint" th:text="#{faction.optional}">(optional)</span></label>
+                        <input id="short-name" type="text" name="shortName" class="form-input" maxlength="40"/>
+                    </div>
+                    <div class="form-group">
+                        <label for="faction-type" th:text="#{faction.field.type}">Typ</label>
+                        <select id="faction-type" name="type" class="form-input">
+                            <option th:each="t : ${types}" th:value="${t.name()}" th:text="#{${t.labelKey}}"></option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="job-name"><span th:text="#{faction.field.job}">FiveM-Job</span> <span class="text-hint" th:text="#{faction.create.job-hint}">(optional — illegale Fraktionen lassen das leer)</span></label>
+                        <select id="job-name" name="jobName" class="form-input">
+                            <option value="" th:text="#{faction.no-job}">— kein Job —</option>
+                            <option th:each="j : ${jobs}" th:value="${j.name}" th:text="${j.label} + ' (' + ${j.name} + ')'"></option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="faction-color" th:text="#{faction.field.color}">Farbe</label>
+                        <input id="faction-color" type="color" name="color" class="form-input" value="#818cf8" style="padding:4px; height:40px;"/>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" data-close-modal="createFactionModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn-submit" th:text="#{faction.create.submit}">Anlegen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/faction-list.js}"></script>
+</body>
+</html>

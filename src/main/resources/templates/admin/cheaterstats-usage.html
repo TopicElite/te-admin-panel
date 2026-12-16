@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{cheaterstats.usage.title})}"></head>
+<style>
+    /* Page-local, only needed here. */
+    .cs-quota-bar {
+        height: 10px;
+        border-radius: var(--radius-md);
+        background: color-mix(in srgb, var(--text-muted) 20%, transparent);
+        overflow: hidden;
+        margin-top: 6px;
+    }
+    .cs-quota-fill { height: 100%; border-radius: var(--radius-md); }
+    .cs-num { text-align: right; font-variant-numeric: tabular-nums; }
+</style>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <main class="container" id="content">
+        <div th:if="${csConfigMessage != null}"
+             th:class="${csConfigMessageOk} ? 'success-banner' : 'error-banner'">
+            <span class="icon">&#9888;</span>
+            <span th:text="${csConfigMessage}">Meldung</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{cheaterstats.usage.title}">CheaterStats Verbrauch</h1>
+                <p class="page-desc" th:text="#{cheaterstats.usage.intro}">
+                    Jede Prüfung verbraucht Tokens aus dem gekauften Kontingent.
+                </p>
+            </div>
+            <div class="page-actions">
+                <a href="/admin/config/cheaterstats" class="btn" th:text="#{cheaterstats.to-config}">Zur Konfiguration</a>
+            </div>
+        </div>
+
+        <!-- Kontingent laut CheaterStats -->
+        <div class="panel-card">
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{cheaterstats.usage.quota}">Kontingent</h2>
+
+                <div th:if="${keyStatus == null}" class="empty-state">
+                    <p th:text="#{cheaterstats.usage.never-fetched}">Noch kein Kontingent-Status abgerufen. Der Abruf kostet nichts.</p>
+                </div>
+
+                <div th:if="${keyStatus != null}">
+                    <div th:if="${keyStatus.lastError != null}" class="error-banner" style="margin-bottom: 12px;">
+                        <span class="icon">&#9888;</span>
+                        <span th:text="#{cheaterstats.usage.last-error(${keyStatus.lastError})}"></span>
+                    </div>
+                    <div th:if="${keyStatus.stale and keyStatus.lastError == null}" class="error-banner" style="margin-bottom: 12px;">
+                        <span class="icon">&#9888;</span>
+                        <span th:text="#{cheaterstats.usage.stale}">Die Zahlen sind älter als zwei Stunden — der Abruf läuft normalerweise alle 15 Minuten.</span>
+                    </div>
+
+                    <div class="user-details-grid">
+                        <div>
+                            <label th:text="#{cheaterstats.usage.plan}">Plan</label>
+                            <p th:text="${keyStatus.planName ?: '—'}">pro</p>
+                        </div>
+                        <div>
+                            <label th:text="#{cheaterstats.usage.billing}">Abrechnung</label>
+                            <p th:text="${keyStatus.tokenMode ?: '—'}">monthly</p>
+                        </div>
+                        <div>
+                            <label th:text="#{cheaterstats.usage.used}">Verbraucht</label>
+                            <p>
+                                <span th:text="${keyStatus.tokensUsed ?: '?'}">0</span> /
+                                <span th:text="${keyStatus.tokensLimit ?: '?'}">0</span>
+                                <span th:if="${keyStatus.usagePercent != null}"
+                                      th:text="'(' + ${#numbers.formatDecimal(keyStatus.usagePercent, 1, 1)} + ' %)'"></span>
+                            </p>
+                            <div th:if="${keyStatus.usagePercent != null}" class="cs-quota-bar">
+                                <div class="cs-quota-fill"
+                                     th:style="'width:' + ${keyStatus.usagePercent > 100 ? 100 : keyStatus.usagePercent} + '%;'
+                                             + 'background:' + (${keyStatus.usagePercent >= 90} ? 'var(--danger)' : (${keyStatus.usagePercent >= 80} ? 'var(--accent-orange)' : 'var(--accent-green)'))"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <label th:text="#{cheaterstats.usage.remaining}">Rest</label>
+                            <p th:text="${keyStatus.tokensRemaining ?: '—'}">0</p>
+                        </div>
+                        <div>
+                            <label th:text="#{cheaterstats.usage.reset-at}">Zurückgesetzt am</label>
+                            <p th:text="${keyStatus.tokensResetAt != null ? #times.format(keyStatus.tokensResetAt, #messages.msg('format.date-time')) : '—'}">—</p>
+                        </div>
+                        <div>
+                            <label th:text="#{cheaterstats.usage.expires}">Zugang läuft ab</label>
+                            <p th:text="${keyStatus.effectiveExpiry != null ? #times.format(keyStatus.effectiveExpiry, #messages.msg('format.date')) : '—'}">—</p>
+                        </div>
+                        <div>
+                            <label th:text="#{cheaterstats.usage.fetched-at}">Zuletzt abgerufen</label>
+                            <p th:text="${keyStatus.fetchedAt != null ? #times.format(keyStatus.fetchedAt, #messages.msg('format.date-time')) : '—'}">—</p>
+                        </div>
+                        <div>
+                            <label th:text="#{cheaterstats.usage.reserve}">Reserve-Grenze</label>
+                            <p th:text="#{cheaterstats.tokens(${config.reserveTokens})}">500</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 16px;">
+                    <form th:if="${canEdit}" th:action="@{/admin/config/cheaterstats/usage/refresh}" method="post" style="display: inline;">
+                        <button type="submit" class="btn btn-primary" th:text="#{cheaterstats.usage.refresh}">Jetzt aktualisieren (0 Tokens)</button>
+                    </form>
+                </div>
+
+                <!-- The comparison is the actual information: if the numbers drift apart, someone else uses the same
+                     key or the price list is out of date. -->
+                <p class="text-hint" style="margin-top: 12px;">
+                    <span th:text="#{cheaterstats.usage.own-count(${#messages.msg('cheaterstats.tokens', ownSum30d)}, ${#messages.msg('cheaterstats.tokens', ownSumToday)})}">Selbst gezählt in den letzten 30 Tagen: 0 Tokens, heute 0 Tokens.</span>
+                    <span th:text="#{cheaterstats.usage.own-count.hint}">Weicht das deutlich von „Verbraucht" oben ab, nutzt entweder noch jemand denselben API-Schlüssel, oder die hinterlegten Token-Preise stimmen nicht mehr.</span>
+                </p>
+            </div>
+        </div>
+
+        <div class="panel-card">
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{cheaterstats.usage.own.title}">Eigener Verbrauch (30 Tage)</h2>
+
+                <div th:if="${#maps.isEmpty(usageByDate)}" class="empty-state">
+                    <p th:text="#{cheaterstats.usage.own.empty}">Noch kein Verbrauch aufgezeichnet.</p>
+                </div>
+
+                <div th:if="${!#maps.isEmpty(usageByDate)}" class="user-table-container">
+                    <table class="user-table">
+                        <thead>
+                            <tr>
+                                <th scope="col" th:text="#{cheaterstats.usage.col.day}">Tag</th>
+                                <th scope="col" th:text="#{cheaterstats.usage.col.endpoint}">Endpunkt</th>
+                                <th scope="col" th:text="#{cheaterstats.usage.col.source}">Quelle</th>
+                                <th scope="col" class="cs-num" th:text="#{cheaterstats.usage.col.calls}">Abrufe</th>
+                                <th scope="col" class="cs-num" th:text="#{cheaterstats.usage.col.tokens}">Tokens</th>
+                                <th scope="col" class="cs-num" th:text="#{cheaterstats.usage.col.errors}">Fehler</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <th:block th:each="entry : ${usageByDate}">
+                                <tr th:each="row, iter : ${entry.value}">
+                                    <td th:text="${iter.first} ? ${#times.format(entry.key, #messages.msg('format.date'))} : ''">01.01.2026</td>
+                                    <td th:text="#{${row.endpoint.labelKey}}">Server-Einträge</td>
+                                    <td th:text="${row.source}">connect</td>
+                                    <td class="cs-num" th:text="${row.callCount}">0</td>
+                                    <td class="cs-num" th:text="${row.tokenCost}">0</td>
+                                    <td class="cs-num" th:text="${row.errorCount > 0} ? ${row.errorCount} : '—'">—</td>
+                                </tr>
+                            </th:block>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

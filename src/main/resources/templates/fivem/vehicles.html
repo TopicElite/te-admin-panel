@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head-users(#{fivem.vehicles.title})}"></head>
+<body>
+
+<th:block th:replace="~{fragments/layout :: navbar-user(${webUser})}"></th:block>
+
+<main class="container" id="content">
+
+    <div th:replace="~{fragments/game-feature :: other-server('/fivem/vehicles')}"></div>
+
+    <div class="page-header">
+        <div>
+            <h1 th:text="#{fivem.vehicles.title}">FiveM Fahrzeuge</h1>
+            <div th:replace="~{fragments/game-feature :: source('/fivem/vehicles')}"></div>
+        </div>
+    </div>
+
+    <th:block th:replace="~{fragments/game-feature :: gap(${featureGap}, ${webUser.administrator})}"></th:block>
+    <th:block th:replace="~{fragments/vehicle-model :: hint(${modelHint}, ${webUser.administrator})}"></th:block>
+
+    <!-- Flash after deleting a vehicle (its detail page no longer exists) -->
+    <div th:if="${vehicleMessage}" th:class="${vehicleMessageOk} ? 'success-banner' : 'error-banner'"
+         style="margin-bottom:16px;">
+        <span class="icon" th:text="${vehicleMessageOk} ? '&#10003;' : '&#9888;'"></span>
+        <span th:text="${vehicleMessage}"></span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+    </div>
+
+    <div th:if="${param.notFound}" class="error-banner" style="margin-bottom:16px;">
+        <span class="icon">✕</span>
+        <span th:text="#{fivem.vehicles.not-found}">Dieses Fahrzeug gibt es nicht (mehr).</span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+
+    <!-- Suchformular -->
+    <form method="get" action="/fivem/vehicles">
+        <div class="filter-bar">
+            <div>
+                <label for="vehicle-plate" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{fivem.common.plate}">Kennzeichen</label>
+                <input id="vehicle-plate" type="text" name="plate" class="search-input" th:value="${filter_plate}"
+                       placeholder="AB123CD" style="width:150px;">
+            </div>
+            <div>
+                <label for="vehicle-owner-name" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{fivem.common.owner-name}">Besitzer Name</label>
+                <input id="vehicle-owner-name" type="text" name="ownerName" class="search-input" th:value="${filter_ownerName}"
+                       placeholder="Max Mustermann" th:placeholder="#{fivem.common.full-name.example}" style="width:200px;">
+            </div>
+            <div class="filter-bar__actions">
+                <button type="submit" class="btn btn-primary btn-lg" th:text="#{fivem.common.search}">Suchen</button>
+                <a href="/fivem/vehicles" class="btn btn-lg" th:text="#{fivem.common.reset}">Zurücksetzen</a>
+            </div>
+            <span th:if="${hasFilter}" class="status-badge count"
+                  th:text="#{fivem.common.results(${total})}"></span>
+        </div>
+    </form>
+
+    <!-- Ergebnistabelle -->
+    <div class="user-table-container" th:if="${!#lists.isEmpty(vehicles)}">
+        <table class="user-table">
+            <thead>
+                <tr>
+                    <th scope="col" th:text="#{fivem.common.plate}">Kennzeichen</th>
+                    <th scope="col" th:text="#{fivem.common.model}">Modell</th>
+                    <th scope="col" th:text="#{fivem.common.owner}">Besitzer</th>
+                    <th scope="col" th:text="#{fivem.common.garage}">Garage</th>
+                    <th scope="col" th:text="#{fivem.common.status}">Status</th>
+                    <th scope="col"></th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="veh : ${vehicles}">
+                    <td>
+                        <span class="plate" th:text="${veh.plate}">AB123CD</span>
+                    </td>
+                    <td><th:block th:replace="~{fragments/vehicle-model :: name(${veh.spawnname}, ${veh.modelHash})}"></th:block></td>
+                    <td>
+                        <span th:if="${veh.ownerName != null}" th:text="${veh.ownerName}">Max Mustermann</span>
+                        <span th:if="${veh.ownerName == null}" class="t-muted"
+                              th:text="${veh.ownerIdentifier ?: '—'}">—</span>
+                    </td>
+                    <td>
+                        <span th:if="${veh.garageLabel != null}" th:text="${veh.garageLabel}">—</span>
+                        <!-- garage_id points to a garage that no longer exists in the panel: red instead of silently empty,
+                             the vehicle cannot be found in the game. -->
+                        <span class="t-bad" th:if="${veh.garageUnknown}" style="font-family:monospace;"
+                              th:text="#{fivem.common.unknown-garage(${veh.garageKey})}">—</span>
+                        <span th:if="${veh.garageLabel == null and !veh.garageUnknown}" class="t-muted">—</span>
+                    </td>
+                    <td>
+                        <span th:if="${veh.isImpounded}" class="status-badge towed" th:text="#{fivem.vehicle.status.impounded}">Beschlagnahmt</span>
+                        <span th:if="${!veh.isImpounded and !veh.stored}" class="status-badge out" th:text="#{fivem.vehicle.status.out}">Ausgeparkt</span>
+                        <span th:if="${!veh.isImpounded and veh.stored}" class="status-badge stored" th:text="#{fivem.vehicle.status.stored}">Eingeparkt</span>
+                    </td>
+                    <td>
+                        <a th:href="@{'/fivem/vehicle/' + ${veh.plate} + '/view'}"
+                           class="btn btn-sm" th:text="#{fivem.common.details}">
+                            Details ›
+                        </a>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Paginierung -->
+        <div th:if="${totalPages > 1}"
+             style="display:flex;gap:8px;align-items:center;padding:16px 20px;border-top:1px solid var(--border);">
+            <a th:if="${currentPage > 0}"
+               th:href="@{/fivem/vehicles(page=${currentPage - 1}, plate=${filter_plate}, ownerName=${filter_ownerName})}"
+               class="btn btn-primary btn-sm" th:text="#{fivem.common.previous}">&#8592; Zurück</a>
+            <span class="t-body t-sub"
+                  th:text="#{fivem.common.page(${currentPage + 1}, ${totalPages})}"></span>
+            <a th:if="${currentPage + 1 < totalPages}"
+               th:href="@{/fivem/vehicles(page=${currentPage + 1}, plate=${filter_plate}, ownerName=${filter_ownerName})}"
+               class="btn btn-sm" th:text="#{fivem.common.next}">Weiter &#8594;</a>
+        </div>
+    </div>
+
+    <div class="user-table-container" th:if="${#lists.isEmpty(vehicles)}">
+        <div class="t-sub t-center" style="padding:40px 32px;">
+            <strong th:text="#{fivem.vehicles.empty}">Keine Fahrzeuge gefunden</strong>
+            <p class="t-muted" style="margin-top:6px;" th:text="#{fivem.common.adjust-search}">Passe die Suchkriterien an.</p>
+        </div>
+    </div>
+
+</main>
+
+<th:block th:replace="~{fragments/layout :: footer}"></th:block>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

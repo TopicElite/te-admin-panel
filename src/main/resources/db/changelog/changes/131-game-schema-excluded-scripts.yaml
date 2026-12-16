@@ -1,0 +1,13 @@
+# Script profiles an owner left out on the database page although they were detected (a guess from the tables),
+# while the script choice stays automatic: comma-separated profile keys, NULL = none left out (docs/game-database.md).
+databaseChangeLog:
+  - changeSet:
+      id: 131-game_schema_selection-excluded_scripts
+      author: te-admin-panel
+      changes:
+        - addColumn:
+            tableName: game_schema_selection
+            columns:
+              - column:
+                  name: excluded_scripts
+                  type: VARCHAR(1000)

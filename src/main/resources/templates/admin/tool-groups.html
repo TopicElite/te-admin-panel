@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{team.tool-group.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <h1 th:text="#{team.tool-group.title}">Tool Berechtigungsgruppen</h1>
+            <p class="page-desc" th:text="#{team.tool-group.intro}">
+                Gruppen definieren Tool-Rechte für Web-Mitarbeiter. Individuelle Extras werden zusätzlich zur Gruppe vergeben.
+            </p>
+        </div>
+
+        <div class="list-editor">
+
+            <div class="panel-card">
+                <div class="panel-card__head">
+                    <h2 class="panel-card__label" th:text="#{team.group.groups}">Gruppen</h2>
+                    <button th:if="${canEdit or webUser.administrator}" class="btn btn-primary btn-sm" data-open-modal="createGroupModal" th:text="#{team.group.new}">+ Neu</button>
+                </div>
+                <div th:each="group : ${groups}">
+                    <a th:href="@{/admin/tool-groups(selectedId=${group.id})}"
+                       th:with="isSelected=${selectedGroup != null and selectedGroup.id == group.id}"
+                       class="side-list-item" th:classappend="${isSelected} ? 'is-selected'"
+                       th:aria-current="${isSelected} ? 'page'">
+                        <span class="dot dot--md" th:style="'--state-color:' + ${group.color}"></span>
+                        <span class="side-list-item__title" th:text="${group.name}"></span>
+                    </a>
+                </div>
+                <div class="side-list-empty t-muted t-ui t-center" th:if="${groups.empty}" th:text="#{team.group.none}">
+                    Keine Gruppen vorhanden
+                </div>
+            </div>
+
+            <div th:if="${selectedGroup != null}">
+                <form th:action="@{'/admin/tool-groups/' + ${selectedGroup.id} + '/save'}" method="post">
+                    <!-- overflow: visible, because .panel-card would otherwise switch off position: sticky of the
+                         permission bars (permission-filter.js). Saving happens in the footer. -->
+                    <div class="panel-card" style="overflow: visible;">
+                        <div class="panel-card__head">
+                            <span class="dot dot--lg" th:style="'--state-color:' + ${selectedGroup.color}"></span>
+                            <h2 class="t-h2" th:text="${selectedGroup.name}"></h2>
+                            <div style="margin-left: auto; display: flex; gap: 8px;">
+                                <!-- data-te-form instead of form.submit(): a click handler from te-dialog.js asks first;
+                                     form.submit() does not fire the submit event. -->
+                                <button th:if="${canEdit or webUser.administrator}" type="button"
+                                        class="btn btn-danger"
+                                        data-te-form="deleteForm"
+                                        th:data-te-confirm-title="#{team.tool-group.delete.title(${selectedGroup.name})}"
+                                        th:data-te-confirm="#{team.tool-group.delete.text(${selectedGroupMembers})}"
+                                        th:data-te-confirm-label="#{team.delete-permanently}"
+                                        th:data-te-expect="${selectedGroup.name}" th:text="#{team.delete}">
+                                    Löschen
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="panel-card__body" style="display: flex; flex-direction: column; gap: 24px;">
+
+                            <!-- Grundeinstellungen -->
+                            <div>
+                                <h3 class="t-body t-muted" style="text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 14px;" th:text="#{team.group.basics}">Grundeinstellungen</h3>
+                                <div class="form-grid">
+                                    <div>
+                                        <label class="t-body t-muted" for="tool-groups-name" style="display: block; margin-bottom: 6px;" th:text="#{team.group.name}">Name</label>
+                                        <input class="t-fg t-ui" id="tool-groups-name" type="text" name="name" th:value="${selectedGroup.name}"
+                                               th:readonly="${!canEdit and !webUser.administrator}"
+                                               style="width: 100%; padding: 8px 12px; background: color-mix(in srgb, var(--overlay-base) 5%, transparent); border: 1px solid color-mix(in srgb, var(--overlay-base) 10%, transparent); border-radius: var(--radius-sm);" />
+                                    </div>
+                                    <div>
+                                        <label class="t-body t-muted" for="tool-groups-color" style="display: block; margin-bottom: 6px;" th:text="#{team.group.color}">Farbe</label>
+                                        <input id="tool-groups-color" type="color" name="color" th:value="${selectedGroup.color}"
+                                               th:disabled="${!canEdit and !webUser.administrator}"
+                                               style="width: 100%; height: 36px; padding: 2px 4px; background: color-mix(in srgb, var(--overlay-base) 5%, transparent); border: 1px solid color-mix(in srgb, var(--overlay-base) 10%, transparent); border-radius: var(--radius-sm); cursor: pointer;" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Rights grouped by the pages of the panel: one block per page, small pages as a subgroup with a
+                                 subheading. Search, filter, counters and the sticky footer are built by
+                                 static/js/permission-filter.js around this markup (data-perm-root).
+                                 The tile is a <label>, not a <div>: only then has every checkbox a name a screen
+                                 reader announces, and a click on the text toggles it. -->
+                            <div data-perm-root th:data-perm-save-label="#{common.save}">
+                                <!-- Built from the permission register (modules/PanelPermissions.kt): only rights with at least one
+                                     active module. Hidden rights are kept unchanged by the controller on save. -->
+                                <div class="permission-section" th:each="sec : ${permissionSections}">
+                                    <h3 th:text="${@panelMessages.get(sec.titleMessage)}">Bereich</h3>
+                                    <div class="permission-body">
+                                        <div class="permission-group" th:each="grp : ${sec.groups}">
+                                            <h4 th:if="${grp.title != null}" class="permission-group__title" th:text="${@panelMessages.get(grp.titleMessage)}">Gruppe</h4>
+                                            <div class="permission-grid">
+                                                <label class="permission-item" th:each="perm : ${grp.permissions}">
+                                                    <input type="checkbox" th:name="${perm.key}" value="true" th:checked="${perm.getIn(selectedGroup)}" th:disabled="${!canEdit and !webUser.administrator}" />
+                                                    <span class="permission-label" th:text="${@panelMessages.get(perm.labelMessage)}">Recht</span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                </form>
+
+                <form id="deleteForm" th:action="@{'/admin/tool-groups/' + ${selectedGroup.id} + '/delete'}" method="post" style="display: none;"></form>
+            </div>
+
+            <div th:if="${selectedGroup == null}" class="panel-card panel-card--padded" style="display: flex; align-items: center; justify-content: center; min-height: 200px;">
+                <p class="t-muted" th:text="#{team.group.none-selected}">Keine Gruppe ausgewählt</p>
+            </div>
+
+        </div>
+    </main>
+
+    <div id="createGroupModal" class="modal-overlay">
+        <div class="modal" style="max-width: 420px;">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{team.tool-group.create}">Neue Tool-Gruppe erstellen</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="createGroupModal">&times;</button>
+            </div>
+            <form th:action="@{/admin/tool-groups}" method="post">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="tool-groups-name-2" class="form-label" th:text="#{team.group.name}">Name</label>
+                        <input id="tool-groups-name-2" type="text" name="name" class="form-input" th:placeholder="#{team.tool-group.name-placeholder}" required />
+                    </div>
+                    <div class="form-group" style="margin-top: 12px;">
+                        <label for="tool-groups-color-2" class="form-label" th:text="#{team.group.color}">Farbe</label>
+                        <input id="tool-groups-color-2" type="color" name="color" value="#818cf8" style="width: 100%; height: 36px; padding: 2px 4px; background: color-mix(in srgb, var(--overlay-base) 5%, transparent); border: 1px solid color-mix(in srgb, var(--overlay-base) 10%, transparent); border-radius: var(--radius-sm); cursor: pointer;" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="createGroupModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn-danger btn-lg" th:text="#{team.create}">Erstellen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/permission-filter.js}"></script>
+</body>
+</html>

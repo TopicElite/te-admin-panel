@@ -1,0 +1,119 @@
+# Servers the panel works with (docs/servers.md). Columns ending in _cipher hold AES-GCM ciphertext.
+databaseChangeLog:
+  - changeSet:
+      id: 010-table-game_server
+      author: te-admin-panel
+      comment: Any number of servers instead of the former fixed pair dev/prod
+      changes:
+        - createTable:
+            tableName: game_server
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_game_server
+                    nullable: false
+              - column:
+                  name: server_key
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: VARCHAR(60)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: kind
+                  type: VARCHAR(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: sort_order
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: primary_server
+                  type: ${type.boolean}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: file_access
+                  type: VARCHAR(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ssh_host
+                  type: VARCHAR(255)
+              - column:
+                  name: ssh_port
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: ssh_user
+                  type: VARCHAR(64)
+              - column:
+                  name: ssh_key_path
+                  type: VARCHAR(255)
+              - column:
+                  name: ssh_host_keys
+                  type: ${type.text}
+              - column:
+                  name: resources_path
+                  type: VARCHAR(255)
+              - column:
+                  name: data_path
+                  type: VARCHAR(255)
+              - column:
+                  name: tx_admin_url
+                  type: VARCHAR(255)
+              - column:
+                  name: tx_admin_user
+                  type: VARCHAR(64)
+              - column:
+                  name: tx_admin_password_cipher
+                  type: ${type.text}
+              - column:
+                  name: fx_server_url
+                  type: VARCHAR(255)
+              - column:
+                  name: database_host
+                  type: VARCHAR(255)
+              - column:
+                  name: database_port
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: database_name
+                  type: VARCHAR(64)
+              - column:
+                  name: database_user
+                  type: VARCHAR(64)
+              - column:
+                  name: database_password_cipher
+                  type: ${type.text}
+              - column:
+                  name: bridge_url
+                  type: VARCHAR(255)
+              - column:
+                  name: bridge_key_cipher
+                  type: ${type.text}
+              - column:
+                  name: framework
+                  type: VARCHAR(16)
+              - column:
+                  name: updated_at
+                  type: ${type.datetime}
+              - column:
+                  name: updated_by
+                  type: VARCHAR(255)
+        - addUniqueConstraint:
+            tableName: game_server
+            columnNames: server_key
+            constraintName: uk_game_server_key

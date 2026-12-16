@@ -1,0 +1,25 @@
+# Test copy of the garage script profile of the script module garages, so the core tests
+# of the schema mapping do not need that module. Not under game-schema/: SchemaProfiles never loads it.
+# Garage script: model name and garage key as own columns of owned_vehicles, stored 0/1/2 (out, parked, impounded),
+# impound details in impound_records, vehicles in the world in vehicle_parking (plate as first list value of tuning).
+key: test_garage
+label: test_garage
+kind: script
+detect: [owned_vehicles.garage_id, impound_records.plate, vehicle_parking.tuning]
+entities:
+  vehicle:
+    fields:
+      model: model_name
+      modelFallback: vehiclename
+      garage: garage_id
+  impound:
+    table: impound_records
+    fields:
+      plate: plate
+      reason: reason
+      releaseAt: release_at
+      permanent: permanent
+      fee: fee
+references:
+  - { kind: PLATE, table: vehicle_parking, column: tuning, match: embedded, role: record, note: "plate as the first list value: [\"AB 123\",[[0,8],…]]" }
+  - { kind: PLATE, table: impound_records, column: plate }

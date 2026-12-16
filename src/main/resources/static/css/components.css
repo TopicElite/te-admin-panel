@@ -1,0 +1,2242 @@
+/* =============================================
+   TE Admin Panel — shared UI components
+   Loaded by every inner page via head-dashboard / head-users / head-admin / head-docs.
+   ============================================= */
+
+/* =============================================
+   Text and layout utilities for the most repeated inline styles of the templates.
+   ============================================= */
+.text-hint    { color: var(--text-muted); font-size: var(--te-t-body); }
+.page-desc    { color: var(--text-muted); font-size: var(--te-t-lead); line-height: var(--te-lh-lead); margin-top: 6px; }
+.empty-state  { text-align: center; color: var(--text-muted); padding: 32px; }
+.flex-between { display: flex; align-items: center; justify-content: space-between; }
+
+/* Key figure tile: label on top, value below, centred. */
+.kpi-tile {
+    background: var(--bg-card);
+    border: 1px solid var(--border-mid);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    text-align: center;
+}
+.kpi-tile__label {
+    margin-bottom: 4px;
+    color: var(--te-fg-2);
+    font-size: var(--te-t-meta);
+    line-height: var(--te-lh-meta);
+    letter-spacing: var(--te-ls-meta);
+}
+
+/* =============================================
+   Card — THE card component
+     .panel-card                 flat surface with a line, no padding
+       .panel-card__head         title left, actions right, line below (--caps: capital label)
+       .panel-card__body         padded body (--stack: fields below each other, 14 px)
+       .panel-card__section      section with its own padding and a line to the next
+       .panel-card__note         note line below the head
+       .panel-card__foot         actions right, line above
+   .panel-card--padded: content sits directly in the card (no head/body).
+   All parts share the same side padding (--card-px), otherwise head and content are offset.
+   ============================================= */
+.panel-card {
+    --card-px: 20px;
+    background: var(--te-panel);
+    border: 1px solid var(--te-line);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    margin-bottom: 24px;
+}
+.panel-card--padded { padding: 20px var(--card-px); }
+/* Wide table directly in a card: the card clips with overflow: hidden, the wrapper scrolls sideways
+   instead (otherwise the last column is cut off). */
+.panel-card__table { overflow-x: auto; }
+/* .data-table (database way of the items) has no wrapper: it scrolls inside itself, like the handbook tables;
+   at 390 px its last columns were cut off by the card. */
+.panel-card .data-table { display: block; max-width: 100%; overflow-x: auto; }
+.panel-card--padded > h2:first-child,
+.panel-card--padded > h3:first-child { margin-top: 0; }
+.panel-card__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px var(--card-px);
+    border-bottom: 1px solid var(--te-line);
+}
+.panel-card__head h2,
+.panel-card__head h3 { margin: 0; }
+.panel-card__head--block { display: block; }
+/* Capital label: the whole head (--caps) or only its title (__label, e.g. next to "+ New") */
+.panel-card__head--caps,
+.panel-card__label {
+    font-size: var(--te-t-meta);
+    line-height: var(--te-lh-meta);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--te-fg-3);
+}
+.panel-card__label { margin: 0; }
+.panel-card__body { padding: 20px var(--card-px); }
+.panel-card__body--stack { display: flex; flex-direction: column; gap: 14px; }
+.panel-card__body--stack .form-group { margin-bottom: 0; }
+.panel-card__note { padding: 14px var(--card-px) 0; margin: 0; }
+.panel-card__section {
+    padding: 24px var(--card-px);
+    border-bottom: 1px solid var(--te-line);
+}
+.panel-card__section:last-child { border-bottom: none; }
+/* The section head of a detail page is structurally an h2 (or h3). */
+.panel-card__section h2,
+.panel-card__section h3 {
+    font-size: var(--te-t-h3);
+    line-height: var(--te-lh-h3);
+    letter-spacing: var(--te-ls-h3);
+    font-weight: 600;
+    color: var(--text-sub);
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--te-line);
+}
+.panel-card__foot {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 14px var(--card-px);
+    border-top: 1px solid var(--te-line);
+}
+@media (max-width: 768px) {
+    .panel-card { --card-px: 16px; }
+    .panel-card__section { padding-top: 18px; padding-bottom: 18px; }
+}
+
+/* =============================================
+   Page grids
+   .list-editor     list left (--list-w, default 260px) + editor right
+   .detail-columns  columns of a detail page (three on a wide screen, at least 360 px each)
+   Both stack on narrow screens — an inline style cannot carry a media query.
+   Breakpoints count the sidebar (220 px): the content is the window minus 220 px. The list editor
+   stacks below 1100 px window (~880 px content) — at 986 px the editor kept ~480 px and the rights
+   next to their section bar only ~250 px.
+   ============================================= */
+.list-editor {
+    display: grid;
+    grid-template-columns: var(--list-w, 260px) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+}
+/* As many columns of at least 360 px as fit: three at 1440 px, two at 1280 px (a third column there kept
+   ~320 px, the vehicle table scrolled and slot labels were cut), one on narrow screens. */
+.detail-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+    gap: 20px;
+    align-items: start;
+}
+@media (max-width: 1100px) {
+    .list-editor { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* =============================================
+   Side list: the rows of the list on the left of a .list-editor (groups, items, shops, chats)
+   .side-list-item               one row as a link; .is-selected (+ aria-current) marks the open entry
+   .side-list-item--split        content at both ends (title left, badges right)
+   .side-list-item--stacked      lines below each other (chat list of the phone page)
+   .side-list-item__text/__title/__key   title with the technical key below it (__title--clip: one line, ellipsis)
+   .side-list-empty              "nothing here" line under the rows
+   ============================================= */
+.side-list-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    color: var(--text-primary);
+    text-decoration: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--overlay-base) 5%, transparent);
+    transition: background 0.15s;
+}
+.side-list-item:hover { background: color-mix(in srgb, var(--overlay-base) 5%, transparent); }
+.side-list-item.is-selected { background: var(--te-accent-wash); }
+.side-list-item--split { justify-content: space-between; padding: 12px 20px; }
+.side-list-item--stacked { display: block; padding: 10px 14px; border-bottom-color: var(--border); }
+.side-list-item__text { display: flex; flex-direction: column; min-width: 0; }
+.side-list-item__title { font-weight: 500; }
+.side-list-item__title--clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-list-item__key { font-family: var(--font-mono, monospace); }
+.side-list-empty { padding: 24px; }
+
+/* =============================================
+   Page Header
+   ============================================= */
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+}
+
+/* Page actions on the right of the head, one bar for every page.
+   - Forms inside are only wrappers: `display: contents` puts the button into the bar, otherwise it
+     sits in its own box and does not line up with its neighbours.
+   - `.page-actions__sep` separates groups.
+   - At most one `.btn-primary` per bar (it is filled); navigation is a plain `.btn`. */
+.page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+.page-actions > form { display: contents; }
+/* Head with a multi-line description: actions aligned to the top instead of centred */
+.page-header--top { align-items: flex-start; gap: 24px; flex-wrap: wrap; }
+/* If the bar does not fit next to a 360 px description it moves to the next line AS A WHOLE instead
+   of wrapping button by button. */
+.page-header--top > :first-child { flex: 1 1 360px; min-width: 0; }
+.page-header--top > .page-actions { flex: 0 0 auto; }
+.page-actions__sep {
+    width: 1px;
+    align-self: stretch;
+    margin: 4px;
+    background: var(--te-line);
+}
+
+.page-header h1 {
+    font-size: var(--te-t-h1);
+    line-height: var(--te-lh-h1);
+    letter-spacing: var(--te-ls-h1);
+    font-weight: 700;
+    display: inline-block;
+    margin-right: 14px;
+    color: var(--text);
+}
+
+/* Head of a detail page: back link above, then
+     .page-header.page-header--top
+       <div>  .page-header__title (number + h1)  .page-header__meta (status badges, subtitle)
+       .page-actions
+   Profile pages keep their profile card; their actions also sit in .page-actions. */
+.page-header__title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.page-header__title h1 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.page-header__title h1.is-mono { font-family: var(--te-mono); }
+.page-header__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 8px; }
+
+/* =============================================
+   Back Link
+   ============================================= */
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 16px;
+    color: var(--text-dim);
+    text-decoration: none;
+    font-size: var(--te-t-ui);
+    font-weight: 500;
+    transition: color 0.15s ease;
+}
+
+.back-link:hover { color: var(--text-sub); }
+
+/* =============================================
+   Section Title
+   ============================================= */
+.section-title {
+    font-size: var(--te-t-h2);
+    line-height: var(--te-lh-h2);
+    letter-spacing: var(--te-ls-h2);
+    font-weight: 600;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-sub);
+}
+
+.section-title .badge {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+    color: var(--te-accent-text);
+    padding: 2px 10px;
+    border-radius: var(--radius-sm);
+    font-size: var(--te-t-meta);
+    line-height: var(--te-lh-meta);
+    letter-spacing: var(--te-ls-meta);
+    font-weight: 500;
+}
+
+/* =============================================
+   Status Badges
+   ============================================= */
+.status-badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: var(--radius-sm);
+    font-size: var(--te-t-meta);
+    font-weight: 600;
+    white-space: nowrap;
+    border: 1px solid transparent;
+}
+/* In a narrow table column the badge wraps inside itself instead of running over the next column
+   ("not mapped" on the database page lay on the hint next to it at mid width). */
+.user-table td .status-badge { max-width: 100%; white-space: normal; }
+
+/* Tone variants share one rule: 10 % surface, 20 % edge, text half tone, half foreground. The raw palette tone
+   failed as text on the tinted surface (light theme, and on the raised row surface of stacked tables at phone
+   width); mixing towards --te-fg keeps the hue and clears 4.5:1 in every theme, like .badge--state.
+   The second column of names are the sanction and action types of the activity lists (user-activity.js). */
+.status-badge:is(.active, .online, .immigrated, .out, .created, .started, .whitelist) { --badge-tone: var(--accent-green); }
+.status-badge:is(.team, .warning, .towed, .warn, .observation)                       { --badge-tone: var(--accent-yellow); }
+.status-badge:is(.owner, .tempban-type, .tempban)                                     { --badge-tone: var(--accent-orange); }
+.status-badge:is(.admin, .note)                                                       { --badge-tone: var(--accent-purple); }
+.status-badge:is(.verbal, .edited)                                                    { --badge-tone: var(--accent-blue); }
+.status-badge.analyze-note                                                            { --badge-tone: var(--accent-teal); }
+.status-badge:is(.active, .online, .immigrated, .out, .created, .started, .whitelist,
+                 .team, .warning, .towed, .warn, .observation, .owner, .tempban-type, .tempban,
+                 .admin, .note, .verbal, .edited, .analyze-note) {
+    background: color-mix(in srgb, var(--badge-tone) 10%, transparent);
+    color: color-mix(in srgb, var(--badge-tone) 55%, var(--te-fg));
+    border-color: color-mix(in srgb, var(--badge-tone) 20%, transparent);
+}
+
+/* --danger is the signal base tone: fine for surface and edge, the text takes --te-bad-text. */
+.status-badge:is(.inactive, .danger, .dead, .ban-type, .ban, .observation-analyse) {
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
+    color: var(--te-bad-text);
+    border-color: color-mix(in srgb, var(--danger) 20%, transparent);
+}
+.status-badge.warn-type {
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
+    color: color-mix(in srgb, var(--danger) 55%, var(--text));
+    border-color: color-mix(in srgb, var(--danger) 20%, transparent);
+}
+.status-badge:is(.warning, .danger) { vertical-align: middle; }
+
+.status-badge.count {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    color: var(--te-accent-text);
+    border-color: color-mix(in srgb, var(--accent) 20%, transparent);
+    float: right;
+    padding: 5px 12px;
+    font-size: var(--te-t-ui);
+    vertical-align: middle;
+}
+
+/* A quiet property marker (not a state, not clickable): no surface, only an edge, normal badge size — for
+   "main server" or "test server". .count reads like a button with its surface, UI font and button padding.
+   .tag-warn marks something that calls for care (live server). */
+.status-badge.tag {
+    background: transparent;
+    color: var(--text-sub);
+    border-color: var(--te-line-hard);
+    font-weight: 500;
+    vertical-align: middle;
+}
+.status-badge.tag.tag-warn {
+    color: var(--te-warn-text);
+    border-color: color-mix(in srgb, var(--te-warn) 45%, transparent);
+}
+
+.status-badge.notes-type {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    color: var(--accent-dim);
+    border-color: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.status-badge:is(.offline, .not-immigrated, .revoked, .deleted, .ended, .whitelist-revoke) {
+    background: color-mix(in srgb, var(--overlay-base) 3%, transparent);
+    color: var(--text-muted);
+    border-color: var(--border);
+}
+.status-badge.stored {
+    background: color-mix(in srgb, var(--overlay-base) 4%, transparent);
+    color: var(--text-dim);
+    border-color: var(--border);
+}
+
+.status-badge.identifier {
+    font-family: 'DM Mono', 'Fira Code', monospace;
+    font-size: var(--te-t-caps);
+    font-weight: 500;
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    color: var(--accent-dim);
+    border-color: color-mix(in srgb, var(--accent) 18%, transparent);
+    border-radius: var(--radius-sm);
+    padding: 2px 7px;
+}
+
+/* =============================================
+   Colour from the model (status, kind, role, group)
+   Inline there is ONLY the variable: th:style="'--state-color:' + ${x.color}".
+   Surface, readable text (55 % towards the text colour, never the raw value) and radius come from
+   here, so corner setting and themes apply as well.
+   ============================================= */
+.badge--state,
+.role-badge.badge--state {
+    background: color-mix(in srgb, var(--state-color) 15%, transparent);
+    color: color-mix(in srgb, var(--state-color) 55%, var(--text));
+    border-color: transparent;
+}
+.badge--pill { border-radius: 999px; }
+.text-state { color: color-mix(in srgb, var(--state-color) 55%, var(--text)); }
+/* Colour dot (group, publish state, template accent) */
+.dot {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--state-color, var(--te-fg-3));
+    vertical-align: middle;
+}
+.dot--md { width: 10px; height: 10px; }
+.dot--lg { width: 14px; height: 14px; }
+.dot--xl { width: 20px; height: 20px; }
+/* Dot of the availability overview; colour via .t-ok/.t-bad/.t-muted */
+.avail-dot { font-size: 1.2rem; line-height: 1; }
+
+/* Framed block built by a script (components in the embed/changelog editor, candidates when importing
+   sent embeds) — instead of style.cssText with a fixed radius */
+.edit-block { border: 1px solid var(--te-line); border-radius: var(--radius-md); padding: 12px; }
+.edit-block--row { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; }
+/* Note with a warning edge (ban evasion on the record, dependent sanctions) */
+.callout-warn {
+    background: color-mix(in srgb, var(--te-warn) 10%, transparent);
+    border-left: 3px solid var(--te-warn);
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    margin: 8px 0;
+}
+
+/* =============================================
+   ID Badges
+   ============================================= */
+.id-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.id-badge {
+    padding: 2px 8px;
+    border-radius: var(--radius-sm);
+    font-size: var(--te-t-caps);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    border: 1px solid transparent;
+}
+
+.id-badge.license1 { background: color-mix(in srgb, var(--accent) 10%, transparent);  color: var(--accent-dim);  border-color: color-mix(in srgb, var(--accent) 20%, transparent); }
+.id-badge.license2 { background: color-mix(in srgb, var(--accent-purple) 10%, transparent);  color: var(--accent-purple);  border-color: color-mix(in srgb, var(--accent-purple) 20%, transparent); }
+.id-badge.steam    { background: color-mix(in srgb, var(--accent-green) 10%, transparent);  color: var(--accent-green); border-color: color-mix(in srgb, var(--accent-green) 20%, transparent); }
+.id-badge.live     { background: color-mix(in srgb, var(--accent-pink) 10%, transparent);  color: var(--accent-pink);  border-color: color-mix(in srgb, var(--accent-pink) 20%, transparent); }
+.id-badge.xbl      { background: color-mix(in srgb, var(--accent-teal) 10%, transparent);  color: var(--accent-teal);  border-color: color-mix(in srgb, var(--accent-teal) 20%, transparent); }
+.id-badge.fivem    { background: color-mix(in srgb, var(--accent-orange) 10%, transparent);  color: var(--accent-orange); border-color: color-mix(in srgb, var(--accent-orange) 20%, transparent); }
+
+/* =============================================
+   Filter Buttons
+   ============================================= */
+.filter-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.filter-container {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+}
+
+.filter-label {
+    color: var(--text-dim);
+    font-size: var(--te-t-body);
+    margin-right: 6px;
+}
+
+.filter-divider {
+    width: 1px;
+    height: 28px;
+    background: var(--border);
+    margin: 0 6px;
+    align-self: center;
+}
+
+.filter-btn {
+    padding: 7px 14px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-muted);
+    font-size: var(--te-t-ui);
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+    font-family: inherit;
+    letter-spacing: -0.01em;
+}
+
+.filter-btn:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-mid);
+    color: var(--text);
+}
+
+.filter-btn.active {
+    background: color-mix(in srgb, var(--filter-color, var(--accent)) 12%, var(--bg-card));
+    border-color: color-mix(in srgb, var(--filter-color, var(--accent)) 35%, transparent);
+    color: var(--text);
+    font-weight: 600;
+}
+
+/* =============================================
+   Search
+   ============================================= */
+.search-container {
+    margin-bottom: 20px;
+}
+
+.search-input {
+    width: 100%;
+    padding: calc(var(--te-field-py) + 1px) var(--te-cell-px);
+    font-size: var(--te-t-ui);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    transition: border-color 0.15s ease;
+    font-family: inherit;
+}
+
+.search-input:focus {
+    /* NO `outline: none` — te-base.css provides the keyboard ring via :focus-visible, and this rule has
+       the higher specificity. A border colour alone does not mark the spot. */
+    border-color: var(--accent);
+}
+
+/* Filter bar above a list: fields side by side, the buttons as one group at the end.
+   The group never splits, so "Reset" cannot wrap into a line of its own (1200 px). */
+.filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: flex-end;
+    margin-bottom: 16px;
+}
+.filter-bar--flush { margin-bottom: 0; }
+.filter-bar > .form-group { margin: 0; }
+.filter-bar__actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+/* =============================================
+   User Table Container & Table
+   ============================================= */
+.user-table-container {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow-x: auto;
+    overflow-y: hidden;
+    min-height: 120px;
+    width: 100%;
+}
+
+/* min-width: below it the container scrolls sideways instead of crushing the columns (phone). 560 px fits
+   the content of a card at 1024 px window (sidebar 220 px, ~720 px left) and the character table in the
+   profile column at 1280 px; 900 px made every table scroll at mid width, and with hidden scrollbars the
+   last column (date) just looked cut off. */
+.user-table {
+    width: 100%;
+    min-width: 560px;
+    border-collapse: collapse;
+}
+
+/* Table with few columns in a card: fits the width instead of scrolling sideways (otherwise the last
+   column, e.g. a switch, lies outside the view). */
+.user-table--fit { min-width: 0; }
+/* Text cells break between words only: "anywhere" also lowered the minimum width, so the table squeezed a column
+   until short names broke mid-word ("Charakter|e" in the module table). Code cells (.mono: paths, column names
+   without spaces) may still break anywhere. */
+.user-table--fit td { overflow-wrap: break-word; }
+.user-table--fit td.mono, .user-table--fit td .mono { overflow-wrap: anywhere; }
+
+code.copyable {
+    cursor: pointer;
+    transition: opacity 0.15s;
+}
+
+code.copyable:hover { opacity: 0.65; }
+
+.user-table th,
+.user-table td {
+    padding: var(--te-cell-py) var(--te-cell-px);
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+.user-table th {
+    background: var(--bg-card-hover);
+    font-weight: 600;
+    color: var(--text-dim);
+    font-size: var(--te-t-caps);
+    line-height: var(--te-lh-caps);
+    letter-spacing: var(--te-ls-caps);
+    text-transform: uppercase;
+}
+
+.user-table tbody tr {
+    transition: background 0.12s ease;
+}
+
+.user-table tbody tr:hover {
+    background: var(--bg-card-hover);
+}
+
+.user-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* Sortable column heads */
+.user-table th.sortable {
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    transition: color 0.15s ease;
+}
+
+.user-table th.sortable:hover { color: var(--text-muted); }
+.user-table th.sortable.sort-active { color: var(--text-sub); }
+
+.sort-icon {
+    display: inline-block;
+    margin-left: 4px;
+    font-size: var(--te-t-caps);
+    opacity: 0.35;
+    transition: opacity 0.15s ease;
+}
+
+.user-table th.sortable:hover .sort-icon,
+.user-table th.sortable.sort-active .sort-icon { opacity: 0.8; }
+
+/* user cell */
+.user-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.user-cell span {
+    font-weight: 500;
+    font-size: var(--te-t-ui);
+}
+
+.discord-id {
+    font-family: 'DM Mono', 'Fira Code', monospace;
+    font-size: var(--te-t-meta);
+    color: var(--text-dim);
+    letter-spacing: -0.01em;
+}
+
+/* tags cell */
+td.cell-tags {
+    vertical-align: middle;
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
+td.cell-tags .status-badge {
+    margin-right: 4px;
+    margin-bottom: 3px;
+    display: inline-flex;
+}
+
+/* =============================================
+   Button Design System
+   ============================================= */
+
+/* Base */
+/* line-height fixed on the button: otherwise <a class="btn"> inherits the body's 1.62, a <button>
+   has `normal`, and in the same row the link sits 5 px higher than the button next to it. */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: var(--te-btn-py) var(--te-btn-px);
+    line-height: var(--te-lh-ui);
+    vertical-align: middle;
+    background: transparent;
+    border: 1px solid var(--border-mid);
+    border-radius: var(--radius-sm);
+    color: var(--text-muted);
+    font-size: var(--te-t-ui);
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    font-family: inherit;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.btn:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-hi);
+    color: var(--text);
+    text-decoration: none;
+}
+
+a.btn, a.btn:hover, a.btn:focus { text-decoration: none; }
+
+/* Size modifiers */
+.btn.btn-sm { padding: 4px 9px; font-size: var(--te-t-body); }
+.btn.btn-lg { padding: 10px 20px; font-size: var(--te-t-h3); gap: 8px; }
+
+/* Colour variants
+   ------------------------------------------------------------------
+   `.btn-primary` is FILLED (--te-accent-solid with --te-accent-ink): the one main action of an area
+   (head bar, form, dialog). At most one per area; row, navigation and secondary actions are a plain
+   `.btn`.
+
+   The three signal variants are ghost buttons: a 7 % tint as surface, edge and label carry the
+   colour. The label therefore takes the READABLE tone (--te-*-text), not the base tone — the base
+   tone is computed for white text on a filled surface and misses the floor as text on a nearly
+   transparent tint (derivation in te-tokens.css, section 4).
+
+   Signal variants use the SIGNAL palette, not the brand: a success button is green because it
+   means success, not because someone chose green as brand colour.
+   ------------------------------------------------------------------ */
+.btn.btn-primary {
+    background: var(--te-accent-solid);
+    border-color: var(--te-accent-solid);
+    color: var(--te-accent-ink);
+}
+.btn.btn-primary:hover {
+    background: color-mix(in srgb, var(--te-accent-solid) 86%, #000);
+    border-color: color-mix(in srgb, var(--te-accent-solid) 86%, #000);
+    color: var(--te-accent-ink);
+}
+
+.btn.btn-success {
+    background: color-mix(in srgb, var(--te-ok) 7%, transparent);
+    border-color: color-mix(in srgb, var(--te-ok) 25%, transparent);
+    color: var(--te-ok-text);
+}
+.btn.btn-success:hover {
+    background: color-mix(in srgb, var(--te-ok) 13%, transparent);
+    border-color: color-mix(in srgb, var(--te-ok) 40%, transparent);
+    color: var(--te-ok-text);
+}
+
+.btn.btn-warning {
+    background: color-mix(in srgb, var(--te-warn) 7%, transparent);
+    border-color: color-mix(in srgb, var(--te-warn) 25%, transparent);
+    color: var(--te-warn-text);
+}
+.btn.btn-warning:hover {
+    background: color-mix(in srgb, var(--te-warn) 13%, transparent);
+    border-color: color-mix(in srgb, var(--te-warn) 40%, transparent);
+    color: var(--te-warn-text);
+}
+
+.btn.btn-danger {
+    background: color-mix(in srgb, var(--te-bad) 7%, transparent);
+    border-color: color-mix(in srgb, var(--te-bad) 25%, transparent);
+    color: var(--te-bad-text);
+}
+.btn.btn-danger:hover {
+    background: color-mix(in srgb, var(--te-bad) 13%, transparent);
+    border-color: color-mix(in srgb, var(--te-bad) 40%, transparent);
+    color: var(--te-bad-text);
+}
+
+/* Disabled state */
+/* No `pointer-events: none`: the pointer would never reach the element and `cursor: not-allowed` would
+   not show. `disabled` already prevents the click; on <a class="btn"> there is no disabled, there
+   `pointer-events` does it. */
+.btn:disabled, .btn[disabled] {
+    opacity: 0.38;
+    cursor: not-allowed;
+}
+
+a.btn[aria-disabled="true"] {
+    pointer-events: none;
+}
+
+/* Modal action buttons — standalone (used without .btn base class) */
+.btn-submit, .btn-cancel {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: var(--te-btn-py) 16px;
+    line-height: var(--te-lh-ui);
+    vertical-align: middle;
+    font-size: var(--te-t-ui);
+    font-weight: 500;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-family: inherit;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.btn-submit {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+    color: var(--te-accent-text);
+}
+.btn-submit:hover {
+    background: color-mix(in srgb, var(--accent) 15%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.btn-cancel {
+    background: transparent;
+    border: 1px solid var(--border-mid);
+    color: var(--text-muted);
+}
+.btn-cancel:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-hi);
+    color: var(--text);
+}
+
+/* Legacy alias — keeps old .action-btn selectors working if any remain */
+.action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: var(--te-btn-py) var(--te-btn-px);
+    line-height: var(--te-lh-ui);
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+    border-radius: var(--radius-sm);
+    color: var(--te-accent-text);
+    font-size: var(--te-t-ui);
+    font-weight: 500;
+    text-decoration: none;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+    cursor: pointer;
+    font-family: inherit;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+}
+.action-btn:hover {
+    background: color-mix(in srgb, var(--accent) 13%, transparent);
+    border-color: var(--accent-glow);
+    color: var(--te-accent-text);
+    text-decoration: none;
+}
+a.action-btn, a.action-btn:hover, a.action-btn:focus { text-decoration: none; }
+
+/* =============================================
+   Pagination
+   ============================================= */
+.pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 12px;
+    border-top: 1px solid var(--border);
+}
+
+.pagination-btn {
+    padding: 6px 14px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: var(--te-t-ui);
+    font-weight: 500;
+    font-family: inherit;
+    transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.pagination-btn:hover:not(:disabled) {
+    background: var(--bg-card-hover);
+    border-color: var(--border-mid);
+    color: var(--text);
+}
+
+.pagination-btn:disabled {
+    opacity: 0.28;
+    cursor: not-allowed;
+}
+
+#pageInfo {
+    color: var(--text-dim);
+    font-size: var(--te-t-body);
+}
+
+/* =============================================
+   No Results
+   ============================================= */
+.no-results {
+    text-align: center;
+    padding: 52px;
+    color: var(--text-dim);
+    font-size: var(--te-t-ui);
+}
+
+/* =============================================
+   Success / Error Banners
+   ============================================= */
+.success-banner,
+.error-banner {
+    padding: 14px 18px;
+    border-radius: var(--radius-md);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    transition: opacity 0.2s ease;
+}
+
+.success-banner {
+    background: color-mix(in srgb, var(--accent-green) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent-green) 20%, transparent);
+    color: var(--accent-green);
+}
+
+.error-banner {
+    background: color-mix(in srgb, var(--danger) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--danger) 20%, transparent);
+    color: var(--accent-red);
+}
+
+/* Info and warning: same shape, signal colours instead of the accent, text via -text (contrast). */
+.info-banner,
+.warn-banner {
+    padding: 14px 18px;
+    border-radius: var(--radius-md);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.info-banner {
+    background: color-mix(in srgb, var(--te-info) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--te-info) 24%, transparent);
+    color: var(--te-info-text);
+}
+
+.warn-banner {
+    background: color-mix(in srgb, var(--te-warn) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--te-warn) 28%, transparent);
+    color: var(--te-warn-text);
+}
+
+.success-banner .icon,
+.error-banner .icon,
+.info-banner .icon,
+.warn-banner .icon { font-size: var(--te-t-h2); }
+
+.banner-close {
+    margin-left: auto;
+    background: transparent;
+    border: none;
+    color: inherit;
+    font-size: var(--te-t-h2);
+    cursor: pointer;
+    opacity: 0.55;
+    transition: opacity 0.15s ease;
+    padding: 0;
+    line-height: 1;
+}
+
+.banner-close:hover { opacity: 1; }
+
+/* Server picker of the game data pages (fragments/game-feature :: source / other-server) */
+.game-data-source { margin-top: 6px; }
+.game-data-source__form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.game-data-source__form select { width: auto; min-width: 12rem; }
+.warn-banner .game-data-source__back { margin-left: auto; }
+
+/* =============================================
+   Modal
+   ============================================= */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    /* The scrim is a token, not a literal — otherwise the dimming does not follow the theme. */
+    background: var(--te-scrim);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: var(--te-z-modal);
+    opacity: 0;
+    visibility: hidden;
+    /* `visibility` is discrete and interpolates as "visible as soon as ONE side is visible": on open it
+       is `visible` at once, so the initial focus from modal.js works in the same frame; on close it
+       stays until the end so the fade is not cut off. Do not swap for `display: none`, that kills
+       the fade. */
+    transition: opacity 0.22s var(--te-ease-out), visibility 0.22s var(--te-ease-out);
+}
+
+.modal-overlay.active {
+    opacity: 1;
+    visibility: visible;
+}
+
+.modal {
+    background: var(--bg-card);
+    border: 1px solid var(--border-mid);
+    border-radius: var(--radius-lg);
+    width: 90%;
+    max-width: 500px;
+    max-height: 90vh;
+    overflow-y: auto;
+    transform: scale(0.95) translateY(8px);
+    transition: transform 0.22s cubic-bezier(0.34, 1.2, 0.64, 1);
+}
+
+.modal-overlay.active .modal {
+    transform: scale(1) translateY(0);
+}
+
+.modal.modal-large {
+    max-width: 600px;
+    width: 90%;
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+}
+
+/* By class, not element: the heading level is structure — on a page with h1 a modal head is an h2. */
+.modal-header h2,
+.modal-header h3,
+.modal-title {
+    font-size: var(--te-t-h2);
+    line-height: var(--te-lh-h2);
+    letter-spacing: var(--te-ls-h2);
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text);
+}
+
+.modal-header .icon { color: var(--accent-red); }
+
+.modal-close {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-size: var(--te-t-h2);
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    transition: color 0.15s ease, background 0.15s ease;
+    font-family: inherit;
+}
+
+.modal-close:hover {
+    color: var(--text);
+    background: var(--bg-card-hover);
+}
+
+.modal-body { padding: 20px; }
+
+.modal-error {
+    background: color-mix(in srgb, var(--danger) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--danger) 20%, transparent);
+    color: var(--accent-red);
+    padding: var(--te-field-py) var(--te-field-px);
+    border-radius: var(--radius-sm);
+    margin-bottom: 18px;
+    font-size: var(--te-t-ui);
+}
+
+.modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+}
+
+.modal-footer-split {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.modal-footer-actions {
+    display: flex;
+    gap: 10px;
+}
+
+/* =============================================
+   Form Elements
+   ============================================= */
+.form-group { margin-bottom: 18px; }
+
+.form-group label {
+    display: block;
+    margin-bottom: 7px;
+    font-weight: 500;
+    font-size: var(--te-t-ui);
+    color: var(--text-sub);
+}
+
+.form-group .hint {
+    font-size: var(--te-t-meta);
+    color: var(--text-dim);
+    margin-top: 5px;
+}
+
+.form-input,
+.form-textarea,
+.form-select,
+select,
+input[type="text"],
+input[type="number"],
+input[type="url"],
+input[type="password"],
+input[type="datetime-local"],
+textarea {
+    width: 100%;
+    padding: var(--te-field-py) var(--te-field-px);
+    font-size: var(--te-t-ui);
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    transition: border-color 0.15s ease;
+    font-family: inherit;
+}
+
+.form-input:focus,
+.form-textarea:focus,
+.form-select:focus,
+select:focus,
+input[type="text"]:focus,
+input[type="number"]:focus,
+input[type="url"]:focus,
+input[type="password"]:focus,
+input[type="datetime-local"]:focus,
+textarea:focus {
+    /* NO `outline: none` — te-base.css provides the keyboard ring via :focus-visible, and this rule has
+       the higher specificity. A border colour alone does not mark the spot. */
+    border-color: var(--accent);
+}
+
+.form-input::placeholder,
+.form-textarea::placeholder,
+.search-input::placeholder,
+input::placeholder,
+textarea::placeholder {
+    color: var(--text-dim);
+}
+
+input[type="datetime-local"] { color-scheme: dark; }
+
+input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+    filter: invert(1) opacity(0.5);
+    cursor: pointer;
+}
+
+.form-textarea {
+    min-height: 100px;
+    resize: vertical;
+}
+
+/* Select */
+select {
+    cursor: pointer;
+    appearance: none;
+    color-scheme: dark;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23555' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 34px;
+}
+
+select option {
+    background: var(--bg-card);
+    color: var(--text-sub);
+    padding: 10px;
+}
+
+select option:checked {
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    color: var(--text);
+}
+
+/* Checkbox/Toggle */
+label.form-checkbox { display: flex; margin-bottom: 0; }
+
+.form-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+}
+
+.form-checkbox input[type="checkbox"] { display: none; }
+
+.checkbox-toggle {
+    width: 44px;
+    min-width: 44px;
+    height: 24px;
+    background: var(--border-mid);
+    border-radius: var(--radius-sm);
+    position: relative;
+    transition: background 0.25s ease;
+    flex-shrink: 0;
+}
+
+.checkbox-toggle::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    background: var(--text-muted);
+    border-radius: 50%;
+    /* transform instead of left: `left` triggers layout. Named properties instead of `all`, otherwise any
+       property added later animates too. */
+    transition: transform var(--te-base) var(--te-ease-out),
+                background var(--te-base) var(--te-ease-out);
+}
+
+.form-checkbox input[type="checkbox"]:checked + .checkbox-toggle {
+    background: var(--accent);
+}
+
+.form-checkbox input[type="checkbox"]:checked + .checkbox-toggle::after {
+    transform: translateX(20px);
+    background: var(--bg);
+}
+
+.checkbox-label { display: flex; flex-direction: column; }
+
+.checkbox-label span:first-child {
+    font-weight: 500;
+    color: var(--text-sub);
+}
+
+.checkbox-label span:last-child {
+    font-size: var(--te-t-body);
+    color: var(--text-dim);
+}
+
+/* Duration Inputs */
+.duration-inputs {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+}
+
+.duration-field {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.duration-label {
+    font-size: var(--te-t-caps);
+    color: var(--text-dim);
+    text-align: center;
+}
+
+/* =============================================
+   Text Utilities
+   ============================================= */
+
+/* =============================================
+   Mobile Responsive
+   ============================================= */
+@media (max-width: 768px) {
+    .page-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .page-actions { justify-content: flex-start; }
+    .page-actions__sep { display: none; }   /* would otherwise start the next line after wrapping */
+    /* The head is a column here: a flex-basis would become a HEIGHT */
+    .page-header--top > :first-child,
+    .page-header--top > .page-actions { flex: none; }
+    .page-header h1 { font-size: var(--te-t-h2); line-height: var(--te-lh-h2); letter-spacing: var(--te-ls-h2); }
+
+    .filter-buttons { gap: 6px; }
+    .filter-btn { padding: 7px 12px; font-size: var(--te-t-body); }
+    .filter-divider { display: none; }
+    .search-input { padding: var(--te-field-py) var(--te-field-px); }
+
+    /* Table as cards on mobile */
+    .user-table { display: block; min-width: 0; }
+    .user-table-container { overflow-x: hidden; }
+    .user-table thead { display: none; }
+
+    .user-table tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 10px;
+    }
+
+    .user-table tbody tr {
+        display: flex;
+        flex-direction: column;
+        background: var(--bg-card-hover);
+        border-radius: var(--radius-sm);
+        padding: 14px;
+        border-bottom: none;
+        gap: 7px;
+    }
+
+    .user-table tbody tr:hover { background: var(--bg-card-hover); }
+
+    .user-table th, .user-table td { padding: 0; border: none; }
+
+    .user-table td::before {
+        content: attr(data-label);
+        display: block;
+        font-size: var(--te-t-caps);
+        color: var(--text-dim);
+        text-transform: uppercase;
+        letter-spacing: var(--te-ls-caps);
+        margin-bottom: 3px;
+    }
+
+    .user-table td:empty { display: none; }
+    /* Cell without a column name (empty <th>): no empty capital label */
+    .user-table td:not([data-label])::before,
+    .user-table td[data-label=""]::before { display: none; }
+
+    /* Special cells by class, not by the (translated) label */
+    .user-table td.cell-title {
+        font-size: var(--te-t-h3);
+        font-weight: 600;
+        padding-bottom: 7px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .user-table td.cell-actions { padding-top: 7px; }
+    .user-table td.cell-actions::before { display: none; }
+
+    .status-badge { padding: 2px 7px; font-size: var(--te-t-caps); }
+    .status-badge.count { float: none; display: inline-block; padding: 3px 8px; font-size: var(--te-t-body); }
+
+    .action-btn { width: 100%; justify-content: center; padding: 9px 14px; }
+
+    .pagination { flex-wrap: wrap; gap: 7px; padding: 9px; }
+    .pagination-btn { padding: 7px 12px; font-size: var(--te-t-body); }
+
+    #pageInfo { width: 100%; text-align: center; order: -1; margin-bottom: 7px; }
+
+    .back-link { font-size: var(--te-t-body); }
+
+    .modal { border-radius: var(--radius-md); max-height: 95vh; }
+    .modal-header { padding: 14px 16px; }
+    .modal-footer { padding: 10px 16px; flex-wrap: wrap; gap: 7px; }
+    .modal-footer-split { flex-direction: column; gap: 7px; }
+
+    .modal-footer .btn {
+        flex: 1;
+        justify-content: center;
+    }
+}
+
+@media (max-width: 480px) {
+    .filter-btn { padding: 7px 10px; }
+}
+
+/* =============================================
+   FiveM Filter Banner
+   ============================================= */
+.fivem-filter-banner {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: var(--te-field-py) var(--te-field-px);
+    margin-bottom: 14px;
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+    border-radius: var(--radius-sm);
+    font-size: var(--te-t-ui);
+}
+
+.fivem-filter-info { color: var(--text-sub); flex-shrink: 0; }
+
+.fivem-filter-characters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    flex: 1;
+}
+
+.fivem-filter-char {
+    display: inline-block;
+    padding: 2px 8px;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+    border-radius: var(--radius-sm);
+    font-size: var(--te-t-meta);
+    color: var(--text-sub);
+}
+
+.fivem-filter-clear {
+    margin-left: auto;
+    padding: 3px 10px;
+    background: color-mix(in srgb, var(--danger) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--danger) 20%, transparent);
+    border-radius: var(--radius-sm);
+    color: var(--accent-red);
+    font-size: var(--te-t-body);
+    cursor: pointer;
+    transition: background 0.12s;
+    flex-shrink: 0;
+}
+
+.fivem-filter-clear:hover { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+
+/* =============================================
+   Modal Hint Text
+   ============================================= */
+.modal-hint {
+    font-size: var(--te-t-meta);
+    color: var(--text-dim);
+    margin-bottom: 16px;
+}
+
+/* Alias form-control → form-input */
+.form-control {
+    width: 100%;
+    padding: var(--te-field-py) var(--te-field-px);
+    font-size: var(--te-t-ui);
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: inherit;
+    transition: border-color 0.15s ease;
+    box-sizing: border-box;
+}
+
+.form-control:focus {
+    /* NO `outline: none` — te-base.css provides the keyboard ring via :focus-visible, and this rule has
+       the higher specificity. A border colour alone does not mark the spot. */
+    border-color: var(--accent);
+}
+
+.form-control::placeholder { color: var(--text-dim); }
+
+/* ============================================================================
+   COMMAND PALETTE — static/js/command-palette.js (Ctrl/Cmd + K)
+   Native <dialog> with showModal(): backdrop, focus trap, Escape and focus return come from the
+   browser; modal dialogs sit in the top layer, no z-index needed.
+   ⚠️ NO OPENING ANIMATION — no transition, no @keyframes, not on ::backdrop either. Something
+   triggered a hundred times a day from the keyboard must cost nothing.
+   ============================================================================ */
+
+/* The <dialog> is only the stage: full screen and invisible, so a click beside the card is clearly
+   beside it. The card is __panel inside. */
+dialog.te-palette {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    padding: 12vh var(--te-s4) var(--te-s4);
+    background: transparent;
+}
+
+/* ⚠️ `display` belongs on [open], NOT in the base rule. The browser hides a closed <dialog> with
+   `dialog:not([open]) { display: none }`, which has the same specificity as `dialog.te-palette`; an
+   author stylesheet wins a tie, so the palette would stay open on every page. Applies to every
+   <dialog> here. */
+dialog.te-palette[open] {
+    display: grid;
+    align-content: start;
+    justify-items: center;
+}
+
+dialog.te-palette::backdrop {
+    background: var(--te-scrim);
+}
+
+.te-palette__panel {
+    width: min(640px, 100%);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--te-panel);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-panel);
+    box-shadow: var(--te-shadow-pop);
+    font-family: var(--te-font);
+    text-align: left;
+}
+
+/* ─── Input ─── */
+
+.te-palette__header {
+    padding: var(--te-s1) var(--te-s2);
+    border-bottom: 1px solid var(--te-line-soft);
+}
+
+.te-palette__input {
+    width: 100%;
+    padding: var(--te-field-py) var(--te-field-px);
+    border: 0;
+    background: transparent;
+    color: var(--te-fg);
+    font-family: inherit;
+    font-size: var(--te-t-lead);
+    line-height: var(--te-lh-ui);
+}
+
+.te-palette__input::placeholder {
+    color: var(--te-fg-3);
+}
+
+/* The dialog is modal and the field its only control — a ring carries no information here. */
+.te-palette__input:focus-visible {
+    outline: none;
+    border-color: transparent;
+}
+
+/* ─── Result list ─── */
+
+.te-palette__list {
+    margin: 0;
+    padding: var(--te-s1) 0;
+    list-style: none;
+    max-height: min(52vh, 420px);
+    overflow-y: auto;
+    /* At the end of the list scrolling must NOT chain to the page behind. */
+    overscroll-behavior: contain;
+}
+
+.te-palette__group {
+    padding: var(--te-s3) var(--te-field-px) var(--te-s1);
+    color: var(--te-fg-3);
+    font-size: var(--te-t-caps);
+    line-height: var(--te-lh-caps);
+    letter-spacing: var(--te-ls-caps);
+    text-transform: uppercase;
+}
+
+.te-palette__option {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--te-s3);
+    padding: var(--te-nav-py) var(--te-field-px);
+    border-left: 2px solid transparent;
+    cursor: pointer;
+}
+
+.te-palette__option.is-active {
+    background: var(--te-hi);
+    border-left-color: var(--te-accent);
+}
+
+.te-palette__label {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--te-fg);
+    font-size: var(--te-t-ui);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.te-palette__hint {
+    flex: 0 1 auto;
+    max-width: 45%;
+    margin-left: auto;
+    color: var(--te-fg-3);
+    font-size: var(--te-t-meta);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.te-palette__empty {
+    padding: var(--te-s5) var(--te-field-px);
+    color: var(--te-fg-3);
+    font-size: var(--te-t-ui);
+    text-align: center;
+}
+
+.te-palette__footer {
+    padding: var(--te-s2) var(--te-field-px);
+    border-top: 1px solid var(--te-line-soft);
+    background: var(--te-sunk);
+    color: var(--te-fg-3);
+    font-size: var(--te-t-meta);
+}
+
+/* ─── Narrow screens ─── */
+
+@media (max-width: 640px) {
+    dialog.te-palette {
+        padding-top: var(--te-s6);
+    }
+
+    /* For numbers and plates the hint is the owner's name — it may wrap but not disappear. */
+    .te-palette__hint {
+        flex-basis: 100%;
+        max-width: 100%;
+        margin-left: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    /* The `dialog` rule in te-tokens.css sets an opacity transition; the palette has no motion, so it is
+       switched off explicitly. */
+    dialog.te-palette,
+    dialog.te-palette::backdrop {
+        transition: none !important;
+    }
+}
+
+/* =============================================================================
+   DIALOG, TOAST, SKELETON — counterpart of static/js/te-dialog.js
+   Replaces window.alert / window.confirm. Native <dialog>: focus trap, Escape and inert background
+   come from the browser, only the look is here.
+   ============================================================================= */
+
+/* --- Modaler Dialog ------------------------------------------------------- */
+.te-dialog {
+  /* The <dialog> fills the viewport, the visible card is .te-dialog__panel inside — otherwise a click
+     on the dialog's padding counted as "outside" and cancelled the question. */
+  width: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  height: 100%;
+  margin: 0;
+  padding: var(--te-s4);
+  border: 0;
+  background: transparent;
+  color: var(--te-fg);
+  overflow: auto;
+}
+/* display on [open], see dialog.te-palette above. */
+.te-dialog[open] {
+  display: grid;
+  place-items: center;
+}
+.te-dialog::backdrop {
+  background: var(--te-scrim);
+  animation: te-dialog-fade var(--te-enter) var(--te-ease-out);
+}
+
+.te-dialog__panel {
+  width: min(30rem, 100%);
+  background: var(--te-panel);
+  border: 1px solid var(--te-line-hard);
+  border-radius: var(--te-r-panel);
+  box-shadow: var(--te-shadow-pop), var(--te-bevel);
+  padding: var(--te-s6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--te-s3);
+  animation: te-dialog-in var(--te-enter) var(--te-ease-out);
+}
+/* Destructive gets an edge in the signal colour, not the whole surface: a red box shouts, an edge
+   informs. */
+.te-dialog[data-level="destructive"] .te-dialog__panel {
+  border-top: 2px solid var(--te-bad);
+}
+
+.te-dialog__title {
+  margin: 0;
+  font-size: var(--te-t-h2);
+  line-height: var(--te-lh-h2);
+  letter-spacing: var(--te-ls-h2);
+  font-weight: 600;
+  color: var(--te-fg);
+}
+.te-dialog__body {
+  margin: 0;
+  font-size: var(--te-t-body);
+  line-height: var(--te-lh-body);
+  letter-spacing: var(--te-ls-body);
+  color: var(--te-fg-2);
+  /* pre-line, because consequence texts can contain path lists (deploy). */
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* --- Type-to-confirm (level 3) ------------------------------------------- */
+/* .te-expect* also styles the markup of the same name in fivem/character-detail.html. */
+.te-dialog__expect,
+.te-expect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--te-s2);
+  padding: var(--te-s2) var(--te-s3);
+  background: var(--te-sunk);
+  border: 1px solid var(--te-line);
+  border-radius: var(--te-r-ctrl);
+}
+.te-dialog__expect-hint,
+.te-expect__hint {
+  font-size: var(--te-t-caps);
+  line-height: var(--te-lh-caps);
+  letter-spacing: var(--te-ls-caps);
+  text-transform: uppercase;
+  color: var(--te-fg-3);
+}
+/* The target name stands as text, never as placeholder: a placeholder disappears with the first
+   character — exactly when one wants to compare. */
+.te-dialog__expect-value,
+.te-expect__value {
+  font-family: var(--te-mono);
+  font-size: var(--te-t-body);
+  color: var(--te-fg);
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+.te-dialog__input {
+  width: 100%;
+  padding: var(--te-field-py) var(--te-field-px);
+  font-family: var(--te-mono);
+  font-size: var(--te-t-ui);
+  color: var(--te-fg);
+  background: var(--te-sunk);
+  border: 1px solid var(--te-line-hard);
+  border-radius: var(--te-r-ctrl);
+  transition: border-color var(--te-base) var(--te-ease-out);
+}
+.te-dialog__input:focus-visible { outline: none; border-color: var(--te-accent); }
+.te-dialog__input.is-valid      { border-color: var(--te-ok); }
+
+/* --- Buttons ------------------------------------------------------------- */
+.te-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--te-s2);
+  margin-top: var(--te-s2);
+}
+.te-dialog__btn {
+  padding: var(--te-btn-py) var(--te-btn-px);
+  font: inherit;
+  font-size: var(--te-t-ui);
+  line-height: var(--te-lh-ui);
+  border-radius: var(--te-r-ctrl);
+  border: 1px solid var(--te-line-hard);
+  cursor: pointer;
+  transition: background var(--te-base) var(--te-ease-out),
+              border-color var(--te-base) var(--te-ease-out);
+}
+.te-dialog__btn--cancel {
+  background: transparent;
+  color: var(--te-fg-2);
+}
+.te-dialog__btn--cancel:hover {
+  background: color-mix(in srgb, var(--te-overlay) 7%, transparent);
+  color: var(--te-fg);
+}
+.te-dialog__btn--confirm {
+  background: var(--te-accent-solid);
+  border-color: transparent;
+  color: var(--te-accent-ink);
+  font-weight: 600;
+}
+.te-dialog[data-level="destructive"] .te-dialog__btn--confirm {
+  background: var(--te-bad-solid);
+  color: #fff;
+}
+/* Hover DEEPENS the surface instead of brightening it: `filter: brightness(1.12)` lowers the contrast
+   of white text on a filled surface below the floor; darkening raises it. */
+.te-dialog__btn--confirm:hover {
+  background: color-mix(in srgb, var(--te-accent-solid) 86%, #000);
+}
+.te-dialog[data-level="destructive"] .te-dialog__btn--confirm:hover {
+  background: color-mix(in srgb, var(--te-bad-solid) 86%, #000);
+}
+.te-dialog__btn--confirm:disabled {
+  background: var(--te-hi);
+  color: var(--te-fg-4);
+  cursor: not-allowed;
+}
+
+@keyframes te-dialog-fade { from { opacity: 0; } }
+@keyframes te-dialog-in   { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+
+/* --- Toast ---------------------------------------------------------------- */
+.te-toasts {
+  position: fixed;
+  bottom: var(--te-s5);
+  right: var(--te-s5);
+  z-index: var(--te-z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--te-s2);
+  max-width: min(26rem, calc(100vw - 2 * var(--te-s4)));
+  pointer-events: none;
+}
+.te-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--te-s3);
+  padding: var(--te-s3) var(--te-s4);
+  background: var(--te-raised);
+  border: 1px solid var(--te-line-hard);
+  border-left: 3px solid var(--te-fg-3);
+  border-radius: var(--te-r-panel);
+  box-shadow: var(--te-shadow-pop), var(--te-bevel);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity var(--te-enter) var(--te-ease-out),
+              transform var(--te-enter) var(--te-ease-out);
+}
+.te-toast.is-in      { opacity: 1; transform: none; }
+.te-toast.is-leaving { opacity: 0; transform: translateY(8px); }
+
+.te-toast[data-level="ok"]    { border-left-color: var(--te-ok); }
+.te-toast[data-level="error"] { border-left-color: var(--te-bad); }
+.te-toast[data-level="info"]  { border-left-color: var(--te-info); }
+
+.te-toast__text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--te-t-body);
+  line-height: var(--te-lh-body);
+  color: var(--te-fg);
+  overflow-wrap: anywhere;
+}
+.te-toast__undo {
+  flex-shrink: 0;
+  padding: var(--te-s1) var(--te-s2);
+  font: inherit;
+  font-size: var(--te-t-meta);
+  font-weight: 600;
+  color: var(--te-accent-text);
+  background: transparent;
+  border: 1px solid var(--te-accent-edge);
+  border-radius: var(--te-r-chip);
+  cursor: pointer;
+}
+.te-toast__undo:hover { background: var(--te-accent-wash); }
+.te-toast__close {
+  flex-shrink: 0;
+  padding: 0 var(--te-s1);
+  font-size: var(--te-t-h3);
+  line-height: 1;
+  color: var(--te-fg-3);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.te-toast__close:hover { color: var(--te-fg); }
+
+/* --- Inline-Feldfehler ---------------------------------------------------- */
+/* For fields that constraint validation does not reach (type="hidden"), see deploy-form.js. */
+.field-error {
+  margin-top: var(--te-s1);
+  font-size: var(--te-t-meta);
+  line-height: var(--te-lh-meta);
+  color: var(--te-bad);
+}
+
+/* --- Skeleton instead of a spinner --------------------------------------- */
+/* A spinner only says THAT something is loading; a skeleton says WHAT is coming, and the jump when
+   the data arrives disappears. flex-direction, because the existing JS sets style.display = 'flex'. */
+.te-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--te-s1);
+  padding: var(--te-s3) 0;
+}
+.te-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: var(--te-s4);
+  padding: var(--te-cell-py) var(--te-cell-px);
+  border-bottom: 1px solid var(--te-line-soft);
+}
+.te-skeleton {
+  height: .75rem;
+  border-radius: var(--te-r-chip);
+  background: linear-gradient(90deg,
+              var(--te-hi) 0%,
+              color-mix(in srgb, var(--te-overlay) 9%, var(--te-hi)) 50%,
+              var(--te-hi) 100%);
+  background-size: 200% 100%;
+  animation: te-skeleton-sweep 1.4s var(--te-ease-in-out) infinite;
+}
+.te-skeleton--w1 { flex: 1; }
+.te-skeleton--w2 { flex: 2; }
+.te-skeleton--w3 { flex: 3; }
+
+@keyframes te-skeleton-sweep {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+
+/* --- Reduced motion -------------------------------------------------------- */
+/* The reduced-motion rule in te-tokens.css does not match .te-skeleton by name, so it needs its own
+   line. */
+@media (prefers-reduced-motion: reduce) {
+  .te-skeleton { animation: none; background: var(--te-hi); }
+  .te-dialog__panel,
+  .te-dialog::backdrop { animation: none; }
+  .te-toast { transition: opacity var(--te-base) ease; transform: none; }
+  .te-toast.is-in,
+  .te-toast.is-leaving { transform: none; }
+}
+
+/* --- Schmale Fenster ------------------------------------------------------ */
+@media (max-width: 480px) {
+  .te-toasts { left: var(--te-s4); right: var(--te-s4); bottom: var(--te-s4); max-width: none; }
+  .te-dialog__actions { flex-direction: column-reverse; }
+  .te-dialog__btn { width: 100%; }
+}
+
+/* =============================================================================
+   TEXT CLASSES — instead of inline styles that copy token values
+   An inline `font-size` beats every rule and flattens the type hierarchy; an inline
+   `color: var(--text-muted)` cannot be changed in one place. Not a utility framework.
+   ============================================================================= */
+
+/* Type steps — each a set of size, line height and tracking; size alone flattens the hierarchy. */
+.t-figure { font-size: var(--te-t-figure); line-height: var(--te-lh-figure); letter-spacing: var(--te-ls-figure); }
+.t-h1   { font-size: var(--te-t-h1);   line-height: var(--te-lh-h1);   letter-spacing: var(--te-ls-h1); }
+.t-h2   { font-size: var(--te-t-h2);   line-height: var(--te-lh-h2);   letter-spacing: var(--te-ls-h2); }
+.t-h3   { font-size: var(--te-t-h3);   line-height: var(--te-lh-h3);   letter-spacing: var(--te-ls-h3); }
+.t-lead { font-size: var(--te-t-lead); line-height: var(--te-lh-lead); letter-spacing: var(--te-ls-lead); }
+.t-ui   { font-size: var(--te-t-ui);   line-height: var(--te-lh-ui);   letter-spacing: var(--te-ls-ui); }
+.t-body { font-size: var(--te-t-body); line-height: var(--te-lh-body); letter-spacing: var(--te-ls-body); }
+.t-meta { font-size: var(--te-t-meta); line-height: var(--te-lh-meta); letter-spacing: var(--te-ls-meta); }
+.t-caps {
+    font-size: var(--te-t-caps);
+    line-height: var(--te-lh-caps);
+    letter-spacing: var(--te-ls-caps);
+    text-transform: uppercase;
+}
+
+/* Text colours. --te-fg-4 and -5 are missing on purpose: below the 4.5:1 floor. */
+.t-fg    { color: var(--te-fg); }
+.t-sub   { color: var(--te-fg-2); }
+.t-muted { color: var(--te-fg-3); }
+/* Values that must stay on one line in a narrow table column (timestamps, names): at mid width a squeezed
+   column broke "2026-12-15 17:15:21" into three lines. */
+.t-nowrap { white-space: nowrap; }
+/* Long values without spaces (URLs, keys, JSON) may break anywhere instead of widening their table. */
+.t-break { overflow-wrap: anywhere; }
+
+/* Signal colours for text. Never the brand accent — with data-accent="green" the same green would mean
+   "active" and "successful". Always the -text tone: the base tone drops below 4.5:1 as text. */
+.t-ok   { color: var(--te-ok-text); }
+.t-warn { color: var(--te-warn-text); }
+.t-bad  { color: var(--te-bad-text); }
+.t-info { color: var(--te-info-text); }
+/* Brand-coloured text: always the -text tone, the marker tone drops below 4.5:1 on light surfaces. */
+.t-accent { color: var(--te-accent-text); }
+/* These three replace inline styles of the templates, which beat every component rule (e.g.
+   `.user-table th { text-align: left }`). !important keeps that: the class on the element wins. */
+.t-strong { font-weight: 600 !important; }
+
+.t-center { text-align: center !important; }
+.t-right  { text-align: right !important; }
+
+/* Two equal form columns; stacks on narrow screens (an inline grid cannot carry the media query). */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+
+/* Short fields side by side (blip, coordinates): as many columns as fit, the rest wraps. min(100%, …)
+   keeps a lone field inside the card on a phone; a fixed inline column count ran out of the card at 390 px. */
+.field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 14px; align-items: end; }
+
+/* One row of the list editor (inventory-rows.js): fields wrap, and no field gets wider than the row. */
+.inv-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.inv-row .inv-cell { max-width: 100%; min-width: 0; }
+.inv-row__extra { font-size: var(--te-t-caps); color: var(--te-fg-3); }
+
+/* Editor left, preview right (embed builder); minmax(0, …) lets wide preview content shrink instead of
+   pushing the page sideways, and the preview moves below the editor on narrow screens. */
+.editor-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .editor-split { grid-template-columns: minmax(0, 1fr); } }
+
+/* ─── Setup guide (settings/guide*.html, card on the dashboard) ─── */
+.guide-lead, .guide-step-count { margin: 0 0 12px; }
+.guide-problem { color: var(--te-bad-text); }
+.guide-actions { margin: 16px 0 0; }
+.guide-progress-block { margin: 12px 0 0; }
+.guide-progress-text { margin: 0 0 8px; }
+.guide-progress {
+    display: block;
+    height: 4px;
+    background: var(--te-sunk);
+    border-radius: var(--te-r-chip);
+    overflow: hidden;
+}
+.guide-progress__bar {
+    display: block;
+    height: 100%;
+    background: var(--te-accent);
+    transition: width var(--te-slow) var(--te-ease-out);
+}
+
+.guide-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(120px, 240px) auto;
+    align-items: center;
+    gap: 12px 20px;
+    margin: 0 0 20px;
+    padding: 14px 18px;
+    background: var(--te-panel);
+    border: 1px solid var(--te-line);
+    border-left: 3px solid var(--te-accent);
+    border-radius: var(--te-r-panel);
+}
+.guide-card h2, .guide-card p { margin: 0; }
+
+/* Notice about a new panel version (dashboard, UpdateCheckService.notice) */
+.update-card {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    margin: 0 0 20px;
+    padding: 14px 18px;
+    background: var(--te-panel);
+    border: 1px solid var(--te-line);
+    border-left: 3px solid var(--te-info);
+    border-radius: var(--te-r-panel);
+}
+.update-card h2 { margin: 0; }
+.update-card__text { flex: 1 1 320px; min-width: 0; }
+.update-card__steps { margin-top: 6px; }
+.update-card__steps summary { cursor: pointer; }
+.update-card__steps ol { margin: 6px 0 0; padding-left: 18px; }
+.update-card__steps code { overflow-wrap: anywhere; }
+.update-card__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.update-card__actions form { margin: 0; }
+
+.guide-summary { list-style: none; margin: 0; padding: 0; }
+.guide-summary__item {
+    display: flex;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--te-line-soft);
+}
+.guide-summary__item:first-child { border-top: 0; }
+.guide-summary__number, .guide-stepper__number {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    display: inline-grid;
+    place-items: center;
+    font-size: var(--te-t-meta);
+    color: var(--te-fg-2);
+    border: 1px solid var(--te-line-hard);
+    border-radius: var(--te-r-chip);
+}
+.guide-summary__body { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.guide-summary__body > div { flex-basis: 100%; }
+
+/* position: the absolute .sr-only text of a step must stay inside this scroll box, or the page scrolls sideways */
+.guide-stepper { position: relative; margin: 0 0 16px; overflow-x: auto; }
+.guide-stepper ol { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.guide-stepper__step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    color: var(--te-fg-3);
+    font-size: var(--te-t-meta);
+    text-decoration: none;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+}
+.guide-stepper__step:hover { color: var(--te-fg); }
+.guide-stepper__step.is-done .guide-stepper__number { border-color: var(--te-ok); color: var(--te-ok-text); }
+.guide-stepper__step.is-problem .guide-stepper__number { border-color: var(--te-bad); color: var(--te-bad-text); }
+.guide-stepper__step.is-skipped .guide-stepper__number { border-style: dashed; }
+.guide-stepper__step.is-current { color: var(--te-fg); border-bottom-color: var(--te-accent); }
+
+.guide-step-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+.guide-check { margin: 6px 0; }
+.guide-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.guide-form-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+.guide-howto { margin: 8px 0 0; padding-left: 20px; }
+.guide-howto li { margin: 0 0 8px; }
+.guide-details { margin-top: 6px; }
+.guide-details summary { cursor: pointer; color: var(--te-fg-2); }
+.guide-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.guide-servers { list-style: none; margin: 0 0 8px; padding: 0; }
+.guide-servers__item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 0;
+    border-top: 1px solid var(--te-line-soft);
+}
+.guide-servers__item:first-child { border-top: 0; }
+.guide-servers__item form { margin: 0; }
+.guide-servers__name { min-width: 0; }
+.guide-role { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; }
+.guide-role__field { flex: 1 1 260px; min-width: 0; margin-bottom: 0; }
+.guide-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.guide-nav form { margin: 0; }
+.guide-nav__spacer { flex: 1; }
+
+@media (max-width: 640px) {
+    .guide-card { grid-template-columns: 1fr; }
+    .guide-stepper__label { display: none; }
+    .guide-stepper__step.is-current .guide-stepper__label { display: inline; }
+    .guide-nav__spacer { flex-basis: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .guide-progress__bar { transition: none; }
+}
+
+/* =============================================
+   File picker (fragments/file-input.html :: picker, static/js/file-input.js)
+   Looks like .form-input: file name on the left, the "Choose file" segment on the right in the SAME
+   frame. The whole field is the <label> of the real input, which is only visually hidden (like
+   .sr-only): keyboard and screen readers still reach it, the focus ring sits on the whole field.
+   Uploading is a normal button next to it.
+   ============================================= */
+.te-file {
+    display: flex;
+    width: 100%;
+    max-width: 440px;
+    min-width: 0;
+    position: relative;
+}
+.te-file__input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+/* Double class: the field is a <label>, and `.form-group label` would otherwise set display:block,
+   margin-bottom and weight and squeeze it. */
+.te-file .te-file__field {
+    display: flex;
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-weight: 400;
+    color: var(--text);
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: var(--te-t-ui);
+    line-height: var(--te-lh-ui);
+    cursor: pointer;
+    transition: border-color 0.12s, background 0.12s;
+}
+.te-file__name {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: var(--te-field-py) var(--te-field-px);
+    color: var(--text-dim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.te-file.has-file .te-file__name { color: var(--text); }
+.te-file__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    padding: 0 var(--te-btn-px);
+    border-left: 1px solid var(--border);
+    color: var(--text-muted);
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background 0.12s, color 0.12s;
+}
+.te-file__icon { flex: none; }
+.te-file__field:hover { border-color: var(--border-hi); }
+.te-file__field:hover .te-file__btn { background: var(--bg-card-hover); color: var(--text); }
+.te-file__input:focus-visible + .te-file__field {
+    outline: 2px solid var(--te-accent);
+    outline-offset: 2px;
+}
+.te-file.is-dragover .te-file__field {
+    border-color: var(--te-accent);
+    background: color-mix(in srgb, var(--te-accent) 7%, var(--bg-inset));
+}
+/* If the required file is missing on submit, the browser marks the hidden input; this shows it on the
+   frame. */
+.te-file:has(.te-file__input:user-invalid) .te-file__field { border-color: var(--te-bad); }
+
+/* Row "field + upload": same height, the button stays next to the field until it gets too tight. */
+.te-upload {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+    min-width: 0;
+}
+.te-upload > .te-file { flex: 1 1 240px; }
+.te-upload > .btn { flex: none; }
+
+/* Fixed-size image preview (fragments/file-input.html :: thumb). The placeholder lies below the image;
+   if the image fails, file-input.js hides it (action teThumbMissing), leaving a quiet field instead
+   of a broken image icon. */
+.te-thumb {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 64px;
+    height: 64px;
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+}
+.te-thumb__empty { color: var(--text-dim); text-align: center; padding: 4px; }
+.te-thumb__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 6px;
+    object-fit: contain;
+    background: var(--bg-inset);
+}

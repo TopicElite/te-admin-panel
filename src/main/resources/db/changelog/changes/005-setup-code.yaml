@@ -1,0 +1,48 @@
+# First-run setup and recovery: issued setup codes (only their SHA-256 hash).
+# Owners are not stored anywhere: they come from the property panel.owners.
+databaseChangeLog:
+  - changeSet:
+      id: 005-table-panel_setup_code
+      author: te-admin-panel
+      comment: One-time setup and recovery codes; the newest open row is the running setup flow
+      changes:
+        - createTable:
+            tableName: panel_setup_code
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_panel_setup_code
+                    nullable: false
+              - column:
+                  name: purpose
+                  type: VARCHAR(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: code_hash
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: ${type.datetime}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: expires_at
+                  type: ${type.datetime}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: redeemed_at
+                  type: ${type.datetime}
+              - column:
+                  name: completed_at
+                  type: ${type.datetime}
+              - column:
+                  name: invalidated_at
+                  type: ${type.datetime}

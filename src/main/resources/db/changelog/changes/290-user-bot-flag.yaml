@@ -1,0 +1,17 @@
+# users.bot: the Discord account is a bot or Discord's system account. The member sync no longer creates such users;
+# rows from earlier runs (and the panel's own bot, which authors automatic sanctions and imports) stay and are only
+# marked — the next sync sets the flag for every bot it still finds in the guild. 290–299 = first setup, second pass.
+databaseChangeLog:
+  - changeSet:
+      id: 290-users-bot
+      author: te-admin-panel
+      changes:
+        - addColumn:
+            tableName: users
+            columns:
+              - column:
+                  name: bot
+                  type: ${type.boolean}
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false

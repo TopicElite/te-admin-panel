@@ -1,0 +1,48 @@
+# Game database schema mapping (phase 6.3, 130-139, docs/game-database.md): which shipped profiles a server uses
+# (game_schema_selection, no row = detected) and the server's own overrides on top of them (game_schema_override,
+# one row per field, table, or reference entry).
+databaseChangeLog:
+  - changeSet:
+      id: 130-table-game_schema_selection
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: game_schema_selection
+            columns:
+              - column: { name: server_id, type: BIGINT, constraints: { primaryKey: true, primaryKeyName: pk_game_schema_selection, nullable: false } }
+              - column: { name: framework, type: VARCHAR(40) }
+              - column: { name: script_profiles, type: VARCHAR(1000) }
+              - column: { name: updated_at, type: "${type.datetime}", constraints: { nullable: false } }
+              - column: { name: updated_by, type: VARCHAR(128) }
+        - addForeignKeyConstraint:
+            baseTableName: game_schema_selection
+            baseColumnNames: server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_game_schema_selection_server
+            onDelete: CASCADE
+  - changeSet:
+      id: 130-table-game_schema_override
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: game_schema_override
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_game_schema_override, nullable: false } }
+              - column: { name: server_id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: entity, type: VARCHAR(40), constraints: { nullable: false } }
+              - column: { name: field, type: VARCHAR(160), constraints: { nullable: false } }
+              - column: { name: mapping_json, type: VARCHAR(1000), constraints: { nullable: false } }
+              - column: { name: updated_at, type: "${type.datetime}", constraints: { nullable: false } }
+              - column: { name: updated_by, type: VARCHAR(128) }
+        - addUniqueConstraint:
+            tableName: game_schema_override
+            columnNames: server_id, entity, field
+            constraintName: uk_game_schema_override_field
+        - addForeignKeyConstraint:
+            baseTableName: game_schema_override
+            baseColumnNames: server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_game_schema_override_server
+            onDelete: CASCADE

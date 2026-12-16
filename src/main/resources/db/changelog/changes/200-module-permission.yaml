@@ -1,0 +1,38 @@
+# Rights of script modules (script-modules/<module>/, docs/modules.md): one row per granted right,
+# either of a user (web_user_permissions_id) or of a tool group (tool_permission_group_id). Core rights stay
+# columns of web_user_permissions/tool_permission_groups. 200–209 = core release without script modules.
+databaseChangeLog:
+  - changeSet:
+      id: 200-table-module_permission
+      author: te-admin-panel
+      comment: Granted right of a script module; exactly one of the two owner columns is set
+      changes:
+        - createTable:
+            tableName: module_permission
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_module_permission, nullable: false } }
+              - column: { name: web_user_permissions_id, type: BIGINT }
+              - column: { name: tool_permission_group_id, type: BIGINT }
+              - column: { name: permission_key, type: VARCHAR(64), constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: module_permission
+            columnNames: web_user_permissions_id, permission_key
+            constraintName: uk_module_permission_user
+        - addUniqueConstraint:
+            tableName: module_permission
+            columnNames: tool_permission_group_id, permission_key
+            constraintName: uk_module_permission_group
+        - addForeignKeyConstraint:
+            baseTableName: module_permission
+            baseColumnNames: web_user_permissions_id
+            referencedTableName: web_user_permissions
+            referencedColumnNames: id
+            constraintName: fk_module_permission_user
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: module_permission
+            baseColumnNames: tool_permission_group_id
+            referencedTableName: tool_permission_groups
+            referencedColumnNames: id
+            constraintName: fk_module_permission_group
+            onDelete: CASCADE

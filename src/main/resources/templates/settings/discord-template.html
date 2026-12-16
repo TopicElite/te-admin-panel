@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{template.edit.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <!-- Settings → Discord → Templates → one message kind (DiscordTemplateController).
+         Preview: static/js/discord-preview.js with the sample values from data-sample-values.
+         One language per request (?lang=<tag>, tabs); the contents are Discord and game texts of that
+         language, the version in the system language is sent. Docs: docs/discord.md -->
+    <main class="container" id="content"
+          th:with="kindName=#{${kind.labelKey}}, languageName=#{${language.labelKey}}, systemLanguageName=#{${systemLanguage.labelKey}},
+                   kindLabel=#{discord-templates.kind-in-language(${kindName}, ${languageName})}">
+        <th:block th:replace="~{fragments/flash :: success}"></th:block>
+        <div th:if="${errors != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span><th:block th:each="e, st : ${errors}"><span th:text="${e}"></span><br th:unless="${st.last}"></th:block></span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+
+        <div class="page-header"><h1 th:text="#{settings.title}">Einstellungen</h1></div>
+
+        <nav class="ct-tabs dc-tabs" th:aria-label="#{settings.tabs}">
+            <a th:each="t : ${tabs}" class="ct-tab" th:href="@{'/settings/' + ${t.slug}}" th:text="#{${t.labelKey}}"
+               th:classappend="${t.slug == activeTab} ? 'active'"
+               th:aria-current="${t.slug == activeTab} ? 'page' : null"></a>
+        </nav>
+        <nav th:replace="~{settings/discord-subtabs :: subtabs('templates')}"></nav>
+
+        <nav class="ct-tabs dc-tabs" th:aria-label="#{discord-templates.languages}">
+            <a th:each="t : ${languageTabs}" class="ct-tab" th:href="@{/settings/discord/templates/{slug}(slug=${kind.slug},lang=${t.language.tag})}"
+               th:classappend="${t.active} ? 'active'" th:aria-current="${t.active} ? 'page' : null"><span th:lang="${t.language.tag}" th:text="#{${t.language.labelKey}}">Deutsch</span><span th:if="${t.customized}" class="t-meta"> · <span th:text="#{template.state.customized}">angepasst</span></span><span th:if="${t.sent}" class="t-meta"> · <span th:text="#{discord-templates.sent}">gesendet</span></span></a>
+        </nav>
+
+        <form th:action="@{'/settings/discord/templates/' + ${kind.slug}}" method="post" data-preview-form
+              th:data-placeholders="${placeholderList}" th:data-ph-insert="#{template.picker.insert}" th:data-ph-list="#{template.picker.list}"
+              th:data-ph-sample="#{template.picker.sample}" th:data-ph-empty="#{template.picker.empty}"
+              th:data-ph-unknown="#{template.picker.unknown}" th:data-ph-count="#{template.picker.count}">
+            <input type="hidden" name="language" th:value="${language.tag}">
+            <section class="panel-card" aria-labelledby="tpl-head">
+                <div class="panel-card__head">
+                    <h2 class="t-h3" id="tpl-head" th:text="${kindLabel}">Nachricht</h2>
+                    <span class="status-badge" th:classappend="${customized} ? 'active' : 'inactive'"
+                          th:text="${customized} ? #{template.state.customized} : #{template.state.default}"></span>
+                </div>
+                <p class="t-body t-muted panel-card__note" th:if="${kind.hinted}" th:text="#{${kind.hintKey}}"></p>
+                <p class="t-body t-muted panel-card__note" th:text="#{discord-templates.sent-note(${systemLanguageName})}">Discord und das Spiel bekommen die Fassung der Systemsprache.</p>
+                <p class="t-body t-muted panel-card__note" th:if="${kind.medium.name() != 'DISCORD'}">
+                    <span th:text="#{${kind.medium.labelKey}}">Text im Spiel</span><span th:text="#{template.edit.game-note}">: Das Panel liefert den Text an te_staff. Farbe, Bilder und eine Vorschau gibt es hier nicht.</span>
+                </p>
+                <div class="panel-card__body panel-card__body--stack" th:with="discord=${kind.medium.name() == 'DISCORD'}, card=${kind.medium.name() != 'GAME_TEXT'}">
+                    <div class="dc-layout">
+                        <div class="dc-fields">
+                            <div class="form-group" th:if="${card}">
+                                <label for="tpl-author" class="form-label" th:text="${discord} ? #{template.field.author} : #{template.field.upper-line}">Kopfzeile</label>
+                                <input id="tpl-author" name="authorName" class="form-input" maxlength="256"
+                                       th:value="${template.authorName}" data-preview-field="authorName">
+                                <p th:if="${discord}" class="t-meta t-muted dc-hint"><span th:text="#{template.edit.author.hint.before}">Kleine Zeile über dem Titel, z. B.</span> <code>{ping}</code> <span th:text="#{template.edit.author.hint.or}">oder</span> <code>{panel.name}</code><span th:text="#{template.edit.author.hint.after}">. Leer = keine.</span></p>
+                            </div>
+                            <div class="form-group" th:if="${card}">
+                                <label for="tpl-title" class="form-label" th:text="#{template.field.title}">Titel</label>
+                                <input id="tpl-title" name="title" class="form-input" maxlength="256"
+                                       th:value="${template.title}" data-preview-field="title">
+                            </div>
+                            <div class="form-group">
+                                <label for="tpl-description" class="form-label" th:text="#{template.field.text}">Text</label>
+                                <textarea id="tpl-description" name="description" class="form-input" rows="8" maxlength="2000"
+                                          th:text="${template.description}" data-preview-field="description"></textarea>
+                                <p class="t-meta t-muted dc-hint"><th:block th:if="${discord}"><span th:text="#{template.edit.text.markdown}">Discord-Markdown.</span> </th:block><span th:text="#{template.edit.text.hint}">Eine Zeile, in der ein Platzhalter leer bleibt, entfällt ganz.</span></p>
+                            </div>
+                            <div class="dc-grid2" th:if="${discord}">
+                                <div class="form-group">
+                                    <label for="tpl-color" class="form-label" th:text="#{template.field.color}">Farbe</label>
+                                    <input id="tpl-color" type="color" name="color" class="form-input form-input--color"
+                                           th:value="${template.color}" data-preview-field="accentColor">
+                                </div>
+                                <div class="form-group">
+                                    <label class="permission-item dc-check">
+                                        <input type="checkbox" name="footerTimestamp" value="true" th:checked="${template.footerTimestamp}"
+                                               data-preview-field="footerTimestamp">
+                                        <span class="permission-label" th:text="#{template.field.timestamp}">Zeitstempel in der Fußzeile</span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-group" th:if="${discord}">
+                                <label for="tpl-thumb" class="form-label" th:text="#{template.field.thumbnail.label}">Vorschaubild (rechts neben dem Titel)</label>
+                                <input id="tpl-thumb" name="thumbnailUrl" class="form-input" maxlength="512"
+                                       th:value="${template.thumbnailUrl}" data-preview-field="thumbnailUrl">
+                            </div>
+                            <div class="form-group" th:if="${discord}">
+                                <label for="tpl-image" class="form-label" th:text="#{template.field.image.label}">Bild (unter dem Text)</label>
+                                <input id="tpl-image" name="imageUrl" class="form-input" maxlength="512"
+                                       th:value="${template.imageUrl}" data-preview-field="imageUrl">
+                                <p class="t-meta t-muted dc-hint"><span th:text="#{template.edit.image.hint.before}">Eine https-Adresse oder ein Platzhalter wie</span> <code>{panel.logo}</code><span th:text="#{template.edit.image.hint.after}">. Leer = kein Bild.</span></p>
+                            </div>
+                            <div class="form-group" th:if="${card}">
+                                <label for="tpl-footer" class="form-label" th:text="#{template.field.footer}">Fußzeile</label>
+                                <textarea id="tpl-footer" name="footerText" class="form-input" rows="2" maxlength="512"
+                                          th:text="${template.footerText}" data-preview-field="footerText"></textarea>
+                            </div>
+                        </div>
+                        <div class="dc-preview-wrap" th:if="${discord}">
+                            <p class="t-caps t-muted dc-preview-label" th:text="#{template.edit.preview}">Vorschau</p>
+                            <div class="dc-preview" data-discord-preview
+                                 th:data-sample-values="${sampleValues}"
+                                 th:data-bot-name="${botName}"
+                                 th:data-bot-avatar="${botAvatar}"
+                                 th:data-extras-note="#{template.edit.preview.extras}"
+                                 data-guild-only="false"></div>
+                            <p class="t-meta t-muted dc-hint" th:text="#{template.edit.preview.hint}">Mit Beispielwerten. Discord stellt manches leicht anders dar.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-danger btn-lg" th:text="#{common.save}">Speichern</button>
+                </div>
+            </section>
+        </form>
+        <form th:if="${customized}" th:action="@{'/settings/discord/templates/' + ${kind.slug} + '/reset'}" method="post" class="panel-card panel-card--padded">
+            <input type="hidden" name="language" th:value="${language.tag}">
+            <button type="submit" class="btn btn-sm" th:data-te-confirm-title="#{template.reset.title}"
+                    th:data-te-confirm="#{template.reset.confirm(${kindLabel})}"
+                    th:data-te-confirm-label="#{template.reset.label}" th:text="#{template.reset.button}">Auf Standard zurücksetzen</button>
+        </form>
+
+        <section class="panel-card panel-card--padded" aria-labelledby="tpl-placeholders">
+            <h2 class="t-h3" id="tpl-placeholders" th:text="#{template.placeholders}">Platzhalter</h2>
+            <p class="t-body t-muted"><span th:text="#{template.placeholders.intro}">Nur diese Platzhalter sind erlaubt; andere lehnt das Speichern ab.</span>
+                <span th:text="#{template.placeholders.picker.before}">Tippe</span> <code>{</code> <span th:text="#{template.placeholders.picker.after}">in ein Feld oder nutze „Platzhalter einfügen“, um einen auszuwählen.</span></p>
+            <div class="user-table-container">
+                <table class="user-table">
+                    <thead><tr>
+                        <th scope="col" th:text="#{template.placeholders.col.placeholder}">Platzhalter</th>
+                        <th scope="col" th:text="#{template.placeholders.col.meaning}">Bedeutung</th>
+                    </tr></thead>
+                    <tbody>
+                        <tr th:each="p : ${kind.placeholders}">
+                            <td class="mono" th:text="${p.token}">{x}</td>
+                            <td class="t-body" th:text="#{${p.descriptionKey}}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/discord-preview.js}"></script>
+    <script th:src="@{/js/placeholder-picker.js}"></script>
+</body>
+</html>

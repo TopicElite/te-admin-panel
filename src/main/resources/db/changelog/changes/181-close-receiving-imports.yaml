@@ -1,0 +1,12 @@
+# The anti-cheat follow-up import was removed, and with it the batch status RECEIVING.
+# A batch still receiving would no longer load, so it is closed here.
+databaseChangeLog:
+  - changeSet:
+      id: 181-import_batch-close-receiving
+      author: te-admin-panel
+      changes:
+        - update:
+            tableName: import_batch
+            columns:
+              - column: { name: status, value: DONE }
+            where: "status = 'RECEIVING'"

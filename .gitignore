@@ -1,0 +1,76 @@
+yIgnore/HELP.md
+.gradle
+build/
+docs/zertifikate
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+### VS Code ###
+.vscode/
+
+### Kotlin ###
+.kotlin
+
+### Database ###
+/database/
+
+### Logs ###
+*.log
+*.log.*.gz
+logs/
+
+### Secrets / Environment ###
+.env
+env-prod.properties
+env-dev.properties
+
+### Windows Reserved Names ###
+nul
+con
+prn
+aux
+*.env
+application-local.properties
+application-local.yml
+
+### macOS ###
+.DS_Store
+
+### FiveM-Resource-Paket (Build-Artefakt, aendert sich bei jedem Packen) ###
+te_staff.zip
+
+# Documentation website build output (scripts/docs/mkdocs.sh build)
+/site/
+__pycache__/
+
+# Chrome profile of the layout check (contains a login session)
+scripts/layout-check/.profile/

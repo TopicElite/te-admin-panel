@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head-users(#{import.preview.page-title})}"></head>
+<body>
+
+<th:block th:replace="~{fragments/layout :: navbar-user(${webUser})}"></th:block>
+
+<main class="container" id="content">
+    <style th:replace="~{import/fragments :: style}"></style>
+
+    <th:block th:replace="~{fragments/flash :: error}"></th:block>
+
+    <div class="page-header">
+        <div>
+            <a href="/import" class="back-link t-meta" th:text="#{import.back}">&larr; Import</a>
+            <h1 th:text="#{import.preview.title}">Vorschau</h1>
+            <p class="t-muted t-ui" style="margin-top: 6px;">
+                <span th:text="#{${staged.source.labelKey}}">txAdmin</span> · <span th:text="${staged.label}">Datei</span> ·
+                <span th:text="#{import.preview.entries(${preview.total})}">0 Einträge</span>. <span th:text="#{import.preview.dry-run}"></span>
+                <a th:if="${staged.source.name() == 'FILE'}" th:href="@{/import/file/{t}(t=${token})}" th:text="#{import.preview.change-mapping}">Zuordnung ändern</a>
+            </p>
+        </div>
+    </div>
+
+    <div th:if="${running != null}" class="warn-banner">
+        <span class="icon">&#9888;</span>
+        <span><span th:text="#{import.preview.running}"></span>
+            <a th:href="@{/import/batch/{id}(id=${running.id})}" th:text="'#' + ${running.id}">#1</a></span>
+    </div>
+
+    <!-- Options: GET refreshes the preview, "Start import" sends the same fields via POST -->
+    <form id="im-options" method="get" th:action="@{/import/preview/{t}(t=${token})}" class="panel-card panel-card--padded im-form">
+        <h2 class="t-h3" style="margin: 0;" th:text="#{import.preview.options}">Optionen</h2>
+        <fieldset th:if="${!#lists.isEmpty(available)}" style="border: 0; padding: 0; margin: 0;">
+            <legend class="t-meta t-sub im-label" th:text="#{import.preview.contents}">Inhalte</legend>
+            <div style="display: flex; flex-wrap: wrap; gap: var(--te-s4);">
+                <label th:each="k : ${available}" class="im-check t-ui">
+                    <input type="checkbox" name="kind" th:value="${k.name()}" th:checked="${#lists.contains(selectedKinds, k.name())}">
+                    <span th:text="#{${k.labelKey}}">Banns</span>
+                </label>
+            </div>
+        </fieldset>
+        <div class="im-row">
+            <div>
+                <label for="im-from" class="t-meta t-sub im-label" th:text="#{import.preview.from}">Sanktionen ab</label>
+                <input id="im-from" type="date" name="from" class="form-input" th:value="${options.from}">
+            </div>
+            <div>
+                <label for="im-to" class="t-meta t-sub im-label" th:text="#{import.preview.to}">bis</label>
+                <input id="im-to" type="date" name="to" class="form-input" th:value="${options.to}">
+                <span class="t-meta t-muted" th:text="#{import.preview.range-hint}"></span>
+            </div>
+            <div>
+                <label for="im-prefix" class="t-meta t-sub im-label" th:text="#{import.preview.prefix}">Grund-Präfix</label>
+                <input id="im-prefix" name="prefix" class="form-input" maxlength="60" th:value="${options.reasonPrefix}" aria-describedby="im-prefix-hint">
+                <span id="im-prefix-hint" class="t-meta t-muted" th:text="#{import.preview.prefix-hint(${staged.source.defaultPrefix})}"></span>
+            </div>
+            <div>
+                <label for="im-issuer" class="t-meta t-sub im-label" th:text="#{import.preview.issuer}">Aussteller, wenn der Autor unbekannt ist</label>
+                <select id="im-issuer" name="issuer" class="form-input">
+                    <option th:each="i : ${issuers}" th:value="${i.discordId}" th:text="${i.name}" th:selected="${i.discordId == options.issuerDiscordId}"></option>
+                </select>
+            </div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: var(--te-s5);">
+            <label class="im-check t-ui"><input type="checkbox" name="onlyActive" value="true" th:checked="${options.onlyActive}"> <span th:text="#{import.preview.only-active}"></span></label>
+            <label class="im-check t-ui"><input type="checkbox" name="sourceAuthor" value="true" th:checked="${options.useSourceAuthor}"> <span th:text="#{import.preview.source-author}"></span></label>
+        </div>
+        <div class="im-actions">
+            <button type="submit" class="btn" th:text="#{import.preview.refresh}">Vorschau aktualisieren</button>
+        </div>
+    </form>
+
+    <div th:if="${preview.total == 0}" class="warn-banner">
+        <span class="icon">&#9888;</span>
+        <span th:text="#{import.preview.nothing-found}">Die Quelle enthält nichts, was sich übernehmen lässt.</span>
+    </div>
+
+    <section class="panel-card panel-card--padded">
+        <h2 class="t-h3" style="margin: 0 0 var(--te-s4);" th:text="#{import.preview.result}">Ergebnis des Probelaufs</h2>
+        <div class="im-sum" style="margin-bottom: var(--te-s4);">
+            <div class="im-stat" th:classappend="${preview.newCount > 0} ? 'is-ok'"><b th:text="${preview.newCount}">0</b><span th:text="#{import.preview.stat.new}">neu</span></div>
+            <div class="im-stat"><b th:text="${preview.existingCount}">0</b><span th:text="#{import.preview.stat.existing}">schon vorhanden</span></div>
+            <div class="im-stat" th:classappend="${preview.unmatchedCount > 0} ? 'is-warn'"><b th:text="${preview.unmatchedCount}">0</b><span th:text="#{import.preview.stat.unmatched}">nicht zuordenbar</span></div>
+            <div class="im-stat is-bad" th:if="${preview.conflictCount > 0}"><b th:text="${preview.conflictCount}">0</b><span th:text="#{import.preview.stat.conflict}">Kennungen verschiedener Spieler, übersprungen</span></div>
+            <div class="im-stat is-bad" th:if="${preview.invalidCount > 0}"><b th:text="${preview.invalidCount}">0</b><span th:text="#{import.preview.stat.invalid}">ungültig, übersprungen</span></div>
+            <div class="im-stat"><b th:text="${preview.filteredCount}">0</b><span th:text="#{import.preview.stat.filtered}">durch Optionen ausgelassen</span></div>
+        </div>
+        <div class="user-table-container">
+            <table class="user-table im-table">
+                <thead><tr><th scope="col" th:text="#{import.preview.col.content}">Inhalt</th><th scope="col" th:each="o : ${outcomes}" th:text="#{${o.labelKey}}">neu</th></tr></thead>
+                <tbody>
+                    <tr th:each="k : ${preview.kinds}">
+                        <td th:text="#{${k.labelKey}}">Banns</td>
+                        <td class="t-body" th:each="o : ${outcomes}" th:text="${preview.count(k, o)}">0</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="t-meta t-muted" style="margin: var(--te-s3) 0 0;" th:text="#{import.preview.legend}"></p>
+        <p th:if="${preview.withoutAuthor > 0}" class="t-meta" style="margin: var(--te-s2) 0 0;"
+           th:text="#{import.preview.without-author(${preview.withoutAuthor})}"></p>
+    </section>
+
+    <section class="panel-card panel-card--padded" th:each="o : ${outcomes}" th:if="${!#lists.isEmpty(preview.samplesOf(o))}">
+        <h2 class="t-h3" style="margin: 0 0 var(--te-s4);" th:with="outcome=#{${o.labelKey}}" th:text="#{import.preview.samples(${outcome})}">Beispiele</h2>
+        <div class="user-table-container">
+            <table class="user-table">
+                <thead><tr>
+                    <th scope="col" th:text="#{import.preview.col.content}">Inhalt</th>
+                    <th scope="col" th:text="#{import.preview.col.name}">Name</th>
+                    <th scope="col" th:text="#{import.preview.col.identifiers}">Kennungen</th>
+                    <th scope="col" th:text="#{import.preview.col.text}">Text</th>
+                    <th scope="col" th:text="#{import.preview.col.time}">Zeitpunkt</th>
+                </tr></thead>
+                <tbody>
+                    <tr th:each="r : ${preview.samplesOf(o)}">
+                        <td class="t-body" th:text="#{${r.kind.labelKey}}"></td>
+                        <td class="t-body" th:text="${r.name}"></td>
+                        <td class="t-body mono"><span th:text="${#strings.isEmpty(r.identifiers)} ? #{import.preview.no-identifiers} : ${r.identifiers}"></span><span
+                                th:if="${r.moreIdentifiers > 0}" class="t-muted" th:text="' ' + #{import.preview.more-identifiers(${r.moreIdentifiers})}"></span></td>
+                        <td class="t-body" th:text="${r.text != null} ? ${r.text} : (${r.playTimeHours != null} ? #{import.preview.play-time(${r.playTimeHours})} : '—')"></td>
+                        <td class="t-body" th:text="${r.at != null} ? ${#times.format(r.at, #messages.msg('format.date-time'))} : '—'"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <form method="post" th:action="@{/import/preview/{t}/start(t=${token})}" class="panel-card panel-card--padded">
+        <input th:each="k : ${options.kinds}" type="hidden" name="kind" th:value="${k.name()}">
+        <input type="hidden" name="onlyActive" th:value="${options.onlyActive}">
+        <input type="hidden" name="from" th:value="${options.from}">
+        <input type="hidden" name="to" th:value="${options.to}">
+        <input type="hidden" name="prefix" th:value="${options.reasonPrefix}">
+        <input type="hidden" name="issuer" th:value="${options.issuerDiscordId}">
+        <input type="hidden" name="sourceAuthor" th:value="${options.useSourceAuthor}">
+        <p th:if="${preview.onlyUpdates}" class="t-body callout-warn" style="margin: 0 0 var(--te-s3);"
+           th:text="#{import.preview.only-updates(${preview.existingPlayers}, ${preview.playerUpdates})}"></p>
+        <p class="t-body t-sub" style="margin: 0 0 var(--te-s4);" th:text="${preview.hasWork} ? #{import.preview.start-hint} : #{import.preview.start-hint.nothing}"></p>
+        <button type="submit" class="btn" th:classappend="${preview.onlyUpdates} ? '' : 'btn-primary'" th:disabled="${running != null or !preview.hasWork}"
+                th:data-te-confirm-title="${preview.onlyUpdates} ? #{import.preview.start.updates} : #{import.preview.start.title}"
+                th:data-te-confirm="${preview.onlyUpdates} ? #{import.preview.start.confirm.updates} : #{import.preview.start.confirm(${preview.newCount})}"
+                th:data-te-confirm-label="${preview.onlyUpdates} ? #{import.preview.start.updates} : #{import.preview.start.label}" data-te-confirm-level="normal"
+                th:text="${preview.onlyUpdates} ? #{import.preview.start.updates} : #{import.preview.start}">Import starten</button>
+    </form>
+</main>
+
+<th:block th:replace="~{fragments/layout :: footer}"></th:block>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{discord-admin.welcome.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{discord-admin.tabs.welcome}">Begrüßung &amp; Auto-Rollen</h1>
+                <p class="page-desc" th:text="#{discord-admin.welcome.intro}">
+                    Was der Bot tut, wenn jemand dem Discord beitritt oder ihn verlässt: Willkommensnachricht,
+                    private Nachricht, Abschied und automatisch vergebene Rollen. Konten, die wegen zu
+                    geringen Alters gleich gebannt werden, bekommen nichts davon.
+                </p>
+            </div>
+        </div>
+
+        <div th:replace="~{admin/discord-tabs :: tabs('welcome', ${webUser})}"></div>
+        <th:block th:replace="~{admin/discord-tabs :: notices}"></th:block>
+
+        <form th:action="@{/admin/discord/community/welcome/save}" method="post" data-preview-form>
+
+            <section class="panel-card" aria-labelledby="dc-welcome-head">
+                <div class="panel-card__head">
+                    <h2 class="t-h3" id="dc-welcome-head" th:text="#{discord-admin.welcome.welcome}">Begrüßung</h2>
+                </div>
+                <div class="panel-card__body panel-card__body--stack">
+                    <div class="dc-layout">
+                        <div class="dc-fields">
+                            <label class="permission-item dc-check">
+                                <input type="checkbox" name="welcomeEnabled" value="true" th:checked="${config.welcomeEnabled}" />
+                                <span class="permission-label" th:text="#{discord-admin.welcome.enabled}">Begrüßung senden</span>
+                            </label>
+                            <div class="dc-grid2">
+                                <div class="form-group">
+                                    <label for="welcome-channel" class="form-label" th:text="#{discord-admin.common.channel}">Kanal</label>
+                                    <select id="welcome-channel" name="welcomeChannelId" class="form-input">
+                                        <option value="0" th:selected="${config.welcomeChannelId == 0}" th:text="#{discord-admin.common.no-channel}">— Kein Kanal —</option>
+                                        <option th:each="ch : ${welcomeChannelOptions}" th:value="${ch.id}"
+                                                th:text="${ch.label}" th:selected="${ch.selected}"></option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="welcome-trigger" class="form-label" th:text="#{discord-admin.welcome.trigger}">Zeitpunkt</label>
+                                    <select id="welcome-trigger" name="welcomeTrigger" class="form-input">
+                                        <option th:each="t : ${triggers}" th:value="${t.name()}" th:text="#{${t.labelKey}}"
+                                                th:selected="${t == config.welcomeTrigger}"></option>
+                                    </select>
+                                    <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.welcome.trigger.hint}">Ist die Regel-Bestätigung in Discord aus, wird sofort begrüßt.</p>
+                                </div>
+                            </div>
+                            <label class="permission-item dc-check">
+                                <input type="checkbox" name="pingUser" value="true" th:checked="${config.pingUser}" />
+                                <span class="permission-label" th:text="#{discord-admin.welcome.ping}">Neues Mitglied anpingen (nur wenn {user} im Text steht)</span>
+                            </label>
+                            <th:block th:replace="~{admin/discord-tabs :: design-fields(${config.design})}"></th:block>
+                        </div>
+                        <div th:replace="~{admin/discord-tabs :: preview(false)}"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Private Nachricht -->
+            <section class="panel-card" aria-labelledby="dc-dm-head">
+                <div class="panel-card__head">
+                    <h2 class="t-h3" id="dc-dm-head" th:text="#{discord-admin.welcome.dm}">Private Nachricht</h2>
+                </div>
+                <div class="panel-card__body panel-card__body--stack">
+                    <label class="permission-item dc-check">
+                        <input type="checkbox" name="dmEnabled" value="true" th:checked="${config.dmEnabled}" />
+                        <span class="permission-label" th:text="#{discord-admin.welcome.dm.enabled}">Neuen Mitgliedern zusätzlich eine private Nachricht schicken</span>
+                    </label>
+                    <div class="form-group">
+                        <label for="dm-content" class="form-label" th:text="#{discord-admin.welcome.dm.content}">Text der privaten Nachricht</label>
+                        <textarea id="dm-content" name="dmContent" class="form-input" rows="4" maxlength="2000"
+                                  th:text="${config.dmContent}"></textarea>
+                        <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.welcome.dm.hint}">Wer private Nachrichten gesperrt hat, bekommt sie nicht — das ist kein Fehler.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Abschied -->
+            <section class="panel-card" aria-labelledby="dc-leave-head">
+                <div class="panel-card__head">
+                    <h2 class="t-h3" id="dc-leave-head" th:text="#{discord-admin.welcome.leave}">Abschied</h2>
+                </div>
+                <div class="panel-card__body panel-card__body--stack">
+                    <label class="permission-item dc-check">
+                        <input type="checkbox" name="leaveEnabled" value="true" th:checked="${config.leaveEnabled}" />
+                        <span class="permission-label" th:text="#{discord-admin.welcome.leave.enabled}">Nachricht senden, wenn jemand den Server verlässt</span>
+                    </label>
+                    <div class="dc-grid2">
+                        <div class="form-group">
+                            <label for="leave-channel" class="form-label" th:text="#{discord-admin.common.channel}">Kanal</label>
+                            <select id="leave-channel" name="leaveChannelId" class="form-input">
+                                <option value="0" th:selected="${config.leaveChannelId == 0}" th:text="#{discord-admin.common.no-channel}">— Kein Kanal —</option>
+                                <option th:each="ch : ${leaveChannelOptions}" th:value="${ch.id}"
+                                        th:text="${ch.label}" th:selected="${ch.selected}"></option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="leave-content" class="form-label" th:text="#{discord-admin.welcome.leave.content}">Text</label>
+                            <textarea id="leave-content" name="leaveContent" class="form-input" rows="3" maxlength="2000"
+                                      th:text="${config.leaveContent}"></textarea>
+                            <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.welcome.leave.hint}">Ohne Ping. {user_name} ist der Benutzername.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Auto-Rollen -->
+            <section class="panel-card" aria-labelledby="dc-autorole-head">
+                <div class="panel-card__head">
+                    <h2 class="t-h3" id="dc-autorole-head" th:text="#{discord-admin.set.auto-roles}">Auto-Rollen</h2>
+                </div>
+                <div class="panel-card__body panel-card__body--stack">
+                    <label class="permission-item dc-check">
+                        <input type="checkbox" name="autoRolesEnabled" value="true" th:checked="${config.autoRolesEnabled}" />
+                        <span class="permission-label" th:text="#{discord-admin.welcome.auto-roles.enabled}">Rollen automatisch vergeben</span>
+                    </label>
+                    <div class="dc-grid2">
+                        <div class="form-group">
+                            <label for="auto-role-ids" class="form-label" th:text="#{discord-admin.common.roles}">Rollen</label>
+                            <select id="auto-role-ids" name="autoRoleIds" class="form-input dc-multi" multiple size="6">
+                                <option th:each="r : ${autoRoleOptions}" th:value="${r.id}" th:text="${r.label}"
+                                        th:selected="${r.selected}" th:disabled="${r.disabled}"></option>
+                            </select>
+                            <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.common.roles.hint}">Mehrfachauswahl mit Strg/Cmd. Ausgegraute Rollen kann der Bot nicht vergeben — der Grund steht dahinter.</p>
+                        </div>
+                        <div class="form-group">
+                            <label for="auto-role-trigger" class="form-label" th:text="#{discord-admin.welcome.trigger}">Zeitpunkt</label>
+                            <select id="auto-role-trigger" name="autoRoleTrigger" class="form-input">
+                                <option th:each="t : ${triggers}" th:value="${t.name()}" th:text="#{${t.labelKey}}"
+                                        th:selected="${t == config.autoRoleTrigger}"></option>
+                            </select>
+                        </div>
+                    </div>
+                    <label class="permission-item dc-check">
+                        <input type="checkbox" name="ignoreBots" value="true" th:checked="${config.ignoreBots}" />
+                        <span class="permission-label" th:text="#{discord-admin.welcome.ignore-bots}">Bots nicht begrüßen und keine Rollen geben</span>
+                    </label>
+                </div>
+            </section>
+
+            <div class="dc-actions">
+                <p class="t-meta t-muted" th:if="${config.updatedBy != null}"
+                   th:with="when=${config.updatedAt != null} ? ${#times.format(config.updatedAt, #messages.msg('format.date-time'))} : null"
+                   th:text="${when != null} ? #{discord-admin.common.updated-by-at(${config.updatedBy}, ${when})} : #{discord-admin.common.updated-by(${config.updatedBy})}">
+                    Zuletzt geändert von …
+                </p>
+                <button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button>
+            </div>
+        </form>
+
+        <div th:replace="~{admin/discord-tabs :: placeholders}"></div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/discord-preview.js}"></script>
+</body>
+</html>

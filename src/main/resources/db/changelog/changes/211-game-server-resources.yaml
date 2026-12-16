@@ -1,0 +1,14 @@
+# The resources te_bridge reported as started in its last health answer (connection test under Settings →
+# Servers): JSON list of { name, version }. The schema mapping picks script and framework profiles by them
+# (docs/game-database.md). Nobody edits it in the panel. 210–219 = game schema detection.
+databaseChangeLog:
+  - changeSet:
+      id: 211-game_server-resources
+      author: te-admin-panel
+      changes:
+        - addColumn:
+            tableName: game_server
+            columns:
+              - column:
+                  name: resources
+                  type: "${type.text}"

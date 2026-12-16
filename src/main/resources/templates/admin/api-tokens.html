@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{nav.admin.api-tokens})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{nav.admin.api-tokens}">API-Tokens</h1>
+                <p class="page-desc" th:text="#{team.api-tokens.intro}">
+                    Persönliche API-Tokens aller Teammitglieder. „Ruhend“ heißt: Der Besitzer ist gesperrt, nicht mehr im
+                    Team oder hat das Recht verloren. Der Token wirkt dann nicht, lebt aber wieder auf, sobald das Recht
+                    zurückkommt. Widerrufen ist endgültig. Berechtigungen und IP-Bindung ändert nur der Besitzer selbst;
+                    jede Änderung steht im Protokoll des Tokens.
+                </p>
+            </div>
+            <a class="btn" th:href="@{/admin/api-tokens(all=${!showAll})}" th:text="${showAll} ? #{team.api-tokens.only-active} : #{team.api-tokens.show-all}"></a>
+        </div>
+
+        <div class="user-table-container">
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{team.api-tokens.col.owner}">Besitzer</th>
+                        <th scope="col" th:text="#{profile.api-tokens.col.name}">Name</th>
+                        <th scope="col" th:text="#{profile.api-tokens.col.token}">Token</th>
+                        <th scope="col" th:text="#{profile.api-tokens.col.scopes}">Berechtigungen</th>
+                        <th scope="col" th:text="#{profile.api-tokens.col.state}">Status</th>
+                        <th scope="col" th:text="#{team.api-tokens.col.created}">Erstellt</th>
+                        <th scope="col" th:text="#{profile.api-tokens.col.expires}">Läuft ab</th>
+                        <th scope="col" th:text="#{profile.api-tokens.col.last-used}">Zuletzt genutzt</th>
+                        <th class="t-center" scope="col" th:text="#{profile.api-tokens.col.actions}">Aktionen</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${rows}" th:with="t=${row.token}">
+                        <td><a th:href="@{'/webuser/' + ${t.owner.id} + '/view'}" th:text="${t.owner.user.username}"></a></td>
+                        <td>
+                            <span th:text="${t.name}"></span>
+                            <div th:if="${t.allowedIps != null}" class="t-muted t-meta"><th:block th:text="#{profile.api-tokens.only-from}">nur von</th:block> <span th:text="${#strings.replace(t.allowedIps, ',', ', ')}"></span></div>
+                        </td>
+                        <td style="font-family: monospace;" th:text="${t.displayPrefix} + '…'"></td>
+                        <td><div th:each="s : ${t.scopes}"><span th:text="${s.key}"></span><span th:if="${s.serverAction}" class="status-badge warning" style="margin-left: 4px;" th:text="#{team.api-tokens.commands}">Befehle</span><span th:if="${s.live}" class="status-badge danger" style="margin-left: 4px;">Live</span></div></td>
+                        <td>
+                            <span class="status-badge"
+                                  th:classappend="${row.state.name() == 'ACTIVE' ? 'active' : (row.state.name() == 'DORMANT' ? 'warning' : 'inactive')}"
+                                  th:text="#{${row.state.labelKey}}"></span>
+                            <div th:if="${t.revokeReason != null}" class="t-muted t-meta" th:text="${t.revokeReason}"></div>
+                        </td>
+                        <td th:text="${#times.format(t.createdAt, #messages.msg('format.date-time'))}"></td>
+                        <td th:text="${#times.format(t.expiresAt, #messages.msg('format.date-time'))}"></td>
+                        <td>
+                            <span th:if="${t.lastUsedAt != null}" th:text="${#times.format(t.lastUsedAt, #messages.msg('format.date-time'))}"></span>
+                            <span th:if="${t.lastUsedAt == null}" class="t-muted" th:text="#{profile.api-tokens.never-used}">noch nie</span>
+                            <div th:if="${t.lastUsedIp != null}" class="t-muted t-meta" th:text="${t.lastUsedIp}"></div>
+                        </td>
+                        <td class="t-center" style="white-space: nowrap;">
+                            <a class="btn" th:href="@{/admin/api-tokens(usage=${t.id}, all=${showAll})}" th:text="#{profile.api-tokens.log}">Protokoll</a>
+                            <form th:if="${t.revokedAt == null}" th:action="@{'/admin/api-tokens/' + ${t.id} + '/revoke'}" method="post" style="display: inline;"
+                                  th:data-te-confirm-title="#{profile.api-tokens.revoke.confirm-title}"
+                                  th:data-te-confirm="#{team.api-tokens.revoke.text}"
+                                  th:data-te-confirm-label="#{profile.api-tokens.revoke}">
+                                <input type="hidden" name="reason" value="Von einem Administrator widerrufen" />
+                                <button type="submit" class="btn btn-danger" th:text="#{profile.api-tokens.revoke}">Widerrufen</button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr th:if="${rows.empty}">
+                        <td colspan="9" class="empty-state" th:text="#{team.api-tokens.none}">Keine Tokens.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div th:if="${usageToken != null}" class="user-table-container" style="margin-top: 24px;">
+            <h2 style="margin: 0 0 12px;" th:text="#{team.api-tokens.usage.heading(${usageToken.name}, ${usageToken.owner.user.username})}">
+                Letzte Nutzungen von „…“ (…)
+            </h2>
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{profile.api-tokens.usage.col.time}">Zeit</th>
+                        <th scope="col" th:text="#{profile.api-tokens.usage.col.request}">Anfrage</th>
+                        <th scope="col" th:text="#{profile.api-tokens.usage.col.result}">Ergebnis</th>
+                        <th scope="col" th:text="#{profile.api-tokens.usage.col.ip}">IP</th>
+                        <th scope="col" th:text="#{team.api-tokens.usage.col.agent}">Programm</th>
+                        <th scope="col" th:text="#{profile.api-tokens.usage.col.note}">Hinweis</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="u : ${usage}">
+                        <td th:text="${#times.format(u.createdAt, #messages.msg('format.date-time-seconds'))}"></td>
+                        <td style="font-family: monospace;" th:text="${u.method} + ' ' + ${u.path}"></td>
+                        <td th:text="${u.statusCode == 0 ? '–' : u.statusCode}"></td>
+                        <td th:text="${u.ip}"></td>
+                        <td class="t-muted t-meta" th:text="${u.userAgent}"></td>
+                        <td>
+                            <span th:text="${u.detail}"></span>
+                            <span th:if="${u.targetId != null}" th:text="#{profile.api-tokens.usage.request-id(${u.targetId.toString()})}">Anfrage #</span>
+                        </td>
+                    </tr>
+                    <tr th:if="${usage.empty}">
+                        <td colspan="6" class="empty-state" th:text="#{profile.api-tokens.usage.none}">Noch keine Nutzung.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div th:if="${usageToken != null}" class="user-table-container" style="margin-top: 24px;">
+            <h2 style="margin: 0 0 12px;" th:text="#{profile.api-tokens.changes.heading(${usageToken.name})}">Änderungen an „…“</h2>
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{profile.api-tokens.usage.col.time}">Zeit</th>
+                        <th scope="col" th:text="#{profile.api-tokens.changes.col.by}">Von</th>
+                        <th scope="col" th:text="#{profile.api-tokens.changes.col.scopes}">Berechtigungen vorher → nachher</th>
+                        <th scope="col" th:text="#{profile.api-tokens.changes.col.ips}">IP-Bindung vorher → nachher</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="c : ${changes}">
+                        <td th:text="${#times.format(c.changedAt, #messages.msg('format.date-time-seconds'))}"></td>
+                        <td>
+                            <span th:text="${c.changedBy.username}"></span>
+                            <div th:if="${c.ip != null}" class="t-muted t-meta" th:text="${c.ip}"></div>
+                        </td>
+                        <td style="font-family: monospace;">
+                            <div th:text="${#strings.replace(c.oldScopes, ',', ', ')}"></div>
+                            <div th:if="${c.oldScopes != c.newScopes}" th:text="'→ ' + ${#strings.replace(c.newScopes, ',', ', ')}"></div>
+                            <div th:if="${c.oldScopes == c.newScopes}" class="t-muted" th:text="#{profile.api-tokens.changes.unchanged}">unverändert</div>
+                        </td>
+                        <td style="font-family: monospace;">
+                            <div th:text="${c.oldIps == null} ? #{profile.api-tokens.changes.no-ips} : ${#strings.replace(c.oldIps, ',', ', ')}"></div>
+                            <div th:if="${c.oldIps != c.newIps}" th:text="'→ ' + (${c.newIps == null} ? #{profile.api-tokens.changes.no-ips} : ${#strings.replace(c.newIps, ',', ', ')})"></div>
+                            <div th:if="${c.oldIps == c.newIps}" class="t-muted" th:text="#{profile.api-tokens.changes.unchanged}">unverändert</div>
+                        </td>
+                    </tr>
+                    <tr th:if="${changes.empty}">
+                        <td colspan="4" class="empty-state" th:text="#{profile.api-tokens.changes.none}">Seit dem Erstellen nicht geändert.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

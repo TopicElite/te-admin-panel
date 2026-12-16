@@ -1,0 +1,23 @@
+# item_definitions.published_once: the item has been handed to a deploy request before. Publishing marks the request
+# "New" only when every item in it is handed over for the first time (and nothing is removed). Existing items count as
+# published, so their next request stays "Changed" as before. 660–669 = texts, third pass.
+databaseChangeLog:
+  - changeSet:
+      id: 660-item-published-once
+      author: te-admin-panel
+      changes:
+        - addColumn:
+            tableName: item_definitions
+            columns:
+              - column:
+                  name: published_once
+                  type: ${type.boolean}
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+        - update:
+            tableName: item_definitions
+            columns:
+              - column:
+                  name: published_once
+                  valueBoolean: true

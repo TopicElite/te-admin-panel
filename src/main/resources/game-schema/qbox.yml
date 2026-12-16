@@ -1,0 +1,81 @@
+# Qbox (qbx_core, qbx_vehicles). Same players table as QBCore; vehicles in player_vehicles with the owner as
+# citizenid. Qbox ships ox_inventory, so the ox_inventory profile usually comes on top.
+key: qbox
+label: Qbox
+kind: framework
+resources: [qbx_core]
+description: qbx_core; wie QBCore, dazu die Tabelle users (Konten je license).
+# Also matches the QBCore detection; the longer list wins, so users.userId tells the two apart.
+detect: [players.citizenid, players.charinfo, player_vehicles.citizenid, users.userId]
+# The character key is the citizenid; the slot sits in players.cid, the license in players.license.
+characterId: "{citizenid}"
+entities:
+  character:
+    table: players
+    fields:
+      id: citizenid
+      license: license
+      firstName: { column: charinfo, json: $.firstname }
+      lastName: { column: charinfo, json: $.lastname }
+      dateOfBirth: { column: charinfo, json: $.birthdate, format: yyyy-MM-dd }
+      job: { column: job, json: $.name }
+      jobGrade: { column: job, json: $.grade.level }
+      # Copies of the labels from the job list in Lua (shared/jobs.lua), written with the character.
+      jobLabel: { column: job, json: $.label }
+      jobGradeLabel: { column: job, json: $.grade.name }
+      cash: { column: money, json: $.cash }
+      bank: { column: money, json: $.bank }
+      blackMoney: ~
+      inventory: inventory
+      metadata: metadata
+      lastSeen: last_updated
+      slot: cid
+  job:
+    fields:
+      name: ~
+      label: ~
+  jobGrade:
+    fields:
+      job: ~
+      grade: ~
+      label: ~
+  # No phone table: the number sits in charinfo. A phone script with a table of its own (lb-phone) maps on top.
+  phone:
+    table: players
+    fields:
+      number: { column: charinfo, json: $.phone }
+      owner: citizenid
+  vehicle:
+    table: player_vehicles
+    fields:
+      plate: plate
+      owner: citizenid
+      model: vehicle
+      modelFallback: ~
+      props: mods
+      type: ~
+      stored: state
+      garage: garage
+      body: body
+      engine: engine
+      fuel: fuel
+  # qbx_core keeps every job and gang of a character in player_groups (type job/gang); the active job stays in
+  # players.job. Changes go through te_bridge (multijob area, provider qbx_core), never into the table.
+  employment:
+    table: player_groups
+    fields:
+      character: citizenid
+      job: group
+      grade: grade
+      kind: type
+      suspended: ~
+      dutySeconds: ~
+      dutyCount: ~
+      hiredAt: ~
+      lastSeen: ~
+references:
+  - { kind: PLATE, table: player_vehicles, column: plate, match: exact, role: record }
+  - { kind: PLATE, table: player_vehicles, column: mods, match: embedded, role: record, note: "props JSON of the vehicle" }
+  - { kind: CHARACTER_ID, table: players, column: citizenid, role: record }
+  - { kind: CHARACTER_ID, table: player_vehicles, column: citizenid }
+  - { kind: CHARACTER_ID, table: player_groups, column: citizenid }

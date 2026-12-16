@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{discord-admin.ticket.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <h1 th:text="#{discord-admin.ticket.heading}">Ticket-System Konfiguration</h1>
+        </div>
+
+        <div class="panel-card" style="margin-bottom: 32px;">
+            <div class="panel-card__head">
+                <h2 class="t-h3" th:text="#{discord-admin.ticket.system}">System-Konfiguration</h2>
+            </div>
+            <div class="panel-card__body">
+                <form th:action="@{/admin/ticket-config/save}" method="post">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+                        <div class="form-group">
+                            <label for="ticket-channel-id" class="form-label" th:text="#{discord-admin.ticket.channel}">Ticket-Channel</label>
+                            <select id="ticket-channel-id" name="ticketChannelId" class="form-input" aria-describedby="ticket-channel-hint">
+                                <option value="" th:selected="${config == null or config.ticketChannelId == 0}" th:text="#{discord-admin.ticket.choose-channel}">— Kein Kanal —</option>
+                                <option th:each="ch : ${discordTextChannels}"
+                                        th:value="${ch.id}"
+                                        th:text="${ch.label}"
+                                        th:selected="${config != null and config.ticketChannelId == ch.id}"></option>
+                            </select>
+                            <p id="ticket-channel-hint" class="t-meta t-muted" style="margin: 4px 0 0;" th:text="#{discord-admin.ticket.channel.hint}">
+                                Hier steht die Ticket-Nachricht mit den Kategorie-Knöpfen.
+                            </p>
+                        </div>
+                        <div class="form-group">
+                            <label for="closed-category-id" class="form-label" th:text="#{discord-admin.ticket.closed-category}">Geschlossene Tickets – Category (optional)</label>
+                            <select id="closed-category-id" name="closedCategoryId" class="form-input">
+                                <option value="0" th:selected="${config == null or config.closedCategoryId == 0}" th:text="#{discord-admin.common.none}">— Keine —</option>
+                                <option th:each="cat : ${discordCategories}"
+                                        th:value="${cat.id}"
+                                        th:text="${cat.label}"
+                                        th:selected="${config != null and config.closedCategoryId == cat.id}"></option>
+                            </select>
+                            <p class="t-meta t-muted" style="margin: 4px 0 0;" th:text="#{discord-admin.ticket.closed-category.hint}">
+                                Discord-Category, in die geschlossene Tickets verschoben werden.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 16px;">
+                        <label for="appeal-category-id" class="form-label" th:text="#{discord-admin.ticket.appeal-category}">Einspruchs-Kategorie (optional)</label>
+                        <select id="appeal-category-id" name="appealCategoryId" class="form-input">
+                            <option value="" th:selected="${config == null or config.appealCategoryId == null}" th:text="#{discord-admin.ticket.appeal-category.none}">— Kein Einspruch —</option>
+                            <option th:each="cat : ${categories}"
+                                    th:value="${cat.id}"
+                                    th:text="${cat.hidden} ? #{discord-admin.ticket.category-hidden(${cat.label})} : ${cat.label}"
+                                    th:selected="${config != null and config.appealCategoryId == cat.id}"></option>
+                        </select>
+                        <p class="t-meta t-muted" style="margin: 4px 0 0;" th:text="#{discord-admin.ticket.appeal-category.hint}">
+                            Ticket-Kategorie für Einsprüche gegen Sanktionen. Ist eine gewählt, bekommt die Sanktions-Info
+                            an Spieler einen Button „Einspruch“: Begründung und Beweise landen als Ticket in dieser Kategorie.
+                            Am besten eine versteckte Kategorie nehmen, damit sie nicht im Ticket-Embed steht.
+                        </p>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 16px;">
+                        <label for="embed-title" class="form-label" th:text="#{discord-admin.ticket.embed-title}">Embed-Titel</label>
+                        <input id="embed-title" type="text" name="embedTitle" class="form-input"
+                               th:value="${config?.embedTitle}" th:placeholder="#{discord-admin.ticket.embed-title.placeholder}" />
+                    </div>
+                    <div class="form-group" style="margin-bottom: 16px;">
+                        <label for="embed-description" class="form-label" th:text="#{discord-admin.ticket.embed-description}">Embed-Beschreibung</label>
+                        <textarea id="embed-description" name="embedDescription" class="form-input" rows="4"
+                                  th:placeholder="#{discord-admin.ticket.embed-description.placeholder}"
+                                  th:text="${config?.embedDescription}"></textarea>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 20px;">
+                        <div class="form-group">
+                            <label for="image-url" class="form-label" th:text="#{discord-admin.ticket.image-url}">Bild-URL (optional)</label>
+                            <input id="image-url" type="text" name="imageUrl" class="form-input"
+                                   th:value="${config?.imageUrl}" placeholder="https://..." />
+                        </div>
+                        <div class="form-group">
+                            <label for="thumbnail-url" class="form-label" th:text="#{discord-admin.ticket.thumbnail-url}">Thumbnail-URL (optional)</label>
+                            <input id="thumbnail-url" type="text" name="thumbnailUrl" class="form-input"
+                                   th:value="${config?.thumbnailUrl}" placeholder="https://..." />
+                        </div>
+                        <div class="form-group">
+                            <label for="footer-text" class="form-label" th:text="#{discord-admin.ticket.footer}">Footer-Text (optional)</label>
+                            <input id="footer-text" type="text" name="footerText" class="form-input"
+                                   th:value="${config?.footerText}" th:placeholder="#{discord-admin.ticket.footer.placeholder}" />
+                        </div>
+                    </div>
+                    <div style="display: flex; justify-content: flex-end;">
+                        <button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button>
+                    </div>
+                </form>
+
+                <!-- Discord message: a separate form (must not be nested in the form above). Saving never sends;
+                     only this button puts a new message into Discord. -->
+                <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid color-mix(in srgb, var(--overlay-base) 7%, transparent);"
+                     th:with="hasMessage=${config != null and config.ticketMessageId > 0}, hasChannel=${config != null and config.ticketChannelId > 0}">
+                    <div style="display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap;">
+                        <div style="flex: 1; min-width: 240px;">
+                            <label for="ticket-embed-message-discord" class="form-label" style="display: block; margin-bottom: 6px;" th:text="#{discord-admin.ticket.embed-message}">Ticket-Nachricht in Discord</label>
+                            <input id="ticket-embed-message-discord" type="text" class="form-input" readonly
+                                   th:value="${hasMessage} ? #{discord-admin.ticket.embed-message.id(${#strings.toString(config.ticketMessageId)})} : #{discord-admin.ticket.embed-message.none}"
+                                   style="opacity: 0.6; cursor: default;" />
+                            <p class="t-meta t-muted" style="margin: 6px 0 0;" th:text="#{discord-admin.ticket.embed-message.hint}">
+                                Speichern sendet nichts.
+                            </p>
+                        </div>
+                        <form th:action="@{/admin/ticket-config/send-message}" method="post" style="margin: 0; padding-bottom: 26px;"
+                              th:data-te-confirm-title="${hasMessage} ? #{discord-admin.ticket.update-message.confirm-title} : #{discord-admin.ticket.send-message.confirm-title}"
+                              th:data-te-confirm="${hasMessage} ? #{discord-admin.ticket.update-message.confirm(${ticketChannelLabel ?: #strings.toString(config?.ticketChannelId)})} : #{discord-admin.ticket.send-message.confirm(${ticketChannelLabel ?: #strings.toString(config?.ticketChannelId)})}"
+                              th:data-te-confirm-label="${hasMessage} ? #{discord-admin.ticket.update-message} : #{discord-admin.ticket.send-message}">
+                            <button type="submit" class="btn btn-primary" th:disabled="${!hasChannel}"
+                                    th:title="${hasChannel} ? null : #{discord-admin.ticket.send-message.no-channel}"
+                                    th:text="${hasMessage} ? #{discord-admin.ticket.update-message} : #{discord-admin.ticket.send-message}">
+                                Nachricht senden
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 1b: reports from the game (/report) — own form, docs/handbook/discord.md#reports -->
+        <div class="panel-card" style="margin-bottom: 32px;">
+            <div class="panel-card__head">
+                <h2 class="t-h3" th:text="#{discord-admin.ticket.reports}">Reports aus dem Spiel und interner Thread</h2>
+            </div>
+            <div class="panel-card__body">
+                <p th:if="${config == null}" class="t-body t-muted" style="margin: 0;" th:text="#{discord-admin.ticket.reports.config-first}">Bitte zuerst die System-Konfiguration oben speichern.</p>
+                <form th:if="${config != null}" th:action="@{/admin/ticket-config/reports/save}" method="post">
+                    <div class="form-group" style="margin-bottom: 16px;">
+                        <label for="report-category-id" class="form-label" th:text="#{discord-admin.ticket.reports.category}">Report-Kategorie</label>
+                        <select id="report-category-id" name="reportCategoryId" class="form-input">
+                            <option value="" th:selected="${config.reportCategoryId == null}" th:text="#{discord-admin.ticket.reports.off}">— Reports aus —</option>
+                            <option th:each="cat : ${categories}"
+                                    th:value="${cat.id}"
+                                    th:text="${cat.hidden} ? #{discord-admin.ticket.category-hidden(${cat.label})} : ${cat.label}"
+                                    th:selected="${config.reportCategoryId == cat.id}"></option>
+                        </select>
+                        <p class="t-meta t-muted" style="margin: 4px 0 0;">
+                            <span th:text="#{discord-admin.ticket.reports.category.hint.before}">Spieler tippen im Spiel</span>
+                            <code th:text="#{discord-admin.ticket.reports.category.hint.command}">/report &lt;Thema&gt;</code><span th:text="#{discord-admin.ticket.reports.category.hint}">. Erfasst werden alle Spieler im Umkreis
+                            (gleiche Dimension) samt Screenshot, und es entsteht ein Ticket in dieser Kategorie. Spielerliste und
+                            Bilder stehen nur im internen Thread, den alle Rollen der Kategorie sehen. Der Melder sieht keine Namen.
+                            Am besten eine versteckte Kategorie nehmen. Ein Discord-Ticket gibt es nur, wenn dieses Panel an Discord sendet;
+                            sonst stehen Reports nur unter Support → Reports.</span>
+                        </p>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-bottom: 16px;">
+                        <div class="form-group">
+                            <label for="report-radius" class="form-label" th:text="#{discord-admin.ticket.reports.radius}">Umkreis (m)</label>
+                            <input id="report-radius" type="number" name="reportRadius" class="form-input" min="5" max="100" required th:value="${config.reportRadius}" />
+                        </div>
+                        <div class="form-group">
+                            <label for="report-max-players" class="form-label" th:text="#{discord-admin.ticket.reports.max-players}">Höchstzahl Spieler</label>
+                            <input id="report-max-players" type="number" name="reportMaxPlayers" class="form-input" min="1" max="25" required th:value="${config.reportMaxPlayers}" />
+                        </div>
+                        <div class="form-group">
+                            <label for="report-cooldown" class="form-label" th:text="#{discord-admin.ticket.reports.cooldown}">Abklingzeit je Melder (Min.)</label>
+                            <input id="report-cooldown" type="number" name="reportCooldownMinutes" class="form-input" min="0" max="1440" required th:value="${config.reportCooldownMinutes}" />
+                        </div>
+                        <div class="form-group">
+                            <label for="report-hourly" class="form-label" th:text="#{discord-admin.ticket.reports.hourly}">Höchstens je Stunde (alle)</label>
+                            <input id="report-hourly" type="number" name="reportHourlyLimit" class="form-input" min="1" max="100" required th:value="${config.reportHourlyLimit}" />
+                        </div>
+                        <div class="form-group">
+                            <label for="report-retention" class="form-label" th:text="#{discord-admin.ticket.reports.retention}">Bilder aufbewahren (Tage)</label>
+                            <input id="report-retention" type="number" name="reportImageRetentionDays" class="form-input" min="1" max="3650" required th:value="${config.reportImageRetentionDays}" />
+                        </div>
+                    </div>
+                    <p class="t-meta t-muted" style="margin: 0 0 16px;" th:text="#{discord-admin.ticket.reports.limits.hint}">
+                        Höchstzahl: der Melder plus die nächsten Spieler. Die Grenze je Stunde schützt vor Discords serverweiter
+                        Sperre für neue Kanäle. Aufbewahrung: gezählt ab dem Schließen des Tickets, solange es offen ist,
+                        bleiben die Bilder. Danach löscht das Panel nur seine Kopie; im Thread und im Transkript bleiben sie.
+                    </p>
+                    <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;">
+                        <label class="t-ui" style="display: flex; gap: 8px; align-items: center;">
+                            <input type="checkbox" name="reportScreenshots" value="true" th:checked="${config.reportScreenshots}" />
+                            <span th:text="#{discord-admin.ticket.reports.screenshots}">Screenshots der erfassten Spieler anfordern</span>
+                        </label>
+                        <label class="t-ui" style="display: flex; gap: 8px; align-items: center;">
+                            <input type="checkbox" name="reportScreenshotStaff" value="true" th:checked="${config.reportScreenshotStaff}" />
+                            <span th:text="#{discord-admin.ticket.reports.screenshot-staff}">Auch Teamler im Duty-Modus ablichten</span>
+                        </label>
+                        <label class="t-ui" style="display: flex; gap: 8px; align-items: flex-start;">
+                            <input type="checkbox" name="reportNotifyPlayers" value="true" th:checked="${config.reportNotifyPlayers}" style="margin-top: 3px;" />
+                            <span><span th:text="#{discord-admin.ticket.reports.notify-players}">Erfasste Spieler benachrichtigen</span>
+                                <span class="t-meta t-muted" style="display: block;" th:text="#{discord-admin.ticket.reports.notify-players.hint}">Jeder erfasste Spieler außer dem Melder bekommt im Spiel eine Meldung.</span></span>
+                        </label>
+                        <label class="t-ui" style="display: flex; gap: 8px; align-items: flex-start;">
+                            <input type="checkbox" name="internThreadSilentAdd" value="true" th:checked="${config.internThreadSilentAdd}" style="margin-top: 3px;" />
+                            <span><span th:text="#{discord-admin.ticket.reports.silent-add}">Team still in den internen Thread eintragen (gilt für alle Tickets)</span>
+                                <span class="t-meta t-muted" style="display: block;" th:text="#{discord-admin.ticket.reports.silent-add.hint}">Sichtbar ist der Thread für die Kategorie-Rollen auch ohne
+                                    diesen Haken. Mit Haken steht er zusätzlich in ihrer Seitenleiste. Dazu bearbeitet der Bot eine Nachricht
+                                    nachträglich mit den Erwähnungen. Nach Discords Verhalten pingt das nicht, schriftlich zugesagt ist das aber nicht.
+                                    Erst in einer Test-Kategorie prüfen.</span></span>
+                        </label>
+                    </div>
+                    <div style="display: flex; justify-content: flex-end;">
+                        <button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="panel-card" style="margin-bottom: 32px;">
+            <div class="panel-card__head">
+                <h2 class="t-h3" th:text="#{discord-admin.ticket.categories}">Kategorien</h2>
+                <button class="btn btn-primary btn-sm" data-open-modal="createCategoryModal" th:text="#{discord-admin.ticket.category.new-button}">+ Neue Kategorie</button>
+            </div>
+            <div class="user-table-container">
+                <table class="user-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{discord-admin.common.order}">Reihenfolge</th>
+                            <th scope="col" th:text="#{discord-admin.common.emoji}">Emoji</th>
+                            <th scope="col" th:text="#{discord-admin.ticket.button-text}">Label</th>
+                            <th scope="col" th:text="#{discord-admin.common.name}">Name</th>
+                            <th scope="col" th:text="#{discord-admin.ticket.discord-category}">Discord-Kategorie</th>
+                            <th scope="col" th:text="#{discord-admin.ticket.roles}">Rollen</th>
+                            <th scope="col" th:text="#{discord-admin.ticket.opening-message}">Eröffnungsnachricht</th>
+                            <th scope="col" th:text="#{discord-admin.ticket.fields}">Felder</th>
+                            <th scope="col" th:text="#{discord-admin.ticket.visibility}">Sichtbarkeit</th>
+                            <th scope="col" th:text="#{discord-admin.ticket.rating}">Bewertung</th>
+                            <th scope="col" th:text="#{discord-admin.common.actions}">Aktionen</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="cat : ${categories}">
+                            <td th:text="${cat.sortOrder}"></td>
+                            <td th:text="${cat.emoji}"></td>
+                            <td th:text="${cat.label}"></td>
+                            <td><code class="t-meta" th:text="${cat.name}"></code></td>
+                            <td>
+                                <span class="t-body" th:if="${discordCategoryMap[cat.discordCategoryId] != null}" th:text="${discordCategoryMap[cat.discordCategoryId]}"></span>
+                                <span class="t-body t-muted" th:unless="${discordCategoryMap[cat.discordCategoryId] != null}"
+                                      th:title="${cat.discordCategoryId}" th:text="#{discord-admin.ticket.discord-category.missing}">nicht gefunden</span>
+                            </td>
+                            <td>
+                                <span class="t-meta t-muted" th:if="${cat.permittedRoleIds.isEmpty()}" th:text="#{discord-admin.ticket.roles.none}">Nur Discord-Admins</span>
+                                <div th:unless="${cat.permittedRoleIds.isEmpty()}"
+                                     style="display: flex; flex-wrap: wrap; gap: 4px;">
+                                    <span class="t-meta" th:each="roleId : ${cat.permittedRoleIds}"
+                                          th:text="${discordRoleMap.get(roleId) ?: #messages.msg('discord-admin.ticket.role.missing', #strings.toString(roleId))}"
+                                          style="background: rgba(88,101,242,0.2); border: 1px solid rgba(88,101,242,0.4); border-radius: var(--radius-sm); padding: 1px 6px;"></span>
+                                </div>
+                            </td>
+                            <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" th:title="${cat.openingMessage}">
+                                <span class="t-body t-muted" th:text="${#strings.abbreviate(cat.openingMessage, 60)}"></span>
+                            </td>
+                            <td>
+                                <span class="t-body" th:text="${cat.modalFields.size()}"></span>
+                            </td>
+                            <td>
+                                <span class="status-badge badge--state" th:if="${cat.hidden}"
+                                      style="--state-color: var(--accent-orange)" th:text="#{discord-admin.ticket.visibility.hidden}">Versteckt</span>
+                                <span class="status-badge badge--state" th:unless="${cat.hidden}"
+                                      style="--state-color: var(--accent-green)" th:text="#{discord-admin.ticket.visibility.button}">Button</span>
+                            </td>
+                            <td>
+                                <span class="t-body" th:classappend="${cat.ratingMode.name() == 'OFF'} ? 't-muted'"
+                                      th:text="${cat.ratingMode.name() == 'OFF'} ? #{discord-admin.ticket.rating.off} : (${cat.ratingMode.name() == 'TEAM'} ? #{discord-admin.ticket.rating.team} : #{discord-admin.ticket.rating.personal})"></span>
+                            </td>
+                            <td style="white-space: nowrap;">
+                                <div style="display: flex; gap: 6px; align-items: center;">
+                                    <button class="btn btn-sm"
+                                            th:data-id="${cat.id}"
+                                            th:data-label="${cat.label}"
+                                            th:data-emoji="${cat.emoji}"
+                                            th:data-name="${cat.name}"
+                                            th:data-discord-category-id="${cat.discordCategoryId}"
+                                            th:data-opening-message="${cat.openingMessage}"
+                                            th:data-sort-order="${cat.sortOrder}"
+                                            th:data-role-ids="${#strings.listJoin(cat.permittedRoleIds, ',')}"
+                                            th:data-ping-role-id="${cat.pingRoleId}"
+                                            th:data-hidden="${cat.hidden}"
+                                            th:data-rating-mode="${cat.ratingMode.name()}"
+                                            th:data-plane-project="${cat.planeProjectKey}"
+                                            th:data-thumbnail-url="${cat.thumbnailUrl}"
+                                            th:data-image-url="${cat.imageUrl}"
+                                            data-action="openEditCategoryModal" th:text="#{discord-admin.common.edit}">Bearbeiten</button>
+                                    <a th:href="@{/admin/ticket-config(selectedCatId=${cat.id})} + '#ticket-fields'"
+                                       class="btn btn-sm"
+                                       style="text-decoration: none;" th:text="#{discord-admin.ticket.fields}">Felder</a>
+                                    <form th:action="@{/admin/ticket-config/categories/{id}/delete(id=${cat.id})}" method="post"
+                                          th:data-te-confirm-title="#{discord-admin.ticket.category.delete-title(${cat.label})}"
+                                          th:data-te-confirm="#{discord-admin.ticket.category.delete-confirm}"
+                                          th:data-te-confirm-label="#{discord-admin.common.delete}">
+                                        <button type="submit" class="btn btn-danger btn-sm" th:text="#{discord-admin.common.delete}">Löschen</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${categories.empty}">
+                            <td colspan="8" class="empty-state" th:text="#{discord-admin.ticket.categories.empty}">
+                                Keine Kategorien vorhanden.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div th:if="${selectedCat != null}" id="ticket-fields" class="panel-card">
+            <div class="panel-card__head">
+                <h2 class="t-h3">
+                    <span th:text="#{discord-admin.ticket.fields.heading}">Modal-Felder für Kategorie:</span>
+                    <span th:text="${selectedCat.emoji + ' ' + selectedCat.label}" style="color: var(--accent-primary);"></span>
+                </h2>
+                <a th:href="@{/admin/ticket-config}" class="btn btn-sm" style="margin-left: auto; text-decoration: none;" th:text="#{discord-admin.common.close}">Schließen</a>
+            </div>
+            <div class="panel-card__body">
+                <!-- Bestehende Felder -->
+                <div th:if="${!selectedCat.modalFields.empty}" class="user-table-container" style="margin-bottom: 24px;">
+                    <table class="user-table">
+                        <thead>
+                            <tr>
+                                <th scope="col" th:text="#{discord-admin.common.order}">Reihenfolge</th>
+                                <th scope="col" th:text="#{discord-admin.ticket.field.label}">Label</th>
+                                <th scope="col" th:text="#{discord-admin.ticket.field.type}">Typ</th>
+                                <th scope="col" th:text="#{discord-admin.ticket.field.placeholder-column}">Platzhalter</th>
+                                <th scope="col" th:text="#{discord-admin.ticket.field.required}">Pflichtfeld</th>
+                                <th scope="col"><span class="sr-only" th:text="#{discord-admin.common.actions}">Aktionen</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="field : ${selectedCat.modalFields}">
+                                <td th:text="${field.sortOrder}"></td>
+                                <td>
+                                    <span th:text="${field.label}"></span>
+                                    <div th:if="${!field.description.empty}" class="t-meta t-muted" th:text="${#strings.abbreviate(field.description, 120)}"></div>
+                                </td>
+                                <td>
+                                    <span class="t-body" th:text="#{${field.style.labelKey}}"></span>
+                                    <div th:if="${field.style.usesOptions}" class="t-meta t-muted"
+                                         th:text="#{discord-admin.ticket.field.option-count(${field.optionCount})}"></div>
+                                    <div th:if="${field.style.usesRange}" class="t-meta t-muted"
+                                         th:text="${field.minValues == field.maxValues} ? #{discord-admin.ticket.field.range-exact(${field.minValues})} : #{discord-admin.ticket.field.range(${field.minValues}, ${field.maxValues})}"></div>
+                                    <div th:if="${field.style.usesFileTypes and !field.fileTypes.empty}" class="t-meta t-muted" th:text="${field.fileTypes}"></div>
+                                </td>
+                                <td class="text-hint" th:text="${field.placeholder.empty ? '—' : field.placeholder}"></td>
+                                <td>
+                                    <span th:if="${!field.style.usesRequired}" class="t-muted">—</span>
+                                    <span th:if="${field.style.usesRequired and field.required}" class="status-badge status-active" th:text="#{discord-admin.common.yes}">Ja</span>
+                                    <span th:if="${field.style.usesRequired and !field.required}" class="status-badge t-muted" style="background: color-mix(in srgb, var(--overlay-base) 8%, transparent);" th:text="#{discord-admin.common.no}">Nein</span>
+                                </td>
+                                <td class="t-right" style="white-space: nowrap;">
+                                    <div style="display: flex; gap: 6px; justify-content: flex-end;">
+                                        <button class="btn btn-sm"
+                                                th:data-field-id="${field.id}"
+                                                th:data-label="${field.label}"
+                                                th:data-placeholder="${field.placeholder}"
+                                                th:data-required="${field.required}"
+                                                th:data-style="${field.style}"
+                                                th:data-sort-order="${field.sortOrder}"
+                                                th:data-description="${field.description}"
+                                                th:data-options="${field.options}"
+                                                th:data-min-values="${field.minValues}"
+                                                th:data-max-values="${field.maxValues}"
+                                                th:data-file-types="${field.fileTypes}"
+                                                th:data-selected-cat-id="${selectedCat.id}"
+                                                data-action="openEditFieldModal" th:text="#{discord-admin.common.edit}">Bearbeiten</button>
+                                        <form th:action="@{/admin/ticket-config/fields/{fid}/delete(fid=${field.id})}" method="post"
+                                              style="margin: 0;"
+                                              th:data-te-confirm-title="#{discord-admin.ticket.field.delete-title}"
+                                              th:data-te-confirm="#{discord-admin.ticket.field.delete-confirm}"
+                                              th:data-te-confirm-label="#{discord-admin.common.delete}">
+                                            <input type="hidden" name="selectedCatId" th:value="${selectedCat.id}" />
+                                            <button type="submit" class="btn btn-danger btn-sm" th:text="#{discord-admin.common.delete}">Löschen</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="t-muted t-ui t-center" th:if="${selectedCat.modalFields.empty}" style="padding: 16px 0 24px;" th:text="#{discord-admin.ticket.fields.empty}">
+                    Keine Modal-Felder vorhanden.
+                </div>
+
+                <div th:if="${selectedCat.modalFields.size() < 5}">
+                    <h3 class="t-body t-muted" style="text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 16px;" th:text="#{discord-admin.ticket.field.add-heading}">Neues Feld hinzufügen</h3>
+                    <form th:action="@{/admin/ticket-config/categories/{id}/fields(id=${selectedCat.id})}" method="post" data-ticket-field-form>
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label for="ticket-config-label" class="form-label" th:text="#{discord-admin.ticket.field.label}">Label</label>
+                                <input id="ticket-config-label" type="text" name="label" class="form-input" maxlength="200" th:placeholder="#{discord-admin.ticket.field.label.placeholder}" required />
+                            </div>
+                            <div class="form-group">
+                                <label for="ticket-config-style" class="form-label" th:text="#{discord-admin.ticket.field.type}">Typ</label>
+                                <select id="ticket-config-style" name="style" class="form-input" data-field-style>
+                                    <option th:each="s : ${modalFieldStyles}" th:value="${s}" th:text="#{${s.labelKey}}"
+                                            th:data-hint="#{${s.hintKey}}"
+                                            th:data-description-label="#{${s.descriptionLabelKey}}"
+                                            th:data-uses-placeholder="${s.usesPlaceholder}"
+                                            th:data-uses-options="${s.usesOptions}"
+                                            th:data-uses-range="${s.usesRange}"
+                                            th:data-uses-file-types="${s.usesFileTypes}"
+                                            th:data-uses-required="${s.usesRequired}"></option>
+                                </select>
+                                <p class="t-meta t-muted" style="margin: 4px 0 0;" data-field-hint></p>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="ticket-config-description" class="form-label" data-field-description-label th:text="#{discord-admin.ticket.field.description}">Beschreibung unter dem Label (optional)</label>
+                            <textarea id="ticket-config-description" name="description" class="form-input" rows="2" maxlength="1000"
+                                      th:placeholder="#{discord-admin.ticket.field.description.placeholder}"></textarea>
+                        </div>
+                        <div class="form-group" data-field-part="placeholder">
+                            <label for="placeholder" class="form-label" th:text="#{discord-admin.ticket.field.placeholder}">Platzhalter (optional)</label>
+                            <input id="placeholder" type="text" name="placeholder" class="form-input" maxlength="100" th:placeholder="#{discord-admin.ticket.field.placeholder.placeholder}" />
+                        </div>
+                        <div class="form-group" data-field-part="options">
+                            <label for="ticket-config-options" class="form-label" th:text="#{discord-admin.ticket.field.options}">Optionen</label>
+                            <textarea id="ticket-config-options" name="options" class="form-input" rows="5"
+                                      th:placeholder="#{discord-admin.ticket.field.options.placeholder}"></textarea>
+                            <p class="t-meta t-muted" style="margin: 4px 0 0;"><span th:text="#{discord-admin.ticket.field.options.hint.before}">Eine Option je Zeile. Optional mit Beschreibung:</span> <code th:text="#{discord-admin.ticket.field.options.syntax}">Text|Beschreibung</code><span th:text="#{discord-admin.ticket.field.options.hint.after}">. Je bis 100 Zeichen, jeder Text nur einmal.</span></p>
+                        </div>
+                        <div data-field-part="range">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label for="ticket-config-min" class="form-label" th:text="#{discord-admin.ticket.field.min}">Mindestens</label>
+                                    <input id="ticket-config-min" type="number" name="minValues" class="form-input" value="1" min="1" max="25" />
+                                </div>
+                                <div class="form-group">
+                                    <label for="ticket-config-max" class="form-label" th:text="#{discord-admin.ticket.field.max}">Höchstens</label>
+                                    <input id="ticket-config-max" type="number" name="maxValues" class="form-input" value="1" min="1" max="25" />
+                                </div>
+                            </div>
+                            <p class="t-meta t-muted" style="margin: -8px 0 14px;" th:text="#{discord-admin.ticket.field.range.hint}">Anzahl der Auswahl bzw. Dateien. „Mindestens“ gilt nur für Pflichtfelder — sonst darf das Feld leer bleiben.</p>
+                        </div>
+                        <div class="form-group" data-field-part="fileTypes">
+                            <label for="ticket-config-file-types" class="form-label" th:text="#{discord-admin.ticket.field.file-types}">Erlaubte Dateitypen (optional)</label>
+                            <input id="ticket-config-file-types" type="text" name="fileTypes" class="form-input" maxlength="255" th:placeholder="#{discord-admin.ticket.field.file-types.placeholder}" />
+                            <p class="t-meta t-muted" style="margin: 4px 0 0;"><code>image</code>, <code>video</code>, <code>audio</code> <span th:text="#{discord-admin.ticket.field.file-types.hint}">oder Dateiendungen, kommagetrennt, höchstens 10. Leer = alle Dateien.</span></p>
+                        </div>
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label for="sort-order" class="form-label" th:text="#{discord-admin.common.order}">Reihenfolge</label>
+                                <input id="sort-order" type="number" name="sortOrder" class="form-input" value="0" min="0" />
+                            </div>
+                        </div>
+                        <div class="form-group" style="margin-top: 4px;" data-field-part="required">
+                            <label class="t-ui" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                <input type="checkbox" name="required" value="true" style="width: auto;" />
+                                <span th:text="#{discord-admin.ticket.field.required}">Pflichtfeld</span>
+                            </label>
+                        </div>
+                        <div style="margin-top: 16px;">
+                            <button type="submit" class="btn btn-primary" th:text="#{discord-admin.ticket.field.add}">Feld hinzufügen</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="t-muted t-ui" th:if="${selectedCat.modalFields.size() >= 5}" style="padding: 8px 0;" th:text="#{discord-admin.ticket.fields.max}">
+                    Maximale Anzahl von 5 Feldern erreicht (Discord-Grenze je Formular, Infotexte zählen mit).
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal: Kategorie erstellen -->
+    <div id="createCategoryModal" class="modal-overlay">
+        <div class="modal" style="max-width: 560px;">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{discord-admin.ticket.category.new}">Neue Kategorie</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="createCategoryModal">&times;</button>
+            </div>
+            <form th:action="@{/admin/ticket-config/categories}" method="post">
+                <div class="modal-body">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="ticket-config-label-2" class="form-label" th:text="#{discord-admin.ticket.category.label}">Label (Button-Text)</label>
+                            <input id="ticket-config-label-2" type="text" name="label" class="form-input" th:placeholder="#{discord-admin.ticket.category.label.placeholder}" required />
+                        </div>
+                        <div class="form-group">
+                            <label for="createCatEmoji" class="form-label" th:text="#{discord-admin.common.emoji}">Emoji</label>
+                            <div style="display: flex; gap: 8px; align-items: center;">
+                                <input type="text" id="createCatEmoji" name="emoji" class="form-input" placeholder="🎫" style="flex: 1;" />
+                                <button th:aria-label="#{discord-admin.ticket.pick-emoji}" type="button" class="emoji-pick-btn t-h2"
+                                        data-emoji-target="createCatEmoji" data-action="openEmojiPicker"
+                                        style="flex-shrink: 0; background: color-mix(in srgb, var(--overlay-base) 8%, transparent); border: 1px solid color-mix(in srgb, var(--overlay-base) 15%, transparent); border-radius: var(--radius-sm); cursor: pointer; padding: 5px 10px; line-height: 1; color: inherit">
+                                    🙂
+                                </button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="ticket-config-name" class="form-label" th:text="#{discord-admin.ticket.category.name}">Interner Name</label>
+                            <input id="ticket-config-name" type="text" name="name" class="form-input" placeholder="support" required />
+                        </div>
+                        <div class="form-group">
+                            <label for="discord-category-id" class="form-label" th:text="#{discord-admin.ticket.discord-category}">Discord-Kategorie</label>
+                            <select id="discord-category-id" name="discordCategoryId" class="form-input" required>
+                                <option value="" disabled selected th:text="#{discord-admin.ticket.choose-category}">— Kategorie wählen —</option>
+                                <option th:each="cat : ${discordCategories}"
+                                        th:value="${cat.id}"
+                                        th:text="${cat.label}"></option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-top: 12px;">
+                        <label for="opening-message" class="form-label" th:text="#{discord-admin.ticket.opening-message}">Eröffnungsnachricht</label>
+                        <textarea id="opening-message" name="openingMessage" class="form-input" rows="3"
+                                  th:placeholder="#{discord-admin.ticket.opening-message.placeholder}"></textarea>
+                        <p class="t-meta t-muted" style="margin: 6px 0 0;" th:text="#{discord-admin.ticket.opening-message.hint}">{user} wird durch die Discord-Erwähnung ersetzt.</p>
+                    </div>
+                    <div class="form-grid" style="margin-top: 12px;">
+                        <div class="form-group">
+                            <label for="role-ids" class="form-label" th:text="#{discord-admin.ticket.allowed-roles}">Erlaubte Rollen (optional)</label>
+                            <select id="role-ids" name="roleIds" multiple class="form-input" size="4">
+                                <option th:each="role : ${discordRoles}"
+                                        th:value="${role.id}"
+                                        th:text="${role.label}"></option>
+                            </select>
+                            <p class="t-meta t-muted" style="margin: 4px 0 0;" th:text="#{discord-admin.ticket.allowed-roles.hint}">Strg+Klick für Mehrfachauswahl. Leer = alle.</p>
+                        </div>
+                        <div class="form-group">
+                            <label for="sort-order-2" class="form-label" th:text="#{discord-admin.common.order}">Reihenfolge</label>
+                            <input id="sort-order-2" type="number" name="sortOrder" class="form-input" value="0" min="0" />
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-top: 12px;">
+                        <label for="ping-role-id" class="form-label" th:text="#{discord-admin.ticket.ping-role}">Ping-Rolle bei Ticket-Erstellung &amp; Transfer (optional)</label>
+                        <select id="ping-role-id" name="pingRoleId" class="form-input">
+                            <option value="0" th:text="#{discord-admin.common.none}">— Keine —</option>
+                            <option th:each="role : ${discordRoles}"
+                                    th:value="${role.id}"
+                                    th:text="${role.label}"></option>
+                        </select>
+                    </div>
+                    <div class="form-grid" style="margin-top: 12px;">
+                        <div class="form-group">
+                            <label for="thumbnail-url-2" class="form-label" th:text="#{discord-admin.ticket.thumbnail-url}">Thumbnail-URL (optional)</label>
+                            <input id="thumbnail-url-2" type="url" name="thumbnailUrl" class="form-input" placeholder="https://..." />
+                            <p class="t-meta t-muted" style="margin: 4px 0 0;" th:text="#{discord-admin.ticket.thumbnail-url.hint}">Kleines Bild direkt unter dem Titel.</p>
+                        </div>
+                        <div class="form-group">
+                            <label for="image-url-2" class="form-label" th:text="#{discord-admin.ticket.image-url}">Bild-URL (optional)</label>
+                            <input id="image-url-2" type="url" name="imageUrl" class="form-input" placeholder="https://..." />
+                            <p class="t-meta t-muted" style="margin: 4px 0 0;" th:text="#{discord-admin.ticket.image-url.hint}">Großes Bild vor den Buttons.</p>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-top: 12px;">
+                        <label class="form-label" for="createCatRatingMode" th:text="#{discord-admin.ticket.rating-mode}">Support-Bewertung nach dem Schließen</label>
+                        <select id="createCatRatingMode" name="ratingMode" class="form-input">
+                            <option value="OFF" th:text="#{discord-admin.ticket.rating-mode.off}">Aus — keine Bewertung</option>
+                            <option value="PERSONAL" th:text="#{discord-admin.ticket.rating-mode.personal}">Persönlich — zählt für den Bearbeiter, erste Team-Antwort weist das Ticket automatisch zu</option>
+                            <option value="TEAM" th:text="#{discord-admin.ticket.rating-mode.team}">Team — zählt für die Kategorie, nicht für eine Person</option>
+                        </select>
+                        <p class="t-meta t-muted" style="margin: 4px 0 0;" th:text="#{discord-admin.ticket.rating-mode.hint}">Automatisch geschlossene Tickets und Tickets ohne Team-Antwort lösen keine Bewertung aus. Teammitglieder bewerten nie.</p>
+                    </div>
+                    <div class="form-group" style="margin-top: 12px;">
+                        <label class="form-label" for="createCatPlaneProject" th:text="#{discord-admin.ticket.plane-project}">Plane-Projekt für „An Plane übergeben“</label>
+                        <select id="createCatPlaneProject" name="planeProjectKey" class="form-input">
+                            <option value="" th:text="#{discord-admin.ticket.plane-project.none}">Keins — kein Knopf im Ticket, nur /ticket plane</option>
+                            <option th:each="p : ${planeProjects}" th:value="${p.key}" th:text="${p.key + ' (' + p.value + ')'}"></option>
+                        </select>
+                        <p class="t-meta t-muted" style="margin: 4px 0 0;"><span th:text="#{discord-admin.ticket.plane-project.hint}">Mit Projekt bekommt jedes neue Ticket den Knopf „🛠️ An Plane übergeben“, das Projekt ist im Formular vorbelegt.</span><span th:unless="${planeActive}" th:text="' ' + #{discord-admin.ticket.plane-project.inactive}"> Auf diesem Server ist Plane nicht angebunden, der Knopf erscheint hier nie.</span></p>
+                    </div>
+                    <div class="form-group" style="margin-top: 12px;">
+                        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none;">
+                            <input type="checkbox" name="hidden" value="true" id="createCatHidden" style="width: 16px; height: 16px; cursor: pointer;" />
+                            <span class="form-label" style="margin: 0;"><span th:text="#{discord-admin.ticket.category.hidden}">Versteckte Kategorie</span> <span class="t-meta t-muted" style="font-weight: normal;" th:text="#{discord-admin.ticket.category.hidden.hint}">(kein Button im Embed — nur über /ticket transfer erreichbar)</span></span>
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" data-close-modal="createCategoryModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn-submit" th:text="#{discord-admin.common.create}">Erstellen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="editCategoryModal" class="modal-overlay">
+        <div class="modal" style="max-width: 560px;">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{discord-admin.ticket.category.edit}">Kategorie bearbeiten</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="editCategoryModal">&times;</button>
+            </div>
+            <form id="editCategoryForm" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                <div class="modal-body">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="editCatLabel" class="form-label" th:text="#{discord-admin.ticket.category.label}">Label (Button-Text)</label>
+                            <input type="text" id="editCatLabel" name="label" class="form-input" required />
+                        </div>
+                        <div class="form-group">
+                            <label for="editCatEmoji" class="form-label" th:text="#{discord-admin.common.emoji}">Emoji</label>
+                            <div style="display: flex; gap: 8px; align-items: center;">
+                                <input type="text" id="editCatEmoji" name="emoji" class="form-input" style="flex: 1;" />
+                                <button th:aria-label="#{discord-admin.ticket.pick-emoji}" type="button" class="emoji-pick-btn t-h2"
+                                        data-emoji-target="editCatEmoji" data-action="openEmojiPicker"
+                                        style="flex-shrink: 0; background: color-mix(in srgb, var(--overlay-base) 8%, transparent); border: 1px solid color-mix(in srgb, var(--overlay-base) 15%, transparent); border-radius: var(--radius-sm); cursor: pointer; padding: 5px 10px; line-height: 1; color: inherit">
+                                    🙂
+                                </button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="editCatName" class="form-label" th:text="#{discord-admin.ticket.category.name}">Interner Name</label>
+                            <input type="text" id="editCatName" name="name" class="form-input" required />
+                        </div>
+                        <div class="form-group">
+                            <label for="editCatDiscordCategoryId" class="form-label" th:text="#{discord-admin.ticket.discord-category}">Discord-Kategorie</label>
+                            <select id="editCatDiscordCategoryId" name="discordCategoryId" class="form-input" required>
+                                <option value="" disabled th:text="#{discord-admin.ticket.choose-category}">— Kategorie wählen —</option>
+                                <option th:each="cat : ${discordCategories}"
+                                        th:value="${cat.id}"
+                                        th:text="${cat.label}"></option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-top: 12px;">
+                        <label for="editCatOpeningMessage" class="form-label" th:text="#{discord-admin.ticket.opening-message}">Eröffnungsnachricht</label>
+                        <textarea id="editCatOpeningMessage" name="openingMessage" class="form-input" rows="3"></textarea>
+                        <p class="t-meta t-muted" style="margin: 6px 0 0;" th:text="#{discord-admin.ticket.opening-message.hint}">{user} wird durch die Discord-Erwähnung ersetzt.</p>
+                    </div>
+                    <div class="form-grid" style="margin-top: 12px;">
+                        <div class="form-group">
+                            <label for="editCatRoleIds" class="form-label" th:text="#{discord-admin.ticket.allowed-roles}">Erlaubte Rollen (optional)</label>
+                            <select id="editCatRoleIds" name="roleIds" multiple class="form-input" size="4">
+                                <option th:each="role : ${discordRoles}"
+                                        th:value="${role.id}"
+                                        th:text="${role.label}"></option>
+                            </select>
+                            <p class="t-meta t-muted" style="margin: 4px 0 0;" th:text="#{discord-admin.ticket.allowed-roles.hint}">Strg+Klick für Mehrfachauswahl. Leer = alle.</p>
+                        </div>
+                        <div class="form-group">
+                            <label for="editCatSortOrder" class="form-label" th:text="#{discord-admin.common.order}">Reihenfolge</label>
+                            <input type="number" id="editCatSortOrder" name="sortOrder" class="form-input" min="0" />
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-top: 12px;">
+                        <label for="editCatPingRoleId" class="form-label" th:text="#{discord-admin.ticket.ping-role}">Ping-Rolle bei Ticket-Erstellung &amp; Transfer (optional)</label>
+                        <select id="editCatPingRoleId" name="pingRoleId" class="form-input">
+                            <option value="0" th:text="#{discord-admin.common.none}">— Keine —</option>
+                            <option th:each="role : ${discordRoles}"
+                                    th:value="${role.id}"
+                                    th:text="${role.label}"></option>
+                        </select>
+                    </div>
+                    <div class="form-grid" style="margin-top: 12px;">
+                        <div class="form-group">
+                            <label for="editCatThumbnailUrl" class="form-label" th:text="#{discord-admin.ticket.thumbnail-url}">Thumbnail-URL (optional)</label>
+                            <input type="url" id="editCatThumbnailUrl" name="thumbnailUrl" class="form-input" placeholder="https://..." />
+                            <p class="t-meta t-muted" style="margin: 4px 0 0;" th:text="#{discord-admin.ticket.thumbnail-url.hint}">Kleines Bild direkt unter dem Titel.</p>
+                        </div>
+                        <div class="form-group">
+                            <label for="editCatImageUrl" class="form-label" th:text="#{discord-admin.ticket.image-url}">Bild-URL (optional)</label>
+                            <input type="url" id="editCatImageUrl" name="imageUrl" class="form-input" placeholder="https://..." />
+                            <p class="t-meta t-muted" style="margin: 4px 0 0;" th:text="#{discord-admin.ticket.image-url.hint}">Großes Bild vor den Buttons.</p>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-top: 12px;">
+                        <label class="form-label" for="editCatRatingMode" th:text="#{discord-admin.ticket.rating-mode}">Support-Bewertung nach dem Schließen</label>
+                        <select id="editCatRatingMode" name="ratingMode" class="form-input">
+                            <option value="OFF" th:text="#{discord-admin.ticket.rating-mode.off}">Aus — keine Bewertung</option>
+                            <option value="PERSONAL" th:text="#{discord-admin.ticket.rating-mode.personal}">Persönlich — zählt für den Bearbeiter, erste Team-Antwort weist das Ticket automatisch zu</option>
+                            <option value="TEAM" th:text="#{discord-admin.ticket.rating-mode.team}">Team — zählt für die Kategorie, nicht für eine Person</option>
+                        </select>
+                        <p class="t-meta t-muted" style="margin: 4px 0 0;" th:text="#{discord-admin.ticket.rating-mode.hint}">Automatisch geschlossene Tickets und Tickets ohne Team-Antwort lösen keine Bewertung aus. Teammitglieder bewerten nie.</p>
+                    </div>
+                    <div class="form-group" style="margin-top: 12px;">
+                        <label class="form-label" for="editCatPlaneProject" th:text="#{discord-admin.ticket.plane-project}">Plane-Projekt für „An Plane übergeben“</label>
+                        <select id="editCatPlaneProject" name="planeProjectKey" class="form-input">
+                            <option value="" th:text="#{discord-admin.ticket.plane-project.none}">Keins — kein Knopf im Ticket, nur /ticket plane</option>
+                            <option th:each="p : ${planeProjects}" th:value="${p.key}" th:text="${p.key + ' (' + p.value + ')'}"></option>
+                        </select>
+                        <p class="t-meta t-muted" style="margin: 4px 0 0;"><span th:text="#{discord-admin.ticket.plane-project.hint}">Mit Projekt bekommt jedes neue Ticket den Knopf „🛠️ An Plane übergeben“, das Projekt ist im Formular vorbelegt.</span><span th:unless="${planeActive}" th:text="' ' + #{discord-admin.ticket.plane-project.inactive}"> Auf diesem Server ist Plane nicht angebunden, der Knopf erscheint hier nie.</span></p>
+                    </div>
+                    <div class="form-group" style="margin-top: 12px;">
+                        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none;">
+                            <input type="checkbox" name="hidden" value="true" id="editCatHidden" style="width: 16px; height: 16px; cursor: pointer;" />
+                            <span class="form-label" style="margin: 0;"><span th:text="#{discord-admin.ticket.category.hidden}">Versteckte Kategorie</span> <span class="t-meta t-muted" style="font-weight: normal;" th:text="#{discord-admin.ticket.category.hidden.hint}">(kein Button im Embed — nur über /ticket transfer erreichbar)</span></span>
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" data-close-modal="editCategoryModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn-submit" th:text="#{common.save}">Speichern</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="editFieldModal" class="modal-overlay">
+        <div class="modal" style="max-width: 560px;">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{discord-admin.ticket.field.edit}">Feld bearbeiten</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="editFieldModal">&times;</button>
+            </div>
+            <form id="editFieldForm" method="post" data-ticket-field-form>
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                <input type="hidden" id="editFieldSelectedCatId" name="selectedCatId" value="" />
+                <div class="modal-body">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="editFieldLabel" class="form-label" th:text="#{discord-admin.ticket.field.label}">Label</label>
+                            <input type="text" id="editFieldLabel" name="label" class="form-input" maxlength="200" required />
+                        </div>
+                        <div class="form-group">
+                            <label for="editFieldStyle" class="form-label" th:text="#{discord-admin.ticket.field.type}">Typ</label>
+                            <select id="editFieldStyle" name="style" class="form-input" data-field-style>
+                                <option th:each="s : ${modalFieldStyles}" th:value="${s}" th:text="#{${s.labelKey}}"
+                                        th:data-hint="#{${s.hintKey}}"
+                                        th:data-description-label="#{${s.descriptionLabelKey}}"
+                                        th:data-uses-placeholder="${s.usesPlaceholder}"
+                                        th:data-uses-options="${s.usesOptions}"
+                                        th:data-uses-range="${s.usesRange}"
+                                        th:data-uses-file-types="${s.usesFileTypes}"
+                                        th:data-uses-required="${s.usesRequired}"></option>
+                            </select>
+                            <p class="t-meta t-muted" style="margin: 4px 0 0;" data-field-hint></p>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="editFieldDescription" class="form-label" data-field-description-label th:text="#{discord-admin.ticket.field.description}">Beschreibung unter dem Label (optional)</label>
+                        <textarea id="editFieldDescription" name="description" class="form-input" rows="2" maxlength="1000"></textarea>
+                    </div>
+                    <div class="form-group" data-field-part="placeholder">
+                        <label for="editFieldPlaceholder" class="form-label" th:text="#{discord-admin.ticket.field.placeholder}">Platzhalter (optional)</label>
+                        <input type="text" id="editFieldPlaceholder" name="placeholder" class="form-input" maxlength="100" />
+                    </div>
+                    <div class="form-group" data-field-part="options">
+                        <label for="editFieldOptions" class="form-label" th:text="#{discord-admin.ticket.field.options}">Optionen</label>
+                        <textarea id="editFieldOptions" name="options" class="form-input" rows="5"></textarea>
+                        <p class="t-meta t-muted" style="margin: 4px 0 0;"><span th:text="#{discord-admin.ticket.field.options.hint-short}">Eine Option je Zeile, optional</span> <code th:text="#{discord-admin.ticket.field.options.syntax}">Text|Beschreibung</code>.</p>
+                    </div>
+                    <div data-field-part="range">
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label for="editFieldMinValues" class="form-label" th:text="#{discord-admin.ticket.field.min}">Mindestens</label>
+                                <input type="number" id="editFieldMinValues" name="minValues" class="form-input" min="1" max="25" />
+                            </div>
+                            <div class="form-group">
+                                <label for="editFieldMaxValues" class="form-label" th:text="#{discord-admin.ticket.field.max}">Höchstens</label>
+                                <input type="number" id="editFieldMaxValues" name="maxValues" class="form-input" min="1" max="25" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group" data-field-part="fileTypes">
+                        <label for="editFieldFileTypes" class="form-label" th:text="#{discord-admin.ticket.field.file-types}">Erlaubte Dateitypen (optional)</label>
+                        <input type="text" id="editFieldFileTypes" name="fileTypes" class="form-input" maxlength="255" th:placeholder="#{discord-admin.ticket.field.file-types.placeholder}" />
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="editFieldSortOrder" class="form-label" th:text="#{discord-admin.common.order}">Reihenfolge</label>
+                            <input type="number" id="editFieldSortOrder" name="sortOrder" class="form-input" min="0" />
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-top: 12px;" data-field-part="required">
+                        <label class="t-ui" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                            <input type="checkbox" id="editFieldRequired" name="required" value="true" style="width: auto;" />
+                            <span th:text="#{discord-admin.ticket.field.required}">Pflichtfeld</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" data-close-modal="editFieldModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn-submit" th:text="#{common.save}">Speichern</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="emojiPickerContainer" style="position: fixed; z-index: 10000; display: none;"></div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <!-- emoji-mart 5.6.0 + @emoji-mart/data 1.2.1 served locally (MIT, static/vendor/emoji-mart/LICENSE) -->
+    <script th:src="@{/vendor/emoji-mart/browser.js}"></script>
+    <script th:src="@{/js/ticket-config.js}"></script>
+    <script th:nonce="${cspNonce}">
+    function openEditCategoryModal(btn) {
+        var id = btn.dataset.id;
+        document.getElementById('editCategoryForm').action = '/admin/ticket-config/categories/' + id + '/save';
+        document.getElementById('editCatLabel').value = btn.dataset.label || '';
+        document.getElementById('editCatEmoji').value = btn.dataset.emoji || '';
+        document.getElementById('editCatName').value = btn.dataset.name || '';
+        document.getElementById('editCatDiscordCategoryId').value = btn.dataset.discordCategoryId || '';
+        document.getElementById('editCatOpeningMessage').value = btn.dataset.openingMessage || '';
+        document.getElementById('editCatSortOrder').value = btn.dataset.sortOrder || '0';
+        var roleIds = (btn.dataset.roleIds || '').split(',').filter(Boolean);
+        var roleSelect = document.getElementById('editCatRoleIds');
+        Array.from(roleSelect.options).forEach(function(opt) {
+            opt.selected = roleIds.includes(opt.value);
+        });
+        document.getElementById('editCatPingRoleId').value = btn.dataset.pingRoleId || '0';
+        document.getElementById('editCatThumbnailUrl').value = btn.dataset.thumbnailUrl || '';
+        document.getElementById('editCatImageUrl').value = btn.dataset.imageUrl || '';
+        document.getElementById('editCatHidden').checked = btn.dataset.hidden === 'true';
+        document.getElementById('editCatRatingMode').value = btn.dataset.ratingMode || 'OFF';
+        document.getElementById('editCatPlaneProject').value = btn.dataset.planeProject || '';
+        openModal('editCategoryModal');
+    }
+
+    (function () {
+        var emojiPickerEl = null;
+        var emojiTargetInput = null;
+        var pickerReady = false;
+        var pickerLoading = false;
+
+        async function initPicker() {
+            if (pickerReady || pickerLoading) return;
+            pickerLoading = true;
+            // Data from static/vendor. emoji-mart ships English itself; for German the
+            // texts are local too — without i18n emoji-mart fetched them from jsDelivr.
+            var german = TEI18n.lang === 'de';
+            const [data, i18n] = await Promise.all([
+                fetch('/vendor/emoji-mart/native.json').then(function (r) { return r.json(); }),
+                german ? fetch('/vendor/emoji-mart/de.json').then(function (r) { return r.json(); }) : Promise.resolve(undefined),
+            ]);
+            var options = {
+                data: data,
+                locale: german ? 'de' : 'en',
+                theme: 'dark',
+                previewPosition: 'none',
+                skinTonePosition: 'none',
+                onEmojiSelect: function (emoji) {
+                    if (emojiTargetInput) emojiTargetInput.value = emoji.native;
+                    document.getElementById('emojiPickerContainer').style.display = 'none';
+                }
+            };
+            if (i18n) options.i18n = i18n;
+            emojiPickerEl = new EmojiMart.Picker(options);
+            document.getElementById('emojiPickerContainer').appendChild(emojiPickerEl);
+            pickerReady = true;
+            pickerLoading = false;
+        }
+
+        async function openEmojiPicker(inputId, triggerBtn) {
+            emojiTargetInput = document.getElementById(inputId);
+            const container = document.getElementById('emojiPickerContainer');
+            await initPicker();
+            const rect = triggerBtn.getBoundingClientRect();
+            const pickerWidth = 352;
+            const left = Math.max(8, Math.min(rect.left, window.innerWidth - pickerWidth - 8));
+            container.style.left = left + 'px';
+            container.style.top = (rect.bottom + 4) + 'px';
+            container.style.display = 'block';
+        }
+
+        // Emoji buttons carry data-action="openEmojiPicker", the target field is in data-emoji-target.
+        TEActions.register({
+            openEditCategoryModal: openEditCategoryModal,
+            openEmojiPicker: function (btn) { openEmojiPicker(btn.dataset.emojiTarget, btn); }
+        });
+
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('#emojiPickerContainer') && !e.target.closest('.emoji-pick-btn')) {
+                document.getElementById('emojiPickerContainer').style.display = 'none';
+            }
+        });
+    })();
+    </script>
+</body>
+</html>

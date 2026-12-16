@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head-users(#{user.chars.title})}"></head>
+<body>
+
+<th:block th:replace="~{fragments/layout :: navbar-user(${webUser})}"></th:block>
+
+<main class="container" id="content">
+
+    <a th:href="@{/user/{id}/view(id=${user.discordIdLong})}" class="back-link" th:text="'&#8592; ' + #{user.chars.back-to-user}">&#8592; Benutzerprofil</a>
+
+    <div class="page-header">
+        <div>
+            <h1 th:text="#{user.chars.title}">FiveM Charaktere</h1>
+            <div class="t-ui t-sub" style="margin-top:3px;"
+                 th:text="#{user.chars.subtitle(${user.username}, ${#lists.size(chars)})}">
+                Benutzer — 0 Charaktere
+            </div>
+        </div>
+    </div>
+
+    <div style="margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <input aria-label="Charaktere durchsuchen" th:aria-label="#{user.chars.search.label}" class="search-input" id="charSearch" placeholder="🔍  Name, Job oder Gang suchen…" th:placeholder="'🔍  ' + #{user.chars.search.placeholder}"
+               style="max-width:340px;" data-action-input="filterChars">
+        <span class="status-badge count" id="charCount"
+              th:text="${#lists.size(chars)}">0</span>
+    </div>
+
+    <div class="user-table-container" th:if="${!#lists.isEmpty(chars)}">
+        <table class="user-table" th:with="anyGang=${!#lists.isEmpty(chars.?[gang != null])}">
+            <thead>
+                <tr>
+                    <th scope="col">#</th>
+                    <th scope="col" th:text="#{user.chars.col.name}">Name</th>
+                    <th scope="col" th:text="#{user.chars.col.birthday}">Geburtstag</th>
+                    <th scope="col" th:text="#{user.chars.col.job}">Job / Rang</th>
+                    <th scope="col" th:if="${anyGang}" th:text="#{user.chars.col.gang}">Gang / Rang</th>
+                    <th scope="col" th:text="#{user.chars.col.accounts}">Konten</th>
+                    <th scope="col" th:text="#{user.chars.col.last-seen}">Zuletzt gesehen</th>
+                    <th scope="col">Status</th>
+                    <th scope="col"></th>
+                </tr>
+            </thead>
+            <tbody id="charBody">
+                <tr th:each="char : ${chars}"
+                    th:data-name="${#strings.toLowerCase(char.firstName + ' ' + char.lastName)}"
+                    th:data-job="${#strings.toLowerCase(char.job != null ? char.job : '')}"
+                    th:data-gang="${#strings.toLowerCase(char.gang != null ? char.gang : '')}">
+                    <td>
+                        <span class="char-nr" th:text="'#' + ${char.charNumber}">#1</span>
+                    </td>
+                    <td style="font-weight:500" th:text="${char.firstName} + ' ' + ${char.lastName}">Name</td>
+                    <td class="mono t-sub"
+                        th:text="${#times.format(char.dateOfBirth, #messages.msg('format.date'))}">01.01.1990</td>
+                    <td>
+                        <div class="job-cell">
+                            <div class="job-name" th:text="${char.jobLabel != null ? char.jobLabel : '—'}">Job</div>
+                            <div class="job-grade" th:text="#{user.chars.grade(${char.jobGrade})}"
+                                 th:if="${char.jobGrade != null}">Rang 0</div>
+                        </div>
+                    </td>
+                    <td th:if="${anyGang}">
+                        <div th:if="${char.gang != null}">
+                            <div class="job-cell">
+                                <div class="job-name" th:text="${char.gang}">Gang</div>
+                                <div class="job-grade" th:text="${char.gangRank != null ? char.gangRank : '—'}">—</div>
+                            </div>
+                        </div>
+                        <span class="t-muted" th:if="${char.gang == null}">—</span>
+                    </td>
+                    <td>
+                        <div class="money-cell">
+                            <div class="money-row">
+                                <span class="money-lbl" th:text="#{user.chars.money.cash}">Bar</span>
+                                <span class="money-val"
+                                      th:text="'$ ' + ${#numbers.formatInteger(char.account.money, 1, 'DEFAULT')}">€ 0</span>
+                            </div>
+                            <div class="money-row">
+                                <span class="money-lbl" th:text="#{user.chars.money.bank}">Bank</span>
+                                <span class="money-val"
+                                      th:text="'$ ' + ${#numbers.formatInteger(char.account.bank, 1, 'DEFAULT')}">€ 0</span>
+                            </div>
+                            <div class="money-row" th:if="${char.account.blackMoney != null}">
+                                <span class="money-lbl" th:text="#{user.chars.money.black}">Schwarz</span>
+                                <span class="money-val"
+                                      th:classappend="${char.account.blackMoney > 0 ? 'money-black' : ''}"
+                                      th:text="'$ ' + ${#numbers.formatInteger(char.account.blackMoney, 1, 'DEFAULT')}">€ 0</span>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="mono t-sub">
+                        <span th:if="${char.lastLogin != null}"
+                              th:text="${#times.format(char.lastLogin, #messages.msg('format.date-time'))}">—</span>
+                        <span class="t-muted" th:if="${char.lastLogin == null}">—</span>
+                    </td>
+                    <td>
+                        <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+                            <span th:if="${char.isDead}" class="status-badge dead" th:text="#{${char.deathLabelKey}}">Tot</span>
+                            <span th:if="${!char.isDead}" class="status-badge inactive" th:text="#{user.chars.offline}">Offline</span>
+                        </div>
+                    </td>
+                    <td>
+                        <a th:href="@{/user/{uid}/fivem-chars/{cnum}(uid=${user.discordIdLong}, cnum=${char.charNumber})}"
+                           class="btn btn-sm" th:text="#{user.chars.details}">
+                            Details ›
+                        </a>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="empty-state" id="emptyFilter" style="display:none;padding:40px 32px;">
+            <strong th:text="#{user.chars.filter-empty}">Keine Charaktere gefunden</strong>
+            <p th:text="#{user.chars.filter-empty.hint}">Passe den Suchbegriff an.</p>
+        </div>
+    </div>
+
+    <div th:if="${#lists.isEmpty(chars)}" class="user-table-container">
+        <div class="t-sub t-center" style="padding:56px 32px;">
+            <strong th:text="#{user.chars.empty}">Keine Charaktere verfügbar</strong>
+            <p class="t-muted" style="margin-top:6px;" th:text="#{user.chars.empty.hint}">Es wurden keine FiveM-Charakterdaten gefunden.</p>
+        </div>
+    </div>
+
+</main>
+
+<th:block th:replace="~{fragments/layout :: footer}"></th:block>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script th:src="@{/js/fivem-chars.js}"></script>
+</body>
+</html>

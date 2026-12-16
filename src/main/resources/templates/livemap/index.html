@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{fivem.livemap.title})}"></head>
+<style>
+    .livemap-panel {
+        /* From the token, not fixed dark: the text follows the design (dark on dark in the light theme otherwise) */
+        background: color-mix(in srgb, var(--bg-card) 88%, transparent);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        border: 1px solid color-mix(in srgb, var(--overlay-base) 8%, transparent);
+        border-radius: var(--radius-lg);
+        padding: 14px;
+        width: 240px;
+    }
+    .livemap-panel.floating {
+        position: absolute;
+        top: 12px;
+        z-index: 20;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    #livemapControls.floating {
+        left: 12px;
+    }
+    #livemapPlayerList.floating {
+        right: 12px;
+        width: 260px;
+        max-height: calc(100% - 24px);
+        overflow-y: auto;
+    }
+    @media (max-width: 900px) {
+        .livemap-panel.floating {
+            position: static;
+            width: 100%;
+            margin-bottom: 12px;
+        }
+    }
+    .livemap-panel-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        margin-bottom: 12px;
+    }
+    .livemap-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 18px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--accent-orange) 15%, transparent);
+        /* Text half tone, half foreground: the raw tone failed 4.5:1 on its own tint over the light map panel. */
+        color: color-mix(in srgb, var(--accent-orange) 55%, var(--te-fg));
+        font-size: 11px;
+        font-weight: 700;
+    }
+    #livemapPlayerCountBadge {
+        background: color-mix(in srgb, var(--accent-green) 15%, transparent);
+        color: color-mix(in srgb, var(--accent-green) 55%, var(--te-fg));
+    }
+    #livemapSearchInput {
+        width: 100%;
+        background: color-mix(in srgb, var(--overlay-base) 4%, transparent);
+        border: 1px solid color-mix(in srgb, var(--overlay-base) 10%, transparent);
+        border-radius: var(--radius-md);
+        color: var(--te-fg);
+        font-size: 13px;
+        padding: 7px 10px;
+        margin-bottom: 12px;
+    }
+    /* The shared --text-dim placeholder stays under 4.5:1 on this tinted field in the Light theme. */
+    #livemapSearchInput::placeholder {
+        color: var(--te-fg-2);
+    }
+    .livemap-filter-btn {
+        display: block;
+        width: 100%;
+        text-align: left;
+        background: color-mix(in srgb, var(--overlay-base) 3%, transparent);
+        border: 1px solid color-mix(in srgb, var(--overlay-base) 8%, transparent);
+        border-radius: var(--radius-md);
+        color: var(--te-fg-2);
+        font-size: 13px;
+        padding: 7px 10px;
+        margin-bottom: 6px;
+        cursor: pointer;
+    }
+    .livemap-filter-btn.active {
+        background: color-mix(in srgb, var(--accent-green) 12%, transparent);
+        border-color: color-mix(in srgb, var(--accent-green) 40%, transparent);
+        color: color-mix(in srgb, var(--accent-green) 55%, var(--te-fg));
+    }
+    .livemap-toggle-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        color: var(--text-muted);
+        margin: 12px 0;
+        cursor: pointer;
+    }
+    #livemapResetFilters {
+        width: 100%;
+        background: transparent;
+        border: 1px solid color-mix(in srgb, var(--overlay-base) 10%, transparent);
+        border-radius: var(--radius-md);
+        color: var(--text-muted);
+        font-size: 12px;
+        padding: 7px 10px;
+        cursor: pointer;
+    }
+    #livemapResetFilters:hover {
+        color: var(--te-fg);
+        border-color: color-mix(in srgb, var(--overlay-base) 30%, transparent);
+    }
+    #livemapPlayerTable {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+    }
+    #livemapPlayerTable th {
+        text-align: left;
+        color: var(--text-muted);
+        font-weight: 600;
+        padding: 6px 4px;
+        border-bottom: 1px solid color-mix(in srgb, var(--overlay-base) 8%, transparent);
+        cursor: pointer;
+        user-select: none;
+        white-space: nowrap;
+    }
+    #livemapPlayerTable th:hover {
+        color: var(--te-fg);
+    }
+    #livemapPlayerTable td {
+        padding: 6px 4px;
+        border-bottom: 1px solid color-mix(in srgb, var(--overlay-base) 4%, transparent);
+        color: #e5e7eb;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 120px;
+    }
+    #livemapPlayerTable tbody tr {
+        cursor: pointer;
+    }
+    #livemapPlayerTable tbody tr:hover {
+        background: color-mix(in srgb, var(--overlay-base) 3%, transparent);
+    }
+    #livemapSidebarCollapse {
+        margin-left: auto;
+        background: none;
+        border: none;
+        color: var(--text-muted);
+        cursor: pointer;
+        font-size: 14px;
+    }
+    #livemapViewport {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 2 / 3;
+        max-height: calc(100vh - 220px);
+        overflow: hidden;
+        border-radius: var(--radius-lg);
+        border: 1px solid color-mix(in srgb, var(--overlay-base) 8%, transparent);
+        background: #0b0d10;
+        cursor: grab;
+        touch-action: none;
+    }
+    #livemapViewport.dragging {
+        cursor: grabbing;
+    }
+    #livemapContent {
+        position: absolute;
+        inset: 0;
+        transform-origin: 0 0;
+        will-change: transform;
+    }
+    #livemapMapImage {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        user-select: none;
+        pointer-events: none;
+    }
+    #livemapPlaceholder {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        color: var(--text-muted);
+        font-size: 14px;
+        padding: 24px;
+    }
+    #livemapMarkers, #livemapLocationMarkers {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+    }
+    #livemapZoomHint {
+        margin-top: 8px;
+        font-size: 12px;
+        color: var(--text-muted);
+    }
+    .livemap-marker {
+        position: absolute;
+        width: 10px;
+        height: 10px;
+        margin: -5px 0 0 -5px;
+        border-radius: 50%;
+        /* Normal players: white. With an IC menu group: --marker-color = group colour (see livemap.js) */
+        background: var(--marker-color, #ffffff);
+        border: 2px solid #0b0d10;
+        box-shadow: 0 0 0 2px rgba(0,0,0,0.45), 0 0 0 5px var(--admin-ring, transparent);
+        cursor: pointer;
+        pointer-events: auto;
+    }
+    /* Vehicle: no dot, a car icon in --marker-color instead (see .livemap-marker-icon) */
+    .livemap-marker.in-vehicle {
+        width: 16px;
+        height: 16px;
+        margin: -8px 0 0 -8px;
+        background: transparent;
+        border: none;
+        box-shadow: 0 0 0 5px var(--admin-ring, transparent);
+    }
+    .livemap-marker-icon {
+        display: none;
+        position: absolute;
+        inset: 0;
+        align-items: center;
+        justify-content: center;
+        color: var(--marker-color, #ffffff);
+        pointer-events: none;
+    }
+    .livemap-marker-icon svg {
+        width: 14px;
+        height: 14px;
+        filter: drop-shadow(0 0 2px rgba(0,0,0,0.85));
+    }
+    .livemap-marker.in-vehicle .livemap-marker-icon {
+        display: flex;
+    }
+    .livemap-marker .livemap-tooltip {
+        position: absolute;
+        bottom: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        white-space: nowrap;
+        background: rgba(15,17,21,0.95);
+        border: 1px solid color-mix(in srgb, var(--overlay-base) 10%, transparent);
+        border-radius: var(--radius-md);
+        padding: 3px 8px;
+        font-size: 12px;
+        color: #fff;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.15s ease;
+    }
+    .livemap-marker:hover .livemap-tooltip {
+        opacity: 1;
+    }
+    .livemap-location-marker {
+        position: absolute;
+        width: 8px;
+        height: 8px;
+        margin: -4px 0 0 -4px;
+        border-radius: var(--radius-sm);
+        background: var(--accent-yellow);
+        border: 1px solid #0b0d10;
+        cursor: pointer;
+        pointer-events: auto;
+    }
+    .livemap-location-marker .livemap-tooltip {
+        position: absolute;
+        bottom: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        white-space: nowrap;
+        background: rgba(15,17,21,0.95);
+        border: 1px solid color-mix(in srgb, var(--overlay-base) 10%, transparent);
+        border-radius: var(--radius-md);
+        padding: 2px 7px;
+        font-size: 11px;
+        color: var(--accent-yellow);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.15s ease;
+    }
+    .livemap-location-marker:hover .livemap-tooltip {
+        opacity: 1;
+    }
+    #livemapLiveBadge {
+        display: none;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--accent-green);
+    }
+    #livemapLiveBadge .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--accent-green);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-green) 25%, transparent);
+    }
+    #livemapCalibrationReadout {
+        display: none;
+        margin-top: 10px;
+        font-family: monospace;
+        font-size: 13px;
+        color: #f0b429;
+        background: rgba(240,180,41,0.1);
+        border: 1px solid rgba(240,180,41,0.25);
+        border-radius: var(--radius-md);
+        padding: 8px 12px;
+        cursor: pointer;
+        user-select: none;
+    }
+</style>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <main class="container" id="content">
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{fivem.livemap.title}">LiveMap</h1>
+                <p class="page-desc" th:text="#{fivem.livemap.desc}">
+                    Live-Positionen aller verbundenen Spieler.
+                </p>
+            </div>
+            <span id="livemapLiveBadge"><span class="dot"></span> <span th:text="#{fivem.livemap.live}">Live</span></span>
+        </div>
+
+        <div id="livemapViewport">
+            <div id="livemapContent">
+                <img id="livemapMapImage" th:src="@{/pictures/livemap/map.png}" alt="Karte" th:alt="#{fivem.livemap.map}" style="display:none;">
+            </div>
+            <div id="livemapPlaceholder">
+                <span th:text="#{fivem.livemap.no-image}">Kein Kartenbild hinterlegt — Marker werden relativ zur Weltkoordinaten-Bounding-Box positioniert.</span><br>
+                <span th:text="#{fivem.livemap.no-image.hint}">Bild ablegen unter static/pictures/livemap/map.png, dann automatisch aktiv.</span>
+            </div>
+            <!-- Deliberately OUTSIDE #livemapContent: markers must not scale with the CSS transform zoom (bitmap
+                 blur). JS computes their position in pixels relative to the viewport. -->
+            <div id="livemapLocationMarkers"></div>
+            <div id="livemapMarkers"></div>
+
+            <!-- Map controls: floating above the map, outside the layout flow -->
+            <aside class="livemap-panel floating" id="livemapControls">
+                <div class="livemap-panel-header">
+                    <span th:text="#{fivem.livemap.controls}">Kartensteuerung</span>
+                    <span id="livemapActiveFilterBadge" class="livemap-badge" style="display:none;">0</span>
+                </div>
+                <input th:aria-label="#{fivem.livemap.search}" type="text" id="livemapSearchInput" th:placeholder="#{fivem.livemap.search.placeholder}">
+                <button aria-pressed="false" type="button" class="livemap-filter-btn" data-filter="recentlyConnected" th:text="#{fivem.livemap.filter.recent}">Kürzlich verbunden</button>
+                <button aria-pressed="false" type="button" class="livemap-filter-btn" data-filter="inVehicle" th:text="#{fivem.livemap.filter.vehicle}">Im Fahrzeug</button>
+                <button aria-pressed="false" type="button" class="livemap-filter-btn" data-filter="onFoot" th:text="#{fivem.livemap.filter.foot}">Zu Fuß</button>
+                <button aria-pressed="false" type="button" class="livemap-filter-btn" data-filter="adminsOnly" th:text="#{fivem.livemap.filter.admins}">Nur Admins</button>
+                <label class="livemap-toggle-row">
+                    <input type="checkbox" id="livemapShowLocations" checked> <span th:text="#{fivem.livemap.show-locations}">Orte anzeigen</span>
+                </label>
+                <button type="button" id="livemapResetFilters" th:text="#{fivem.livemap.reset-filters}">Filter zurücksetzen</button>
+            </aside>
+
+            <!-- Player list: floating above the map, outside the layout flow -->
+            <aside class="livemap-panel floating" id="livemapPlayerList">
+                <div class="livemap-panel-header">
+                    <span th:text="#{fivem.livemap.players}">Spieler</span>
+                    <span id="livemapPlayerCountBadge" class="livemap-badge">0/0</span>
+                    <button type="button" id="livemapSidebarCollapse" th:aria-label="#{fivem.livemap.collapse}">‹</button>
+                </div>
+                <table id="livemapPlayerTable">
+                    <thead>
+                        <tr>
+                            <th scope="col" data-sort="name" th:text="#{fivem.common.name}">Name</th>
+                            <th scope="col" data-sort="playtime" th:text="#{fivem.livemap.playtime}">Spielzeit</th>
+                            <th scope="col" data-sort="ping" th:text="#{fivem.livemap.ping}">Ping</th>
+                        </tr>
+                    </thead>
+                    <tbody id="livemapPlayerTableBody"></tbody>
+                </table>
+            </aside>
+        </div>
+        <div id="livemapZoomHint" th:text="#{fivem.livemap.zoom-hint}">Scrollen zum Zoomen, Ziehen zum Verschieben, Doppelklick zum Zurücksetzen.</div>
+        <div id="livemapCalibrationReadout"></div>
+
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/livemap.js(v=4)}"></script>
+</body>
+</html>

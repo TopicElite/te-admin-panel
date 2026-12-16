@@ -1,0 +1,63 @@
+{
+  "realm": "te-panel",
+  "displayName": "TE Admin Panel (development)",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "groups": [
+    { "name": "panel-team" },
+    { "name": "panel-support" }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "email": "alice@example.com",
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Team",
+      "credentials": [ { "type": "password", "value": "alice", "temporary": false } ],
+      "groups": [ "/panel-team", "/panel-support" ]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "email": "bob@example.com",
+      "emailVerified": true,
+      "firstName": "Bob",
+      "lastName": "Outside",
+      "credentials": [ { "type": "password", "value": "bob", "temporary": false } ],
+      "groups": []
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "te-panel",
+      "name": "TE Admin Panel",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "te-panel-dev-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [ "http://localhost:8080/login/oauth2/code/*", "http://localhost:8090/login/oauth2/code/*" ],
+      "webOrigins": [ "+" ],
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "full.path": "false",
+            "claim.name": "groups",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

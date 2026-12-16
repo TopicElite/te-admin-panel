@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-users(#{sanction-templates.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <main class="container" id="content">
+        <!-- Success/Error Banners -->
+        <div th:if="${param.successTemplateCreated != null}" class="success-banner">
+            <span class="icon">&#10003;</span>
+            <span th:text="#{sanction-templates.flash.created}">Template wurde erfolgreich erstellt.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.errorTemplateCreated != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{sanction-templates.flash.create-failed}">Fehler beim Erstellen des Templates.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.successTemplateSaved != null}" class="success-banner">
+            <span class="icon">&#10003;</span>
+            <span th:text="#{sanction-templates.flash.saved}">Template wurde erfolgreich gespeichert.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.errorTemplateNotSaved != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{sanction-templates.flash.save-failed}">Fehler beim Speichern des Templates.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.successTemplateDeleted != null}" class="success-banner">
+            <span class="icon">&#10003;</span>
+            <span th:text="#{sanction-templates.flash.deleted}">Template wurde erfolgreich gelöscht.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.errorTemplateNotDeleted != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{sanction-templates.flash.delete-failed}">Fehler beim Löschen des Templates.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.errorConfirmNameMismatch != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{sanction-templates.flash.confirm-mismatch}">Der eingetippte Titel stimmt nicht mit der Vorlage überein — nichts gelöscht.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.NoPermissionDeleteTemplates != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{sanction-templates.flash.no-delete-permission}">Du hast keine Berechtigung, Templates zu löschen.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+
+        <!-- Page Header -->
+        <div class="page-header">
+            <h1 th:text="#{sanction-templates.title}">Templates</h1>
+            <div style="display: flex; align-items: center; gap: 16px;">
+                <span class="status-badge" th:text="#{sanction-templates.count(${#lists.size(templateList)})}">0 Templates</span>
+                <button class="btn btn-primary" data-open-modal="createTemplateModal" th:text="#{sanction-templates.new}">+ Neues Template</button>
+            </div>
+        </div>
+
+        <!-- Search -->
+        <div class="search-container">
+            <input type="text"
+                   id="searchInput"
+                   th:aria-label="#{sanction-templates.search.label}"
+                   class="search-input"
+                   th:placeholder="#{sanction-templates.search.placeholder}"
+                   data-action-keyup="filterTemplates">
+        </div>
+
+        <!-- Template Table -->
+        <div class="user-table-container">
+            <table class="user-table" id="userTable">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{sanction-templates.field.title}">Titel</th>
+                        <th scope="col" th:text="#{sanction-templates.field.description}">Beschreibung</th>
+                        <th scope="col" th:text="#{sanction-templates.field.order-short}">Order</th>
+                        <th scope="col" th:text="#{sanction-templates.field.type}">Typ</th>
+                        <th scope="col" th:text="#{sanction-templates.col.status}">Status</th>
+                        <th scope="col" th:text="#{sanction-templates.col.action}">Aktion</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="template : ${templateList}" class="user-row">
+                        <td th:text="${template.title}">Template Titel</td>
+                        <td>
+                            <span class="text-muted" th:text="${#strings.abbreviate(template.description, 50)}">Beschreibung...</span>
+                        </td>
+                        <td th:text="${template.order}">0</td>
+                        <td>
+                            <span class="status-badge"
+                                  th:classappend="${template.type.name() == 'WARN'} ? 'warn-type' : (${template.type.name() == 'TEMPBAN'} ? 'tempban-type' : (${template.type.name() == 'BAN'} ? 'ban-type' : (${template.type.name() == 'NOTES'} ? 'notes-type' : '')))"
+                                  th:text="#{${template.type.labelKey}}">Typ</span>
+                        </td>
+                        <td>
+                            <span th:if="${template.active}" class="status-badge active" th:text="#{sanction-templates.active}">Aktiv</span>
+                            <span th:if="${!template.active}" class="status-badge inactive" th:text="#{sanction-templates.inactive}">Inaktiv</span>
+                        </td>
+                        <td>
+                            <button class="btn" th:data-open-modal="${'editTemplateModal-' + template.id}" th:text="#{sanction-templates.edit}">
+                                Bearbeiten
+                            </button>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(templateList)}">
+                        <td colspan="6" class="empty-state" th:text="#{sanction-templates.empty}">Keine Vorlagen angelegt.</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- No Results Message -->
+            <div id="noResults" class="no-results" style="display: none;">
+                <p th:text="#{sanction-templates.no-results}">Keine Templates gefunden.</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Create Template Modal -->
+    <div id="createTemplateModal" class="modal-overlay">
+        <div class="modal modal-large">
+            <div class="modal-header">
+                <h2 class="modal-title">
+                    <span class="icon">&#128221;</span>
+                    <span th:text="#{sanction-templates.create.title}">Neues Template erstellen</span>
+                </h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="createTemplateModal">&times;</button>
+            </div>
+            <form th:action="@{/templates/sanctions/create}" method="post" th:object="${templateCreate}">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="create-title" th:text="#{sanction-templates.field.title-required}">Titel *</label>
+                        <input type="text"
+                               id="create-title"
+                               name="title"
+                               class="form-input"
+                               th:placeholder="#{sanction-templates.field.title-placeholder}"
+                               required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="create-description" th:text="#{sanction-templates.field.description}">Beschreibung</label>
+                        <input type="text"
+                               id="create-description"
+                               name="description"
+                               class="form-input"
+                               th:placeholder="#{sanction-templates.field.description-placeholder}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="create-type" th:text="#{sanction-templates.field.type-required}">Typ *</label>
+                        <select id="create-type" name="type" class="form-input" required
+                                data-group-id="create-duration-group" data-action-change="templateTypeChange">
+                            <option th:each="templateType : ${templateTypes}"
+                                    th:value="${templateType.name()}"
+                                    th:text="#{${templateType.labelKey}}">Typ</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" id="create-duration-group" style="display: none;">
+                        <label th:text="#{sanction-templates.duration.label}">Dauer des TempBans</label>
+                        <p class="hint" th:text="#{sanction-templates.duration.hint}">Leer lassen oder 0 für keine automatische Dauer</p>
+                        <div class="duration-inputs">
+                            <div class="duration-field">
+                                <input type="number" id="create-days" class="form-input" min="0" value="0" placeholder="0">
+                                <label class="duration-label" for="create-days" th:text="#{sanction-templates.duration.days}">Tage</label>
+                            </div>
+                            <div class="duration-field">
+                                <input type="number" id="create-hours" class="form-input" min="0" max="23" value="0" placeholder="0">
+                                <label class="duration-label" for="create-hours" th:text="#{sanction-templates.duration.hours}">Stunden</label>
+                            </div>
+                            <div class="duration-field">
+                                <input type="number" id="create-mins" class="form-input" min="0" max="59" value="0" placeholder="0">
+                                <label class="duration-label" for="create-mins" th:text="#{sanction-templates.duration.minutes}">Minuten</label>
+                            </div>
+                        </div>
+                        <input type="hidden" id="create-tempBanDuration" name="tempBanDuration">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="create-message" th:text="#{sanction-templates.field.message-required}">Nachricht *</label>
+                        <textarea id="create-message"
+                                  name="message"
+                                  class="form-textarea"
+                                  th:placeholder="#{sanction-templates.field.message-placeholder}"
+                                  required></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="create-order" th:text="#{sanction-templates.field.order}">Reihenfolge</label>
+                        <input type="number"
+                               id="create-order"
+                               name="order"
+                               class="form-input"
+                               value="0"
+                               placeholder="0">
+                        <p class="hint" th:text="#{sanction-templates.field.order-hint}">Niedrigere Zahlen werden zuerst angezeigt</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-checkbox">
+                            <input type="checkbox" name="active" value="true" checked>
+                            <span class="checkbox-toggle"></span>
+                            <div class="checkbox-label">
+                                <span th:text="#{sanction-templates.active}">Aktiv</span>
+                                <span th:text="#{sanction-templates.active-hint}">Template wird in der Auswahl angezeigt</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="createTemplateModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn-danger btn-lg" th:text="#{sanction-templates.create.submit}">Template erstellen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Template Modals (one per template) -->
+    <div th:each="template : ${templateList}">
+        <div th:id="'editTemplateModal-' + ${template.id}" class="modal-overlay">
+            <div class="modal modal-large">
+                <div class="modal-header">
+                    <h2 class="modal-title">
+                        <span class="icon">&#128221;</span>
+                        <span th:text="#{sanction-templates.edit.title}">Template bearbeiten</span>
+                    </h2>
+                    <button th:aria-label="#{common.close-dialog}" class="modal-close" th:data-close-modal="${'editTemplateModal-' + template.id}">&times;</button>
+                </div>
+                <form th:action="@{'/templates/sanctions/' + ${template.id} + '/edit'}" method="post"
+                      class="edit-tempban-form"
+                      th:attr="data-prefix=${'edit-' + template.id}">
+                    <input type="hidden" name="id" th:value="${template.id}">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label th:for="'edit-title-' + ${template.id}" th:text="#{sanction-templates.field.title-required}">Titel *</label>
+                            <input type="text"
+                                   th:id="'edit-title-' + ${template.id}"
+                                   name="title"
+                                   class="form-input"
+                                   th:value="${template.title}"
+                                   th:placeholder="#{sanction-templates.field.title-placeholder}"
+                                   required>
+                        </div>
+
+                        <div class="form-group">
+                            <label th:for="'edit-description-' + ${template.id}" th:text="#{sanction-templates.field.description}">Beschreibung</label>
+                            <input type="text"
+                                   th:id="'edit-description-' + ${template.id}"
+                                   name="description"
+                                   class="form-input"
+                                   th:value="${template.description}"
+                                   th:placeholder="#{sanction-templates.field.description-placeholder}">
+                        </div>
+
+                        <div class="form-group">
+                            <label th:for="'edit-type-' + ${template.id}" th:text="#{sanction-templates.field.type-required}">Typ *</label>
+                            <select th:id="'edit-type-' + ${template.id}" name="type" class="form-input" required
+                                    th:data-group-id="${'edit-duration-group-' + template.id}"
+                                    data-action-change="templateTypeChange">
+                                <option th:each="templateType : ${templateTypes}"
+                                        th:value="${templateType.name()}"
+                                        th:text="#{${templateType.labelKey}}"
+                                        th:selected="${template.type == templateType}">Typ</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group"
+                             th:id="'edit-duration-group-' + ${template.id}"
+                             th:style="${template.type.name() == 'TEMPBAN' or template.type.name() == 'EVERYWHERE'} ? '' : 'display: none;'">
+                            <label th:text="#{sanction-templates.duration.label}">Dauer des TempBans</label>
+                            <p class="hint" th:text="#{sanction-templates.duration.hint}">Leer lassen oder 0 für keine automatische Dauer</p>
+                            <div class="duration-inputs">
+                                <div class="duration-field">
+                                    <input type="number"
+                                           th:id="'edit-' + ${template.id} + '-days'"
+                                           class="form-input" min="0" value="0" placeholder="0">
+                                    <label class="duration-label" th:for="'edit-' + ${template.id} + '-days'" th:text="#{sanction-templates.duration.days}">Tage</label>
+                                </div>
+                                <div class="duration-field">
+                                    <input type="number"
+                                           th:id="'edit-' + ${template.id} + '-hours'"
+                                           class="form-input" min="0" max="23" value="0" placeholder="0">
+                                    <label class="duration-label" th:for="'edit-' + ${template.id} + '-hours'" th:text="#{sanction-templates.duration.hours}">Stunden</label>
+                                </div>
+                                <div class="duration-field">
+                                    <input type="number"
+                                           th:id="'edit-' + ${template.id} + '-mins'"
+                                           class="form-input" min="0" max="59" value="0" placeholder="0">
+                                    <label class="duration-label" th:for="'edit-' + ${template.id} + '-mins'" th:text="#{sanction-templates.duration.minutes}">Minuten</label>
+                                </div>
+                            </div>
+                            <input type="hidden"
+                                   name="tempBanDuration"
+                                   th:value="${template.tempBanDuration}"
+                                   class="edit-tempban-hidden"
+                                   th:attr="data-prefix=${'edit-' + template.id}">
+                        </div>
+
+                        <div class="form-group">
+                            <label th:for="'edit-message-' + ${template.id}" th:text="#{sanction-templates.field.message-required}">Nachricht *</label>
+                            <textarea th:id="'edit-message-' + ${template.id}"
+                                      name="message"
+                                      class="form-textarea"
+                                      th:placeholder="#{sanction-templates.field.message-placeholder}"
+                                      required
+                                      th:text="${template.message}"></textarea>
+                        </div>
+
+                        <div class="form-group">
+                            <label th:for="'edit-order-' + ${template.id}" th:text="#{sanction-templates.field.order}">Reihenfolge</label>
+                            <input type="number"
+                                   th:id="'edit-order-' + ${template.id}"
+                                   name="order"
+                                   class="form-input"
+                                   th:value="${template.order}"
+                                   placeholder="0">
+                            <p class="hint" th:text="#{sanction-templates.field.order-hint}">Niedrigere Zahlen werden zuerst angezeigt</p>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-checkbox">
+                                <input type="checkbox" name="active" value="true" th:checked="${template.active}">
+                                <span class="checkbox-toggle"></span>
+                                <div class="checkbox-label">
+                                    <span th:text="#{sanction-templates.active}">Aktiv</span>
+                                    <span th:text="#{sanction-templates.active-hint}">Template wird in der Auswahl angezeigt</span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="modal-footer modal-footer-split">
+                        <div th:if="${user.permissions.canDeleteTemplates}">
+                            <!-- Level 3: the title has to be typed. Checked on the server in TemplateController.postDeleteTemplate. -->
+                            <button type="button" class="btn btn-danger"
+                                    th:data-te-form="'deleteForm-' + ${template.id}" th:data-te-expect="${template.title}"
+                                    th:data-te-confirm-title="#{sanction-templates.delete.title}"
+                                    th:data-te-confirm="#{sanction-templates.delete.confirm}"
+                                    th:data-te-confirm-label="#{sanction-templates.delete.label}"
+                                    th:text="#{sanction-templates.delete}">Löschen</button>
+                        </div>
+                        <div th:if="${!user.permissions.canDeleteTemplates}"></div>
+                        <div class="modal-footer-actions">
+                            <button type="button" class="btn" th:data-close-modal="${'editTemplateModal-' + template.id}" th:text="#{common.cancel}">Abbrechen</button>
+                            <button type="submit" class="btn btn-danger btn-lg" th:text="#{common.save}">Speichern</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Delete Form (hidden) -->
+        <form th:id="'deleteForm-' + ${template.id}"
+              th:action="@{'/templates/sanctions/' + ${template.id} + '/delete'}"
+              method="post"
+              style="display: none;">
+        </form>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/paged-list.js}"></script>
+    <script th:src="@{/js/users.js}"></script>
+    <script th:src="@{/js/templates-list.js}"></script>
+</body>
+</html>

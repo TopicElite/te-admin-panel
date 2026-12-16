@@ -1,0 +1,29 @@
+# Deploy requests name their source and target server instead of the former fixed pair dev → prod.
+# The names stay when a server is deleted; last_backup_location pins where the backup was taken.
+databaseChangeLog:
+  - changeSet:
+      id: 031-deploy_request-servers
+      author: te-admin-panel
+      changes:
+        - addColumn:
+            tableName: deploy_request
+            columns:
+              - column: { name: source_server_id, type: BIGINT }
+              - column: { name: source_server_name, type: VARCHAR(60) }
+              - column: { name: target_server_id, type: BIGINT }
+              - column: { name: target_server_name, type: VARCHAR(60) }
+              - column: { name: last_backup_location, type: VARCHAR(600) }
+        - addForeignKeyConstraint:
+            baseTableName: deploy_request
+            baseColumnNames: source_server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_deploy_request_source_server
+            onDelete: SET NULL
+        - addForeignKeyConstraint:
+            baseTableName: deploy_request
+            baseColumnNames: target_server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_deploy_request_target_server
+            onDelete: SET NULL

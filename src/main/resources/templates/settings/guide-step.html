@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{guide.step-page.title(${#messages.msg(entry.step.titleKey)})})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <!-- One step of the setup guide. The content comes from the step's fragment (SetupGuideStep.fragment); its forms
+         post to the settings endpoints and carry guide=<step> (SetupGuideReturn). -->
+    <main class="container" id="content">
+        <div th:replace="~{settings/guide-steps :: banners}"></div>
+
+        <div class="page-header"><h1 th:text="#{settings.title}">Einstellungen</h1></div>
+
+        <nav class="ct-tabs dc-tabs" th:aria-label="#{settings.tabs}">
+            <a th:each="t : ${tabs}" class="ct-tab" th:href="@{'/settings/' + ${t.slug}}" th:text="#{${t.labelKey}}"
+               th:classappend="${t.slug == activeTab} ? 'active'"
+               th:aria-current="${t.slug == activeTab} ? 'page' : null"></a>
+        </nav>
+
+        <nav class="guide-stepper" th:aria-label="#{guide.stepper}">
+            <ol>
+                <li th:each="e : ${progress.entries}" th:with="stepTitle=#{${e.step.titleKey}}, stateLabel=#{${e.state.labelKey}}">
+                    <!-- State as is-… class: Thymeleaf reads two underscores in a th: expression as preprocessing -->
+                    <a th:href="@{'/settings/guide/' + ${e.step.key}}" class="guide-stepper__step"
+                       th:classappend="${'is-' + #strings.toLowerCase(e.state.name())} + (${e.step.key == entry.step.key} ? ' is-current' : '')"
+                       th:aria-current="${e.step.key == entry.step.key} ? 'step' : null"
+                       th:title="#{guide.stepper.title(${stepTitle}, ${stateLabel})}">
+                        <span class="guide-stepper__number" th:text="${e.position}">1</span>
+                        <span class="guide-stepper__label" th:text="${stepTitle}">Schritt</span>
+                        <span class="sr-only" th:text="#{guide.stepper.state(${stateLabel})}"></span>
+                    </a>
+                </li>
+            </ol>
+        </nav>
+
+        <div class="panel-card">
+            <div class="panel-card__section">
+                <p class="t-meta t-muted guide-step-count" th:text="#{guide.position(${entry.position}, ${progress.total})}">Schritt 1 von 8</p>
+                <h2 class="t-h3 guide-step-title">
+                    <span th:text="#{${entry.step.titleKey}}">Schritt</span>
+                    <span class="status-badge" th:classappend="${entry.state.badge}" th:text="#{${entry.state.labelKey}}">offen</span>
+                    <span th:if="${entry.step.ownerOnly}" class="status-badge owner" th:text="#{guide.owner-only}">nur Owner</span>
+                </h2>
+                <p th:if="${entry.status.detail != null}" class="t-body" th:classappend="${entry.state.name() == 'PROBLEM'} ? 'guide-problem'"
+                   th:text="${@panelMessages.get(entry.status.detail)}"></p>
+                <p class="t-body" th:text="#{${entry.step.purposeKey}}">Wozu</p>
+                <p class="t-body t-muted"><strong th:text="#{guide.without-it}">Ohne diesen Schritt:</strong> <span th:text="#{${entry.step.withoutItKey}}"></span></p>
+                <p class="t-meta"><a th:href="@{${entry.step.docsLink}}" th:text="#{guide.docs-link}">Mehr dazu im Handbuch</a></p>
+                <p th:if="${readOnly}" class="t-body guide-problem" th:text="#{guide.read-only}"></p>
+            </div>
+
+            <div th:if="${checks != null}" class="panel-card__section" role="status">
+                <h2 class="t-ui t-fg" th:text="#{settings.integration.test.heading}">Verbindungstest</h2>
+                <p th:if="${#lists.isEmpty(checks)}" class="t-muted" th:text="#{server.check.none}"></p>
+                <p th:each="c : ${checks}" class="t-body guide-check">
+                    <span class="status-badge" th:classappend="${c.success} ? 'active' : (${c.skipped} ? 'warning' : 'inactive')" th:text="${c.success} ? #{common.state.ok} : (${c.skipped} ? #{common.state.not-checked} : #{common.state.error})"></span>
+                    <strong th:text="${c.label}"></strong> <span th:text="${c.message}"></span>
+                </p>
+            </div>
+
+            <div th:insert="~{__${entry.step.fragment}__}"></div>
+
+            <div class="panel-card__section guide-nav">
+                <a th:if="${previous != null}" class="btn" th:href="@{'/settings/guide/' + ${previous.step.key}}" th:text="#{guide.nav.back}">&larr; Zurück</a>
+                <a th:if="${previous == null}" class="btn" th:href="@{/settings/guide}" th:text="#{guide.nav.overview}">&larr; Übersicht</a>
+                <span class="guide-nav__spacer"></span>
+                <form th:if="${!entry.state.settled and !readOnly}" th:action="@{'/settings/guide/' + ${entry.step.key} + '/skip'}" method="post">
+                    <button type="submit" class="btn" th:text="#{guide.skip}">Überspringen</button>
+                </form>
+                <form th:if="${entry.state.name() == 'SKIPPED'}" th:action="@{'/settings/guide/' + ${entry.step.key} + '/resume'}" method="post">
+                    <button type="submit" class="btn" th:text="#{guide.resume}">Wieder aufnehmen</button>
+                </form>
+                <a th:if="${following != null}" class="btn btn-primary" th:href="@{'/settings/guide/' + ${following.step.key}}" th:text="#{guide.nav.next}">Weiter &rarr;</a>
+                <a th:if="${following == null}" class="btn btn-primary" th:href="@{/settings/guide}" th:text="#{guide.nav.summary}">Zur Zusammenfassung &rarr;</a>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/guide-stepper.js}"></script>
+</body>
+</html>

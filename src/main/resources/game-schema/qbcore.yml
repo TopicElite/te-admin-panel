@@ -1,0 +1,65 @@
+# QBCore (qb-core/qbcore.sql, qb-vehicleshop/qb-garages). Name, birth date, job and money are JSON documents
+# in the players row. Jobs live in qb-core/shared/jobs.lua, not in the database.
+key: qbcore
+label: QBCore
+kind: framework
+resources: [qb-core]
+description: qb-core; Charakterdaten als JSON in players.charinfo, Job in players.job, Geld in players.money.
+detect: [players.citizenid, players.charinfo, player_vehicles.citizenid]
+# The character key is the citizenid; the slot sits in players.cid, the license in players.license.
+characterId: "{citizenid}"
+entities:
+  character:
+    table: players
+    fields:
+      id: citizenid
+      license: license
+      firstName: { column: charinfo, json: $.firstname }
+      lastName: { column: charinfo, json: $.lastname }
+      dateOfBirth: { column: charinfo, json: $.birthdate, format: yyyy-MM-dd }
+      job: { column: job, json: $.name }
+      jobGrade: { column: job, json: $.grade.level }
+      # Copies of the labels from the job list in Lua (shared/jobs.lua), written with the character.
+      jobLabel: { column: job, json: $.label }
+      jobGradeLabel: { column: job, json: $.grade.name }
+      cash: { column: money, json: $.cash }
+      bank: { column: money, json: $.bank }
+      blackMoney: ~
+      inventory: inventory
+      metadata: metadata
+      lastSeen: last_updated
+      slot: cid
+  job:
+    fields:
+      name: ~
+      label: ~
+  jobGrade:
+    fields:
+      job: ~
+      grade: ~
+      label: ~
+  # No phone table: the number sits in charinfo. A phone script with a table of its own (lb-phone) maps on top.
+  phone:
+    table: players
+    fields:
+      number: { column: charinfo, json: $.phone }
+      owner: citizenid
+  vehicle:
+    table: player_vehicles
+    fields:
+      plate: plate
+      owner: citizenid
+      model: vehicle
+      modelFallback: ~
+      props: mods
+      type: ~
+      stored: state
+      garage: garage
+      body: body
+      engine: engine
+      fuel: fuel
+references:
+  - { kind: PLATE, table: player_vehicles, column: plate, match: exact, role: record }
+  - { kind: PLATE, table: player_vehicles, column: mods, match: embedded, role: record, note: "props JSON of the vehicle" }
+  - { kind: CHARACTER_ID, table: players, column: citizenid, role: record }
+  - { kind: CHARACTER_ID, table: player_vehicles, column: citizenid }

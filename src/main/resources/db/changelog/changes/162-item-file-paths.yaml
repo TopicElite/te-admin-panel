@@ -1,0 +1,27 @@
+# Paths of the generated inventory files per server (item_file_setting, docs/items.md → "File paths"): items, shops,
+# buyback shops, crafting. No row = the default from config.items.*; an empty path = the file is not written there.
+databaseChangeLog:
+  - changeSet:
+      id: 162-table-item_file_setting
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: item_file_setting
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_item_file_setting, nullable: false } }
+              - column: { name: server_id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: target_file, type: VARCHAR(32), constraints: { nullable: false } }
+              - column: { name: path, type: VARCHAR(255), constraints: { nullable: false } }
+              - column: { name: updated_at, type: "${type.datetime}", constraints: { nullable: false } }
+              - column: { name: updated_by, type: VARCHAR(128) }
+        - addUniqueConstraint:
+            tableName: item_file_setting
+            columnNames: server_id, target_file
+            constraintName: uk_item_file_setting
+        - addForeignKeyConstraint:
+            baseTableName: item_file_setting
+            baseColumnNames: server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_item_file_setting_server
+            onDelete: CASCADE

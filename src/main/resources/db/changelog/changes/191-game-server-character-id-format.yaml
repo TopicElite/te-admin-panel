@@ -1,0 +1,14 @@
+# The format of the character key te_bridge works with (te_bridge config `characterIdFormat`), as it reported it
+# in its last health answer. The database page of the schema mapping compares it with the panel's own format
+# (docs/game-database.md). Nobody edits it in the panel.
+databaseChangeLog:
+  - changeSet:
+      id: 191-game_server-character_id_format
+      author: te-admin-panel
+      changes:
+        - addColumn:
+            tableName: game_server
+            columns:
+              - column:
+                  name: character_id_format
+                  type: varchar(60)

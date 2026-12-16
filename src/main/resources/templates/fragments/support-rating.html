@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<!--
+    Support rating: "problem solved?", keywords and review of a rating (SupportRatingRow).
+    Used by activity/ratings.html and the tab "Ratings" in webuser/view.html.
+    Fragments only — this file is never rendered itself and does not reference itself.
+-->
+<body>
+    <th:block th:fragment="details(row)">
+        <div th:if="${row.rating.resolution != null or !#lists.isEmpty(row.tags)}"
+             style="display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px;">
+            <span th:if="${row.rating.resolution != null}" class="t-meta"
+                  th:with="resColor=${row.rating.resolution.name() == 'YES' ? 'var(--accent-green)' : (row.rating.resolution.name() == 'NO' ? 'var(--accent-red)' : 'var(--accent-yellow)')}"
+                  th:style="'color: ' + ${resColor} + '; border: 1px solid ' + ${resColor} + '; padding: 0 8px; border-radius: 999px; white-space: nowrap;'"
+                  th:text="#{activity.ratings.resolution-label(${#messages.msg(row.rating.resolution.labelKey)})}">Gelöst: Ja</span>
+            <span th:each="tag : ${row.tags}" class="t-meta"
+                  th:style="'color: ' + (${tag.positive} ? 'var(--accent-green)' : 'var(--accent-red)') + '; padding: 0 6px; white-space: nowrap;'"
+                  th:text="#{${tag.labelKey}}">Freundlich</span>
+        </div>
+        <div th:if="${row.rating.comment != null}" style="white-space: pre-wrap;" th:text="${row.rating.comment}"></div>
+        <span class="t-muted" th:if="${row.rating.comment == null and row.rating.resolution == null and #lists.isEmpty(row.tags)}">—</span>
+    </th:block>
+</body>
+</html>

@@ -1,0 +1,2 @@
+-- Empty game database for the tables of te_bridge. The tests run te_bridge/sql/items.sql themselves
+-- (BridgeTestDatabase), the same file the bridge runs at every start.

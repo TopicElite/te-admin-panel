@@ -1,0 +1,16 @@
+# ZSX_Multicharacter: slots per player in zsx_multicharacter_slots, identifier = "license:<hash>".
+# No row means the resource uses Config.Characters.Free.
+key: zsx_multicharacter
+label: ZSX_Multicharacter
+kind: script
+resources: [ZSX_Multicharacter, zsx_multicharacter]
+description: Charakter-Slots je Spieler aus zsx_multicharacter_slots.
+detect: [zsx_multicharacter_slots.identifier, zsx_multicharacter_slots.amount]
+entities:
+  characterSlots:
+    table: zsx_multicharacter_slots
+    fields:
+      license: identifier
+      amount: amount
+references:
+  - { kind: CHARACTER_ID, table: zsx_multicharacter_slots, column: identifier, role: ignored, note: "license of the player, no character key" }

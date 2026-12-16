@@ -1,0 +1,187 @@
+/* =============================================
+   Handbook (/docs) — templates/docs/page.html
+   Loaded via the head-docs fragment. The text arrives as HTML from HandbookMarkdown
+   (docs/handbook/*.md), so this styles bare elements inside .handbook-article. Tokens only,
+   no colour literals. Docs: docs/contributing.md#documentation
+   ============================================= */
+
+/* ─── Grid: page list · text · table of contents ─── */
+.handbook {
+    display: grid;
+    /* Text column at most 900 px, otherwise wide windows show a gap before the table of contents */
+    grid-template-columns: 220px minmax(0, 900px) 200px;
+    gap: 20px;
+    align-items: start;
+}
+@media (max-width: 1280px) {
+    .handbook { grid-template-columns: 220px minmax(0, 900px); }
+    .handbook-toc { display: none; }
+}
+@media (max-width: 900px) {
+    .handbook { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ─── Page list ─── */
+.handbook-nav {
+    position: sticky;
+    top: 16px;
+}
+@media (max-width: 900px) {
+    .handbook-nav { position: static; }
+}
+.handbook-nav__body { padding: 8px 0 12px; }
+.handbook-nav__group {
+    margin: 12px var(--card-px) 4px;
+    color: var(--te-fg-3);
+    font-size: var(--te-t-caps);
+    line-height: var(--te-lh-caps);
+    letter-spacing: var(--te-ls-caps);
+    text-transform: uppercase;
+}
+.handbook-nav__list { list-style: none; margin: 0; padding: 0; }
+.handbook-nav__link {
+    display: block;
+    padding: 5px var(--card-px);
+    border-left: 2px solid transparent;
+    color: var(--te-fg-2);
+    font-size: var(--te-t-ui);
+    line-height: var(--te-lh-ui);
+    text-decoration: none;
+}
+a.handbook-nav__link:hover { color: var(--te-fg); background: var(--te-raised); }
+.handbook-nav__link.is-active {
+    color: var(--te-accent-text);
+    border-left-color: var(--te-accent);
+    background: var(--te-raised);
+}
+/* Locked pages stay readable (--te-fg-4 is below 4.5:1 in every theme): one step dimmer than an open link,
+   the lock is in the title and the cursor. */
+.handbook-nav__link.is-locked { color: var(--te-fg-3); cursor: not-allowed; }
+
+/* ─── Table of contents ─── */
+.handbook-toc {
+    position: sticky;
+    top: 16px;
+}
+.handbook-toc__label {
+    margin: 0 0 6px;
+    color: var(--te-fg-3);
+    font-size: var(--te-t-caps);
+    line-height: var(--te-lh-caps);
+    letter-spacing: var(--te-ls-caps);
+    text-transform: uppercase;
+}
+.handbook-toc__list { list-style: none; margin: 0 0 20px; padding: 0; }
+.handbook-toc__list a {
+    display: block;
+    padding: 3px 0;
+    color: var(--te-fg-2);
+    font-size: var(--te-t-meta);
+    line-height: var(--te-lh-meta);
+    text-decoration: none;
+}
+.handbook-toc__list a:hover { color: var(--te-accent-text); }
+
+/* ─── Text ─── */
+.handbook-article {
+    color: var(--te-fg-2);
+    font-size: var(--te-t-body);
+    line-height: 1.65;
+    max-width: 900px;
+}
+.handbook-article > :first-child { margin-top: 0; }
+.handbook-article h2 {
+    margin: 32px 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--te-line);
+    color: var(--te-fg);
+    font-size: var(--te-t-h2);
+    line-height: var(--te-lh-h2);
+    letter-spacing: var(--te-ls-h2);
+    scroll-margin-top: 16px;
+}
+.handbook-article h3,
+.handbook-article h4 {
+    margin: 22px 0 8px;
+    color: var(--te-fg);
+    font-size: var(--te-t-h3);
+    line-height: var(--te-lh-h3);
+    letter-spacing: var(--te-ls-h3);
+    scroll-margin-top: 16px;
+}
+.handbook-article p { margin: 0 0 12px; }
+.handbook-article strong { color: var(--te-fg); font-weight: 600; }
+.handbook-article a { color: var(--te-accent-text); text-decoration: underline; text-underline-offset: 2px; }
+.handbook-article a:hover { color: var(--te-fg); }
+
+/* `* { padding: 0 }` in main.css removes the browser indent of lists: give it back here. */
+.handbook-article ul,
+.handbook-article ol { margin: 0 0 12px; padding-left: 22px; }
+.handbook-article li { margin: 3px 0; }
+.handbook-article li > p { margin: 0 0 4px; }
+
+.handbook-article code {
+    padding: 1px 5px;
+    border-radius: var(--te-r-chip);
+    background: var(--te-sunk);
+    color: var(--te-fg);
+    font-family: var(--te-mono);
+    font-size: var(--te-t-meta);
+}
+.handbook-article pre {
+    margin: 0 0 12px;
+    padding: 12px 14px;
+    overflow-x: auto;
+    border: 1px solid var(--te-line-soft);
+    border-radius: var(--te-r-ctrl);
+    background: var(--te-sunk);
+}
+.handbook-article pre code { padding: 0; background: none; }
+
+/* Tables: HandbookMarkdown sets class="handbook-table". Wide tables scroll inside the text. */
+.handbook-article .handbook-table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    margin: 0 0 16px;
+    border-collapse: collapse;
+}
+/* min-width: a table with many columns scrolls (above) instead of squeezing a cell to one word per line */
+.handbook-table th,
+.handbook-table td {
+    min-width: 8rem;
+    padding: var(--te-cell-py) var(--te-cell-px);
+    border-bottom: 1px solid var(--te-line-soft);
+    text-align: left;
+    vertical-align: top;
+}
+.handbook-table th {
+    border-bottom-color: var(--te-line);
+    color: var(--te-fg-3);
+    font-size: var(--te-t-caps);
+    line-height: var(--te-lh-caps);
+    letter-spacing: var(--te-ls-caps);
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+/* ─── Admonitions (!!! note / tip / warning / danger) ─── */
+.handbook-article .admonition {
+    --admonition: var(--te-info);
+    --admonition-text: var(--te-info-text);
+    margin: 0 0 16px;
+    padding: 10px 14px;
+    border: 1px solid var(--te-line-soft);
+    border-left: 3px solid var(--admonition);
+    border-radius: var(--te-r-ctrl);
+    background: color-mix(in srgb, var(--admonition) 6%, transparent);
+}
+.handbook-article .admonition.tip { --admonition: var(--te-ok); --admonition-text: var(--te-ok-text); }
+.handbook-article .admonition.warning { --admonition: var(--te-warn); --admonition-text: var(--te-warn-text); }
+.handbook-article .admonition.danger { --admonition: var(--te-bad); --admonition-text: var(--te-bad-text); }
+.handbook-article .admonition-title {
+    margin: 0 0 4px;
+    color: var(--admonition-text);
+    font-weight: 600;
+}
+.handbook-article .admonition > :last-child { margin-bottom: 0; }

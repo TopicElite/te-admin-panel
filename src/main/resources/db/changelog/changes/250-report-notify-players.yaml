@@ -1,0 +1,17 @@
+# Owner switch "Notify captured players" of /report from the game (ticket configuration, section reports): every
+# player a report captured, except the reporter, gets the in-game text REPORT_CAPTURED. Default off = behaviour so
+# far (the captured players learn nothing). 250–259 = remaining owner switches (factions, support times, report).
+databaseChangeLog:
+  - changeSet:
+      id: 250-ticket_system_config-report_notify_players
+      author: te-admin-panel
+      changes:
+        - addColumn:
+            tableName: ticket_system_config
+            columns:
+              - column:
+                  name: report_notify_players
+                  type: ${type.boolean}
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false

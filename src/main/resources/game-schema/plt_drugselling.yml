@@ -1,0 +1,8 @@
+# Drug selling: the customers are NPCs, their numbers are no player numbers. A chance match with a real number must
+# not block a number change.
+key: plt_drugselling
+label: Drug selling (plt)
+kind: script
+detect: [plt_drug_selling_customers.phone_number]
+references:
+  - { kind: PHONE_NUMBER, table: plt_drug_selling_customers, column: phone_number, role: ignored, note: "numbers of NPC customers" }

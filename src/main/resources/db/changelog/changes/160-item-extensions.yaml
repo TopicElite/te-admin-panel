@@ -1,0 +1,48 @@
+# Item extensions and raw Lua with code per server (160-169, docs/items.md → "Extensions", "Raw Lua with code"):
+# which extension (ox-consume, esx_basicneeds, devcore_needs, devcore_smoke …) is on for a server and where its own
+# file lies (item_extension_setting, no row = default of the extension), and whether a server takes raw Lua with
+# code (item_code_setting, no row = off).
+databaseChangeLog:
+  - changeSet:
+      id: 160-table-item_extension_setting
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: item_extension_setting
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_item_extension_setting, nullable: false } }
+              - column: { name: server_id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: extension, type: VARCHAR(64), constraints: { nullable: false } }
+              - column: { name: enabled, type: "${type.boolean}", constraints: { nullable: false } }
+              - column: { name: path, type: VARCHAR(255) }
+              - column: { name: updated_at, type: "${type.datetime}", constraints: { nullable: false } }
+              - column: { name: updated_by, type: VARCHAR(128) }
+        - addUniqueConstraint:
+            tableName: item_extension_setting
+            columnNames: server_id, extension
+            constraintName: uk_item_extension_setting
+        - addForeignKeyConstraint:
+            baseTableName: item_extension_setting
+            baseColumnNames: server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_item_extension_setting_server
+            onDelete: CASCADE
+  - changeSet:
+      id: 161-table-item_code_setting
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: item_code_setting
+            columns:
+              - column: { name: server_id, type: BIGINT, constraints: { primaryKey: true, primaryKeyName: pk_item_code_setting, nullable: false } }
+              - column: { name: allowed, type: "${type.boolean}", constraints: { nullable: false } }
+              - column: { name: updated_at, type: "${type.datetime}", constraints: { nullable: false } }
+              - column: { name: updated_by, type: VARCHAR(128) }
+        - addForeignKeyConstraint:
+            baseTableName: item_code_setting
+            baseColumnNames: server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_item_code_setting_server
+            onDelete: CASCADE

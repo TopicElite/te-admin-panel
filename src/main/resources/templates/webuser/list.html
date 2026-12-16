@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-users(#{team.list.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <!-- Error Banner -->
+        <div th:if="${param.errorWebUserNotFound != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{team.list.not-found}">Der angeforderte Benutzer wurde nicht gefunden.</span>
+        </div>
+        <div th:if="${param.errorIcOnlyCreate != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="${errorMessage != null} ? ${errorMessage} : #{team.list.ic-only.failed}">Fehler</span>
+        </div>
+
+        <!-- Page Header -->
+        <div class="page-header">
+            <h1 th:text="#{team.list.heading}">Team Mitglieder</h1>
+            <button th:if="${webUser.permissions.canManageIcRights and @moduleService.isRightShown('canManageIcRights')}"
+                    class="btn btn-primary"
+                    data-open-modal="icOnlyModal" th:text="#{team.list.ic-only.new}">
+                + IC-User erstellen
+            </button>
+        </div>
+
+        <!-- IC-Only Create Modal -->
+        <div id="icOnlyModal" class="modal-overlay">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 class="modal-title" th:text="#{team.list.ic-only.title}">IC-Only Account erstellen</h2>
+                    <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="icOnlyModal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <p class="t-muted t-ui" style="margin-bottom:14px;" th:text="#{team.list.ic-only.hint}">
+                        Der Spieler muss dem Discord-Server beigetreten sein und einen Whitelist-Eintrag besitzen.
+                    </p>
+                    <form th:action="@{/webusers/create-ic-only}" method="post">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <div class="form-group">
+                            <label for="discord-id" class="form-label" th:text="#{team.discord-id}">Discord ID</label>
+                            <input id="discord-id" type="text" name="discordId" class="form-input"
+                                   th:placeholder="#{team.discord-id.placeholder}" required pattern="[0-9]+"
+                                   style="width:100%"/>
+                        </div>
+                        <div class="modal-footer" style="margin-top:16px;">
+                            <button type="button" class="btn"
+                                    data-close-modal="icOnlyModal" th:text="#{common.cancel}">Abbrechen</button>
+                            <button type="submit" class="btn btn-danger btn-lg" th:text="#{team.create}">Erstellen</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div style="display:flex;gap:8px;margin-bottom:20px;">
+            <button class="tab-btn active" id="tab-active" data-action="switchWebUserTab" data-tab="active">
+                <th:block th:text="#{team.state.active}">Aktiv</th:block> <span class="tab-count" th:text="${#lists.size(webUsers)}">0</span>
+            </button>
+            <button class="tab-btn" id="tab-inactive" data-action="switchWebUserTab" data-tab="inactive">
+                <th:block th:text="#{team.list.tab.inactive}">Blockiert &amp; Inaktiv</th:block> <span class="tab-count" id="inactiveTabCount" th:text="${inactiveCount}">0</span>
+            </button>
+        </div>
+
+        <!-- Active Tab Panel -->
+        <div class="tab-panel active" id="panel-active">
+            <div class="search-container">
+                <input type="text"
+                       id="searchInput"
+                       th:aria-label="#{team.list.search.label}"
+                       class="search-input"
+                       th:placeholder="#{team.list.search}"
+                       data-action-keyup="filterTable">
+            </div>
+
+            <div class="user-table-container">
+                <table class="user-table" id="userTable">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{team.col.name}">Name</th>
+                            <th scope="col" th:text="#{team.discord-id}">Discord ID</th>
+                            <th scope="col" th:text="#{team.col.roles}">Rollen</th>
+                            <th scope="col" th:text="#{team.col.status}">Status</th>
+                            <th scope="col" th:text="#{team.col.action}">Aktion</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="wu : ${webUsers}" class="user-row">
+                            <td th:data-label="#{team.col.name}">
+                                <div style="display: flex; align-items: center; gap: 12px;">
+                                    <div class="from-avatar t-lead" style="width: 32px; height: 32px;">
+                                        <span th:if="${#strings.isEmpty(wu.discordAvatarUrl)}" th:text="${#strings.substring(wu.user.username, 0, 1).toUpperCase()}">U</span>
+                                        <img th:if="${!#strings.isEmpty(wu.discordAvatarUrl)}" th:src="${wu.discordAvatarUrl}" th:alt="#{layout.avatar}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
+                                    </div>
+                                    <span th:text="${wu.user.username}">Username</span>
+                                </div>
+                            </td>
+                            <td th:data-label="#{team.discord-id}">
+                                <code th:text="${wu.user.discordIdLong}">000000000000000000</code>
+                            </td>
+                            <td th:data-label="#{team.col.roles}">
+                                <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                                    <span th:if="${wu.panelOwner}" class="status-badge owner">Owner</span>
+                                    <span th:if="${wu.administratorGranted}" class="status-badge admin">Admin</span>
+                                    <span th:each="role : ${@discordTeamRoles.of(wu.discordRoles)}"
+                                          class="role-badge badge--state"
+                                          th:style="'--state-color:' + ${role.color}"
+                                          th:text="${role.displayName}">Rolle</span>
+                                </div>
+                            </td>
+                            <td th:data-label="#{team.col.status}">
+                                <span th:if="${wu.icOnly}" class="status-badge" style="background:var(--accent-blue)20;color:var(--accent-blue)">IC-Only</span>
+                                <span th:if="${!wu.icOnly and wu.activeStaff}" class="status-badge active" th:text="#{team.state.active}">Aktiv</span>
+                                <span th:if="${!wu.blocked and !wu.webUserActive and !wu.administrator and !wu.icOnly}" class="status-badge inactive" th:text="#{team.state.inactive}">Inaktiv</span>
+                            </td>
+                            <td th:data-label="#{team.col.action}">
+                                <a th:href="@{'/webuser/' + ${wu.id} + '/view'}" class="btn" th:text="#{team.view}">
+                                    Anzeigen
+                                </a>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div id="noResults" class="no-results" style="display: none;">
+                    <p th:text="#{team.list.no-results}">Keine Team-Mitglieder gefunden.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Inactive Tab Panel -->
+        <div class="tab-panel" id="panel-inactive">
+            <div class="t-muted t-lead t-center" id="inactive-loading" style="display:none; padding:40px;" th:text="#{team.loading}">
+                Wird geladen...
+            </div>
+            <div id="inactive-content"></div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/webuser-list.js}"></script>
+</body>
+</html>

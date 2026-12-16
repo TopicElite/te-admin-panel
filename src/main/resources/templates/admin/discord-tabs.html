@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<!--
+    Shared building blocks of the Discord pages under /admin/discord/…
+    - tabs(active, webUser)  tab bar: welcome | verification | role-panels | logs
+                             (also included by admin/discord-logs.html)
+    - notices                dev notice, missing bot permissions, check box (${issues})
+    - design-fields(design)  fields of the message design (DiscordMessageDesign)
+    - preview(guildOnly)     live preview, filled by static/js/discord-preview.js
+    - placeholders           table of placeholders (DiscordPlaceholderService.PLACEHOLDERS)
+    The fragments read model attributes from DiscordCommunityPages.addCommon.
+    Texts: bundle i18n/discord-admin*.properties.
+-->
+<body>
+
+<nav th:fragment="tabs(active, webUser)" class="ct-tabs dc-tabs" th:aria-label="#{discord-admin.tabs.label}">
+    <th:block th:if="${webUser.administrator or webUser.permissions.canManageDiscordCommunity}">
+        <a class="ct-tab" th:href="@{/admin/discord/community/welcome}"
+           th:classappend="${active == 'welcome'} ? 'active'"
+           th:aria-current="${active == 'welcome'} ? 'page' : null" th:text="#{discord-admin.tabs.welcome}">Begrüßung &amp; Auto-Rollen</a>
+        <a class="ct-tab" th:href="@{/admin/discord/community/verification}"
+           th:classappend="${active == 'verification'} ? 'active'"
+           th:aria-current="${active == 'verification'} ? 'page' : null" th:text="#{discord-admin.tabs.verification}">Verifizierung</a>
+        <a class="ct-tab" th:href="@{/admin/discord/community/role-panels}"
+           th:classappend="${active == 'role-panels'} ? 'active'"
+           th:aria-current="${active == 'role-panels'} ? 'page' : null" th:text="#{discord-admin.tabs.role-panels}">Rollenvergabe</a>
+    </th:block>
+    <a th:if="${webUser.administrator or webUser.permissions.canManageDiscordLogs}"
+       class="ct-tab" th:href="@{/admin/discord/logs}"
+       th:classappend="${active == 'logs'} ? 'active'"
+       th:aria-current="${active == 'logs'} ? 'page' : null" th:text="#{discord-admin.tabs.logs}">Logs</a>
+</nav>
+
+<th:block th:fragment="notices">
+    <div th:unless="${sendsToDiscord}" class="dc-notice dc-notice--warn t-ui" role="note">
+        <strong th:text="#{discord-admin.notice.not-sending}">Diese Instanz sendet nicht an Discord</strong>
+        <span th:text="#{discord-admin.notice.not-sending.community}">(Einstellungen → Discord). Sie postet nichts,
+        vergibt keine Rollen und loggt nicht.</span>
+    </div>
+    <div th:unless="${#lists.isEmpty(botIssues)}" class="dc-notice dc-notice--bad" role="note">
+        <p class="t-ui t-fg dc-notice__title" th:text="#{discord-admin.notice.bot-permissions}">Dem Bot fehlen Rechte in Discord</p>
+        <ul class="dc-issue-list">
+            <li th:each="msg : ${botIssues}" class="dc-issue dc-issue--bad t-body" th:text="${msg}"></li>
+        </ul>
+    </div>
+    <div th:unless="${#lists.isEmpty(issues)}" class="dc-notice dc-notice--plain" role="note">
+        <p class="t-ui t-fg dc-notice__title" th:text="#{discord-admin.notice.check}">Prüfung der Einstellungen</p>
+        <ul class="dc-issue-list">
+            <li th:each="i : ${issues}" class="dc-issue t-body"
+                th:classappend="${i.level == 'warn'} ? 'dc-issue--warn' : 'dc-issue--bad'"
+                th:text="${i.text}"></li>
+        </ul>
+    </div>
+</th:block>
+
+<th:block th:fragment="design-fields(design)">
+    <div class="form-group">
+        <label for="dc-content" class="form-label" th:text="#{discord-admin.design.content}">Text über der Box</label>
+        <textarea id="dc-content" name="content" class="form-input" rows="2" maxlength="2000"
+                  data-preview-field="content" th:text="${design.content}"></textarea>
+        <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.design.content.hint}">Steht als normale Zeile über der Box. Platzhalter wie {user} sind erlaubt.</p>
+    </div>
+    <label class="permission-item dc-check">
+        <input type="checkbox" name="showContainer" value="true" data-preview-field="showContainer"
+               th:checked="${design.showContainer}" />
+        <span class="permission-label" th:text="#{discord-admin.design.show-container}">Box mit Farbbalken anzeigen (Titel, Beschreibung, Bilder, Buttons)</span>
+    </label>
+    <div class="form-group">
+        <label for="dc-title" class="form-label" th:text="#{discord-admin.design.title}">Titel</label>
+        <input id="dc-title" type="text" name="title" class="form-input" maxlength="256"
+               data-preview-field="title" th:value="${design.title}" />
+    </div>
+    <div class="form-group">
+        <label for="dc-description" class="form-label" th:text="#{discord-admin.design.description}">Beschreibung</label>
+        <textarea id="dc-description" name="description" class="form-input" rows="5" maxlength="3500"
+                  data-preview-field="description" th:text="${design.description}"></textarea>
+        <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.design.description.hint}">Discord-Markdown: **fett**, *kursiv*, __unterstrichen__, `Code`, # Überschrift, -# klein, [Text](https://…).</p>
+    </div>
+    <div class="dc-grid2">
+        <div class="form-group">
+            <label for="dc-thumbnail-url" class="form-label" th:text="#{discord-admin.design.thumbnail}">Vorschaubild rechts (URL)</label>
+            <input id="dc-thumbnail-url" type="text" name="thumbnailUrl" class="form-input" maxlength="1024"
+                   th:placeholder="#{discord-admin.design.thumbnail.placeholder}"
+                   data-preview-field="thumbnailUrl" th:value="${design.thumbnailUrl}" />
+        </div>
+        <div class="form-group">
+            <label for="dc-image-url" class="form-label" th:text="#{discord-admin.design.banner}">Banner unten (URL)</label>
+            <input id="dc-image-url" type="text" name="imageUrl" class="form-input" maxlength="1024"
+                   placeholder="https://…"
+                   data-preview-field="imageUrl" th:value="${design.imageUrl}" />
+        </div>
+    </div>
+    <div class="dc-grid2">
+        <div class="form-group">
+            <label for="dc-footer-text" class="form-label" th:text="#{discord-admin.design.footer}">Fußzeile</label>
+            <input id="dc-footer-text" type="text" name="footerText" class="form-input" maxlength="512"
+                   data-preview-field="footerText" th:value="${design.footerText}" />
+        </div>
+        <div class="form-group">
+            <label for="dc-accent-color" class="form-label" th:text="#{discord-admin.design.color}">Farbe des Balkens</label>
+            <input id="dc-accent-color" type="color" name="accentColor" class="dc-color"
+                   data-preview-field="accentColor" th:value="${design.accentColor}" />
+        </div>
+    </div>
+</th:block>
+
+<div th:fragment="preview(guildOnly)" class="dc-preview-wrap">
+    <p class="t-caps t-muted dc-preview-label" th:text="#{discord-admin.preview.label}">Vorschau</p>
+    <div class="dc-preview" data-discord-preview
+         th:data-sample-user="${sampleUser}"
+         th:data-sample-name="${sampleName}"
+         th:data-sample-avatar="${sampleAvatar}"
+         th:data-server-name="${serverName}"
+         th:data-member-count="${memberCount}"
+         th:data-bot-name="${botName}"
+         th:data-bot-avatar="${botAvatar}"
+         th:data-guild-only="${guildOnly}"></div>
+    <p class="t-meta t-muted dc-hint" th:if="${guildOnly}" th:text="#{discord-admin.preview.guild-only.hint}">
+        Panels kennen kein Mitglied: Platzhalter wie {user} bleiben hier wörtlich stehen, in Discord
+        werden sie leer ersetzt ({user_avatar} wird zum Server-Icon).
+    </p>
+    <p class="t-meta t-muted dc-hint" th:unless="${guildOnly}" th:text="#{discord-admin.preview.member.hint}">
+        Platzhalter mit deinem Namen als Beispiel. Discord stellt manches leicht anders dar.
+    </p>
+</div>
+
+<div th:fragment="placeholders" class="panel-card">
+    <div class="panel-card__head">
+        <h2 class="t-h3" th:text="#{discord-admin.placeholders}">Platzhalter</h2>
+    </div>
+    <div class="user-table-container">
+        <table class="user-table">
+            <thead>
+                <tr>
+                    <th scope="col" th:text="#{discord-admin.placeholders.token}">Platzhalter</th>
+                    <th scope="col" th:text="#{discord-admin.placeholders.replaced-by}">Wird ersetzt durch</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="p : ${placeholders}">
+                    <td><code class="t-meta" th:text="${p.first}"></code></td>
+                    <td class="t-body" th:text="${@panelMessages.get(p.second)}"></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(placeholders)}">
+                    <td colspan="2" class="empty-state" th:text="#{discord-admin.placeholders.empty}">Keine Platzhalter hinterlegt.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+</body>
+</html>

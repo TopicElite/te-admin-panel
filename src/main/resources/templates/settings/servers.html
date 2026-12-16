@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{settings.tab.servers})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: success}"></th:block>
+        <div th:if="${errors != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span><th:block th:each="e, st : ${errors}"><span th:text="${e}"></span><br th:unless="${st.last}"></th:block></span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+
+        <div class="page-header"><h1 th:text="#{settings.title}">Einstellungen</h1></div>
+
+        <nav class="ct-tabs dc-tabs" th:aria-label="#{settings.tabs}">
+            <a th:each="t : ${tabs}" class="ct-tab" th:href="@{'/settings/' + ${t.slug}}" th:text="#{${t.labelKey}}"
+               th:classappend="${t.slug == activeTab} ? 'active'"
+               th:aria-current="${t.slug == activeTab} ? 'page' : null"></a>
+        </nav>
+
+        <div class="panel-card">
+          <div class="panel-card__section">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+                <p class="t-body t-muted" style="margin:0;max-width:720px;" th:text="#{server.list.intro}">
+                    Die FiveM-Server, mit denen das Panel arbeitet: Dateizugriff, txAdmin, Game-DB und Bridge je Server.
+                </p>
+                <a class="btn btn-primary" th:href="@{/settings/servers/new}" th:text="#{server.new}">Server anlegen</a>
+            </div>
+            <p th:if="${#lists.isEmpty(servers)}" class="t-muted" th:text="#{server.list.none}">Noch kein Server angelegt.</p>
+            <!-- Kind and main server are two independent facts: quiet markers (.status-badge.tag), not buttons. -->
+            <p th:unless="${#lists.isEmpty(servers)}" class="t-meta t-muted" style="margin:0 0 12px;max-width:720px;" th:text="#{server.list.legend}"></p>
+            <div th:unless="${#lists.isEmpty(servers)}" class="user-table-container">
+                <table class="user-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{server.col.server}">Server</th><th scope="col" th:title="#{server.kind.title}" th:text="#{server.field.kind}">Art</th><th scope="col" th:text="#{server.section.files}">Dateizugriff</th>
+                            <th scope="col" th:text="#{server.field.resources}">Ordner resources/</th><th scope="col">txAdmin</th><th scope="col" th:text="#{server.col.changed}">Geändert</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="s : ${servers}">
+                            <td>
+                                <a th:href="@{/settings/servers/{key}(key=${s.key})}" th:text="${s.name}"></a>
+                                <span class="t-meta t-muted mono" th:text="${s.key}"></span>
+                                <span th:if="${s.primaryServer}" class="status-badge tag" th:title="#{server.primary.title}" th:text="#{server.primary}">Hauptserver</span>
+                            </td>
+                            <td><span class="status-badge tag" th:classappend="${s.live} ? 'tag-warn'" th:title="#{server.kind.title}" th:text="#{${s.kind.labelKey}}"></span></td>
+                            <td class="t-body">
+                                <span th:text="#{${s.fileAccess.labelKey}}"></span>
+                                <span th:if="${s.fileAccess.name() == 'SSH'}" class="t-meta t-muted mono" th:text="${s.sshHost + ':' + s.sshPort}"></span>
+                                <span th:if="${s.fileAccess.name() == 'SSH' and s.sshHostKeys == null}" class="t-meta" style="color: var(--accent-orange);" th:text="#{server.host-key.unconfirmed}">Host-Key nicht bestätigt</span>
+                            </td>
+                            <td class="t-body mono t-break" th:text="${s.resourcesPath ?: '–'}"></td>
+                            <td class="t-body mono t-break" th:text="${s.txAdminUrl ?: '–'}"></td>
+                            <td class="t-meta t-muted" th:text="${#times.format(s.updatedAt, #messages.msg('format.date-time')) + ' · ' + (#stored.text(s.updatedBy) ?: '–')}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+          </div>
+        </div>
+
+        <div th:unless="${#lists.isEmpty(servers)}" class="panel-card panel-card--padded" style="margin-top: 16px;">
+            <h2 class="t-h3" th:text="#{server.roles.heading}">Aufgaben</h2>
+            <p class="t-body t-muted" style="margin-top:0;max-width:720px;" th:text="#{server.roles.intro}">
+                Welcher Server was für das Panel tut. „Automatisch“ nimmt den einzigen Server der passenden Art.
+            </p>
+            <form th:each="r : ${roles}" th:action="@{/settings/servers/roles}" method="post"
+                  style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px;">
+                <input type="hidden" name="role" th:value="${r.role.name()}">
+                <label style="display:flex;flex-direction:column;gap:4px;min-width:260px;">
+                    <span class="t-ui" th:text="#{${r.role.labelKey}}"></span>
+                    <select name="server" class="form-input">
+                        <option value="" th:text="#{server.roles.auto(${r.effective != null ? r.effective.name : #messages.msg('server.roles.nobody')})}"></option>
+                        <option th:each="s : ${servers}" th:value="${s.key}" th:text="${s.name}"
+                                th:selected="${r.assigned != null and r.assigned.key == s.key}"></option>
+                    </select>
+                </label>
+                <button type="submit" class="btn" th:text="#{common.save}">Speichern</button>
+                <span class="t-meta t-muted" style="flex-basis:100%;" th:text="#{${r.role.descriptionKey}}"></span>
+            </form>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,62 @@
+# Documentation website (mkdocs.yml, docs/*.md) on GitHub Pages, in English (page.md, under /) and
+# German (page.de.md, under /de/).
+#
+# Every repository builds it in strict mode, so a broken link or anchor, or a page missing from the
+# navigation, fails the check; so does a page that exists in only one language
+# (scripts/docs/check-translations.sh). Package versions: docs/requirements.txt.
+# Only the public repository publishes: the deploy job is guarded by the repository name, so the
+# development repository and forks never touch GitHub Pages.
+# Setup in the public repository: Settings → Pages → Source "GitHub Actions".
+name: Docs
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'docs/**'
+      - 'script-modules/*/docs/**'
+      - 'mkdocs.yml'
+      - 'scripts/docs/**'
+      - '.github/workflows/docs.yml'
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'mkdocs.yml'
+      - 'scripts/docs/**'
+      - '.github/workflows/docs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ${{ vars.CI_RUNNER_LIGHT || vars.CI_RUNNER || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v7
+      # Same container as locally (scripts/docs/mkdocs.sh): checks both languages, then a strict build
+      # into site/. Works on GitHub-hosted and self-hosted runners alike (only Docker needed).
+      - name: Build (strict, both languages)
+        run: scripts/docs/mkdocs.sh build
+      - uses: actions/upload-pages-artifact@v4
+        if: github.repository == 'TopicElite/te-admin-panel' && github.ref == 'refs/heads/main'
+        with:
+          path: site
+
+  deploy:
+    if: github.repository == 'TopicElite/te-admin-panel' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

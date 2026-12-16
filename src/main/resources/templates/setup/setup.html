@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+    <meta name="robots" content="noindex">
+    <th:block th:replace="~{fragments/layout :: head-common(#{setup.title})}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/components.css}">
+    <link rel="stylesheet" th:href="@{/css/login.css}">
+</head>
+<body>
+    <!-- /setup: first setup and recovery (SetupController, SetupService). Reachable without login, protected by
+         the one-time code and the setup session. Sets up the system language and the login provider.
+         Texts: setup.* in messages*.properties. Docs: docs/owner-and-permissions.md -->
+    <main class="login-container setup-container" id="content">
+        <div class="setup-brand">
+            <th:block th:replace="~{fragments/layout :: brand-logo}"></th:block>
+            <span th:text="${@branding.panelName}">Admin Panel</span>
+        </div>
+        <h1 class="logo" th:text="${recovery} ? #{setup.heading.recovery} : #{setup.heading.first-run}">Ersteinrichtung</h1>
+        <p class="subtitle" th:if="${recovery}" th:text="#{setup.intro.recovery}"></p>
+        <p class="subtitle" th:unless="${recovery}" th:text="#{setup.intro.first-run}"></p>
+
+        <div th:if="${error != null}" class="error-banner" role="alert">
+            <span class="icon">&#9888;</span>
+            <span th:text="${error}">Fehler</span>
+        </div>
+        <div th:if="${success != null}" class="success-banner" role="status">
+            <span class="icon">&#10003;</span>
+            <span th:text="${success}">Gespeichert</span>
+        </div>
+        <!-- A form of an older setup session (SecurityAccessDeniedHandler): nothing was saved -->
+        <div th:if="${param.sessionLost != null}" class="error-banner" role="alert">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{setup.session-lost}"></span>
+        </div>
+        <div th:if="${param.probeFailed != null}" class="error-banner" role="alert">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{setup.probe-failed}"></span>
+        </div>
+        <div th:if="${param.probeExpired != null}" class="error-banner" role="alert">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{setup.probe-expired}"></span>
+        </div>
+
+        <!-- ─── Step 1: system language (SetupController.chooseLanguage). Applies to this session at once, stored as
+             general.language with the code; without a click the shown language and zone go along with the code. ─── -->
+        <section class="setup-step">
+            <h2 class="t-h3" th:text="#{setup.language.heading}">1. Sprache und Zeitzone</h2>
+            <p class="t-body t-sub" th:text="#{setup.language.intro}"></p>
+            <form th:action="@{/setup/language}" method="post" style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button th:each="l : ${languages}" type="submit" name="language" th:value="${l.tag}" th:lang="${l.tag}"
+                        class="btn btn-sm" th:classappend="${l == currentLanguage} ? 'btn-primary' : 'btn'"
+                        th:attr="aria-pressed=${l == currentLanguage}" th:text="#{${l.labelKey}}">English</button>
+            </form>
+            <!--/* System time zone (SetupController.chooseTimeZone): empty = i18n.js fills in the browser's zone */-->
+            <form th:action="@{/setup/time-zone}" method="post" class="setup-zone-form" style="margin-top:16px;">
+                <label for="setup-time-zone" class="t-ui" th:text="#{setup.time-zone.label}">Systemzeitzone</label>
+                <p class="t-body t-sub" th:text="#{setup.time-zone.intro}"></p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input id="setup-time-zone" name="timeZone" class="form-input" list="te-time-zones" autocomplete="off"
+                           style="flex:1;min-width:220px;" th:value="${timeZone}" data-te-suggest-zone required>
+                    <button type="submit" class="btn btn-sm" th:text="#{setup.time-zone.save}">Zeitzone übernehmen</button>
+                    <!--/* in the row, not as a new paragraph: a line added after saving pushed the code field below */-->
+                    <span th:if="${timeZoneChosen}" class="t-body t-ok" style="align-self:center;" th:text="#{setup.time-zone.chosen(${timeZone})}"></span>
+                </div>
+                <th:block th:insert="~{fragments/time-zones :: datalist}"></th:block>
+            </form>
+        </section>
+
+        <!-- ─── Schritt 2: Code ─── -->
+        <section th:unless="${granted}" class="setup-step">
+            <h2 class="t-h3" th:text="#{setup.code.heading}">2. Einrichtungs-Code eingeben</h2>
+            <th:block th:if="${codeUsable}">
+                <p class="t-body t-sub">
+                    <span th:text="#{setup.code.where}"></span>
+                    <code th:text="${codeFile}">data/setup-code</code><span th:text="#{setup.code.validity}"></span>
+                </p>
+                <form th:action="@{/setup/code}" method="post">
+                    <!--/* What step 1 shows without a click is stored with the code (unless picked otherwise):
+                         the page's language and the zone (empty = i18n.js fills in the browser's zone) */-->
+                    <input type="hidden" name="shownLanguage" th:value="${currentLanguage.tag}">
+                    <input type="hidden" name="shownTimeZone" th:value="${timeZone}" data-te-suggest-zone>
+                    <div class="form-group">
+                        <label for="setup-code" th:text="#{setup.code.label}">Code</label>
+                        <input id="setup-code" name="code" class="form-input" autocomplete="off" required
+                               spellcheck="false" autocapitalize="characters">
+                    </div>
+                    <button type="submit" class="btn btn-primary" th:text="#{common.continue}">Weiter</button>
+                </form>
+            </th:block>
+            <p th:unless="${codeUsable}" class="t-body t-sub">
+                <span th:text="#{setup.code.none-before}"></span> <code>recover</code> <span th:text="#{setup.code.none-after}"></span>
+            </p>
+        </section>
+
+        <th:block th:if="${granted}">
+            <!--/* Step 2 once the code is redeemed: the code step is gone then */-->
+            <section class="setup-step">
+                <h2 class="t-h3" th:text="#{setup.discord.heading}">2. Discord-Application anlegen</h2>
+                <ol class="t-body">
+                    <li><span th:text="#{setup.discord.step1.before}"></span>
+                        <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">discord.com/developers/applications</a>
+                        <span th:text="#{setup.discord.step1.after}"></span></li>
+                    <li><span th:text="#{setup.discord.step2.before}"></span>
+                        <strong>OAuth2 → Redirects</strong>
+                        <span th:text="#{setup.discord.step2.after}"></span></li>
+                </ol>
+                <div class="form-group">
+                    <label for="redirect-url" class="t-meta" th:text="#{setup.discord.redirect-url}">Redirect-URL</label>
+                    <input id="redirect-url" class="form-input mono" readonly th:value="${redirectUrl}">
+                    <p th:if="${baseUrlUnset}" class="t-meta t-muted">
+                        <span th:text="#{setup.discord.base-url-unset.before}"></span>
+                        <code>panel.base-url</code> (<code>PANEL_BASE_URL</code>)
+                        <span th:text="#{setup.discord.base-url-unset.after}"></span>
+                    </p>
+                </div>
+                <ol class="t-body" start="3">
+                    <li th:text="#{setup.discord.step3}"></li>
+                    <li th:text="#{setup.discord.step4}"></li>
+                </ol>
+                <form th:action="@{/setup/discord}" method="post">
+                    <div class="form-group">
+                        <label for="client-id">Client ID</label>
+                        <input id="client-id" name="clientId" class="form-input mono" required inputmode="numeric"
+                               autocomplete="off" th:value="${clientId}">
+                    </div>
+                    <div class="form-group">
+                        <label for="client-secret">Client Secret</label>
+                        <input id="client-secret" name="clientSecret" type="password" class="form-input"
+                               autocomplete="new-password"
+                               th:placeholder="${secretSet} ? #{setup.discord.keep-secret} : ''"
+                               th:required="${!secretSet}">
+                    </div>
+                    <button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button>
+                </form>
+            </section>
+
+            <!-- ─── Schritt 4: Probe-Login ─── -->
+            <section th:if="${providerReady}" class="setup-step">
+                <h2 class="t-h3" th:text="#{setup.probe.heading}">3. Anmeldung testen</h2>
+                <p class="t-body t-sub">
+                    <span th:text="#{setup.probe.intro}"></span>
+                    <code th:text="${ownersProperty}">PANEL_OWNERS</code>.
+                </p>
+
+                <div th:if="${probeId != null and !ownersEmpty}" class="error-banner" role="alert">
+                    <span class="icon">&#9888;</span>
+                    <span th:text="#{setup.probe.not-owner(${probeId.toString()}, ${ownersProperty})}">Nicht Owner</span>
+                </div>
+
+                <div th:if="${probeId != null and ownersEmpty}" class="panel-card__section">
+                    <p class="t-body" th:text="#{setup.probe.adopt-intro(${probeId.toString()}, ${ownersProperty})}"></p>
+                    <div class="form-group">
+                        <label for="property-line" class="t-meta" th:text="#{setup.probe.property-line}">Zeile für die Umgebung (.env)</label>
+                        <input id="property-line" class="form-input mono" readonly th:value="${propertyLine}">
+                    </div>
+                    <form th:action="@{/setup/adopt}" method="post">
+                        <button type="submit" class="btn btn-primary" th:text="#{setup.probe.adopt}">Diese ID übernehmen und anmelden</button>
+                    </form>
+                </div>
+
+                <div class="setup-actions">
+                    <a th:href="@{/oauth2/authorization/discord}" class="btn btn-discord" th:text="#{login.with-discord}">Mit Discord anmelden</a>
+                </div>
+            </section>
+        </th:block>
+    </main>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

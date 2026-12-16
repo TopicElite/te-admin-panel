@@ -1,0 +1,29 @@
+# Which server does what: the workshop server (generated files, default source) and the default target
+# of deploy requests. One row per assigned role; no row = the only server of the matching kind.
+databaseChangeLog:
+  - changeSet:
+      id: 030-table-game_server_role
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: game_server_role
+            columns:
+              - column:
+                  name: role
+                  type: VARCHAR(32)
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_game_server_role
+                    nullable: false
+              - column:
+                  name: server_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: game_server_role
+            baseColumnNames: server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_game_server_role_server
+            onDelete: CASCADE

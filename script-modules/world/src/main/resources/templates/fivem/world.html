@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{world.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+    <main class="container" id="content">
+        <div th:if="${success}" class="success-banner"><span class="icon">&#10003;</span><span th:text="${success}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+        <div th:if="${error}" class="error-banner"><span class="icon">&#9888;</span><span th:text="${error}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+
+        <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;">
+            <div>
+                <h1 th:text="#{world.title}">Welt</h1>
+                <p class="page-desc"><th:block th:text="#{world.intro.before}">Karten-Blips, NPCs, Fahrstühle und die Bevölkerung (Fußgänger, Verkehr), über die Resource</th:block> <code>te_world</code><th:block th:text="#{world.intro.after}">. Ingame setzt man Positionen im IC-Menü im Reiter „Welt“ („Hier setzen“); löschen geht nur hier.</th:block></p>
+            </div>
+            <button type="button" class="btn btn-primary" th:if="${canManage and installed and tab != 'population'}" data-world-new th:attr="data-world-new=${tab}"
+                    th:text="${tab == 'blips'} ? #{world.blips.new} : (${tab == 'npcs'} ? #{world.npcs.new} : #{world.elevators.new})">+ Neu</button>
+        </div>
+
+        <div class="error-banner" style="align-items:flex-start;" th:if="${installed and ((canManage and tab != 'population') or (canManagePopulation and tab == 'population'))}">
+            <span class="icon">&#9888;</span>
+            <span><b th:text="#{world.live.title}">Änderungen wirken sofort.</b> <th:block th:text="#{world.live.text}">Jede Änderung geht direkt an den FiveM-Server, mit dem dieses Panel
+                verbunden ist — ohne Entwurf und ohne Deploy-Anfrage. Ist der Server nicht erreichbar, wird nichts gespeichert.</th:block></span>
+        </div>
+        <!-- Resource-Erkennung (ScriptResources): ohne laufendes te_world eine Hinweis-Karte statt Daten. -->
+        <div class="panel-card" th:if="${resourceState != 'RUNNING'}" role="status">
+            <div class="panel-card__head panel-card__head--block"><h2 class="t-h3" th:text="#{world.resource.title}">te_world läuft auf dem Hauptserver nicht</h2></div>
+            <div class="panel-card__body">
+            <p th:if="${resourceState == 'NOT_RUNNING'}" style="margin:0 0 8px;"><th:block th:text="#{world.resource.not-running.before}">te_bridge meldet die Resource</th:block> <code>te_world</code>
+                <th:block th:text="#{world.resource.not-running.after}">als nicht gestartet. Ohne sie gibt es keine Blips, NPCs, Fahrstühle und Bevölkerung aus dem Panel.</th:block></p>
+            <p th:if="${resourceState == 'UNKNOWN'}" style="margin:0 0 8px;"><th:block th:text="#{world.resource.unknown.before}">te_bridge hat den Zustand von</th:block> <code>te_world</code>
+                <th:block th:text="#{world.resource.unknown.after}">noch nicht gemeldet (kein Hauptserver, ältere Bridge oder der Server war noch nicht erreichbar). „Verbindung testen“ unter Einstellungen → Server holt die Meldung.</th:block></p>
+            <p class="text-hint" style="margin:0;"><th:block th:text="#{world.resource.setup}">Einrichten (siehe Handbuch): diese Zeile in die server.cfg, nach te_bridge:</th:block> <code>ensure te_world</code></p>
+            </div>
+        </div>
+
+        <div th:unless="${dbReachable}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{world.db-unreachable}">FiveM-Datenbank nicht erreichbar — die Listen sind deshalb leer, das heißt nicht, dass es nichts gibt.</span>
+        </div>
+        <div th:if="${resourceState == 'RUNNING' and dbReachable and !installed}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span><th:block th:text="#{world.tables-missing.before}">Die Tabellen</th:block> <code>te_world_*</code> <th:block th:text="#{world.tables-missing.after}">fehlen in der Game-DB — die Resource legt sie beim ersten Start selbst an.</th:block></span>
+        </div>
+
+        <th:block th:if="${installed}">
+        <nav class="fivem-tabs" th:aria-label="#{world.tabs}">
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/world(tab='blips')}"
+               th:classappend="${tab == 'blips'} ? 'active'" th:attr="aria-current=${tab == 'blips'} ? 'page' : null"
+               th:text="#{world.tab.blips(${#lists.size(blips)})}"></a>
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/world(tab='npcs')}"
+               th:classappend="${tab == 'npcs'} ? 'active'" th:attr="aria-current=${tab == 'npcs'} ? 'page' : null"
+               th:text="#{world.tab.npcs(${#lists.size(npcs)})}"></a>
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/world(tab='elevators')}"
+               th:classappend="${tab == 'elevators'} ? 'active'" th:attr="aria-current=${tab == 'elevators'} ? 'page' : null"
+               th:text="#{world.tab.elevators(${#lists.size(elevators)})}"></a>
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/world(tab='population')}"
+               th:classappend="${tab == 'population'} ? 'active'" th:attr="aria-current=${tab == 'population'} ? 'page' : null"
+               th:text="#{world.tab.population}">Bevölkerung</a>
+        </nav>
+
+        <!-- ═════ Blips ═════ -->
+        <div class="panel-card" th:if="${tab == 'blips'}">
+            <table class="user-table" style="width:100%;">
+                <thead><tr>
+                    <th scope="col" style="width:150px;" th:text="#{world.blips.col.symbol}">Symbol</th><th scope="col" th:text="#{world.blips.col.title}">Titel</th><th scope="col" style="width:160px;" th:text="#{world.blips.col.colour}">Farbe</th>
+                    <th scope="col" style="width:80px;" th:text="#{world.blips.col.size}">Größe</th><th scope="col" th:text="#{world.col.position}">Position</th><th scope="col" style="width:110px;" th:text="#{world.col.status}">Status</th>
+                    <th scope="col" style="width:180px;" th:if="${canManage}"><span class="sr-only" th:text="#{world.col.actions}">Aktionen</span></th>
+                </tr></thead>
+                <tbody>
+                    <tr th:each="b : ${blips}" th:with="c=${blipColorMap.get(b.colour)}">
+                        <td><span class="world-sprite" th:attr="data-sprite=${b.sprite},data-hex=${c != null ? c.hex : '#ffffff'}">
+                            <span class="blip-icon" aria-hidden="true"></span><span class="te-num" th:text="${b.sprite}"></span></span></td>
+                        <td th:text="${b.title}"></td>
+                        <td><span style="display:inline-flex;align-items:center;gap:8px;"><span class="blip-swatch" th:style="${c != null} ? 'background:' + ${c.hex}"></span>
+                            <span th:text="${c != null} ? #{${'world.blip-colour.' + c.id}} : #{world.blips.colour-number(${b.colour.toString()})}"></span></span></td>
+                        <td class="te-num" th:text="${#numbers.formatDecimal(b.scale, 1, 2)}"></td>
+                        <td class="te-num" th:text="${b.coords.text}"></td>
+                        <td><span th:if="${b.enabled}" class="status-badge active" th:text="#{world.status.active}">Aktiv</span><span th:unless="${b.enabled}" class="t-muted" th:text="#{world.status.off}">Aus</span></td>
+                        <td th:if="${canManage}" style="white-space:nowrap;">
+                            <button type="button" class="btn btn-sm" data-world-edit="blips" th:text="#{world.edit}"
+                                    th:attr="data-id=${b.id},data-title=${b.title},data-sprite=${b.sprite},data-colour=${b.colour},data-scale=${#numbers.formatDecimal(b.scale, 1, 'NONE', 2, 'POINT')},data-x=${b.coords.x},data-y=${b.coords.y},data-z=${b.coords.z},data-short-range=${b.shortRange},data-enabled=${b.enabled}">Bearbeiten</button>
+                            <form th:action="@{/fivem/world/blips/{id}/delete(id=${b.id})}" method="post" style="display:inline;">
+                                <button type="submit" class="btn btn-danger btn-sm" th:data-te-confirm-title="#{world.blips.delete.title}"
+                                        th:data-te-confirm="#{world.blips.delete.text(${b.title})}" th:data-te-confirm-label="#{world.delete}" th:text="#{world.delete}">Löschen</button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(blips)}"><td class="t-muted" th:attr="colspan=${canManage ? 7 : 6}" style="text-align:center;padding:32px;" th:text="#{world.blips.empty}">Noch keine Blips.</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- ═════ NPCs ═════ -->
+        <div class="panel-card" th:if="${tab == 'npcs'}">
+            <table class="user-table" style="width:100%;">
+                <thead><tr>
+                    <th scope="col" th:text="#{world.npcs.col.label}">Bezeichnung</th><th scope="col" th:text="#{world.npcs.col.model}">Modell</th><th scope="col" th:text="#{world.col.position}">Position</th>
+                    <th scope="col" style="width:90px;" th:text="#{world.npcs.col.heading}">Richtung</th><th scope="col" th:text="#{world.npcs.col.scenario}">Szenario</th><th scope="col" style="width:110px;" th:text="#{world.col.status}">Status</th>
+                    <th scope="col" style="width:180px;" th:if="${canManage}"><span class="sr-only" th:text="#{world.col.actions}">Aktionen</span></th>
+                </tr></thead>
+                <tbody>
+                    <tr th:each="n : ${npcs}">
+                        <td th:text="${n.label != '' ? n.label : '—'}"></td>
+                        <td class="te-num" th:text="${n.model}"></td>
+                        <td class="te-num" th:text="${n.coords.text}"></td>
+                        <td class="te-num" th:text="${#numbers.formatDecimal(n.heading, 1, 0)} + '°'"></td>
+                        <td class="te-num" th:text="${n.scenario != '' ? n.scenario : '—'}"></td>
+                        <td><span th:if="${n.enabled}" class="status-badge active" th:text="#{world.status.active}">Aktiv</span><span th:unless="${n.enabled}" class="t-muted" th:text="#{world.status.off}">Aus</span></td>
+                        <td th:if="${canManage}" style="white-space:nowrap;">
+                            <button type="button" class="btn btn-sm" data-world-edit="npcs" th:text="#{world.edit}"
+                                    th:attr="data-id=${n.id},data-label=${n.label},data-model=${n.model},data-x=${n.coords.x},data-y=${n.coords.y},data-z=${n.coords.z},data-heading=${#numbers.formatDecimal(n.heading, 1, 'NONE', 1, 'POINT')},data-scenario=${n.scenario},data-enabled=${n.enabled}">Bearbeiten</button>
+                            <form th:action="@{/fivem/world/npcs/{id}/delete(id=${n.id})}" method="post" style="display:inline;">
+                                <button type="submit" class="btn btn-danger btn-sm" th:data-te-confirm-title="#{world.npcs.delete.title}"
+                                        th:data-te-confirm="#{world.npcs.delete.text}" th:data-te-confirm-label="#{world.delete}" th:text="#{world.delete}">Löschen</button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(npcs)}"><td class="t-muted" th:attr="colspan=${canManage ? 7 : 6}" style="text-align:center;padding:32px;" th:text="#{world.npcs.empty}">Noch keine NPCs.</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- ═════ Fahrstühle ═════ -->
+        <div class="panel-card" th:if="${tab == 'elevators'}">
+            <table class="user-table" style="width:100%;">
+                <thead><tr>
+                    <th scope="col" th:text="#{world.elevators.col.name}">Name</th><th scope="col" th:text="#{world.elevators.col.floors}">Etagen</th><th scope="col" style="width:110px;" th:text="#{world.col.status}">Status</th>
+                    <th scope="col" style="width:180px;" th:if="${canManage}"><span class="sr-only" th:text="#{world.col.actions}">Aktionen</span></th>
+                </tr></thead>
+                <tbody>
+                    <tr th:each="e : ${elevators}">
+                        <td><span th:text="${e.name}"></span><span th:if="${e.direct}" class="t-muted" th:text="' ' + #{world.elevators.passage}"> · Durchgang</span></td>
+                        <td><span th:each="f, st : ${e.floors}"><span th:text="${f.label}"></span><span th:if="${f.arrivalOnly}" class="t-muted" th:text="' ' + #{world.elevators.arrival-only}"> (nur Ankunft)</span><span th:unless="${#maps.isEmpty(f.jobs)}" class="t-muted" th:text="| (${f.jobsText})|"></span><span th:unless="${st.last}" class="t-muted"> · </span></span></td>
+                        <td><span th:if="${e.enabled}" class="status-badge active" th:text="#{world.status.active}">Aktiv</span><span th:unless="${e.enabled}" class="t-muted" th:text="#{world.status.off}">Aus</span></td>
+                        <td th:if="${canManage}" style="white-space:nowrap;">
+                            <button type="button" class="btn btn-sm" data-world-edit="elevators" th:text="#{world.edit}"
+                                    th:attr="data-id=${e.id},data-name=${e.name},data-floors=${e.floorsJson},data-direct=${e.direct},data-enabled=${e.enabled}">Bearbeiten</button>
+                            <form th:action="@{/fivem/world/elevators/{id}/delete(id=${e.id})}" method="post" style="display:inline;">
+                                <button type="submit" class="btn btn-danger btn-sm" th:data-te-confirm-title="#{world.elevators.delete.title}"
+                                        th:data-te-confirm="#{world.elevators.delete.text(${e.name})}" th:data-te-confirm-label="#{world.delete}" th:text="#{world.delete}">Löschen</button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(elevators)}"><td class="t-muted" th:attr="colspan=${canManage ? 4 : 3}" style="text-align:center;padding:32px;" th:text="#{world.elevators.empty}">Noch keine Fahrstühle.</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- ═════ Bevölkerung ═════ -->
+        <th:block th:if="${tab == 'population'}">
+        <div th:if="${population == null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span><th:block th:text="#{world.population.table-missing.before}">Die Tabelle</th:block> <code>te_world_population</code> <th:block th:text="#{world.population.table-missing.after}">fehlt auf diesem Server noch — sie legt die Resource beim nächsten Start selbst an.</th:block></span>
+        </div>
+        <th:block th:if="${population != null}">
+        <!-- Population control on/off (te_world_settings, WorldSettingsService): read with canViewWorld,
+             switched by owners/admins only. Off = te_world leaves density, traffic and AI services alone. -->
+        <section class="panel-card" id="population-control" th:if="${worldSettings != null}" aria-labelledby="world-control-title">
+            <div class="panel-card__section">
+            <h2 id="world-control-title" th:text="#{world.control.title}">Steuerung</h2>
+            <p th:unless="${worldSettings.available}" class="text-hint" style="margin:0;" th:text="#{world.control.unavailable}">te_world hat seine Einstellungen noch nicht gespeichert.</p>
+            <form th:if="${worldSettings.available}" th:action="@{/fivem/world/population/control}" method="post">
+                <label class="permission-item">
+                    <input type="checkbox" name="enabled" value="true" th:checked="${worldSettings.populationEnabled}" th:disabled="${!canEditWorldSettings}"/>
+                    <span class="permission-label"><th:block th:text="#{world.control.enabled}">te_world steuert die Bevölkerung</th:block>
+                        <span th:if="${worldSettings.changed('population.enabled')}" class="status-badge" th:text="#{world.control.from-panel}">im Panel geändert</span></span>
+                </label>
+                <p class="text-hint" style="margin:2px 0 10px;" th:text="#{world.control.enabled.hint}">Aus: te_world fasst Fußgänger, Verkehr und KI-Dienste nicht an.</p>
+                <div th:if="${canEditWorldSettings}" style="display:flex;justify-content:flex-end;">
+                    <button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button>
+                </div>
+                <p th:unless="${canEditWorldSettings}" class="text-hint" style="margin:0;" th:text="#{world.control.admin-only}">Nur Owner und Admins schalten das um.</p>
+            </form>
+            </div>
+        </section>
+        <div th:if="${worldSettings != null and worldSettings.available and !worldSettings.populationEnabled}" class="error-banner" role="status">
+            <span class="icon">&#9432;</span>
+            <span th:text="#{world.control.off-banner}">te_world steuert die Bevölkerung nicht: die Werte unten werden gespeichert, wirken aber erst, wenn die Steuerung an ist.</span>
+        </div>
+        <div th:if="${population.populationOff}" class="error-banner" style="align-items:flex-start;">
+            <span class="icon">&#9888;</span>
+            <span><b><th:block th:text="#{world.population.off.title.before}">Auf diesem Server ist</th:block> <code>onesync_population</code> <th:block th:text="#{world.population.off.title.after}">aus.</th:block></b>
+                <th:block th:text="#{world.population.off.text.before}">Dann erzeugt das Spiel überhaupt keine Fußgänger und keinen Verkehr — die Werte hier wirken erst, wenn in der server.cfg (oder einer eingebundenen cfg)</th:block>
+                <code>set onesync_population true</code>
+                <th:block th:text="#{world.population.off.text.after}">steht und der Server einmal neu gestartet wurde (txAdmin → Configs). Danach regelt alles diese Seite, ohne weiteren Neustart.</th:block></span>
+        </div>
+
+        <form th:action="@{/fivem/world/population}" method="post" data-world-population>
+        <div class="panel-card">
+            <div class="panel-card__section">
+            <h2 th:text="#{world.population.amount}">Wie viel ist los?</h2>
+            <p class="text-hint" style="margin:0;" th:text="#{world.population.amount.hint}">100 % = so voll wie GTA im Story-Modus, 0 % = niemand.</p>
+            </div>
+
+            <div class="world-pop panel-card__section" th:each="key : ${ {'peds', 'traffic', 'parked', 'scenario'} }"
+                 th:with="val=${population[key]},label=#{${'world.population.' + key}}">
+                <div class="world-pop-head">
+                    <label class="form-label" th:for="'wp-' + ${key}" th:text="${label}"></label>
+                    <span class="t-muted" th:text="#{${'world.population.' + key + '.hint'}}"></span>
+                </div>
+                <div class="world-pop-ctrl">
+                    <input type="range" min="0" th:max="${populationMax}" step="1" th:value="${val}" list="world-pop-marks"
+                           th:attr="data-pop-range=${key}" th:aria-label="#{world.population.slider(${label})}" th:disabled="${!canManagePopulation}"/>
+                    <span class="world-pop-num">
+                        <input th:id="'wp-' + ${key}" th:name="${key}" type="number" min="0" th:max="${populationMax}" step="1"
+                               class="form-input te-num" th:value="${val}" th:attr="data-pop-num=${key}" th:disabled="${!canManagePopulation}" required/>
+                        <span aria-hidden="true">%</span>
+                    </span>
+                </div>
+                <div class="world-pop-steps" th:if="${canManagePopulation}">
+                    <button type="button" class="coin-chip" th:each="st : ${ { {'0','off'}, {'10','very-low'}, {'25','low'}, {'50','medium'}, {'100','story'} } }"
+                            th:with="stepLabel=#{${'world.population.step.' + st[1]}}"
+                            th:attr="data-pop-set=${key},data-value=${st[0]}" th:text="#{world.population.step(${stepLabel}, ${st[0]})}"></button>
+                </div>
+                <p class="world-pop-say" th:attr="data-pop-say=${key}" aria-live="polite"></p>
+            </div>
+            <datalist id="world-pop-marks"><option value="0"></option><option value="10"></option><option value="25"></option><option value="50"></option><option value="100"></option></datalist>
+            <div class="panel-card__section"><p class="world-pop-load" data-pop-load aria-live="polite"></p></div>
+        </div>
+
+        <div class="panel-card">
+            <div class="panel-card__section">
+            <h2 th:text="#{world.population.ai}">Fahrzeuge und Einsatzdienste der KI</h2>
+            <p class="text-hint" style="margin:0 0 14px;" th:text="#{world.population.ai.hint}">Hier geht es um Figuren und Fahrzeuge, die das Spiel selbst erzeugt — nicht um
+                Spieler im Dienst. Normal bleibt alles aus.</p>
+            <label class="permission-item"><input type="checkbox" name="boats" value="true" th:checked="${population.boats}" th:disabled="${!canManagePopulation}"/>
+                <span class="permission-label"><th:block th:text="#{world.population.boats}">Boote</th:block> <span class="t-muted" th:text="#{world.population.boats.hint}">· KI-Boote auf dem Wasser</span></span></label>
+            <label class="permission-item"><input type="checkbox" name="garbage" value="true" th:checked="${population.garbage}" th:disabled="${!canManagePopulation}"/>
+                <span class="permission-label"><th:block th:text="#{world.population.garbage}">Müllwagen</th:block> <span class="t-muted" th:text="#{world.population.garbage.hint}">· KI-Müllwagen im Verkehr</span></span></label>
+            <label class="permission-item"><input type="checkbox" name="randomCops" value="true" th:checked="${population.randomCops}" th:disabled="${!canManagePopulation}"/>
+                <span class="permission-label"><th:block th:text="#{world.population.random-cops}">KI-Polizei im Verkehr</th:block> <span class="t-muted" th:text="#{world.population.random-cops.hint}">· Streifenwagen und Polizisten</span></span></label>
+            <label class="permission-item"><input type="checkbox" name="dispatchPolice" value="true" th:checked="${population.dispatchPolice}" th:disabled="${!canManagePopulation}"/>
+                <span class="permission-label"><th:block th:text="#{world.population.dispatch-police}">Dispatch Polizei</th:block> <span class="t-muted" th:text="#{world.population.dispatch-police.hint}">· KI-Polizei rückt bei Fahndungssternen aus</span></span></label>
+            <label class="permission-item"><input type="checkbox" name="dispatchAmbulance" value="true" th:checked="${population.dispatchAmbulance}" th:disabled="${!canManagePopulation}"/>
+                <span class="permission-label"><th:block th:text="#{world.population.dispatch-ambulance}">Dispatch Rettungsdienst</th:block> <span class="t-muted" th:text="#{world.population.dispatch-ambulance.hint}">· KI-Rettungswagen</span></span></label>
+            <label class="permission-item"><input type="checkbox" name="dispatchFire" value="true" th:checked="${population.dispatchFire}" th:disabled="${!canManagePopulation}"/>
+                <span class="permission-label"><th:block th:text="#{world.population.dispatch-fire}">Dispatch Feuerwehr</th:block> <span class="t-muted" th:text="#{world.population.dispatch-fire.hint}">· KI-Feuerwehr kommt zu Bränden</span></span></label>
+            <p class="text-hint" th:if="${population.updatedBy != null}" th:text="#{world.population.updated-by(${population.updatedBy})}"></p>
+            <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px;" th:if="${canManagePopulation}">
+                <button type="button" class="btn" data-pop-defaults th:text="#{world.population.all-off}">Alles aus</button>
+                <button type="submit" class="btn btn-primary" th:data-te-confirm-title="#{world.population.save.title}"
+                        th:data-te-confirm="#{world.population.save.text}" th:data-te-confirm-label="#{common.save}" th:text="#{common.save}">Speichern</button>
+            </div>
+            </div>
+        </div>
+        </form>
+
+        <div class="panel-card">
+            <table class="user-table" style="width:100%;min-width:0;table-layout:fixed;">
+                <caption style="text-align:left;padding:14px 16px 4px;font-weight:600;" th:text="#{world.population.log}">Protokoll (letzte 20 Änderungen)</caption>
+                <thead><tr><th scope="col" style="width:150px;" th:text="#{world.population.log.time}">Zeit</th><th scope="col" style="width:180px;" th:text="#{world.population.log.by}">Von</th><th scope="col" th:text="#{world.population.log.change}">Änderung</th></tr></thead>
+                <tbody>
+                    <tr th:each="l : ${populationLog}">
+                        <td class="te-num" th:text="${#times.format(l.createdAt, #messages.msg('format.date-time'))}"></td>
+                        <td th:text="${l.createdBy != null ? l.createdBy.username : '—'}"></td>
+                        <td style="white-space:pre-line;overflow-wrap:anywhere;" th:text="${l.detail}"></td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(populationLog)}"><td colspan="3" class="t-muted" style="text-align:center;padding:24px;" th:text="#{world.population.log.empty}">Noch keine Änderungen über das Panel.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        </th:block>
+        </th:block>
+        </th:block>
+    </main>
+
+    <!-- ═════ Dialoge (nur mit canManageWorld) ═════
+         Positionen als einzelne X/Y/Z-Felder; ein eingefügtes vector3/vector4 im X-Feld verteilt world.js
+         auf alle Felder (inkl. Richtung). -->
+    <div id="blipModal" class="modal-overlay" th:if="${canManage and installed}">
+        <div class="modal" style="max-width:680px;">
+            <div class="modal-header"><h2 class="modal-title" data-world-title th:text="#{world.blips.dialog}">Blip</h2><button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="blipModal">&times;</button></div>
+            <form th:action="@{/fivem/world/blips}" method="post">
+                <div class="modal-body">
+                    <input type="hidden" name="id"/>
+                    <div class="form-group"><label for="wb-title" th:text="#{world.blips.field.title}">Titel auf der Karte</label><input id="wb-title" name="title" class="form-input" maxlength="100"/></div>
+                    <div class="world-row world-row--blip">
+                        <div class="form-group"><label for="wb-sprite" th:text="#{world.blips.field.symbol}">Symbol</label>
+                            <input type="hidden" name="sprite" value="1"/>
+                            <button type="button" id="wb-sprite" class="blip-sprite-btn world-ctrl" data-world-sprite aria-expanded="false">
+                                <span class="blip-icon" aria-hidden="true"></span><span class="blip-sprite-nr te-num">1</span></button></div>
+                        <div class="form-group"><label for="wb-colour" th:text="#{world.blips.field.colour}">Farbe</label>
+                            <input type="hidden" name="colour" value="0"/>
+                            <button type="button" id="wb-colour" class="blip-color-btn world-ctrl" data-world-colour aria-expanded="false">
+                                <span class="blip-swatch"></span><span class="blip-color-name" th:text="#{world.blip-colour.0}">Weiß</span></button></div>
+                        <div class="form-group"><label for="wb-scale" th:text="#{world.blips.field.size}">Größe</label><input id="wb-scale" name="scale" type="number" step="0.05" min="0.1" max="3" class="form-input te-num world-ctrl" value="0.8"/></div>
+                    </div>
+                    <div class="world-pick" data-world-colour-grid hidden>
+                        <button type="button" th:each="c : ${blipColors}" class="blip-palette-swatch" th:classappend="${c.transparent} ? 'is-transparent'"
+                                th:with="cname=#{${'world.blip-colour.' + c.id}}"
+                                th:style="'background:' + ${c.hex}" th:attr="data-id=${c.id},data-hex=${c.hex}" th:data-name="${cname}"
+                                th:aria-label="|${cname} (${c.id})|" th:title="#{world.blips.colour-title(${cname}, ${c.id.toString()})}"></button>
+                    </div>
+                    <div class="world-pick world-pick--grid" data-world-sprite-grid hidden>
+                        <label class="sr-only" for="wb-sprite-search" th:text="#{world.blips.symbol-search}">Symbol suchen</label>
+                        <input type="search" id="wb-sprite-search" class="form-input" th:placeholder="#{world.blips.symbol-search.placeholder}" autocomplete="off"/>
+                        <div class="blip-sprite-grid"></div>
+                    </div>
+                    <div class="world-row world-row--xyz">
+                        <div class="form-group"><label for="wb-x">X</label><input id="wb-x" name="x" type="number" step="0.01" class="form-input te-num world-ctrl" data-coord-paste required/></div>
+                        <div class="form-group"><label for="wb-y">Y</label><input id="wb-y" name="y" type="number" step="0.01" class="form-input te-num world-ctrl" required/></div>
+                        <div class="form-group"><label for="wb-z">Z</label><input id="wb-z" name="z" type="number" step="0.01" class="form-input te-num world-ctrl" required/></div>
+                    </div>
+                    <p class="text-hint" style="margin:-6px 0 14px;"><th:block th:text="#{world.blips.paste-hint.before}">Tipp: ein aus dem Spiel kopiertes</th:block> <code>vector3(…)</code> <th:block th:text="#{world.blips.paste-hint.after}">ins X-Feld einfügen — es wird auf X, Y, Z verteilt.</th:block></p>
+                    <label class="permission-item" style="margin-bottom:8px;"><input type="checkbox" name="shortRange" value="true" checked/><span class="permission-label" th:text="#{world.blips.short-range}">Nur in der Nähe auf der Minimap (sonst immer am Kartenrand)</span></label>
+                    <label class="permission-item"><input type="checkbox" name="enabled" value="true" checked/><span class="permission-label" th:text="#{world.active}">Aktiv</span></label>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn-cancel" data-close-modal="blipModal" th:text="#{common.cancel}">Abbrechen</button><button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div id="npcModal" class="modal-overlay" th:if="${canManage and installed}">
+        <div class="modal" style="max-width:720px;">
+            <div class="modal-header"><h2 class="modal-title" data-world-title th:text="#{world.npcs.dialog}">NPC</h2><button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="npcModal">&times;</button></div>
+            <form th:action="@{/fivem/world/npcs}" method="post">
+                <div class="modal-body">
+                    <input type="hidden" name="id"/>
+                    <div class="form-group"><label for="wn-label" th:text="#{world.npcs.field.label}">Bezeichnung</label><input id="wn-label" name="label" class="form-input" maxlength="100" th:placeholder="#{world.npcs.field.label.placeholder}"/></div>
+                    <div class="form-group"><label for="wn-model" th:text="#{world.npcs.field.model}">Modell</label>
+                        <div class="world-model">
+                            <img class="world-model-img" alt="" data-world-ped-img hidden/>
+                            <input id="wn-model" name="model" class="form-input te-num world-ctrl" maxlength="64" th:placeholder="#{world.npcs.field.model.placeholder}" required/>
+                            <button type="button" class="btn world-ctrl" data-world-ped aria-expanded="false" th:text="#{world.npcs.pick}">Aus Liste wählen</button>
+                        </div></div>
+                    <div class="world-pick world-pick--grid" data-world-ped-grid hidden>
+                        <label class="sr-only" for="wn-ped-search" th:text="#{world.npcs.ped-search}">Ped suchen</label>
+                        <input type="search" id="wn-ped-search" class="form-input" th:placeholder="#{world.npcs.ped-search.placeholder}" autocomplete="off"/>
+                        <div class="world-ped-grid"></div>
+                    </div>
+                    <div class="world-row world-row--xyzh">
+                        <div class="form-group"><label for="wn-x">X</label><input id="wn-x" name="x" type="number" step="0.01" class="form-input te-num world-ctrl" data-coord-paste required/></div>
+                        <div class="form-group"><label for="wn-y">Y</label><input id="wn-y" name="y" type="number" step="0.01" class="form-input te-num world-ctrl" required/></div>
+                        <div class="form-group"><label for="wn-z">Z</label><input id="wn-z" name="z" type="number" step="0.01" class="form-input te-num world-ctrl" required/></div>
+                        <div class="form-group"><label for="wn-heading" th:text="#{world.npcs.field.heading}">Richtung (°)</label><input id="wn-heading" name="heading" type="number" step="0.1" min="0" max="360" class="form-input te-num world-ctrl" value="0"/></div>
+                    </div>
+                    <p class="text-hint" style="margin:-6px 0 14px;"><th:block th:text="#{world.npcs.position-hint.before}">Körperhöhe, wie „Hier setzen“ sie liefert — der NPC steht 1 m tiefer auf dem Boden. Ein</th:block> <code>vector4(…)</code> <th:block th:text="#{world.npcs.position-hint.after}">im X-Feld füllt auch die Richtung.</th:block></p>
+                    <div class="form-group"><label for="wn-scenario" th:text="#{world.npcs.field.scenario}">Szenario (optional)</label><input id="wn-scenario" name="scenario" class="form-input te-num" maxlength="64" th:placeholder="#{world.npcs.field.scenario.placeholder}"/></div>
+                    <label class="permission-item"><input type="checkbox" name="enabled" value="true" checked/><span class="permission-label" th:text="#{world.active}">Aktiv</span></label>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn-cancel" data-close-modal="npcModal" th:text="#{common.cancel}">Abbrechen</button><button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div id="elevatorModal" class="modal-overlay" th:if="${canManage and installed}">
+        <div class="modal" style="max-width:860px;">
+            <div class="modal-header"><h2 class="modal-title" data-world-title th:text="#{world.elevators.dialog}">Fahrstuhl</h2><button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="elevatorModal">&times;</button></div>
+            <form th:action="@{/fivem/world/elevators}" method="post" data-world-elevator-form>
+                <div class="modal-body">
+                    <input type="hidden" name="id"/>
+                    <input type="hidden" name="floorsJson"/>
+                    <div class="form-group"><label for="we-name" th:text="#{world.elevators.field.name}">Name</label><input id="we-name" name="name" class="form-input" maxlength="100" th:placeholder="#{world.elevators.field.name.placeholder}"/></div>
+                    <span class="form-label" th:text="#{world.elevators.floors}">Etagen</span>
+                    <p class="text-hint" style="margin:2px 0 10px;"><th:block th:text="#{world.elevators.floors.hint.before}">Jede Etage ist Haltestelle und Ziel, die Reihenfolge ist die im Menü. Ein</th:block> <code>vector3(…)</code>
+                        <th:block th:text="#{world.elevators.floors.hint.after}">im X-Feld wird verteilt. Beschreibung, Jobsperre und „Nur Ankunft“ stehen unter „Optionen“.</th:block></p>
+                    <div class="world-floors">
+                        <div class="world-floor-grid world-floors-head" aria-hidden="true"><span></span><span th:text="#{world.elevators.floors.label}">Bezeichnung</span><span>X</span><span>Y</span><span>Z</span><span></span></div>
+                        <div data-world-floors></div>
+                    </div>
+                    <div style="margin:10px 0 14px;"><button type="button" class="btn btn-sm" data-world-floor-add th:text="#{world.elevators.floor-add}">+ Etage</button></div>
+                    <label class="permission-item"><input type="checkbox" name="direct" value="true"/><span class="permission-label"><th:block th:text="#{world.elevators.direct}">Durchgang</th:block> <span class="t-muted" th:text="#{world.elevators.direct.hint}">· zwei Punkte, springt ohne Menü; der Name ist die Beschriftung im Spiel</span></span></label>
+                    <label class="permission-item"><input type="checkbox" name="enabled" value="true" checked/><span class="permission-label" th:text="#{world.active}">Aktiv</span></label>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn-cancel" data-close-modal="elevatorModal" th:text="#{common.cancel}">Abbrechen</button><button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button></div>
+            </form>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/blip-sprites.js}"></script>
+    <script th:src="@{/js/ped-models.js}"></script>
+    <script th:src="@{/js/world.js}"></script>
+</body>
+</html>

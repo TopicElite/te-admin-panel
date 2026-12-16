@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{nav.admin.security.whitelist})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <main class="container" id="content">
+        <!-- Success/Error Banners -->
+        <div th:if="${param.added != null}" class="success-banner">
+            <span class="icon">&#10003;</span>
+            <span th:text="#{team.whitelist.added}">User wurde zur Security Whitelist hinzugefügt.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.updated != null}" class="success-banner">
+            <span class="icon">&#10003;</span>
+            <span th:text="#{team.whitelist.updated}">Eintrag wurde aktualisiert.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.deleted != null}" class="success-banner">
+            <span class="icon">&#10003;</span>
+            <span th:text="#{team.whitelist.deleted}">Eintrag wurde entfernt.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.error != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:if="${param.error == 'userNotFound'}" th:text="#{team.whitelist.error.user-not-found}">User wurde nicht gefunden.</span>
+            <span th:if="${param.error == 'alreadyWhitelisted'}" th:text="#{team.whitelist.error.already}">User ist bereits auf der Whitelist.</span>
+            <span th:if="${param.error == 'notFound'}" th:text="#{team.whitelist.error.not-found}">Eintrag wurde nicht gefunden.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+
+        <!-- Page Header -->
+        <div class="page-header">
+            <h1 th:text="#{nav.admin.security.whitelist}">Security Whitelist</h1>
+            <div class="page-actions">
+                <span class="status-badge" th:text="#{team.whitelist.count(${#lists.size(whitelistEntries)})}">0 Einträge</span>
+                <button th:if="${canEdit}" class="btn btn-primary" data-open-modal="addWhitelistModal" th:text="#{team.whitelist.new}">+ Hinzufügen</button>
+            </div>
+        </div>
+
+        <!-- Whitelist Table -->
+        <div class="user-table-container">
+            <table class="user-table" id="userTable">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{team.fivem-rights.col.user}">User</th>
+                        <th scope="col" th:text="#{team.discord-id}">Discord ID</th>
+                        <th scope="col" th:text="#{team.whitelist.reason}">Grund</th>
+                        <th scope="col" th:text="#{team.whitelist.bypass}">Bypass</th>
+                        <th scope="col" th:text="#{team.whitelist.added-by}">Hinzugefügt von</th>
+                        <th scope="col" th:text="#{team.whitelist.date}">Datum</th>
+                        <th scope="col" th:if="${canEdit}" th:text="#{team.col.action}">Aktion</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="entry : ${whitelistEntries}" class="user-row">
+                        <td th:text="${entry.user.username}">Username</td>
+                        <td th:text="${entry.user.discordIdLong.toString()}">Discord ID</td>
+                        <td>
+                            <span class="text-muted" th:text="${#strings.abbreviate(entry.reason, 40)}">Grund...</span>
+                        </td>
+                        <td>
+                            <span th:if="${entry.bypassAccountAge}" class="status-badge" th:title="#{team.whitelist.bypass-age.title}" th:text="#{team.whitelist.bypass-age}">Alter</span>
+                            <span th:if="${entry.bypassCheaterStats}" class="status-badge" th:title="#{team.whitelist.bypass-cs.title}">CS</span>
+                        </td>
+                        <td th:text="${entry.whitelistedBy.username}">Admin</td>
+                        <td th:text="${#times.format(entry.whitelistedAt, #messages.msg('format.date-time'))}">Datum</td>
+                        <td th:if="${canEdit}">
+                            <button class="btn"
+                                    th:data-open-modal="${'editModal-' + entry.id}" th:text="#{team.edit}">
+                                Bearbeiten
+                            </button>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(whitelistEntries)}">
+                        <td colspan="7" class="empty-state" th:text="#{team.whitelist.none}">Keine Einträge auf der Whitelist.</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div th:if="${#lists.isEmpty(whitelistEntries)}" class="no-results">
+                <p th:text="#{team.whitelist.none-security}">Keine Einträge auf der Security Whitelist.</p>
+            </div>
+        </div>
+
+        <!-- Pagination -->
+        <div th:if="${totalPages > 1}" class="pagination">
+            <a th:if="${currentPage > 0}"
+               th:href="@{/admin/security/whitelist(page=${currentPage - 1})}"
+               class="pagination-btn" th:text="#{team.page.previous}">&laquo; Zurück</a>
+            <span class="pagination-info" th:text="#{team.page.of(${currentPage + 1}, ${totalPages})}">Seite 1 von 1</span>
+            <a th:if="${currentPage < totalPages - 1}"
+               th:href="@{/admin/security/whitelist(page=${currentPage + 1})}"
+               class="pagination-btn" th:text="#{team.page.next}">Weiter &raquo;</a>
+        </div>
+    </main>
+
+    <!-- Add Whitelist Modal -->
+    <div id="addWhitelistModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title">
+                    <span class="icon">&#128274;</span>
+                    <th:block th:text="#{team.whitelist.add.title}">User zur Security Whitelist hinzufügen</th:block>
+                </h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="addWhitelistModal">&times;</button>
+            </div>
+            <form th:action="@{/admin/security/whitelist/add}" method="post">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="discordId" th:text="#{team.whitelist.discord-id-required}">Discord ID *</label>
+                        <input type="number"
+                               id="discordId"
+                               name="discordId"
+                               class="form-input"
+                               th:placeholder="#{team.discord-id.placeholder}"
+                               required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="reason" th:text="#{team.whitelist.reason-required}">Grund *</label>
+                        <textarea id="reason"
+                                  name="reason"
+                                  class="form-textarea"
+                                  th:placeholder="#{team.whitelist.reason.placeholder}"
+                                  required></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-checkbox">
+                            <input type="checkbox" name="bypassAccountAge" value="true">
+                            <span class="checkbox-toggle"></span>
+                            <div class="checkbox-label">
+                                <span th:text="#{team.whitelist.ignore-age}">Account-Alter ignorieren</span>
+                                <span th:text="#{team.whitelist.ignore-age.hint}">User darf auch mit zu jungem Account joinen</span>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-checkbox">
+                            <input type="checkbox" name="bypassCheaterStats" value="true">
+                            <span class="checkbox-toggle"></span>
+                            <div class="checkbox-label">
+                                <span th:text="#{team.whitelist.ignore-cs}">CheaterStats ignorieren</span>
+                                <span th:text="#{team.whitelist.ignore-cs.hint}">User darf auch mit CheaterStats Einträgen joinen</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="addWhitelistModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn-danger btn-lg" th:text="#{team.add}">Hinzufügen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Modals (one per entry) -->
+    <div th:each="entry : ${whitelistEntries}">
+        <div th:id="'editModal-' + ${entry.id}" class="modal-overlay">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 class="modal-title">
+                        <span class="icon">&#128274;</span>
+                        <th:block th:text="#{team.whitelist.edit.title}">Whitelist-Eintrag bearbeiten</th:block>
+                    </h2>
+                    <button th:aria-label="#{common.close-dialog}" class="modal-close" th:data-close-modal="${'editModal-' + entry.id}">&times;</button>
+                </div>
+                <form th:action="@{'/admin/security/whitelist/' + ${entry.id} + '/edit'}" method="post">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label th:text="#{team.fivem-rights.col.user}">User</label>
+                            <p th:text="${entry.user.username + ' (' + entry.user.discordIdLong.toString() + ')'}">Username</p>
+                        </div>
+
+                        <div class="form-group">
+                            <!-- id/for per entry because this modal sits in th:each: otherwise for="reason" points to the
+                                 text field of the add dialog above, not to its own. -->
+                            <label th:for="'editReason-' + ${entry.id}" th:text="#{team.whitelist.reason-required}">Grund *</label>
+                            <textarea th:id="'editReason-' + ${entry.id}"
+                                      name="reason"
+                                      class="form-textarea"
+                                      required
+                                      th:text="${entry.reason}"></textarea>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-checkbox">
+                                <input type="checkbox" name="bypassAccountAge" value="true" th:checked="${entry.bypassAccountAge}">
+                                <span class="checkbox-toggle"></span>
+                                <div class="checkbox-label">
+                                    <span th:text="#{team.whitelist.ignore-age}">Account-Alter ignorieren</span>
+                                    <span th:text="#{team.whitelist.ignore-age.hint}">User darf auch mit zu jungem Account joinen</span>
+                                </div>
+                            </label>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-checkbox">
+                                <input type="checkbox" name="bypassCheaterStats" value="true" th:checked="${entry.bypassCheaterStats}">
+                                <span class="checkbox-toggle"></span>
+                                <div class="checkbox-label">
+                                    <span th:text="#{team.whitelist.ignore-cs}">CheaterStats ignorieren</span>
+                                    <span th:text="#{team.whitelist.ignore-cs.hint}">User darf auch mit CheaterStats Einträgen joinen</span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="modal-footer modal-footer-split">
+                        <button type="button" class="btn btn-danger btn-sm"
+                                th:data-te-form="'deleteForm-' + ${entry.id}"
+                                th:data-te-confirm-title="#{team.whitelist.delete.title}"
+                                th:data-te-confirm="#{team.whitelist.delete.text}"
+                                th:data-te-confirm-label="#{team.remove}" th:text="#{team.remove}">Entfernen</button>
+                        <div class="modal-footer-actions">
+                            <button type="button" class="btn" th:data-close-modal="${'editModal-' + entry.id}" th:text="#{common.cancel}">Abbrechen</button>
+                            <button type="submit" class="btn btn-danger btn-lg" th:text="#{common.save}">Speichern</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Delete Form (hidden) -->
+        <form th:id="'deleteForm-' + ${entry.id}"
+              th:action="@{'/admin/security/whitelist/' + ${entry.id} + '/delete'}"
+              method="post"
+              style="display: none;">
+        </form>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/paged-list.js}"></script>
+    <script th:src="@{/js/users.js}"></script>
+    <script th:src="@{/js/admin-whitelist.js}"></script>
+</body>
+</html>

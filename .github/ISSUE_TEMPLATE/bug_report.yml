@@ -1,0 +1,70 @@
+name: Bug report
+description: Something in the panel does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Security problems do not belong here** — report them privately (see SECURITY.md).
+        Remove tokens, passwords, IP addresses and player data from everything you paste.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown on the login page (vX.Y.Z), or the image tag.
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run the panel?
+      options:
+        - Docker image
+        - JAR (systemd or manually)
+        - From source (bootRun)
+    validations:
+      required: true
+  - type: dropdown
+    id: database
+    attributes:
+      label: Panel database
+      options:
+        - MariaDB
+        - MySQL
+        - PostgreSQL
+    validations:
+      required: true
+  - type: input
+    id: module
+    attributes:
+      label: Module or page
+      description: Which module or page is affected (key from docs/modules.md, or the URL path).
+      placeholder: tickets, /fivem/txadmin
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Click …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log output
+      description: The relevant lines from the panel log (stdout in Docker). Redact secrets and personal data.
+      render: text

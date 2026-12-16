@@ -1,0 +1,25 @@
+# Setting ic-menu.all-rights-group (FiveM group with all IC rights, HouseRuleSettings.ALL_RIGHTS_GROUP). Its default
+# is empty, so a new installation has no such group. Until now the group "superadmin" had every right, fixed in the
+# code: an installation that already runs (the panel has users) keeps that by writing the value down once.
+databaseChangeLog:
+  - changeSet:
+      id: 231-all-rights-group-stays-superadmin
+      author: te-admin-panel
+      comment: Keep superadmin as the group with all IC rights for installations that existed before the setting
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: 1
+            sql: SELECT CASE WHEN EXISTS (SELECT 1 FROM web_user) THEN 1 ELSE 0 END
+        - sqlCheck:
+            expectedResult: 0
+            sql: SELECT COUNT(*) FROM panel_setting WHERE setting_key = 'ic-menu.all-rights-group'
+      changes:
+        - insert:
+            tableName: panel_setting
+            columns:
+              - column: { name: setting_key, value: ic-menu.all-rights-group }
+              - column: { name: setting_value, value: superadmin }
+              - column: { name: secret, valueBoolean: false }
+              - column: { name: updated_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: updated_by, value: update }

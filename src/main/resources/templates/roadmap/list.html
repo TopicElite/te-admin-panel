@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{deploy.roadmap.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{deploy.roadmap.title}">Roadmap</h1>
+                <p class="page-desc" th:text="#{deploy.roadmap.intro}">Feature- und Enhancement-Tickets aus Plane, dazu Punkte ohne Ticket. Spieler sehen nur freigeschaltete Punkte mit Spielertitel.</p>
+            </div>
+            <div th:if="${canManage}" class="rm-header-actions">
+                <form th:action="@{/roadmap/sync}" method="post" th:if="${planeEnabled}" data-rm-live="sync">
+                    <button type="submit" class="btn" th:disabled="${syncRunning}" th:text="${syncRunning} ? #{deploy.roadmap.sync.running} : #{deploy.roadmap.sync}"></button>
+                </form>
+                <button type="button" class="btn" data-open-modal="rmCreateModal" th:text="#{deploy.roadmap.create}">+ Punkt ohne Ticket</button>
+                <button type="button" class="btn btn-primary" id="rmPublishBtn" th:text="#{deploy.roadmap.publish}">Roadmap aktualisieren</button>
+            </div>
+        </div>
+
+        <div th:if="${success}" class="success-banner"><span class="icon">&#10003;</span> <span th:text="${success}"></span></div>
+        <div th:if="${error}" class="error-banner"><span class="icon">&#9888;</span> <span th:text="${error}"></span></div>
+
+        <div data-rm-live="meta">
+        <p class="rm-meta">
+            <span th:unless="${planeEnabled}" th:text="#{deploy.roadmap.plane-off}">Plane ist auf diesem Server nicht angebunden, die Plane-Spalten bleiben leer.</span>
+            <span th:if="${planeEnabled and lastSync != null}"
+                  th:text="#{deploy.roadmap.last-sync(${#times.format(lastSync.at, #messages.msg('format.day-time'))}, ${lastSync.created}, ${lastSync.updated}, ${lastSync.missing})} + (${lastSync.failedProjects.isEmpty()} ? '' : #{deploy.roadmap.last-sync.skipped(${#strings.listJoin(lastSync.failedProjects, ', ')})})"></span>
+            <span th:if="${planeEnabled and lastSync == null}" th:text="#{deploy.roadmap.sync.schedule}">Abgleich nächtlich um 03:40, bei jeder Ticketänderung per Webhook und hier auf Knopfdruck.</span>
+            <span th:if="${planeEnabled}" th:text="#{deploy.roadmap.sync.webhook}">Statuswechsel in Plane kommen per Webhook nach etwa 20 s an, „Live“ markiert den Punkt als erschienen. Die Seite aktualisiert sich selbst.</span>
+        </p>
+        <p class="rm-meta rm-pub-warn" th:if="${autoPublishError != null}"
+           th:text="#{deploy.roadmap.auto-publish-failed(${@panelMessages.get(autoPublishError)})}"></p>
+
+        <p class="rm-meta" th:if="${lastPublication != null}"
+           th:text="#{deploy.roadmap.last-publication(${#times.format(lastPublication.snapshotDate, #messages.msg('format.date'))}, ${lastPublication.publishedBy}, ${#times.format(lastPublication.publishedAt, #messages.msg('format.day-time'))})}"></p>
+        </div>
+
+        <div class="filter-container rm-filters">
+            <span class="filter-label" th:text="#{deploy.roadmap.filter.area}">Bereich</span>
+            <select id="rmArea" class="form-select rm-select" th:aria-label="#{deploy.roadmap.filter.area.label}">
+                <option value="" th:text="#{deploy.roadmap.filter.area.all}">Alle Bereiche</option>
+                <option th:each="a : ${areas}" th:value="${a}" th:text="${a}"></option>
+                <option value="__none" th:text="#{deploy.roadmap.filter.area.none}">Ohne Bereich</option>
+            </select>
+            <span class="filter-divider"></span>
+            <button type="button" class="filter-btn active" data-rm-pub="all" th:text="#{deploy.roadmap.filter.all}">Alle</button>
+            <button type="button" class="filter-btn" data-rm-pub="yes" th:text="#{deploy.roadmap.filter.published}">Freigeschaltet</button>
+            <button type="button" class="filter-btn" data-rm-pub="no" th:text="#{deploy.roadmap.filter.unpublished}">Nicht freigeschaltet</button>
+            <span class="filter-divider"></span>
+            <input type="search" id="rmSearch" class="form-input rm-search" th:placeholder="#{deploy.roadmap.search.placeholder}" th:aria-label="#{deploy.roadmap.search.label}">
+        </div>
+
+        <div data-rm-live="body">
+        <section th:if="${!missingArea.isEmpty()}" class="rm-callout">
+            <strong th:text="#{deploy.roadmap.missing-area(${missingArea.size()})}"></strong>
+            <span th:text="#{deploy.roadmap.missing-area.hint}">Ohne Bereich lässt sich ein Punkt nicht freischalten. Bereich in Plane als Modul setzen oder hier beim Punkt.</span>
+            <div class="rm-callout-list">
+                <a th:each="r : ${missingArea}" th:href="'#item-' + ${r.item.id}"
+                   th:text="${r.item.playerTitle != null ? r.item.playerTitle : r.item.planeTitle} + (${r.item.ticketKey != null} ? ' · ' + ${r.item.ticketKey} : '')"></a>
+            </div>
+        </section>
+
+        <section th:each="entry : ${sections}" class="rm-section" th:attr="data-section=${entry.first.name()}">
+            <h2 class="section-title">
+                <span th:text="#{${entry.first.labelKey}}"></span>
+                <span class="badge" th:text="${entry.second.size()}"></span>
+                <span th:unless="${entry.first.public}" class="rm-section-note" th:text="#{deploy.roadmap.section.not-public}">nicht im Spieler-Post</span>
+            </h2>
+            <div class="user-table-container" th:if="${!entry.second.isEmpty()}">
+                <table class="user-table rm-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{deploy.roadmap.col.title}">Spielertitel</th>
+                            <th scope="col" th:text="#{deploy.roadmap.col.plane}">Plane</th>
+                            <th scope="col" th:text="#{deploy.roadmap.col.area}">Bereich</th>
+                            <th scope="col" th:text="#{deploy.roadmap.col.release}">Freigabe</th>
+                            <th scope="col" th:if="${canManage}" class="rm-col-actions" th:text="#{deploy.roadmap.col.action}">Aktion</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="r : ${entry.second}" th:with="ri=${r.item}" th:id="'item-' + ${ri.id}"
+                            th:attr="data-area=${ri.area != null ? ri.area : '__none'},data-pub=${ri.published ? 'yes' : 'no'},data-search=${#strings.toLowerCase((ri.playerTitle != null ? ri.playerTitle : '') + ' ' + (ri.planeTitle != null ? ri.planeTitle : '') + ' ' + (ri.ticketKey != null ? ri.ticketKey : ''))}">
+                            <td>
+                                <div class="t-ui" th:text="${ri.playerTitle != null ? ri.playerTitle : '—'}"></div>
+                                <div th:if="${ri.websiteText != null}" class="t-meta t-muted rm-clip" th:text="${ri.websiteText}"></div>
+                            </td>
+                            <td>
+                                <div th:if="${ri.ticketKey != null}">
+                                    <a class="te-num" th:href="${planeBrowseBase + ri.ticketKey + '/'}" target="_blank" rel="noopener" th:text="${ri.ticketKey}"></a>
+                                    <span th:if="${ri.planeState != null}" class="status-badge" th:text="${ri.planeState}"></span>
+                                    <span th:if="${ri.missingInPlane}" class="status-badge danger" th:text="#{deploy.roadmap.deleted-in-plane}">in Plane gelöscht</span>
+                                    <div class="t-meta t-muted" th:text="${ri.planeTitle}"></div>
+                                    <div class="t-meta t-muted" th:if="${ri.manuallyLinked and !ri.labelCandidate}" th:text="#{deploy.roadmap.manual-link}">von Hand verknüpft, ohne Feature-Label</div>
+                                </div>
+                                <span th:if="${ri.ticketKey == null}" class="t-meta t-muted" th:text="#{deploy.roadmap.no-ticket}">ohne Ticket</span>
+                            </td>
+                            <td>
+                                <span th:if="${ri.area != null}" class="t-body" th:text="${ri.area}"></span>
+                                <span th:if="${ri.area != null and ri.areaOverride != null and ri.planeArea != null}" class="t-meta t-muted" th:text="#{deploy.roadmap.plane-area(${ri.planeArea})}"></span>
+                                <span th:if="${ri.area == null}" class="status-badge warning" th:text="#{deploy.roadmap.area-missing}">fehlt</span>
+                            </td>
+                            <td>
+                                <span th:if="${ri.published}" class="status-badge active" th:text="#{deploy.roadmap.published}">freigeschaltet</span>
+                                <span th:unless="${ri.published}" class="status-badge" th:text="#{deploy.roadmap.internal}">intern</span>
+                                <div th:if="${ri.publishedBy != null}" class="t-meta t-muted"
+                                     th:text="#{deploy.roadmap.published-by(${ri.publishedBy}, ${#times.format(ri.publishedAt, #messages.msg('format.date-time'))})}"></div>
+                                <div th:if="${ri.changelogSentAt != null}" class="t-meta t-muted"
+                                     th:text="${ri.releasedBy != null} ? #{deploy.roadmap.released-by(${ri.releasedBy}, ${#times.format(ri.changelogSentAt, #messages.msg('format.date'))})} : #{deploy.roadmap.in-changelog(${#times.format(ri.changelogSentAt, #messages.msg('format.date'))})}"></div>
+                            </td>
+                            <td th:if="${canManage}" class="rm-col-actions">
+                                <div class="rm-actions">
+                                    <form th:action="@{'/roadmap/' + ${ri.id} + '/publish'}" method="post">
+                                        <input type="hidden" name="published" th:value="${!ri.published}">
+                                        <button type="submit" class="btn btn-sm" th:classappend="${!ri.published} ? 'btn-primary'"
+                                                th:text="${ri.published} ? #{deploy.roadmap.withdraw} : #{deploy.roadmap.unlock}"></button>
+                                    </form>
+                                    <button type="button" class="btn btn-sm rm-edit"
+                                            th:attr="data-id=${ri.id},data-title=${ri.playerTitle},data-text=${ri.websiteText},data-area=${ri.areaOverride != null ? ri.areaOverride : ri.planeArea},data-section=${ri.manualSection != null ? ri.manualSection.name() : ''},data-ticket=${ri.ticketKey},data-plane=${ri.planeTitle},data-released=${ri.releasedBy != null},data-deletable=${!ri.labelCandidate or ri.missingInPlane}" th:text="#{deploy.roadmap.edit}">Bearbeiten</button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p th:if="${entry.second.isEmpty()}" class="text-hint rm-empty" th:text="#{deploy.roadmap.empty}">Keine Punkte.</p>
+        </section>
+
+        <details th:if="${!droppedCandidates.isEmpty()}" class="rm-dropped">
+            <summary th:text="#{deploy.roadmap.dropped(${droppedCandidates.size()})}"></summary>
+            <ul>
+                <li th:each="r : ${droppedCandidates}">
+                    <a th:href="${planeBrowseBase + r.item.ticketKey + '/'}" target="_blank" rel="noopener" th:text="${r.item.ticketKey}"></a>
+                    <span th:text="${r.item.planeTitle}"></span>
+                </li>
+            </ul>
+        </details>
+        </div>
+        <section th:if="${canManage}" class="rm-website">
+            <h2 class="section-title" th:text="#{deploy.roadmap.website}">Website</h2>
+            <p class="rm-meta" th:if="${websiteEnabled}"><span th:text="#{deploy.roadmap.website.on.before}">Die Website liest</span> <code>changelog.json</code> <span th:text="#{deploy.roadmap.website.on.and}">und</span> <code>roadmap.json</code> <span th:text="#{deploy.roadmap.website.on.after}">aus dem Panel. …</span></p>
+            <p class="rm-meta" th:unless="${websiteEnabled}" th:text="#{deploy.roadmap.website.off}">Die Website-Ausgabe ist aus (kein Ordner unter Einstellungen → Integrationen → Roadmap und Website).</p>
+            <div class="rm-header-actions">
+                <form th:action="@{/roadmap/website-rewrite}" method="post">
+                    <button type="submit" class="btn" th:text="#{deploy.roadmap.website.rewrite}">Website-Daten neu schreiben</button>
+                </form>
+                <form th:action="@{/roadmap/changelog-archive}" method="post">
+                    <button type="submit" class="btn"
+                            th:data-te-confirm-title="#{deploy.roadmap.archive.title}"
+                            th:data-te-confirm="#{deploy.roadmap.archive.text}"
+                            th:data-te-confirm-label="#{deploy.roadmap.archive.confirm}"
+                            data-te-confirm-level="normal" th:text="#{deploy.roadmap.archive.title}">Changelog-Archiv übernehmen</button>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <div th:if="${canManage}" id="rmPublishModal" class="modal-overlay">
+        <div class="modal" style="max-width: 980px; width: 96vw;">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{deploy.roadmap.publish.title}">Roadmap aktualisieren</h2>
+                <button type="button" th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="rmPublishModal">&times;</button>
+            </div>
+            <div class="modal-body rm-publish-body">
+                <div class="rm-publish-diff">
+                    <p id="rmPubBaseline" class="t-meta t-muted"></p>
+                    <div id="rmPubDiff"></div>
+                    <p id="rmPubWarn" class="rm-pub-warn" hidden></p>
+                </div>
+                <div class="rm-publish-preview">
+                    <div class="t-caps rm-preview-label" th:text="#{deploy.roadmap.publish.preview}">Vorschau Discord-Post</div>
+                    <div id="rmPubText" class="rm-preview-text"></div>
+                </div>
+            </div>
+            <form th:action="@{/roadmap/publish}" method="post" class="modal-footer">
+                <span class="t-meta t-muted rm-pub-note" th:text="#{deploy.roadmap.publish.note}">Bearbeitet den bestehenden Post im Roadmap-Kanal. Reaktionen und Link bleiben, der Rollen-Ping löst nicht erneut aus.</span>
+                <button type="button" class="btn" data-close-modal="rmPublishModal" th:text="#{deploy.roadmap.cancel}">Abbrechen</button>
+                <button type="submit" class="btn btn-primary" id="rmPubConfirm" th:text="#{deploy.roadmap.publish.confirm}">Post bearbeiten</button>
+            </form>
+        </div>
+    </div>
+
+    <div th:if="${canManage}" id="rmEditModal" class="modal-overlay">
+        <div class="modal" style="max-width: 640px;">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{deploy.roadmap.edit.title}">Roadmap-Punkt bearbeiten</h2>
+                <button type="button" th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="rmEditModal">&times;</button>
+            </div>
+            <form id="rmEditForm" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <div class="modal-body">
+                    <p id="rmEditPlane" class="t-meta t-muted"></p>
+                    <div class="form-group">
+                        <label for="rmEditTitle" th:text="#{deploy.roadmap.field.title}">Spielertitel</label>
+                        <input type="text" id="rmEditTitle" name="playerTitle" class="form-input" maxlength="200">
+                        <div class="hint" th:text="#{deploy.roadmap.field.title.hint}">So steht der Punkt im Discord-Post und auf der Website.</div>
+                    </div>
+                    <div class="form-group">
+                        <label for="rmEditText"><span th:text="#{deploy.roadmap.field.text}">Kurztext für die Website</span> <span class="t-muted" th:text="#{deploy.roadmap.optional}">(optional)</span></label>
+                        <textarea id="rmEditText" name="websiteText" class="form-input" rows="3" maxlength="2000"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="rmEditArea" th:text="#{deploy.roadmap.field.area}">Bereich</label>
+                        <select id="rmEditArea" name="area" class="form-select">
+                            <option value="" th:text="#{deploy.roadmap.field.area.none}">– kein Bereich –</option>
+                            <option th:each="a : ${areas}" th:value="${a}" th:text="${a}"></option>
+                        </select>
+                        <div class="hint" th:text="#{deploy.roadmap.field.area.hint}">Überschreibt das Plane-Modul nur im Panel, nach Plane geht nichts zurück.</div>
+                    </div>
+                    <div class="form-group" id="rmEditSectionGroup">
+                        <label for="rmEditSection"><span th:text="#{deploy.roadmap.field.section}">Abschnitt</span> <span class="t-muted" th:text="#{deploy.roadmap.field.section.note}">(nur ohne Ticket)</span></label>
+                        <select id="rmEditSection" name="manualSection" class="form-select">
+                            <option th:each="s : ${publicSections}" th:value="${s.name()}" th:text="#{${s.labelKey}}"></option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="rmEditTicketGroup">
+                        <label for="rmEditTicket"><span th:text="#{deploy.roadmap.field.ticket}">Plane-Ticket verknüpfen</span> <span class="t-muted" th:text="#{deploy.roadmap.optional}">(optional)</span></label>
+                        <input type="text" id="rmEditTicket" name="ticketKey" class="form-input" th:placeholder="#{deploy.roadmap.field.ticket.placeholder}" maxlength="40">
+                        <div class="hint" th:text="#{deploy.roadmap.field.ticket.hint}">Danach übernimmt Plane Status und Titel.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="rmEditModal" th:text="#{deploy.roadmap.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn-primary" th:text="#{deploy.roadmap.save}">Speichern</button>
+                </div>
+            </form>
+            <div class="modal-footer rm-modal-extra">
+                <form id="rmReleasedForm" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <input type="hidden" name="released" id="rmReleasedValue">
+                    <button type="submit" class="btn btn-sm" id="rmReleasedBtn"></button>
+                </form>
+                <form id="rmDeleteForm" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <button type="submit" class="btn btn-sm btn-danger"
+                            th:data-te-confirm-title="#{deploy.roadmap.delete.title}"
+                            th:data-te-confirm="#{deploy.roadmap.delete.text}"
+                            th:data-te-confirm-label="#{deploy.roadmap.delete}" th:text="#{deploy.roadmap.delete}">Löschen</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div th:if="${canManage}" id="rmCreateModal" class="modal-overlay">
+        <div class="modal" style="max-width: 560px;">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{deploy.roadmap.create.title}">Punkt ohne Ticket</h2>
+                <button type="button" th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="rmCreateModal">&times;</button>
+            </div>
+            <form th:action="@{/roadmap/create}" method="post">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="rmNewTitle" th:text="#{deploy.roadmap.field.title}">Spielertitel</label>
+                        <input type="text" id="rmNewTitle" name="playerTitle" class="form-input" maxlength="200" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="rmNewArea" th:text="#{deploy.roadmap.field.area}">Bereich</label>
+                        <select id="rmNewArea" name="area" class="form-select">
+                            <option value="" th:text="#{deploy.roadmap.field.area.none}">– kein Bereich –</option>
+                            <option th:each="a : ${areas}" th:value="${a}" th:text="${a}"></option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="rmNewSection" th:text="#{deploy.roadmap.field.section}">Abschnitt</label>
+                        <select id="rmNewSection" name="section" class="form-select">
+                            <option th:each="s : ${publicSections}" th:value="${s.name()}" th:text="#{${s.labelKey}}" th:selected="${s.name() == 'PLANNING'}"></option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="rmNewTicket"><span th:text="#{deploy.roadmap.field.ticket-plain}">Plane-Ticket</span> <span class="t-muted" th:text="#{deploy.roadmap.field.ticket-plain.note}">(optional, auch ohne Feature-Label)</span></label>
+                        <input type="text" id="rmNewTicket" name="ticketKey" class="form-input" th:placeholder="#{deploy.roadmap.field.ticket.placeholder}" maxlength="40">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="rmCreateModal" th:text="#{deploy.roadmap.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn-primary" th:text="#{deploy.roadmap.create.submit}">Anlegen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/roadmap.js}"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# Example for an immigration script with a table of its own: one row per character, the status as text. Used as
+# it is when a server has these names; for other names copy the entities block into your own overrides (database
+# page → Import, kind: override) and change table, columns and values (docs/game-database.md → "Immigration").
+key: immigration_table
+label: Immigration table (example)
+kind: script
+description: Example of an immigration script with a table of its own, immigration (status as text).
+detect: [immigration.identifier, immigration.status]
+entities:
+  immigration:
+    table: immigration
+    fields:
+      character: identifier
+      status: { column: status, values: { waiting: [waiting, pending], admitted: [admitted, approved], denied: [denied, rejected] } }
+      officer: officer
+      decidedAt: decided_at
+      note: note
+references:
+  - { kind: CHARACTER_ID, table: immigration, column: identifier }

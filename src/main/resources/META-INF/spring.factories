@@ -1,0 +1,8 @@
+# Readable start-up errors: missing or invalid panel.secret-key, missing spring.datasource.url
+org.springframework.boot.diagnostics.FailureAnalyzer=\
+de.topicelite.admin_panel.settings.InvalidSecretKeyFailureAnalyzer,\
+de.topicelite.admin_panel.configs.MissingDatasourceUrlFailureAnalyzer
+
+# Escapes line breaks in log messages before Spring Boot sets up logging (configs/SafeLogConverters.kt)
+org.springframework.context.ApplicationListener=\
+de.topicelite.admin_panel.configs.SafeLogConverterRegistration

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head-users(#{mass-unban.title})}"></head>
+<body>
+
+<th:block th:replace="~{fragments/layout :: navbar-user(${webUser})}"></th:block>
+
+<main class="container" id="content" th:data-mr-running="${running}">
+    <style>
+        .mr-card { background: var(--bg-card); border: 1px solid var(--te-line); border-radius: var(--te-r-panel); padding: var(--te-s5); margin-bottom: var(--te-s5); }
+        .mr-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--te-s2) var(--te-s4); }
+        .mr-sum { display: flex; flex-wrap: wrap; gap: var(--te-s5); align-items: baseline; }
+        .mr-sum b { font-variant-numeric: tabular-nums; }
+        .mr-actions { display: flex; flex-wrap: wrap; gap: var(--te-s2); margin-top: var(--te-s4); }
+        .mr-ok { color: var(--te-ok-text); }
+        .mr-free { color: var(--te-info-text); }
+        .mr-fail { color: var(--te-bad-text); }
+        .mr-hint--warn { color: var(--te-warn-text); }
+        .mr-hint--bad { color: var(--te-bad-text); }
+        .mr-hint--info { color: var(--te-info-text); }
+        tr.is-off td { opacity: .45; }
+    </style>
+
+    <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+    <div class="page-header">
+        <div>
+            <a href="/bans/mass-unban" class="back-link t-meta" th:text="#{mass-unban.back}">&larr; Massen-Entbannung</a>
+            <h1 th:text="#{mass-unban.detail.title(${action.id.toString()})}">Massen-Entbannung #1</h1>
+        </div>
+        <span class="status-badge" th:text="#{${action.status.labelKey}}"
+              th:classappend="${action.status.name() == 'DONE'} ? 'active' : (${action.status.name() == 'DONE_WITH_ERRORS' or action.status.name() == 'UNDONE'} ? 'danger' : 'warning')">läuft</span>
+    </div>
+
+    <div th:if="${running}" class="info-banner">
+        <span class="icon">&#8635;</span>
+        <span th:if="${action.status.name() == 'RUNNING'}" th:text="#{mass-unban.detail.running}"></span>
+        <span th:if="${action.status.name() == 'RETRY_WAIT'}" th:text="#{mass-unban.detail.retry-wait}"></span>
+    </div>
+    <div th:if="${action.status.name() == 'DONE_WITH_ERRORS'}" class="error-banner">
+        <span class="icon">&#9888;</span>
+        <span th:text="#{mass-unban.detail.errors}"></span>
+    </div>
+
+    <div class="mr-card">
+        <div class="mr-meta t-body">
+            <span class="t-sub" th:text="#{mass-unban.detail.triggered}">Ausgelöst</span>
+            <span th:text="#{mass-unban.detail.at-by(${#times.format(action.createdAt, #messages.msg('format.date-time'))}, ${action.createdBy?.username ?: '—'})}"></span>
+            <span class="t-sub" th:text="#{mass-unban.detail.reason}">Begründung</span>
+            <span th:text="${action.reason}" style="white-space: pre-line;"></span>
+            <span class="t-sub" th:text="#{mass-unban.detail.filter}">Filter</span>
+            <span>
+                <span th:text="${#times.format(action.filterFrom, #messages.msg('format.date-time'))} + ' – ' + ${#times.format(action.filterTo, #messages.msg('format.date-time'))}"></span> ·
+                <span th:each="s, st : ${filter.sources}" th:with="sourceLabel=#{${s.labelKey}}" th:text="${sourceLabel} + ${st.last ? '' : ', '}"></span>
+                <span th:if="${!#sets.isEmpty(filter.detections)}" th:text="' · ' + ${#strings.setJoin(filter.detections, ', ')}"></span>
+            </span>
+            <span class="t-sub" th:text="#{mass-unban.detail.notify}">Spieler benachrichtigen</span>
+            <span th:text="${action.notifyPlayers} ? #{mass-unban.detail.yes} : #{mass-unban.detail.no}"></span>
+            <th:block th:if="${action.undoneAt != null}">
+                <span class="t-sub" th:text="#{mass-unban.detail.undone}">Rückgängig</span>
+                <span th:text="#{mass-unban.detail.at-by(${#times.format(action.undoneAt, #messages.msg('format.date-time'))}, ${action.undoneBy?.username ?: '—'})}"></span>
+            </th:block>
+        </div>
+
+        <div class="mr-sum t-body t-sub" style="margin-top: var(--te-s4);">
+            <div><b class="t-h3 t-fg" th:text="${players}">38</b> <span th:text="#{mass-unban.detail.players}">Spieler</span></div>
+            <div><b class="t-h3 t-fg" th:text="${bans}">63</b> <span th:text="#{mass-unban.detail.bans}">Panel-Banns</span></div>
+            <div><b class="t-h3 mr-ok" th:text="${counts['OK']}">0</b> <span th:text="#{mass-unban.detail.ws-ok}">bei WaveShield entbannt</span></div>
+            <div><b class="t-h3 mr-free" th:text="${counts['NOT_FOUND']}">0</b> <span th:text="#{mass-unban.detail.ws-free}">waren dort schon frei</span></div>
+            <div><b class="t-h3 mr-fail" th:text="${counts['FAILED']}">0</b> <span th:text="#{mass-unban.detail.ws-failed}">fehlgeschlagen</span></div>
+            <div><b class="t-h3 t-fg" th:text="${counts['PENDING']}">0</b> <span th:text="#{mass-unban.detail.ws-pending}">ausstehend</span></div>
+            <div><b class="t-h3 t-fg" th:text="${counts['NO_ID']}">0</b> <span th:text="#{mass-unban.detail.panel-only}">nur Panel</span></div>
+            <div th:if="${skipped > 0}"><b class="t-h3 t-fg" th:text="${skipped}">0</b> <span th:text="#{mass-unban.detail.skipped}">abgewählt (bleiben gebannt)</span></div>
+        </div>
+
+        <div class="mr-actions">
+            <form th:if="${action.status.name() == 'DONE_WITH_ERRORS'}" method="post" th:action="@{/bans/mass-unban/{id}/retry(id=${action.id})}">
+                <button type="submit" class="btn btn-warning" th:text="#{mass-unban.detail.retry}">&#8635; Fehlgeschlagene erneut an WaveShield senden</button>
+            </form>
+            <form th:if="${canUndo}" method="post" th:action="@{/bans/mass-unban/{id}/undo(id=${action.id})}">
+                <button type="submit" class="btn"
+                        th:data-te-confirm-title="#{mass-unban.detail.undo.title}"
+                        th:data-te-confirm="#{mass-unban.detail.undo.confirm}"
+                        th:data-te-confirm-label="#{mass-unban.detail.undo}"
+                        data-te-expect-field="confirmCount"
+                        th:data-te-expect="${activeItems}" th:text="#{mass-unban.detail.undo}">Rückgängig machen</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Late arrivals: bans that came in after running and match the same way -->
+    <form th:if="${stragglers != null and !#lists.isEmpty(stragglers.rows)}" method="post"
+          th:action="@{/bans/mass-unban/{id}/stragglers(id=${action.id})}" class="mr-card" data-mr-select>
+        <h2 class="t-h3" style="margin: 0 0 var(--te-s2);" th:text="#{mass-unban.stragglers.title}">Nachzügler</h2>
+        <p class="t-body t-sub" style="margin: 0 0 var(--te-s4);" th:text="#{mass-unban.stragglers.intro(${stragglers.banCount})}"></p>
+        <div class="user-table-container">
+            <table class="user-table">
+                <thead><tr>
+                    <th scope="col"><input type="checkbox" checked data-mr-all th:aria-label="#{mass-unban.col.select-all}"></th>
+                    <th scope="col" th:text="#{mass-unban.col.player}">Spieler</th><th scope="col" th:text="#{mass-unban.col.time}">Zeitpunkt</th><th scope="col" th:text="#{mass-unban.col.detection}">Erkennung</th><th scope="col" th:text="#{mass-unban.col.ws-id}">WaveShield-ID</th>
+                </tr></thead>
+                <tbody>
+                    <tr th:each="r : ${stragglers.rows}">
+                        <td><input type="checkbox" name="banId" th:value="${r.banIds[0]}" checked th:data-bans="${r.banCount}"
+                                   th:aria-label="#{mass-unban.select(${r.bans[0].affectedUser?.username})}"></td>
+                        <td>
+                            <div th:each="b : ${r.bans}"><span th:text="${b.affectedUser?.username}"></span> <span class="t-meta t-muted" th:text="'#' + ${b.id}"></span></div>
+                            <span th:each="h : ${r.hints}" class="t-meta" style="display: block;" th:classappend="'mr-hint--' + ${h.level}" th:text="${@panelMessages.get(h.text)}"></span>
+                        </td>
+                        <td class="t-body" th:text="${#times.format(r.firstAt, #messages.msg('format.date-time-seconds'))}"></td>
+                        <td class="t-body" th:text="${r.detection}"></td>
+                        <td class="t-body" th:text="${r.antiCheatId ?: '—'}"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="mr-actions">
+            <button type="submit" class="btn btn-danger" data-mr-submit
+                    th:data-te-confirm-title="#{mass-unban.stragglers.confirm.title}"
+                    th:data-te-confirm="#{mass-unban.stragglers.confirm}"
+                    th:data-te-confirm-label="#{mass-unban.run.confirm.label}"
+                    data-te-expect-field="confirmCount"
+                    th:data-te-expect="${stragglers.banCount}">
+                <span data-mr-label th:text="#{mass-unban.run.submit(${stragglers.banCount})}">12 Banns aufheben</span>
+            </button>
+        </div>
+    </form>
+
+    <div class="mr-card">
+        <h2 class="t-h3" style="margin: 0 0 var(--te-s4);" th:text="#{mass-unban.items.title}">Banns</h2>
+        <div class="user-table-container">
+            <table class="user-table">
+                <thead><tr>
+                    <th scope="col" th:text="#{mass-unban.col.player}">Spieler</th><th scope="col" th:text="#{mass-unban.items.col.ban}">Ban</th><th scope="col" th:text="#{mass-unban.col.time}">Zeitpunkt</th><th scope="col" th:text="#{mass-unban.col.ws-id}">WaveShield-ID</th>
+                    <th scope="col" th:text="#{mass-unban.items.col.panel}">Panel</th><th scope="col" th:text="#{mass-unban.items.col.ws}">WaveShield</th>
+                </tr></thead>
+                <tbody>
+                    <tr th:each="i : ${items}" th:classappend="${i.undone or i.skipped} ? 'is-off'">
+                        <td>
+                            <a th:if="${i.ban?.affectedUser != null}" th:href="@{/user/{id}/view(id=${i.ban.affectedUser.discordIdLong})}" th:text="${i.ban.affectedUser.username}"></a>
+                            <span th:if="${i.evasionCopy}" class="t-meta t-muted" th:text="#{mass-unban.items.evasion-copy}"> · Ban-Evasion-Kopie</span>
+                            <span th:if="${i.straggler}" class="t-meta t-muted" th:text="#{mass-unban.items.straggler}"> · Nachzügler</span>
+                        </td>
+                        <td class="t-body" th:text="'#' + ${i.ban?.id}"></td>
+                        <td class="t-body" th:text="${i.ban != null} ? ${#times.format(i.ban.timeStamp, #messages.msg('format.date-time-seconds'))} : '—'"></td>
+                        <td class="t-body" th:text="${i.antiCheatId ?: '—'}"></td>
+                        <td class="t-body" th:text="${i.skipped} ? #{mass-unban.items.skipped} : (${i.undone} ? #{mass-unban.items.active-again} : (${i.panelDone} ? #{mass-unban.items.lifted} : #{mass-unban.items.pending}))"></td>
+                        <td class="t-body">
+                            <span th:if="${!i.skipped}" th:text="#{${i.wsStatus.labelKey}}"
+                                  th:classappend="${i.wsStatus.name() == 'OK'} ? 'mr-ok' : (${i.wsStatus.name() == 'NOT_FOUND'} ? 'mr-free' : (${i.wsStatus.name() == 'FAILED'} ? 'mr-fail' : 't-sub'))"></span>
+                            <span th:if="${i.attempts > 1}" class="t-meta t-muted" th:text="' ' + #{mass-unban.items.attempts(${i.attempts})}"></span>
+                            <div th:if="${i.wsStatus.name() == 'FAILED' and i.wsError != null}" class="t-meta t-muted" th:text="${i.wsError}"></div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<th:block th:replace="~{fragments/layout :: footer}"></th:block>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script th:src="@{/js/mass-revoke.js}"></script>
+</body>
+</html>

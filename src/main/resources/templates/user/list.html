@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-users(#{user.list.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <!-- Error Banner -->
+        <div th:if="${param.errorUserNotFound != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{user.list.not-found}">Der angeforderte Benutzer wurde nicht gefunden.</span>
+        </div>
+
+        <!-- Page Header -->
+        <div class="page-header">
+            <h1 th:text="#{user.list.title}">Benutzer</h1>
+            <span class="status-badge count" id="userCount" th:text="#{user.list.loading}">Laden...</span>
+        </div>
+
+        <div class="filter-buttons">
+            <button aria-pressed="true" class="filter-btn active" data-role="" th:text="#{user.list.filter.all}">Alle</button>
+            <button aria-pressed="false" class="filter-btn" data-role="STREAMER" style="--filter-color: var(--accent-pink)">Streamer</button>
+            <button aria-pressed="false" class="filter-btn" data-role="DONATOR" style="--filter-color: var(--accent-purple)">Donator</button>
+            <span class="filter-divider"></span>
+            <button aria-pressed="false" class="filter-btn status-filter" data-filter="online" style="--filter-color: var(--accent-green)">Online</button>
+            <button aria-pressed="false" class="filter-btn status-filter" data-filter="observation" style="--filter-color: var(--accent-yellow)" th:text="#{user.list.filter.observation}">Beobachtung</button>
+            <button aria-pressed="false" class="filter-btn status-filter" data-filter="observationAnalyse" style="--filter-color: var(--danger)" th:if="${webUser.permissions.canChangeObservationAnalyse}" th:text="#{user.list.filter.analysis}">Analyse</button>
+            <span class="filter-divider"></span>
+            <button aria-pressed="false" class="filter-btn" id="fivemSearchBtn" style="--filter-color: var(--accent-blue)" th:text="'&#128269; ' + #{user.list.fivem-search}">&#128269; FiveM Suche</button>
+        </div>
+
+        <div id="fivemFilterBanner" style="display: none;" class="fivem-filter-banner">
+            <div class="fivem-filter-info">
+                <strong th:text="#{user.list.fivem-filter.active}">FiveM Filter aktiv</strong>
+                <span id="fivemFilterSummary"></span>
+            </div>
+            <div id="fivemFilterCharacters" class="fivem-filter-characters"></div>
+            <button id="fivemFilterClear" class="fivem-filter-clear" th:text="'&#10005; ' + #{user.list.fivem-filter.clear}">&#10005; Filter entfernen</button>
+        </div>
+
+        <div id="fivemSearchModal" class="modal-overlay">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 th:text="#{user.list.fivem-search.title}">FiveM Charakter Suche</h2>
+                    <button aria-label="Dialog schließen" th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="fivemSearchModal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <p class="modal-hint" th:text="#{user.list.fivem-search.hint}">Alle ausgefüllten Felder werden mit UND verknüpft. Mindestens ein Feld muss ausgefüllt sein.</p>
+                    <div class="form-group">
+                        <label for="fivem-firstName" th:text="#{user.list.fivem-search.first-name}">Vorname</label>
+                        <input type="text" id="fivem-firstName" class="form-control" placeholder="z.B. Max" th:placeholder="#{user.list.fivem-search.first-name.placeholder}">
+                    </div>
+                    <div class="form-group">
+                        <label for="fivem-lastName" th:text="#{user.list.fivem-search.last-name}">Nachname</label>
+                        <input type="text" id="fivem-lastName" class="form-control" placeholder="z.B. Mustermann" th:placeholder="#{user.list.fivem-search.last-name.placeholder}">
+                    </div>
+                    <div class="form-group">
+                        <label for="fivem-job">Job</label>
+                        <input type="text" id="fivem-job" class="form-control" placeholder="z.B. police" th:placeholder="#{user.list.fivem-search.job.placeholder}">
+                    </div>
+                    <div class="form-group">
+                        <label for="fivem-gang">Gang</label>
+                        <input type="text" id="fivem-gang" class="form-control" placeholder="z.B. Ballas" th:placeholder="#{user.list.fivem-search.gang.placeholder}">
+                    </div>
+                    <div id="fivemSearchError" class="error-banner" style="display: none;"></div>
+                </div>
+                <div class="modal-footer">
+                    <button id="fivemSearchSubmit" class="btn btn-danger btn-lg" th:text="#{user.list.fivem-search.submit}">Suchen</button>
+                    <button class="btn" data-close-modal="fivemSearchModal" th:text="#{common.cancel}">Abbrechen</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Search -->
+        <div class="search-container">
+            <input aria-label="Benutzer durchsuchen" th:aria-label="#{user.list.search.label}" type="text"
+                   id="searchInput"
+                   class="search-input"
+                   placeholder="Suche nach Name, Discord ID, FiveM Name, Lizenz, Steam ID..." th:placeholder="#{user.list.search.placeholder}">
+        </div>
+
+        <!-- User Table -->
+        <div class="user-table-container">
+            <!-- Skeleton instead of a spinner: it shows WHAT is coming (rows in the shape of the table), not only
+                 THAT something is loading. aria-hidden, the bars mean nothing; the announcement is in .sr-only next to it. -->
+            <div id="loadingIndicator" class="te-skeleton-list" aria-busy="true">
+                <span class="sr-only" th:text="#{user.list.loading-users}">Benutzer werden geladen …</span>
+                <div class="te-skeleton-row" aria-hidden="true" th:each="i : ${#numbers.sequence(1, 6)}">
+                    <span class="te-skeleton te-skeleton--w2"></span>
+                    <span class="te-skeleton te-skeleton--w2"></span>
+                    <span class="te-skeleton te-skeleton--w2"></span>
+                    <span class="te-skeleton te-skeleton--w1"></span>
+                    <span class="te-skeleton te-skeleton--w2"></span>
+                    <span class="te-skeleton te-skeleton--w2"></span>
+                    <span class="te-skeleton te-skeleton--w2"></span>
+                    <span class="te-skeleton te-skeleton--w1"></span>
+                    <span class="te-skeleton te-skeleton--w1"></span>
+                </div>
+            </div>
+
+            <table class="user-table" id="userTable" style="display: none;">
+                <thead>
+                    <tr>
+                        <th scope="col" class="sortable" data-sort="username"><th:block th:text="#{user.list.col.name}">Name</th:block> <span class="sort-icon">↕</span></th>
+                        <th scope="col" class="sortable" data-sort="discordid">Discord ID <span class="sort-icon">↕</span></th>
+                        <th scope="col" class="sortable" data-sort="discordtag">Discord Tag <span class="sort-icon">↕</span></th>
+                        <th scope="col" class="sortable" data-sort="status">FiveM <span class="sort-icon">↕</span></th>
+                        <th scope="col">Tags</th>
+                        <th scope="col" class="sortable" data-sort="firstjoin"><th:block th:text="#{user.list.col.first-join}">Erster Join</th:block> <span class="sort-icon">↕</span></th>
+                        <th scope="col" class="sortable" data-sort="lastjoin"><th:block th:text="#{user.list.col.last-join}">Letzter Join</th:block> <span class="sort-icon">↕</span></th>
+                        <th scope="col" class="sortable" data-sort="playtime"><th:block th:text="#{user.list.col.playtime}">Spielzeit</th:block> <span class="sort-icon">↕</span></th>
+                        <th scope="col" th:text="#{user.list.col.action}">Aktion</th>
+                    </tr>
+                </thead>
+                <tbody id="userTableBody">
+                </tbody>
+            </table>
+
+            <!-- Pagination -->
+            <div id="pagination" class="pagination" style="display: none;">
+                <button id="prevPage" class="pagination-btn" disabled th:text="#{user.list.page.previous}">Zurück</button>
+                <span id="pageInfo" th:text="#{js.user.list.page-info(1, 1)}">Seite 1 von 1</span>
+                <button id="nextPage" class="pagination-btn" th:text="#{user.list.page.next}">Weiter</button>
+            </div>
+
+            <!-- No Results Message -->
+            <div id="noResults" class="no-results" style="display: none;">
+                <p th:text="#{user.list.empty}">Keine Benutzer gefunden.</p>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/paged-list.js}"></script>
+    <script th:src="@{/js/users.js}"></script>
+</body>
+</html>

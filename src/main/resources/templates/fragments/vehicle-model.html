@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<body>
+<!--/*
+  Model of a vehicle (docs/game-database.md → "Vehicle model"): the spawn name, else „Hash …“ when only a hash is
+  stored that no vehicle list names, else „—“. The title says why. The hash goes in as text: a number would be
+  formatted with digit grouping.
+*/-->
+<span th:fragment="name(name, hash)" th:remove="tag">
+    <span th:if="${name != null}" th:text="${name}">adder</span>
+    <span th:if="${name == null and hash != null}" class="is-mono"
+          th:title="#{fivem.vehicle.model.hash-title}" th:text="#{fivem.vehicle.model.hash(${hash.toString()})}">Hash 123</span>
+    <span th:if="${name == null and hash == null}" class="t-muted" th:title="#{fivem.vehicle.model.none-title}">—</span>
+</span>
+
+<!--/*
+  Hint above a list or file whose vehicles show no model name. hint = VehicleModelHint or null, admin = show the
+  link to the database page.
+*/-->
+<div th:fragment="hint(hint, admin)" th:if="${hint != null}" class="info-banner" role="note" style="margin-bottom:16px;">
+    <span class="icon">&#9432;</span>
+    <span>
+        <span th:text="#{${hint.messageKey}}"></span>
+        <a th:if="${admin}" th:href="@{${hint.databasePath}}" th:text="#{game-schema.vehicle-model.hint.link}">Zuordnung auf der Datenbank-Seite</a>
+        <span th:unless="${admin}" th:text="#{game-schema.gap.ask-admin}">Ein Administrator richtet das unter Einstellungen → Server → Datenbank ein.</span>
+    </span>
+</div>
+</body>
+</html>

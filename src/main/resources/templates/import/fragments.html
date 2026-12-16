@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Page rules of the import area. Tokens only, no literals. -->
+<style th:fragment="style">
+    /* align-items: start — a short card stays short instead of taking the height of its neighbour. */
+    .im-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--te-s5); align-items: start; }
+    .im-grid .panel-card { margin-bottom: 0; }
+    .im-form { display: flex; flex-direction: column; gap: var(--te-s3); }
+    /* Do not stretch buttons to the full card width (column flex would). */
+    .im-form > .btn { align-self: flex-start; }
+    .im-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--te-s4); align-items: start; }
+    .im-check { display: flex; align-items: center; gap: var(--te-s2); cursor: pointer; }
+    /* Figures as tiles: number in full text colour, label below, status only as edge colour (coloured
+       numbers on black read badly). */
+    .im-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--te-s3); }
+    .im-stat { display: flex; flex-direction: column; gap: 2px; background: var(--te-raised); border: 1px solid var(--te-line);
+               border-left: 3px solid var(--te-line-hard); border-radius: var(--te-r-ctrl); padding: var(--te-s3) var(--te-s4); }
+    .im-stat b { font-size: var(--te-t-h2); line-height: var(--te-lh-h2); letter-spacing: var(--te-ls-h2); color: var(--te-fg);
+                 font-weight: 600; font-variant-numeric: tabular-nums; }
+    .im-stat span { font-size: var(--te-t-meta); line-height: var(--te-lh-meta); color: var(--te-fg-2); }
+    .im-stat.is-ok { border-left-color: var(--te-ok); }
+    .im-stat.is-warn { border-left-color: var(--te-warn); }
+    .im-stat.is-bad { border-left-color: var(--te-bad); }
+    .im-actions { display: flex; flex-wrap: wrap; gap: var(--te-s2); margin-top: var(--te-s4); }
+    .im-label { display: block; margin-bottom: 4px; }
+    .im-log { white-space: pre-wrap; max-height: 360px; overflow: auto; margin: 0; }
+    .im-progress { height: 6px; background: var(--te-line); border-radius: var(--radius-sm); overflow: hidden; margin-top: var(--te-s3); }
+    .im-progress span { display: block; height: 100%; background: var(--te-accent-solid); transform-origin: left; }
+    .im-table td, .im-table th { font-variant-numeric: tabular-nums; }
+</style>
+
+</body>
+</html>

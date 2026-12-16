@@ -1,0 +1,22 @@
+# Example for a multijob script with a table of its own: one row per character and job. Used as it is when a
+# server has these names; for other names copy the entities block into your own overrides (database page →
+# Import, kind: override) and change table and columns (docs/game-database.md → "Multijob").
+key: multijob_table
+label: Multijob table (example)
+kind: script
+description: Example of a multijob script with a table of its own, multijob_employments.
+detect: [multijob_employments.identifier, multijob_employments.job, multijob_employments.grade]
+entities:
+  employment:
+    table: multijob_employments
+    fields:
+      character: identifier
+      job: job
+      grade: grade
+      suspended: suspended
+      dutySeconds: duty_seconds
+      dutyCount: duty_count
+      hiredAt: hired_at
+      lastSeen: last_seen
+references:
+  - { kind: CHARACTER_ID, table: multijob_employments, column: identifier }

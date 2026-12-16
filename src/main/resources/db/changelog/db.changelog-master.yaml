@@ -1,0 +1,83 @@
+# Liquibase master changelog of the panel database (MariaDB 10.6+, MySQL 8.0+, PostgreSQL 14+).
+# Liquibase runs it on every start before Hibernate, which then only validates the schema
+# (spring.jpa.hibernate.ddl-auto=validate). Changes go into a new numbered file under changes/.
+#
+# The type.* properties pin the column types Hibernate expects on each database, so that
+# validation passes everywhere. Plain Liquibase types (BIGINT, INT, VARCHAR, DATE)
+# are used directly in the changeSets.
+databaseChangeLog:
+  # BIT(1) like Hibernate's MySQL/MariaDB dialects expect (Liquibase's BOOLEAN is TINYINT(1) on MySQL)
+  - property: { name: type.boolean, value: bit(1), dbms: "mysql,mariadb" }
+  - property: { name: type.boolean, value: boolean, dbms: postgresql }
+  # Liquibase's BLOB would be OID (large object) on PostgreSQL
+  - property: { name: type.blob, value: longblob, dbms: "mysql,mariadb" }
+  - property: { name: type.blob, value: bytea, dbms: postgresql }
+  - property: { name: type.datetime, value: datetime(6), dbms: "mysql,mariadb" }
+  - property: { name: type.datetime, value: timestamp(6), dbms: postgresql }
+  - property: { name: type.text, value: longtext, dbms: "mysql,mariadb" }
+  - property: { name: type.text, value: text, dbms: postgresql }
+  - property: { name: type.double, value: double, dbms: "mysql,mariadb" }
+  - property: { name: type.double, value: double precision, dbms: postgresql }
+  - property: { name: type.float, value: float, dbms: "mysql,mariadb" }
+  - property: { name: type.float, value: real, dbms: postgresql }
+  - property: { name: type.tinyint, value: tinyint, dbms: "mysql,mariadb" }
+  - property: { name: type.tinyint, value: smallint, dbms: postgresql }
+  # Spring Session queries SPRING_SESSION unquoted: MySQL/MariaDB on Linux compare table names
+  # case-sensitively, PostgreSQL folds unquoted names to lower case.
+  - property: { name: session.table, value: SPRING_SESSION, dbms: "mysql,mariadb" }
+  - property: { name: session.table, value: spring_session, dbms: postgresql }
+  - property: { name: session.attributes, value: SPRING_SESSION_ATTRIBUTES, dbms: "mysql,mariadb" }
+  - property: { name: session.attributes, value: spring_session_attributes, dbms: postgresql }
+
+  - include: { file: changes/001-initial-schema.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/002-spring-session.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/003-seed-data.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/004-settings-and-modules.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/005-setup-code.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/006-discord-bindings.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/010-game-server.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/011-txadmin-per-server.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/012-txadmin-rights-by-kind.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/020-accent-follows-panel.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/021-drop-design-chosen.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/030-game-server-role.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/031-deploy-request-servers.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/032-deploy-rights-by-kind.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/033-economy-and-game-db-per-server.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/034-ingame-report-server-name.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/040-plane-mappings.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/041-cheaterstats-connection-in-settings.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/060-login-providers.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/070-discord-message-templates.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/071-twitch-embed-from-template.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/080-import-area.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/130-game-schema.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/131-game-schema-excluded-scripts.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/140-user-language.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/141-template-language.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/150-items-database.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/160-item-extensions.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/162-item-file-paths.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/170-script-modules-off-by-default.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/180-drop-gang-permission.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/181-close-receiving-imports.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/190-game-server-integrations.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/191-game-server-character-id-format.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/200-module-permission.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/210-game-db-time-zone.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/211-game-server-resources.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/220-not-null-user-columns.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/230-account-age-discord-ban.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/231-all-rights-group.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/240-plate-settings.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/250-report-notify-players.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/270-bridge-allowed-sources.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/290-user-bot-flag.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/620-temp-ban-anti-cheat-id.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/660-item-published-once.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/661-quick-link-handbook.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/680-team-action.yaml, relativeToChangelogFile: true }
+  # Liquibase of the script modules (script-modules/<module>/src/main/resources/db/changelog/modules/<module>.yaml).
+  # Runs after the core; a module added later to an existing installation runs its changesets once.
+  # Without any module folder (public export) the folder is missing, which is fine.
+  - includeAll: { path: modules/, relativeToChangelogFile: true, errorIfMissingOrEmpty: false }

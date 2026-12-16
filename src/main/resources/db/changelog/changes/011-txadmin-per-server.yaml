@@ -1,0 +1,57 @@
+# txAdmin configs and the txAdmin log point to game_server instead of the former enum dev/prod.
+# Rows from before cannot be assigned to a server and are dropped.
+databaseChangeLog:
+  - changeSet:
+      id: 011-tx_admin_action_log-server
+      author: te-admin-panel
+      comment: The log survives its server, therefore it keeps the name
+      changes:
+        - delete: { tableName: tx_admin_action_log }
+        - dropIndex: { tableName: tx_admin_action_log, indexName: IDXghdpl7w2wepa0pbwebny61n51 }
+        - dropColumn: { tableName: tx_admin_action_log, columnName: server }
+        - addColumn:
+            tableName: tx_admin_action_log
+            columns:
+              - column: { name: server_id, type: BIGINT }
+              - column: { name: server_name, type: VARCHAR(60) }
+        - addForeignKeyConstraint:
+            baseTableName: tx_admin_action_log
+            baseColumnNames: server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_tx_admin_action_log_server
+            onDelete: SET NULL
+        - createIndex:
+            tableName: tx_admin_action_log
+            indexName: idx_tx_admin_action_log_server
+            columns:
+              - column: { name: server_id }
+              - column: { name: created_at }
+  - changeSet:
+      id: 011-tx_admin_config_file-server
+      author: te-admin-panel
+      changes:
+        - delete: { tableName: tx_admin_config_revision }
+        - delete: { tableName: tx_admin_config_file_groups }
+        - delete: { tableName: tx_admin_config_file_roles }
+        - delete: { tableName: tx_admin_config_file }
+        - dropUniqueConstraint: { tableName: tx_admin_config_file, constraintName: UKfe2birlnctpca3vg9xiy2hr84 }
+        - dropColumn: { tableName: tx_admin_config_file, columnName: server }
+        - addColumn:
+            tableName: tx_admin_config_file
+            columns:
+              - column:
+                  name: server_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: tx_admin_config_file
+            baseColumnNames: server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_tx_admin_config_file_server
+        - addUniqueConstraint:
+            tableName: tx_admin_config_file
+            columnNames: server_id, path
+            constraintName: uk_tx_admin_config_file_server_path

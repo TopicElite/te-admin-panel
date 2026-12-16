@@ -1,0 +1,44 @@
+# Columns the entities always fill but the schema allowed to be empty (docs/database.md). Every write goes through
+# JPA, so NULL only exists in rows written by hand or by old versions; those get a value first, then NOT NULL.
+# users.discord_id_long is unique: a NULL becomes the negative row id (never a Discord account, unique per row)
+# instead of a shared 0. 220–229 = fixes after the decisions on the open questions.
+databaseChangeLog:
+  - changeSet:
+      id: 220-users-username-not-null
+      author: te-admin-panel
+      changes:
+        - update:
+            tableName: users
+            columns:
+              - column: { name: username, value: System }
+            where: "username IS NULL"
+        - addNotNullConstraint:
+            tableName: users
+            columnName: username
+            columnDataType: VARCHAR(255)
+  - changeSet:
+      id: 220-users-discord_id_long-not-null
+      author: te-admin-panel
+      changes:
+        - update:
+            tableName: users
+            columns:
+              - column: { name: discord_id_long, valueComputed: "0 - id" }
+            where: "discord_id_long IS NULL"
+        - addNotNullConstraint:
+            tableName: users
+            columnName: discord_id_long
+            columnDataType: BIGINT
+  - changeSet:
+      id: 220-user_warn-reason-not-null
+      author: te-admin-panel
+      changes:
+        - update:
+            tableName: user_warn
+            columns:
+              - column: { name: reason, value: "" }
+            where: "reason IS NULL"
+        - addNotNullConstraint:
+            tableName: user_warn
+            columnName: reason
+            columnDataType: ${type.text}

@@ -1,0 +1,80 @@
+# TE Admin Panel — production setup with Docker Compose.
+#
+#   cp .env.example .env        # fill in the required values
+#   docker compose up -d
+#   docker compose logs -f panel
+#
+# The panel listens on 127.0.0.1 only: put a reverse proxy with TLS in front of it
+# (docs/installation.md). For local development use docker/dev/compose.yml instead.
+
+name: te-admin-panel
+
+services:
+
+  panel:
+    image: ${PANEL_IMAGE:-ghcr.io/topicelite/te-admin-panel}:${PANEL_VERSION:-latest}
+    env_file: .env
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:mariadb://mariadb:3306/${PANEL_DB_NAME:-admin_panel}}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-panel}
+    ports:
+      - "${PANEL_BIND:-127.0.0.1}:${PANEL_PORT:-8080}:8080"
+    volumes:
+      # Everything the panel writes: setup code, uploads, backups, transcripts, SSH host keys.
+      - panel-data:/data
+      # SSH keys for servers on other hosts (read-only, readable for PUID).
+      - ${PANEL_SSH_DIR:-./ssh}:/ssh:ro
+      # FiveM servers on this host: mount each server folder and enter the container path
+      # (/servers/<name>/…) as a local folder under Settings → Servers.
+      # - /srv/fivem/server:/servers/live
+      # A server whose files live in a Docker volume: mount the volume by its name and declare it
+      # under volumes: at the end of this file (docker volume ls shows the name).
+      # - fivem-test:/servers/test
+    # The host as seen from the container, for a game database, txAdmin or te_bridge on this host
+    # (Docker Desktop knows the name by itself, Linux needs this line).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    restart: unless-stopped
+    # The entrypoint starts as root only to align the panel user with PUID/PGID and to own /data,
+    # then drops to that user for good. Everything else is taken away.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETUID, SETGID]
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  mariadb:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: ${PANEL_DB_NAME:-admin_panel}
+      MARIADB_USER: ${SPRING_DATASOURCE_USERNAME:-panel}
+      MARIADB_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?set SPRING_DATASOURCE_PASSWORD in .env}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  panel-data:
+  mariadb-data:
+  # The volume of a game server from another Compose project or `docker volume create`:
+  # fivem-test:
+  #   external: true
+  #   name: <name from docker volume ls>

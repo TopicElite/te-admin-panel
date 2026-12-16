@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head-users(#{fivem.vehicle.title})}"></head>
+<body>
+
+<th:block th:replace="~{fragments/layout :: navbar-user(${webUser})}"></th:block>
+
+<main class="container" id="content">
+    <!--/* Bean calls are forbidden inside fragment parameters (restricted mode): compute the value with th:with first. */-->
+    <th:block th:with="backToPage=${@gameDataServers.currentPage()} ?: '/fivem/vehicles'">
+        <div th:replace="~{fragments/game-feature :: other-server(${backToPage})}"></div>
+    </th:block>
+
+    <a href="/fivem/vehicles" class="back-link" th:text="#{fivem.vehicle.back}">&#8592; Fahrzeugsuche</a>
+
+    <!-- Success / Error Banner -->
+    <!-- Flash message for parking/moving. Deliberately WITHOUT a static class attribute: th:classappend
+         only adds, so success- and error-banner would both be set. -->
+    <div th:if="${vehicleMessage}" th:class="${vehicleMessageOk} ? 'success-banner' : 'error-banner'"
+         style="margin-bottom:16px;">
+        <span class="icon" th:text="${vehicleMessageOk} ? '&#10003;' : '&#9888;'"></span>
+        <span th:text="${vehicleMessage}"></span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+    </div>
+    <div th:if="${param.stored}" class="success-banner" style="margin-bottom:16px;">
+        <span class="icon">✓</span>
+        <span th:text="#{fivem.vehicle.stored-ok}">Fahrzeug wurde erfolgreich eingeparkt.</span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+    <div th:if="${param.storeError}" class="error-banner" style="margin-bottom:16px;">
+        <span class="icon">✕</span>
+        <span th:text="#{fivem.vehicle.store-error}">Fehler beim Einparken. Bitte versuche es erneut.</span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+    <div th:if="${param.successRemoveItem}" class="success-banner" style="margin-bottom:16px;">
+        <span class="icon">✓</span> <span th:text="#{fivem.common.item-removed}">Item erfolgreich entfernt.</span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+    <div th:if="${param.notStoredError}" class="error-banner" style="margin-bottom:16px;">
+        <span class="icon">✕</span>
+        <span th:text="#{fivem.vehicle.not-stored}">Aktion nicht möglich — Fahrzeug ist nicht eingeparkt oder abgeschleppt.</span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+    <div th:if="${param.noPermission}" class="error-banner" style="margin-bottom:16px;">
+        <span class="icon">✕</span> <span th:text="#{fivem.common.no-permission}">Keine Berechtigung.</span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+
+    <!-- Page Header -->
+    <div class="page-header page-header--top">
+        <div>
+            <div class="page-header__title">
+                <h1 class="is-mono" th:text="${vehicle.plate}">AB123CD</h1>
+            </div>
+            <div th:if="${vehicle.spawnname != null or vehicle.modelHash != null}" class="page-header__meta t-ui t-sub">
+                <th:block th:replace="~{fragments/vehicle-model :: name(${vehicle.spawnname}, ${vehicle.modelHash})}"></th:block>
+            </div>
+            <div th:replace="~{fragments/game-feature :: source(null)}"></div>
+        </div>
+        <div class="page-actions" th:if="${webUser.permissions.canDeleteFiveMVehicle}">
+            <button type="button" class="btn btn-danger" data-action="openDeleteModal" th:text="#{fivem.vehicle.delete}">Fahrzeug löschen</button>
+        </div>
+    </div>
+
+    <th:block th:replace="~{fragments/vehicle-model :: hint(${modelHint}, ${webUser.administrator})}"></th:block>
+
+    <div id="vehConfig" style="display:none;"
+         th:data-plate="${vehicle.plate}"
+         th:data-csrf="${_csrf.token}"
+         th:data-can-remove-item="${webUser.permissions.canRemoveItemForFiveMCharacter}"
+         th:data-stored="${vehicle.stored}"
+         th:data-towed="${vehicle.isImpounded}">
+    </div>
+
+    <!-- Detail Layout: Links Handschuhfach | Mitte Fahrzeugdaten | Rechts Kofferraum -->
+    <div class="detail-columns">
+
+        <!-- Links: Handschuhfach -->
+        <div style="min-width:0;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                <span class="storage-label" style="margin-bottom:0;" th:text="#{fivem.vehicle.glovebox}">Handschuhfach</span>
+                <span class="t-body t-muted"
+                      th:text="'(' + ${#lists.size(vehicle.gloveboxItems)} + ')'"></span>
+            </div>
+            <div class="inv-grid" id="veh-glovebox" th:if="${!#lists.isEmpty(vehicle.gloveboxItems)}">
+                <div th:each="item : ${vehicle.gloveboxItems}"
+                     class="inv-slot"
+                     th:data-slot="${item.slot}"
+                     th:data-name="${item.name}"
+                     th:data-label="${item.label}"
+                     th:data-count="${item.count}"
+                     th:data-invtype="glovebox"
+                     th:data-removable="${webUser.permissions.canRemoveItemForFiveMCharacter and (vehicle.stored or vehicle.isImpounded)}">
+                </div>
+            </div>
+            <div th:if="${#lists.isEmpty(vehicle.gloveboxItems)}"
+                 class="t-sub t-center" style="padding:40px 0;">
+                <strong th:text="#{fivem.common.empty}">Leer</strong>
+            </div>
+        </div>
+
+        <!-- Mitte: Fahrzeugdaten + Besitzer -->
+        <div style="min-width:0;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                <span class="storage-label" style="margin-bottom:0;" th:text="#{fivem.vehicle.data}">Fahrzeugdaten</span>
+            </div>
+
+            <div class="panel-card">
+                <div class="info-fields">
+                    <!-- Change plate: only while parked. Out of the garage an entity with the old plate would be in the
+                         world; impounded, an impound record hangs on it. -->
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{fivem.common.plate}">Kennzeichen</span>
+                        <span class="f-val mono" th:text="${vehicle.plate}">—</span>
+                        <button type="button" class="btn btn-sm"
+                                th:if="${webUser.permissions.canChangePlateForFiveMVehicle and vehicle.stored and !vehicle.isImpounded}"
+                                data-action="openPlateModal" th:text="#{fivem.vehicle.change}">Ändern</button>
+                        <span th:unless="${webUser.permissions.canChangePlateForFiveMVehicle and vehicle.stored and !vehicle.isImpounded}"
+                              class="no-edit"></span>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{fivem.common.model}">Modell</span>
+                        <span class="f-val"><th:block th:replace="~{fragments/vehicle-model :: name(${vehicle.spawnname}, ${vehicle.modelHash})}"></th:block></span>
+                        <span class="no-edit"></span>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{fivem.common.garage}">Garage</span>
+                        <span class="f-val" th:if="${vehicle.garageLabel != null}" th:text="${vehicle.garageLabel}">—</span>
+                        <!-- Unknown garage_id: the vehicle sits in a garage that no longer exists in the config and cannot be
+                             found in the game. -->
+                        <span class="f-val" th:if="${vehicle.garageUnknown}"
+                              style="color: var(--te-bad-text); font-family:monospace;"
+                              th:text="#{fivem.common.unknown-garage(${vehicle.garageKey})}">—</span>
+                        <span class="f-val muted" th:if="${vehicle.garageLabel == null and !vehicle.garageUnknown}">—</span>
+                        <button type="button" class="btn btn-sm"
+                                th:if="${canTransfer and vehicle.transferable}"
+                                data-action="openTransferModal" th:text="#{fivem.vehicle.transfer}">Verlegen</button>
+                        <span th:unless="${canTransfer and vehicle.transferable}" class="no-edit"></span>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{fivem.common.status}">Status</span>
+                        <span class="f-val">
+                            <span th:if="${vehicle.isImpounded}" class="status-badge towed" th:text="#{fivem.vehicle.status.impounded}">Beschlagnahmt</span>
+                            <span th:if="${!vehicle.isImpounded and vehicle.stored}" class="status-badge stored" th:text="#{fivem.vehicle.status.stored}">Eingeparkt</span>
+                            <span th:if="${!vehicle.isImpounded and !vehicle.stored}" class="status-badge out" th:text="#{fivem.vehicle.status.out}">Ausgeparkt</span>
+                        </span>
+                        <button type="button" class="btn btn-sm"
+                                th:if="${!vehicle.stored and !vehicle.isImpounded and webUser.permissions.canStoreFiveMVehicle}"
+                                data-action="openStoreModal" th:text="#{fivem.vehicle.store}">Einparken</button>
+                        <span th:if="${vehicle.stored or vehicle.isImpounded or !webUser.permissions.canStoreFiveMVehicle}" class="no-edit"></span>
+                    </div>
+                    <div class="info-field" th:if="${vehicle.impoundReason != null}">
+                        <span class="f-label" th:text="#{fivem.vehicle.impound-reason}">Abschleppgrund</span>
+                        <span class="f-val" th:text="${vehicle.impoundReason}">—</span>
+                        <span class="no-edit"></span>
+                    </div>
+                    <div class="info-field" th:if="${vehicle.isImpounded}">
+                        <span class="f-label" th:text="#{fivem.vehicle.release}">Freigabe</span>
+                        <span class="f-val" style="color: var(--te-bad-text);" th:if="${vehicle.impoundPermanent}" th:text="#{fivem.vehicle.release.permanent}">dauerhaft — nur durch einen Beamten</span>
+                        <span class="f-val" th:if="${!vehicle.impoundPermanent and vehicle.impoundReleaseAt != null}"
+                              th:text="#{fivem.format.time-suffix(${#times.format(vehicle.impoundReleaseAt, #messages.msg('format.date-time'))})}">—</span>
+                        <span class="f-val muted" th:if="${!vehicle.impoundPermanent and vehicle.impoundReleaseAt == null}" th:text="#{fivem.vehicle.release.none}">keine Frist hinterlegt</span>
+                        <span class="no-edit"></span>
+                    </div>
+                    <div class="info-field" th:if="${vehicle.isImpounded and vehicle.impoundFee != null}">
+                        <span class="f-label" th:text="#{fivem.vehicle.impound-fee}">Auslösegebühr</span>
+                        <span class="f-val mono" th:text="${vehicle.impoundFee} + ' $'">—</span>
+                        <span class="no-edit"></span>
+                    </div>
+                    <div class="info-field" th:if="${vehicle.bodyHealth != null}">
+                        <span class="f-label" th:text="#{fivem.vehicle.body}">Karosserie</span>
+                        <span class="f-val mono"
+                              th:text="${#numbers.formatDecimal(vehicle.bodyHealth, 1, 1)} + ' / 1000'">—</span>
+                        <span class="no-edit"></span>
+                    </div>
+                    <div class="info-field" th:if="${vehicle.engineHealth != null}">
+                        <span class="f-label" th:text="#{fivem.vehicle.engine}">Motor</span>
+                        <span class="f-val mono"
+                              th:text="${#numbers.formatDecimal(vehicle.engineHealth, 1, 1)} + ' / 1000'">—</span>
+                        <span class="no-edit"></span>
+                    </div>
+                    <div class="info-field" th:if="${vehicle.fuelLevel != null}">
+                        <span class="f-label" th:text="#{fivem.vehicle.fuel}">Sprit</span>
+                        <span class="f-val mono"
+                              th:text="${#numbers.formatDecimal(vehicle.fuelLevel, 1, 1)} + ' %'">—</span>
+                        <span class="no-edit"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel-card" style="margin-top: 14px;">
+                <div class="panel-card__head panel-card__head--caps" th:text="#{fivem.common.owner}">Besitzer</div>
+                <div class="info-fields">
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{fivem.common.name}">Name</span>
+                        <span class="f-val" th:if="${vehicle.ownerName != null}" th:text="${vehicle.ownerName}">—</span>
+                        <span class="f-val muted" th:if="${vehicle.ownerName == null}">—</span>
+                        <span class="no-edit"></span>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{fivem.common.identifier}">Identifier</span>
+                        <span class="f-val mono muted"
+                              th:text="${vehicle.ownerIdentifier ?: '—'}">—</span>
+                        <span class="no-edit"></span>
+                    </div>
+                </div>
+                <div style="padding:10px 0 4px;" th:if="${vehicle.ownerPath != null}">
+                    <a th:href="@{${vehicle.ownerPath}}"
+                       class="btn btn-sm" th:text="#{fivem.common.open-character}">
+                        Charakter öffnen
+                    </a>
+                </div>
+                <div style="padding:4px 0 4px;" th:if="${vehicle.ownerPath == null and vehicle.ownerLicenseHash != null and vehicle.fleetJob == null}">
+                    <a th:href="@{'/fivem/characters?licenseHash=' + ${vehicle.ownerLicenseHash}}"
+                       class="btn btn-sm" th:text="#{fivem.vehicle.owner-characters}">
+                        Charaktere des Besitzers
+                    </a>
+                </div>
+            </div>
+        </div><!-- /mitte -->
+
+        <!-- Rechts: Kofferraum -->
+        <div style="min-width:0;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                <span class="storage-label" style="margin-bottom:0;" th:text="#{fivem.vehicle.trunk}">Kofferraum</span>
+                <span class="t-body t-muted"
+                      th:text="'(' + ${#lists.size(vehicle.trunkItems)} + ')'"></span>
+            </div>
+            <div class="inv-grid" id="veh-trunk" th:if="${!#lists.isEmpty(vehicle.trunkItems)}">
+                <div th:each="item : ${vehicle.trunkItems}"
+                     class="inv-slot"
+                     th:data-slot="${item.slot}"
+                     th:data-name="${item.name}"
+                     th:data-label="${item.label}"
+                     th:data-count="${item.count}"
+                     th:data-invtype="trunk"
+                     th:data-removable="${webUser.permissions.canRemoveItemForFiveMCharacter and (vehicle.stored or vehicle.isImpounded)}">
+                </div>
+            </div>
+            <div th:if="${#lists.isEmpty(vehicle.trunkItems)}"
+                 class="t-sub t-center" style="padding:40px 0;">
+                <strong th:text="#{fivem.common.empty}">Leer</strong>
+            </div>
+        </div>
+
+    </div><!-- /detail-layout -->
+</main>
+
+<!-- Vehicle Item Remove Modal -->
+<div th:if="${webUser.permissions.canRemoveItemForFiveMCharacter}" id="removeVehItemModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title" th:text="#{fivem.common.remove-item}">Item entfernen</h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="removeVehItemModal">&times;</button>
+        </div>
+        <form id="removeVehItemForm"
+              th:action="@{'/fivem/vehicle/' + ${vehicle.plate} + '/remove-item'}"
+              method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <input type="hidden" id="removeVehItemSlot" name="slot" value="0"/>
+            <input type="hidden" id="removeVehItemType" name="type" value="trunk"/>
+            <div class="modal-body">
+                <p id="removeVehItemLabel" class="t-sub" style="margin-bottom:12px;"></p>
+                <div class="form-group">
+                    <label for="removeVehItemCount" th:text="#{fivem.common.amount-required}">Anzahl *</label>
+                    <input type="number" id="removeVehItemCount" name="count" class="form-input" min="1" value="1" required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="removeVehItemModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" class="btn btn-danger btn-lg" th:text="#{fivem.common.remove}">Entfernen</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<th:block th:replace="~{fragments/layout :: footer}"></th:block>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<!-- Move: choose the target garage. The list is already filtered on the server to allowed targets
+     (vehicle type, garage kind, job access) — the server checks again on submit. -->
+<div id="transferModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title" th:text="#{fivem.vehicle.transfer.title}">Fahrzeug verlegen</h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="transferModal">&times;</button>
+        </div>
+        <form th:action="@{'/fivem/vehicle/' + ${vehicle.plate} + '/transfer'}" method="post">
+            <div class="modal-body">
+                <p class="t-strong" style="font-family:'DM Mono',monospace;" th:text="${vehicle.plate}"></p>
+                <div class="form-group">
+                    <label for="garage-key" th:text="#{fivem.vehicle.transfer.target}">Zielgarage</label>
+                    <select id="garage-key" name="garageKey" class="form-input" required th:disabled="${#lists.isEmpty(targetGarages)}">
+                        <option th:each="g : ${targetGarages}" th:value="${g.key}" th:text="${g.display}"></option>
+                    </select>
+                    <p class="text-hint t-bad" th:if="${#lists.isEmpty(targetGarages)}" style="margin:6px 0 0;" th:text="#{fivem.vehicle.transfer.none}">
+                        Keine passende Zielgarage vorhanden — es gibt keine weitere Garage mit passendem
+                        Fahrzeugtyp, in die dieses Fahrzeug gehört.
+                    </p>
+                    <p class="text-hint" th:unless="${#lists.isEmpty(targetGarages)}" style="margin:6px 0 0;">
+                        <span th:if="${vehicle.fleetJob != null}" th:text="#{fivem.vehicle.transfer.fleet(${vehicle.fleetJob})}">Flottenfahrzeug der Fraktion
+                            … — es kommen nur Fraktionsgaragen infrage, die diesem Job offenstehen.</span>
+                        <span th:if="${vehicle.fleetJob == null}" th:text="#{fivem.vehicle.transfer.private}">Privatfahrzeug — es kommen nur öffentliche
+                            Garagen infrage.</span>
+                    </p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-cancel" data-close-modal="transferModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" class="btn-submit" th:disabled="${#lists.isEmpty(targetGarages)}" th:text="#{fivem.vehicle.transfer}">Verlegen</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Park. Without a garage the choice is required — otherwise the vehicle could not be retrieved anywhere. -->
+<div id="storeModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title" th:text="#{fivem.vehicle.store.title}">Fahrzeug einparken</h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="storeModal">&times;</button>
+        </div>
+        <form th:action="@{'/fivem/vehicle/' + ${vehicle.plate} + '/store'}" method="post">
+            <div class="modal-body">
+                <p class="t-strong" style="font-family:'DM Mono',monospace;" th:text="${vehicle.plate}"></p>
+                <div class="form-group">
+                    <label for="garage-key-2" th:text="#{fivem.common.garage}">Garage</label>
+                    <select id="garage-key-2" name="garageKey" class="form-input" th:required="${vehicle.garageKey == null}">
+                        <option value="" th:if="${vehicle.garageKey != null}"
+                                th:text="#{fivem.vehicle.store.keep(${vehicle.garageLabel ?: vehicle.garageKey})}"></option>
+                        <option th:each="g : ${targetGarages}" th:value="${g.key}" th:text="${g.display}"></option>
+                    </select>
+                    <p class="text-hint" th:if="${vehicle.garageKey == null}" style="margin:6px 0 0;color:var(--accent-orange);" th:text="#{fivem.vehicle.store.no-garage}">
+                        Dieses Fahrzeug hat keine Garage hinterlegt — bitte eine auswählen, sonst ist es
+                        nach dem Einparken nirgends abholbar.
+                    </p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-cancel" data-close-modal="storeModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" class="btn-submit" th:text="#{fivem.vehicle.store}">Einparken</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Change plate. The desired plate is checked live while typing (GET …/plate/check); the preview of
+     occurrences loads once on open (GET …/plate/scan). Both are convenience — the server checks on submit. -->
+<div th:if="${webUser.permissions.canChangePlateForFiveMVehicle and vehicle.stored and !vehicle.isImpounded}"
+     id="plateModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title" th:text="#{fivem.vehicle.plate.title}">Kennzeichen ändern</h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="plateModal">&times;</button>
+        </div>
+        <form th:action="@{'/fivem/vehicle/' + ${vehicle.plate} + '/plate/change'}" method="post" id="plateForm">
+            <div class="modal-body">
+                <p class="t-strong" style="font-family:'DM Mono',monospace;" th:text="${vehicle.plate}"></p>
+                <div class="form-group">
+                    <label for="newPlateInput" th:text="#{fivem.vehicle.plate.new}">Neues Kennzeichen *</label>
+                    <input type="text" id="newPlateInput" name="newPlate" class="form-input"
+                           maxlength="8" autocomplete="off" required
+                           placeholder="max. 8 Zeichen, z. B. AB 12345" th:placeholder="#{fivem.vehicle.plate.placeholder}">
+                    <p class="text-hint" id="plateCheckMsg" style="margin:6px 0 0;" th:text="#{fivem.vehicle.plate.hint}">
+                        Buchstaben, Ziffern und Leerzeichen — die Verfügbarkeit wird beim Tippen geprüft.
+                    </p>
+                </div>
+                <div class="form-group">
+                    <label th:text="#{fivem.vehicle.plate.where}">Wo das aktuelle Kennzeichen überall steht</label>
+                    <div id="plateScanBox" class="text-hint" style="margin:4px 0 0;" th:text="#{fivem.vehicle.scanning}">
+                        Datenbank wird durchsucht …
+                    </div>
+                </div>
+                <p class="text-hint" style="margin:10px 0 0;" th:text="#{fivem.vehicle.plate.all-places}">
+                    Alle Fundstellen werden mit umgestellt — Kofferraum und Handschuhfach, Tuning,
+                    Werkstatt-Aufträge und das Props-JSON des Fahrzeugs. Vorher wird ein SQL-Backup
+                    geschrieben; schlägt etwas fehl, wird die Änderung vollständig zurückgerollt.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-cancel" data-close-modal="plateModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" class="btn-submit" id="plateSubmit" disabled th:text="#{fivem.vehicle.plate.title}">Kennzeichen ändern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Delete vehicle. The preview of occurrences loads on first open (GET …/delete/scan); only then is the
+     button enabled. Confirmation by typing the plate (data-te-expect → confirmPlate), checked by the server too. -->
+<div th:if="${webUser.permissions.canDeleteFiveMVehicle}" id="deleteVehModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title" th:text="#{fivem.vehicle.delete}">Fahrzeug löschen</h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="deleteVehModal">&times;</button>
+        </div>
+        <form th:action="@{'/fivem/vehicle/' + ${vehicle.plate} + '/delete'}" method="post" id="deleteVehForm">
+            <div class="modal-body">
+                <p class="t-strong" style="font-family:'DM Mono',monospace;"
+                   th:text="${vehicle.plate} + ' · ' + ${vehicle.spawnname ?: '—'} + ' · ' + #{${vehicle.statusKey}}"></p>
+                <p class="text-hint" th:if="${!vehicle.stored and !vehicle.isImpounded}"
+                   style="margin:6px 0 0;color:var(--accent-orange);" th:text="#{fivem.vehicle.delete.out-hint}">
+                    Das Fahrzeug ist ausgeparkt. Der FiveM-Server entfernt es vor dem Löschen aus der Welt —
+                    ist er nicht erreichbar, wird nichts gelöscht.
+                </p>
+                <div class="form-group" style="margin-top:12px;">
+                    <label th:text="#{fivem.vehicle.delete.where}">Wo das Kennzeichen überall steht</label>
+                    <div id="deleteScanBox" class="text-hint" style="margin:4px 0 0;" th:text="#{fivem.vehicle.scanning}">
+                        Datenbank wird durchsucht …
+                    </div>
+                </div>
+                <p class="text-hint" style="margin:10px 0 0;" th:text="#{fivem.vehicle.delete.backup-hint}">
+                    Vorher wird ein SQL-Backup aller gelöschten Zeilen geschrieben; schlägt etwas fehl,
+                    wird vollständig zurückgerollt.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-cancel" data-close-modal="deleteVehModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" class="btn btn-danger btn-lg" id="deleteVehSubmit" disabled
+                        th:data-te-confirm-title="#{fivem.vehicle.delete.confirm-title}"
+                        th:data-te-confirm="#{fivem.vehicle.delete.confirm}"
+                        th:data-te-confirm-label="#{js.common.delete}"
+                        th:attr="data-te-expect=${vehicle.plate}"
+                        data-te-expect-field="confirmPlate" th:text="#{fivem.vehicle.delete.submit}">Endgültig löschen</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Item images: address from the settings (ItemImages) and version number (ItemImageVersionService) -->
+<script th:nonce="${cspNonce}" th:inline="javascript">window.ITEM_IMAGE_BASE = /*[[${itemImageBase}]]*/ "/item-images/"; window.ITEM_IMAGE_VERSION = /*[[${itemImageVersion}]]*/ 0;</script>
+<script th:src="@{/js/fivem-vehicle-detail.js}"></script>
+<script th:nonce="${cspNonce}">
+    // Modal openers only — the forms carry th:action, so CSRF comes automatically.
+    function openTransferModal() { openModal('transferModal'); }
+    function openStoreModal() { openModal('storeModal'); }
+
+    TEActions.register({
+        openTransferModal() { openTransferModal(); },
+        openStoreModal() { openStoreModal(); },
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{grafana-groups.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{grafana-groups.title}">Grafana-Gruppen</h1>
+                <p class="page-desc" th:text="#{grafana-groups.intro}">
+                    Je Gruppe eine eigene Organisation in Grafana. Ihre einzige Datenquelle ist Loki über den Log-Filter des Panels:
+                    die Gruppe sieht nur die Logs, die du hier freigibst. Die Main Org bleibt ungefiltert und wird hier nicht verwaltet.
+                </p>
+            </div>
+            <button th:if="${configured and proxyEnabled}" class="btn btn-primary" data-open-modal="groupCreateModal" th:text="#{grafana-groups.add}">+ Gruppe</button>
+        </div>
+
+        <div th:if="${!configured}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{grafana-groups.not-configured}">Die Grafana-Anbindung ist nicht eingerichtet (Einstellungen → Integrationen → Grafana).</span>
+        </div>
+        <div th:if="${configured and !proxyEnabled}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span><th:block th:text="#{grafana-groups.no-proxy}">Der Log-Filter ist nicht eingerichtet (Einstellungen → Integrationen → Grafana: Port des Log-Filters). Ohne ihn lassen sich keine Gruppen anlegen oder ändern.</th:block>
+                <th:block th:if="${proxyFailure != null}" th:text="${proxyFailure}"></th:block></span>
+        </div>
+
+        <section class="panel-card" aria-labelledby="gg-list-head">
+            <div class="panel-card__head">
+                <h2 class="t-h3" id="gg-list-head" th:text="#{grafana-groups.list}">Gruppen</h2>
+            </div>
+            <div class="user-table-container">
+                <table class="user-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{grafana-groups.col.name}">Name</th>
+                            <th scope="col" th:text="#{grafana-groups.col.org}">Organisation</th>
+                            <th scope="col" th:text="#{grafana-groups.col.allowed}">Freigegeben</th>
+                            <th scope="col" th:text="#{grafana-groups.col.tool-groups}">Tool-Gruppen</th>
+                            <th scope="col" th:text="#{grafana-groups.col.actions}">Aktionen</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="g : ${groups}" th:classappend="${detail != null and detail.group.id == g.id} ? 'dc-row-selected' : ''">
+                            <td th:text="${g.name}"></td>
+                            <td class="t-meta" th:text="${g.orgId != null ? 'ID ' + g.orgId : '-'}"></td>
+                            <td class="t-meta">
+                                <span th:if="${#lists.isEmpty(g.jobList)}" class="dc-status dc-status--warn" th:text="#{grafana-groups.nothing}">nichts</span>
+                                <span th:unless="${#lists.isEmpty(g.jobList)}"
+                                      th:text="${#strings.listJoin(g.jobList, ', ') + (#lists.isEmpty(g.categoryList) ? '' : ' · ' + #strings.listJoin(g.categoryList, ', '))}"></span>
+                            </td>
+                            <td class="t-meta">
+                                <span th:each="t, st : ${g.toolGroups}"><span th:text="${t.name}"></span><span th:unless="${st.last}">, </span></span>
+                                <span th:if="${#sets.isEmpty(g.toolGroups)}" class="t-muted" th:text="#{grafana-groups.none}">keine</span>
+                            </td>
+                            <td><a class="btn btn-sm" th:href="@{/admin/grafana-groups(id=${g.id})}" th:text="#{grafana-groups.open}">Öffnen</a></td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(groups)}">
+                            <td colspan="5" class="empty-state" th:text="#{grafana-groups.empty}">Noch keine Grafana-Gruppe angelegt.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <th:block th:if="${detail != null}" th:with="d=${detail}, g=${detail.group}">
+
+            <section class="panel-card" aria-labelledby="gg-head">
+                <div class="panel-card__head">
+                    <h2 class="t-h3" id="gg-head" th:text="${g.name}"></h2>
+                    <a th:if="${not #strings.isEmpty(publicUrl) and g.orgId != null}" class="btn btn-sm" target="_blank" rel="noopener noreferrer"
+                       th:href="${publicUrl + '/?orgId=' + g.orgId}" th:text="#{grafana-groups.open-in-grafana}">In Grafana öffnen</a>
+                </div>
+                <div class="panel-card__body panel-card__body--stack">
+                    <div th:if="${d.error != null}" class="error-banner"><span class="icon">&#9888;</span><span th:text="${@panelMessages.get(d.error)}"></span></div>
+                    <p class="t-body">
+                        <th:block th:text="#{grafana-groups.org}">Organisation</th:block> <strong th:text="${g.orgId}"></strong> ·
+                        <th:block th:text="#{grafana-groups.datasource}">Datenquelle</th:block>
+                        <span th:if="${d.datasourceOk}" class="dc-status dc-status--ok" th:text="#{grafana-groups.datasource.ok}">über den Log-Filter</span>
+                        <span th:unless="${d.datasourceOk}" class="dc-status dc-status--bad" th:text="#{grafana-groups.datasource.check}">prüfen</span>
+                    </p>
+                    <p th:if="${d.datasourceNote != null}" class="t-body t-sub" th:text="${@panelMessages.get(d.datasourceNote)}"></p>
+                    <p class="t-body t-sub">
+                        <th:block th:text="#{grafana-groups.matchers}">Jede Abfrage der Gruppe bekommt diese Bedingung vorangestellt:</th:block>
+                        <code th:if="${d.matchers != null}" th:text="${'{' + d.matchers + '}'}"></code>
+                        <strong th:if="${d.matchers == null}" th:text="#{grafana-groups.matchers.none}">keine — ohne freigegebenen Job sperrt der Filter alles.</strong>
+                    </p>
+                    <form th:action="@{'/admin/grafana-groups/' + ${g.id} + '/datasource'}" method="post"
+                          th:data-te-confirm-title="#{grafana-groups.repair}"
+                          th:data-te-confirm="#{grafana-groups.repair.confirm}"
+                          th:data-te-confirm-label="#{grafana-groups.repair.label}" data-te-confirm-level="warning">
+                        <button type="submit" class="btn btn-sm" th:text="#{grafana-groups.repair}">Datenquelle neu einrichten</button>
+                    </form>
+                </div>
+            </section>
+
+            <section class="panel-card" aria-labelledby="gg-filter-head">
+                <div class="panel-card__head">
+                    <h2 class="t-h3" id="gg-filter-head" th:text="#{grafana-groups.filter}">Log-Filter</h2>
+                </div>
+                <form class="panel-card__body panel-card__body--stack" th:action="@{'/admin/grafana-groups/' + ${g.id} + '/filter'}" method="post">
+                    <p class="t-body t-sub" th:text="#{grafana-groups.filter.intro}">
+                        Mindestens ein Job ist Pflicht. Kategorien, Resources und Stufen sind zusätzliche Einschränkungen: was dort leer bleibt,
+                        schränkt nicht ein. Ist eine Kategorie gesetzt, fallen alle Streams ohne Kategorie weg (etwa die alten Webhook-Logs).
+                        Die Werte kommen live aus Loki (letzte 30 Tage).
+                    </p>
+                    <fieldset class="form-group">
+                        <legend class="form-label"><th:block th:text="#{grafana-groups.filter.jobs}">Jobs</th:block> (<code>job</code>)</legend>
+                        <div class="permission-grid">
+                            <label class="permission-item" th:each="v : ${choices.jobs}">
+                                <input type="checkbox" name="jobs" th:value="${v}" th:checked="${#lists.contains(g.jobList, v)}">
+                                <span class="permission-label" th:text="${v}"></span>
+                            </label>
+                        </div>
+                        <input class="form-input" name="extraJobs" th:aria-label="#{grafana-groups.filter.extra-jobs}" th:placeholder="#{grafana-groups.filter.extra}" maxlength="500" style="margin-top: 8px;">
+                    </fieldset>
+                    <fieldset class="form-group">
+                        <legend class="form-label"><th:block th:text="#{grafana-groups.filter.categories}">Kategorien</th:block> (<code>category</code>, <th:block th:text="#{grafana-groups.filter.from}">aus</th:block> <code>bl_logs</code>)</legend>
+                        <div class="permission-grid">
+                            <label class="permission-item" th:each="v : ${choices.categories}">
+                                <input type="checkbox" name="categories" th:value="${v}" th:checked="${#lists.contains(g.categoryList, v)}">
+                                <span class="permission-label" th:text="${v}"></span>
+                            </label>
+                        </div>
+                        <input class="form-input" name="extraCategories" th:aria-label="#{grafana-groups.filter.extra-categories}" th:placeholder="#{grafana-groups.filter.extra}" maxlength="500" style="margin-top: 8px;">
+                    </fieldset>
+                    <fieldset class="form-group">
+                        <legend class="form-label"><th:block th:text="#{grafana-groups.filter.resources}">Resources</th:block> (<code>resource</code>)</legend>
+                        <div class="permission-grid">
+                            <label class="permission-item" th:each="v : ${choices.resources}">
+                                <input type="checkbox" name="resources" th:value="${v}" th:checked="${#lists.contains(g.resourceList, v)}">
+                                <span class="permission-label" th:text="${v}"></span>
+                            </label>
+                        </div>
+                        <input class="form-input" name="extraResources" th:aria-label="#{grafana-groups.filter.extra-resources}" th:placeholder="#{grafana-groups.filter.extra}" maxlength="2000" style="margin-top: 8px;">
+                    </fieldset>
+                    <fieldset class="form-group">
+                        <legend class="form-label"><th:block th:text="#{grafana-groups.filter.levels}">Stufen</th:block> (<code>level</code>)</legend>
+                        <div class="permission-grid">
+                            <label class="permission-item" th:each="v : ${choices.levels}">
+                                <input type="checkbox" name="levels" th:value="${v}" th:checked="${#lists.contains(g.levelList, v)}">
+                                <span class="permission-label" th:text="${v}"></span>
+                            </label>
+                        </div>
+                    </fieldset>
+                    <div><button type="submit" class="btn btn-primary" th:text="#{grafana-groups.filter.save}">Filter speichern</button></div>
+                </form>
+            </section>
+
+            <!-- Zuordnung + Abgleich -->
+            <section class="panel-card" aria-labelledby="gg-assign-head">
+                <div class="panel-card__head">
+                    <h2 class="t-h3" id="gg-assign-head" th:text="#{grafana-groups.assign}">Zuordnung über Tool-Gruppen</h2>
+                </div>
+                <div class="panel-card__body panel-card__body--stack">
+                    <form th:action="@{'/admin/grafana-groups/' + ${g.id} + '/assignment'}" method="post" class="dc-fields">
+                        <p class="t-body t-sub" th:text="#{grafana-groups.assign.intro}">
+                            Wer in einer dieser Tool-Gruppen ist, gehört in die Organisation. Speichern ändert in Grafana noch nichts —
+                            erst der Abgleich darunter, und der zeigt vorher, wen er betrifft. Zugänge legt er nicht an, Server-Admins fasst er nicht an.
+                        </p>
+                        <div class="permission-grid">
+                            <label class="permission-item" th:each="t : ${toolGroups}">
+                                <input type="checkbox" name="toolGroupIds" th:value="${t.id}" th:checked="${#lists.contains(g.toolGroupIds, t.id)}">
+                                <span class="permission-label" th:text="${t.name}"></span>
+                            </label>
+                        </div>
+                        <div class="form-group dc-narrow">
+                            <label class="form-label" for="gg-role" th:text="#{grafana-groups.assign.role}">Rolle in der Organisation</label>
+                            <select id="gg-role" class="form-input" name="role">
+                                <option th:each="r : ${roles}" th:value="${r}" th:text="${r}" th:selected="${r == g.memberRole}"></option>
+                            </select>
+                            <p class="t-meta t-muted dc-hint" th:text="#{grafana-groups.assign.role.hint}">Editor darf zusätzlich Explore nutzen und eigene Dashboards bauen, sieht aber auch dort nur gefilterte Logs. Admin gibt es in Gruppen nicht.</p>
+                        </div>
+                        <div><button type="submit" class="btn btn-primary" th:text="#{grafana-groups.assign.save}">Zuordnung speichern</button></div>
+                    </form>
+
+                    <div>
+                        <a th:if="${syncEnabled}" class="btn" th:href="@{/admin/grafana-groups(id=${g.id}, sync=true)}" th:text="#{grafana-groups.sync.preview}">Abgleich: Vorschau anzeigen</a>
+                        <span th:unless="${syncEnabled}" class="t-meta t-muted" th:text="#{grafana-groups.sync.needs-linking}">Der Abgleich braucht die Verwaltung der Grafana-Zugänge (Einstellungen → Integrationen → Grafana).</span>
+                    </div>
+
+                    <form th:if="${preview != null}" id="gg-sync-form" th:action="@{'/admin/grafana-groups/' + ${g.id} + '/sync'}" method="post" class="dc-fields">
+                        <p th:if="${preview.empty}" class="t-body" th:text="#{grafana-groups.sync.empty}">Alles passt, nichts zu ändern.</p>
+                        <th:block th:unless="${preview.empty}">
+                            <p class="t-body t-sub" th:text="#{grafana-groups.sync.hint}">Abgehakt wird nur, was du angehakt lässt.</p>
+                            <div class="user-table-container">
+                                <table class="user-table">
+                                    <thead><tr><th scope="col" th:text="#{grafana-groups.sync.col.run}">Ausführen</th><th scope="col" th:text="#{grafana-groups.sync.col.change}">Änderung</th><th scope="col" th:text="#{grafana-groups.sync.col.login}">Grafana-Login</th><th scope="col" th:text="#{grafana-groups.col.name}">Name</th><th scope="col" th:text="#{grafana-groups.sync.col.role}">Rolle</th></tr></thead>
+                                    <tbody>
+                                        <tr th:each="e : ${preview.add}">
+                                            <td><input type="checkbox" name="add" th:value="${e.grafanaUserId}" checked th:aria-label="#{grafana-groups.sync.add.label(${e.login})}"></td>
+                                            <td><span class="dc-status dc-status--ok" th:text="#{grafana-groups.sync.add}">hinzufügen</span></td>
+                                            <td th:text="${e.login}"></td>
+                                            <td th:text="${e.name}"></td>
+                                            <td th:text="${e.targetRole}"></td>
+                                        </tr>
+                                        <tr th:each="e : ${preview.role}">
+                                            <td><input type="checkbox" name="role" th:value="${e.grafanaUserId}" checked th:aria-label="#{grafana-groups.sync.role.label(${e.login})}"></td>
+                                            <td><span class="dc-status dc-status--warn" th:text="#{grafana-groups.sync.role}">Rolle ändern</span></td>
+                                            <td th:text="${e.login}"></td>
+                                            <td th:text="${e.name}"></td>
+                                            <td th:text="${e.currentRole + ' → ' + e.targetRole}"></td>
+                                        </tr>
+                                        <tr th:each="e : ${preview.remove}">
+                                            <td><input type="checkbox" name="remove" th:value="${e.grafanaUserId}" checked th:aria-label="#{grafana-groups.sync.remove.label(${e.login})}"></td>
+                                            <td><span class="dc-status dc-status--bad" th:text="#{grafana-groups.sync.remove}">entfernen</span></td>
+                                            <td th:text="${e.login}"></td>
+                                            <td th:text="${e.name}"></td>
+                                            <td th:text="${e.currentRole}"></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </th:block>
+                        <p th:if="${!#lists.isEmpty(preview.withoutAccount)}" class="t-body t-sub">
+                            <th:block th:text="#{grafana-groups.sync.without-account}">Ohne Grafana-Zugang (im Reiter „Grafana“ beim Teammitglied anlegen):</th:block>
+                            <span th:text="${#strings.listJoin(preview.withoutAccount, ', ')}"></span>
+                        </p>
+                        <p th:if="${!#lists.isEmpty(preview.skipped)}" class="t-body t-sub">
+                            <th:block th:text="#{grafana-groups.sync.skipped}">Nicht angefasst:</th:block> <span th:each="x, st : ${preview.skipped}"><span th:text="${@panelMessages.get(x)}"></span><span th:unless="${st.last}">, </span></span>
+                        </p>
+                        <div th:unless="${preview.empty}">
+                            <button type="submit" class="btn btn-primary"
+                                    th:data-te-confirm-title="#{grafana-groups.sync.run}"
+                                    th:data-te-confirm="#{grafana-groups.sync.run.confirm}"
+                                    th:data-te-confirm-label="#{grafana-groups.sync.run.label}" data-te-confirm-level="warning"
+                                    th:text="#{grafana-groups.sync.run}">Abgleich ausführen</button>
+                        </div>
+                    </form>
+
+                    <div>
+                        <h3 class="t-ui t-fg" style="margin: 8px 0;" th:text="#{grafana-groups.members}">Mitglieder jetzt</h3>
+                        <p th:if="${#lists.isEmpty(d.members)}" class="t-body t-muted" th:text="#{grafana-groups.members.none}">Noch niemand.</p>
+                        <ul th:unless="${#lists.isEmpty(d.members)}" class="t-body" style="margin: 0; padding-left: 18px;">
+                            <li th:each="m : ${d.members}"><span th:text="${m.login}"></span> <span class="t-muted" th:text="${'(' + m.role + ')'}"></span></li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Dashboards -->
+            <section class="panel-card" aria-labelledby="gg-dash-head">
+                <div class="panel-card__head">
+                    <h2 class="t-h3" id="gg-dash-head" th:text="#{grafana-groups.dashboards}">Dashboards</h2>
+                </div>
+                <form class="panel-card__body panel-card__body--stack" th:action="@{'/admin/grafana-groups/' + ${g.id} + '/dashboards'}" method="post">
+                    <p class="t-body t-sub" th:text="#{grafana-groups.dashboards.intro}">
+                        Kopien aus der Main Org im Ordner „Vom Panel verwaltet“ der Gruppe. Loki-Panels zeigen dort auf die gefilterte Datenquelle,
+                        Panels mit Prometheus fallen weg. Übertragen überschreibt die Kopien und entfernt abgewählte. Ändert sich ein Dashboard
+                        in der Main Org, erneut übertragen.
+                    </p>
+                    <div class="permission-grid">
+                        <label class="permission-item" th:each="db : ${d.mainDashboards}">
+                            <input type="checkbox" name="uids" th:value="${db.uid}" th:checked="${#lists.contains(g.dashboardUidList, db.uid)}">
+                            <span class="permission-label" th:text="${db.folderTitle + ' · ' + db.title}"></span>
+                        </label>
+                    </div>
+                    <p th:if="${#lists.isEmpty(d.mainDashboards)}" class="t-body t-muted" th:text="#{grafana-groups.dashboards.none}">Keine Dashboards in der Main Org gefunden.</p>
+                    <div><button type="submit" class="btn btn-primary" th:text="#{grafana-groups.dashboards.transfer}">Übertragen</button></div>
+                    <p th:if="${!#lists.isEmpty(d.groupDashboards)}" class="t-meta t-muted">
+                        <th:block th:text="#{grafana-groups.dashboards.in-group}">In der Gruppe:</th:block> <span th:text="${#strings.listJoin(d.groupDashboards.![title], ', ')}"></span>
+                    </p>
+                </form>
+            </section>
+
+            <!-- Protokoll -->
+            <section class="panel-card" aria-labelledby="gg-log-head" th:if="${!#lists.isEmpty(d.log)}">
+                <div class="panel-card__head">
+                    <h2 class="t-h3" id="gg-log-head" th:text="#{grafana-groups.log}">Protokoll</h2>
+                </div>
+                <div class="user-table-container">
+                    <table class="user-table">
+                        <thead><tr><th scope="col" th:text="#{grafana-groups.log.time}">Zeit</th><th scope="col" th:text="#{grafana-groups.log.action}">Aktion</th><th scope="col" th:text="#{grafana-groups.log.details}">Details</th><th scope="col" th:text="#{grafana-groups.log.by}">Von</th></tr></thead>
+                        <tbody>
+                            <tr th:each="l : ${d.log}">
+                                <td class="t-meta" th:text="${#times.format(l.createdAt, #messages.msg('format.date-time'))}"></td>
+                                <td>
+                                    <span th:text="${@panelMessages.get(l.actionLabel)}"></span>
+                                    <span th:if="${!l.success}" class="dc-status dc-status--bad" th:text="#{grafana-groups.log.failed}">Fehler</span>
+                                </td>
+                                <td class="t-meta" th:text="${#strings.isEmpty(l.detail) ? '-' : l.detail}"></td>
+                                <td class="t-meta" th:text="${l.createdBy != null ? l.createdBy.username : #messages.msg('grafana-groups.log.automatic')}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="panel-card" aria-labelledby="gg-delete-head">
+                <div class="panel-card__head">
+                    <h2 class="t-h3" id="gg-delete-head" th:text="#{grafana-groups.delete}">Gruppe löschen</h2>
+                </div>
+                <form class="panel-card__body panel-card__body--stack" th:action="@{'/admin/grafana-groups/' + ${g.id} + '/delete'}" method="post"
+                      th:data-te-confirm-title="#{grafana-groups.delete.title}"
+                      th:data-te-confirm="#{grafana-groups.delete.confirm(${#lists.size(d.members)})}"
+                      th:data-te-expect="${g.name}"
+                      th:data-te-confirm-label="#{grafana-groups.delete.label}">
+                    <p class="t-body t-sub" th:text="#{grafana-groups.delete.intro}">Löscht die Organisation in Grafana mit allem, was darin liegt. Die Zugänge der Mitglieder bleiben.</p>
+                    <div><button type="submit" class="btn btn-danger" th:text="#{grafana-groups.delete}">Gruppe löschen</button></div>
+                </form>
+            </section>
+        </th:block>
+    </main>
+
+    <div id="groupCreateModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{grafana-groups.create.title}">Grafana-Gruppe anlegen</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="groupCreateModal">&times;</button>
+            </div>
+            <form th:action="@{/admin/grafana-groups}" method="post">
+                <div class="modal-body" style="display: flex; flex-direction: column; gap: 16px;">
+                    <div class="form-group">
+                        <label for="gg-name" th:text="#{grafana-groups.col.name}">Name</label>
+                        <input id="gg-name" type="text" name="name" class="form-input" minlength="2" maxlength="60" required>
+                        <small class="t-muted" th:text="#{grafana-groups.create.hint}">So heißt auch die Organisation in Grafana. Angelegt wird sie mit gefilterter Loki-Datenquelle, die zunächst nichts durchlässt.</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="groupCreateModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn-primary" th:text="#{grafana-groups.create}">Anlegen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

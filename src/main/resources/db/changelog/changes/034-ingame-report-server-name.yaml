@@ -1,0 +1,7 @@
+# A report keeps the name of the main server that took it instead of the former fixed prod/dev.
+databaseChangeLog:
+  - changeSet:
+      id: 034-ingame_report-server-name
+      author: te-admin-panel
+      changes:
+        - modifyDataType: { tableName: ingame_report, columnName: server, newDataType: VARCHAR(60) }

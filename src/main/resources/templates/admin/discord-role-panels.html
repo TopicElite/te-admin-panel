@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{discord-admin.panels.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{discord-admin.tabs.role-panels}">Rollenvergabe</h1>
+                <p class="page-desc" th:text="#{discord-admin.panels.intro(${maxButtons})}">
+                    Panels mit Buttons, über die sich Mitglieder Rollen selbst geben oder wieder abnehmen.
+                    Jedes Panel ist eine eigene Nachricht in Discord mit bis zu 20 Rollen — als einzelne Buttons
+                    oder als Auswahl-Dialog (ein Button öffnet ein Fenster mit allen Rollen).
+                </p>
+            </div>
+            <button type="button" class="btn btn-primary" data-open-modal="dcNewPanelModal" th:text="#{discord-admin.panels.new-button}">+ Neues Panel</button>
+        </div>
+
+        <div th:replace="~{admin/discord-tabs :: tabs('role-panels', ${webUser})}"></div>
+        <th:block th:replace="~{admin/discord-tabs :: notices}"></th:block>
+
+        <section class="panel-card" aria-labelledby="dc-panels-head">
+            <div class="panel-card__head">
+                <h2 class="t-h3" id="dc-panels-head" th:text="#{discord-admin.panels.list}">Panels</h2>
+            </div>
+            <div class="user-table-container">
+                <table class="user-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{discord-admin.common.name}">Name</th>
+                            <th scope="col" th:text="#{discord-admin.common.channel}">Kanal</th>
+                            <th scope="col" th:text="#{discord-admin.set.buttons}">Buttons</th>
+                            <th scope="col" th:text="#{discord-admin.common.status}">Status</th>
+                            <th scope="col" th:text="#{discord-admin.common.actions}">Aktionen</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="p : ${panels}" th:classappend="${selected != null and selected.id == p.id} ? 'dc-row-selected'">
+                            <td>
+                                <span class="t-ui t-fg" th:text="${p.name}"></span>
+                                <span th:unless="${p.enabled}" class="dc-status dc-status--muted" th:text="#{discord-admin.common.off}">aus</span>
+                                <span th:if="${p.mode.dialog}" class="dc-status dc-status--muted" th:text="#{discord-admin.panels.dialog-badge}">Dialog</span>
+                            </td>
+                            <td class="t-body" th:with="chName=${channelNames.get(p.channelId)}"
+                                th:text="${p.channelId == 0} ? '—' : (${chName != null} ? ${'#' + chName} : #{discord-admin.unknown-channel-short})"></td>
+                            <td class="t-body" th:text="${#lists.size(p.buttons) + ' / ' + maxButtons}"></td>
+                            <td th:with="st=${panelStatus.get(p.id)}">
+                                <span th:if="${st != null}" class="dc-status" th:classappend="'dc-status--' + ${st.level}" th:text="${st.label}"></span>
+                            </td>
+                            <td>
+                                <a class="btn btn-sm" th:href="@{/admin/discord/community/role-panels(panelId=${p.id})}"
+                                   th:aria-current="${selected != null and selected.id == p.id} ? 'true' : null" th:text="#{discord-admin.common.edit}">Bearbeiten</a>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(panels)}">
+                            <td colspan="5" class="empty-state" th:text="#{discord-admin.panels.empty}">Noch kein Panel angelegt — „+ Neues Panel" oben rechts.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <th:block th:if="${selected != null}">
+            <section class="panel-card" aria-labelledby="dc-panel-status-head"
+                     th:with="st=${panelStatus.get(selected.id)}">
+                <div class="panel-card__head">
+                    <h2 class="t-h3" id="dc-panel-status-head" th:text="#{discord-admin.panels.in-discord(${selected.name})}">Panel in Discord</h2>
+                    <span th:if="${st != null}" class="dc-status" th:classappend="'dc-status--' + ${st.level}" th:text="${st.label}"></span>
+                </div>
+                <div class="panel-card__body panel-card__body--stack">
+                    <p class="t-body t-sub" th:if="${selected.messageId != 0}" th:with="chName=${channelNames.get(messageChannelId)}">
+                        <span th:text="#{discord-admin.message.sent-in}">Gesendet in</span>
+                        <strong th:text="${chName == null} ? #{discord-admin.message.channel-id(${messageChannelId.toString()})} : (${#strings.startsWith(chName, '#')} ? ${chName} : ${'#' + chName})"></strong>
+                        <th:block th:if="${messageUrl != null}">
+                            · <a th:href="${messageUrl}" target="_blank" rel="noopener noreferrer" th:text="#{discord-admin.message.open}">In Discord öffnen</a>
+                        </th:block>
+                    </p>
+                    <p class="t-body t-sub" th:if="${selected.messageId == 0}" th:text="#{discord-admin.panels.not-sent}">
+                        Noch nicht gesendet. Kanal wählen, mindestens einen Button anlegen, dann senden.
+                    </p>
+                    <p class="t-meta t-muted" th:if="${selected.updatedBy != null}"
+                       th:with="when=${selected.updatedAt != null} ? ${#times.format(selected.updatedAt, #messages.msg('format.date-time'))} : null"
+                   th:text="${when != null} ? #{discord-admin.common.updated-by-at(${selected.updatedBy}, ${when})} : #{discord-admin.common.updated-by(${selected.updatedBy})}">
+                        Zuletzt geändert von …
+                    </p>
+                    <div class="dc-button-bar">
+                        <form th:action="@{/admin/discord/community/role-panels/{id}/send(id=${selected.id})}" method="post">
+                            <input type="hidden" name="forceNew" value="false" />
+                            <button type="submit" class="btn btn-primary" th:disabled="${!sendsToDiscord}"
+                                    th:text="${selected.messageId == 0 or (st != null and st.code == 'MISSING')} ? #{discord-admin.message.send} : #{discord-admin.message.update}">Senden</button>
+                        </form>
+                        <form th:if="${selected.messageId != 0}" th:action="@{/admin/discord/community/role-panels/{id}/send(id=${selected.id})}" method="post"
+                              th:data-te-confirm-title="#{discord-admin.panels.resend-title}"
+                              th:data-te-confirm="#{discord-admin.panels.resend-confirm}"
+                              th:data-te-confirm-label="#{discord-admin.message.resend}"
+                              data-te-confirm-level="normal">
+                            <input type="hidden" name="forceNew" value="true" />
+                            <button type="submit" class="btn" th:disabled="${!sendsToDiscord}" th:text="#{discord-admin.message.resend}">Neu senden</button>
+                        </form>
+                        <form th:action="@{/admin/discord/community/role-panels/{id}/delete(id=${selected.id})}" method="post"
+                              th:data-te-confirm-title="#{discord-admin.panels.delete}"
+                              th:data-te-confirm="#{discord-admin.panels.delete-confirm(${selected.name})}"
+                              th:data-te-confirm-label="#{discord-admin.panels.delete}">
+                            <button type="submit" class="btn btn-danger" th:text="#{discord-admin.panels.delete}">Panel löschen</button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <form th:action="@{/admin/discord/community/role-panels/{id}/save(id=${selected.id})}" method="post" data-preview-form>
+                <section class="panel-card" aria-labelledby="dc-panel-settings-head">
+                    <div class="panel-card__head">
+                        <h2 class="t-h3" id="dc-panel-settings-head" th:text="#{discord-admin.panels.settings}">Einstellungen &amp; Aussehen</h2>
+                    </div>
+                    <div class="panel-card__body panel-card__body--stack">
+                        <div class="dc-layout">
+                            <div class="dc-fields">
+                                <div class="dc-grid2">
+                                    <div class="form-group">
+                                        <label for="panel-name" class="form-label" th:text="#{discord-admin.panels.name}">Name (nur im Panel sichtbar)</label>
+                                        <input id="panel-name" type="text" name="name" class="form-input" maxlength="100" required
+                                               th:value="${selected.name}" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="panel-channel" class="form-label" th:text="#{discord-admin.common.channel}">Kanal</label>
+                                        <select id="panel-channel" name="channelId" class="form-input">
+                                            <option value="0" th:selected="${selected.channelId == 0}" th:text="#{discord-admin.common.no-channel}">— Kein Kanal —</option>
+                                            <option th:each="ch : ${channelOptions}" th:value="${ch.id}"
+                                                    th:text="${ch.label}" th:selected="${ch.selected}"></option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <label class="permission-item dc-check">
+                                    <input type="checkbox" name="enabled" value="true" th:checked="${selected.enabled}" />
+                                    <span class="permission-label" th:text="#{discord-admin.panels.enabled}">Panel aktiv (sonst antworten die Buttons „nicht mehr aktiv")</span>
+                                </label>
+                                <div class="form-group">
+                                    <label for="panel-mode" class="form-label" th:text="#{discord-admin.panels.mode}">Verhalten</label>
+                                    <select id="panel-mode" name="mode" class="form-input" data-preview-field="mode">
+                                        <option th:each="m : ${modes}" th:value="${m.name()}"
+                                                th:text="#{${m.labelKey}} + ' — ' + #{${m.descriptionKey}}"
+                                                th:data-dialog="${m.dialog}"
+                                                th:selected="${m == selected.mode}"></option>
+                                    </select>
+                                    <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.panels.mode.hint}">
+                                        Auswahl-Dialog: In der Nachricht steht nur ein Button. Er öffnet ein Fenster mit allen
+                                        Rollen dieses Panels, eigene Rollen sind schon angehakt — ein Absenden ändert alles auf
+                                        einmal. Bis 10 Rollen als Haken, darüber als Auswahlliste; „nur eine" als Optionsfelder
+                                        mit „Keine" (bis 9 Rollen). Beschriftung, Emoji und Farbe der Buttons unten gelten dann
+                                        nur noch für den Ausweichweg.
+                                    </p>
+                                </div>
+                                <div class="dc-fields" role="group" aria-labelledby="panel-dialog-head" data-dialog-only>
+                                    <p class="form-label" id="panel-dialog-head" th:text="#{discord-admin.panels.dialog}">Auswahl-Dialog</p>
+                                    <div class="dc-grid3">
+                                        <div class="form-group">
+                                            <label for="panel-dialog-label" class="form-label" th:text="#{discord-admin.button.text}">Button-Text</label>
+                                            <input id="panel-dialog-label" type="text" name="dialogButtonLabel" class="form-input" maxlength="80"
+                                                   data-preview-field="dialogButtonLabel" th:value="${selected.dialogButtonLabel}" />
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="panel-dialog-emoji" class="form-label" th:text="#{discord-admin.button.emoji}">Button-Emoji</label>
+                                            <input id="panel-dialog-emoji" type="text" name="dialogButtonEmoji" class="form-input" maxlength="100"
+                                                   th:placeholder="#{discord-admin.button.emoji.placeholder('🎭')}"
+                                                   data-preview-field="dialogButtonEmoji" th:value="${selected.dialogButtonEmoji}" />
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="panel-dialog-style" class="form-label" th:text="#{discord-admin.button.color}">Button-Farbe</label>
+                                            <select id="panel-dialog-style" name="dialogButtonStyle" class="form-input" data-preview-field="dialogButtonStyle">
+                                                <option th:each="s : ${buttonStyles}" th:value="${s.name()}" th:text="#{${s.labelKey}}"
+                                                        th:selected="${s == selected.dialogButtonStyle}"></option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="dc-grid2">
+                                        <div class="form-group">
+                                            <label for="panel-dialog-title" class="form-label" th:text="#{discord-admin.dialog.title}">Fenstertitel</label>
+                                            <input id="panel-dialog-title" type="text" name="dialogTitle" class="form-input"
+                                                   th:maxlength="${dialogMax['title']}"
+                                                   data-preview-field="dialogTitle" th:value="${selected.dialogTitle}" />
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="panel-dialog-desc" class="form-label" th:text="#{discord-admin.dialog.description}">Hinweis im Fenster (optional)</label>
+                                            <input id="panel-dialog-desc" type="text" name="dialogDescription" class="form-input"
+                                                   th:maxlength="${dialogMax['description']}"
+                                                   th:placeholder="#{discord-admin.dialog.description.placeholder}"
+                                                   data-preview-field="dialogDescription" th:value="${selected.dialogDescription}" />
+                                        </div>
+                                    </div>
+                                    <label class="permission-item dc-check">
+                                        <input type="checkbox" name="dialogFallback" value="true" data-preview-field="dialogFallback"
+                                               th:checked="${selected.dialogFallback}" />
+                                        <span class="permission-label" th:text="#{discord-admin.panels.fallback}">Zweiten Button „Als Buttons anzeigen" zeigen</span>
+                                    </label>
+                                    <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.panels.fallback.hint}">
+                                        Für ältere Discord-Apps, die das Fenster nicht darstellen: zeigt die einzelnen Rollen-Buttons
+                                        als private Nachricht.
+                                    </p>
+                                </div>
+                                <div class="form-group">
+                                    <label for="panel-required-roles" class="form-label" th:text="#{discord-admin.panels.required-roles}">Nur für Mitglieder mit einer dieser Rollen (optional)</label>
+                                    <select id="panel-required-roles" name="requiredRoleIds" class="form-input dc-multi" multiple size="5">
+                                        <option th:each="r : ${requiredRoleOptions}" th:value="${r.id}" th:text="${r.label}"
+                                                th:selected="${r.selected}" th:disabled="${r.disabled}"></option>
+                                    </select>
+                                    <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.panels.required-roles.hint}">Leer = alle dürfen klicken. Mehrfachauswahl mit Strg/Cmd.</p>
+                                </div>
+                                <th:block th:replace="~{admin/discord-tabs :: design-fields(${selected.design})}"></th:block>
+                                <span th:each="b : ${selected.buttons}" hidden data-preview-button
+                                      th:data-label="${b.label}" th:data-emoji="${b.emoji}" th:data-style="${b.style.name()}"
+                                      th:data-role-name="${roleNames.get(b.roleId)}"></span>
+                            </div>
+                            <div class="dc-fields">
+                                <div th:replace="~{admin/discord-tabs :: preview(true)}"></div>
+                                <div class="dc-preview-wrap" data-dialog-only>
+                                    <p class="t-caps t-muted dc-preview-label" th:text="#{discord-admin.preview.dialog}">Vorschau des Fensters</p>
+                                    <div class="dc-preview" data-modal-preview="roles"></div>
+                                    <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.panels.dialog-preview.hint}">
+                                        Gespeicherte Rollen-Buttons; in Discord sind die eigenen Rollen des Mitglieds schon gewählt.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                <div class="dc-actions">
+                    <p class="t-meta t-muted" th:if="${sendsToDiscord and selected.messageId != 0}" th:text="#{discord-admin.message.save-updates}">
+                        Speichern aktualisiert die Nachricht in Discord gleich mit.
+                    </p>
+                    <button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button>
+                </div>
+            </form>
+
+            <!-- Buttons -->
+            <section class="panel-card" aria-labelledby="dc-buttons-head">
+                <div class="panel-card__head">
+                    <h2 class="t-h3" id="dc-buttons-head">
+                        <span th:text="#{discord-admin.set.buttons}">Buttons</span> <span class="t-meta t-muted" th:text="'(' + ${#lists.size(selected.buttons)} + ' / ' + ${maxButtons} + ')'"></span>
+                    </h2>
+                    <button type="button" class="btn btn-primary btn-sm" data-dc-button-new
+                            th:disabled="${#lists.size(selected.buttons) >= maxButtons}" th:text="#{discord-admin.button.new}">+ Button</button>
+                </div>
+                <div class="panel-card__body panel-card__body--stack" th:if="${selected.mode.dialog}">
+                    <p class="t-meta t-muted dc-hint">
+                        <span th:text="#{discord-admin.panels.dialog-buttons.hint}">Auswahl-Dialog: Jeder Button ist eine Rolle im Fenster (Reihenfolge wie hier, Text = Beschriftung,
+                        sonst Rollenname). Gespeicherter Stand im Fenster:</span>
+                        <strong th:text="${dialogComponent}">Haken</strong>
+                        <span th:text="#{discord-admin.panels.dialog-buttons.hint.after}">— Haken bis 10 Rollen, darüber Auswahlliste (bis 25); „nur eine" als Optionsfelder bis 9 Rollen
+                        (plus „Keine"), darüber Auswahlliste mit einer Wahl. Farbe gilt nur für den Ausweichweg
+                        „Als Buttons anzeigen".</span>
+                    </p>
+                </div>
+                <div class="user-table-container">
+                    <table class="user-table">
+                        <thead>
+                            <tr>
+                                <th scope="col" th:text="#{discord-admin.common.order}">Reihenfolge</th>
+                                <th scope="col" th:text="#{discord-admin.common.emoji}">Emoji</th>
+                                <th scope="col" th:text="#{discord-admin.button.label}">Beschriftung</th>
+                                <th scope="col" th:text="#{discord-admin.set.role}">Rolle</th>
+                                <th scope="col" th:text="#{discord-admin.button.style}">Farbe</th>
+                                <th scope="col" th:text="#{discord-admin.common.actions}">Aktionen</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="b, iter : ${selected.buttons}">
+                                <td>
+                                    <div class="dc-move">
+                                        <form th:action="@{/admin/discord/community/role-panels/{id}/buttons/{bid}/move(id=${selected.id},bid=${b.id})}" method="post">
+                                            <input type="hidden" name="dir" value="up" />
+                                            <button type="submit" class="btn btn-sm" th:disabled="${iter.first}"
+                                                    th:aria-label="#{discord-admin.button.move-up(${b.label})}" th:title="#{discord-admin.button.up}">&uarr;</button>
+                                        </form>
+                                        <form th:action="@{/admin/discord/community/role-panels/{id}/buttons/{bid}/move(id=${selected.id},bid=${b.id})}" method="post">
+                                            <input type="hidden" name="dir" value="down" />
+                                            <button type="submit" class="btn btn-sm" th:disabled="${iter.last}"
+                                                    th:aria-label="#{discord-admin.button.move-down(${b.label})}" th:title="#{discord-admin.button.down}">&darr;</button>
+                                        </form>
+                                    </div>
+                                </td>
+                                <td><span class="dc-emoji-cell" th:data-dc-emoji="${b.emoji}" th:text="${b.emoji}"></span></td>
+                                <td class="t-ui t-fg" th:text="${b.label}"></td>
+                                <td th:with="rc=${roleColors.get(b.roleId)}, rn=${roleNames.get(b.roleId)}">
+                                    <span class="dc-role-dot" aria-hidden="true"
+                                          th:style="${#strings.isEmpty(rc) ? '' : '--dc-role:' + rc}"></span>
+                                    <span class="t-body" th:text="${rn != null} ? ${rn} : #{discord-admin.unknown-role(${b.roleId.toString()})}"></span>
+                                </td>
+                                <td><span class="dc-style-chip" th:classappend="'dc-style-chip--' + ${#strings.toLowerCase(b.style.name())}"
+                                          th:text="#{${b.style.labelKey}}"></span></td>
+                                <td>
+                                    <div class="dc-button-bar dc-button-bar--tight">
+                                        <button type="button" class="btn btn-sm" data-dc-button-edit
+                                                th:data-button-id="${b.id}"
+                                                th:data-role-id="${b.roleId}"
+                                                th:data-label="${b.label}"
+                                                th:data-emoji="${b.emoji}"
+                                                th:data-style="${b.style.name()}" th:text="#{discord-admin.common.edit}">Bearbeiten</button>
+                                        <form th:action="@{/admin/discord/community/role-panels/{id}/buttons/{bid}/delete(id=${selected.id},bid=${b.id})}" method="post"
+                                              th:data-te-confirm-title="#{discord-admin.button.remove-title}"
+                                              th:data-te-confirm="#{discord-admin.button.remove-confirm(${b.label})}"
+                                              th:data-te-confirm-label="#{discord-admin.common.remove}">
+                                            <button type="submit" class="btn btn-danger btn-sm" th:text="#{discord-admin.common.remove}">Entfernen</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(selected.buttons)}">
+                                <td colspan="6" class="empty-state" th:text="#{discord-admin.button.empty}">Noch keine Buttons — ohne Button lässt sich das Panel nicht senden.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </th:block>
+
+        <div th:replace="~{admin/discord-tabs :: placeholders}"></div>
+    </main>
+
+    <!-- Dialog: neues Panel -->
+    <div id="dcNewPanelModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{discord-admin.panels.new}">Neues Panel</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="dcNewPanelModal">&times;</button>
+            </div>
+            <form th:action="@{/admin/discord/community/role-panels/create}" method="post">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="new-panel-name" class="form-label" th:text="#{discord-admin.panels.name}">Name (nur im Panel sichtbar)</label>
+                        <input id="new-panel-name" type="text" name="name" class="form-input" maxlength="100" required
+                               th:placeholder="#{discord-admin.panels.name.placeholder}" />
+                    </div>
+                    <p class="t-meta t-muted" th:text="#{discord-admin.panels.new.hint}">Kanal, Aussehen und Buttons stellst du danach ein. Gesendet wird erst auf Knopfdruck.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="dcNewPanelModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn-primary" th:text="#{discord-admin.common.create}">Anlegen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Dialog: create / edit a button (discord-role-panels.js sets the action) -->
+    <div id="dcButtonModal" class="modal-overlay" th:if="${selected != null}">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" id="dcButtonModalTitle" th:text="#{discord-admin.button.add}">Button hinzufügen</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="dcButtonModal">&times;</button>
+            </div>
+            <form id="dcButtonForm" method="post"
+                  th:data-add-action="@{/admin/discord/community/role-panels/{id}/buttons/add(id=${selected.id})}"
+                  th:data-button-base="@{/admin/discord/community/role-panels/{id}/buttons/(id=${selected.id})}">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="dc-button-role" class="form-label" th:text="#{discord-admin.set.role}">Rolle</label>
+                        <select id="dc-button-role" name="roleId" class="form-input" required>
+                            <option value="" th:text="#{discord-admin.button.choose-role}">— Rolle wählen —</option>
+                            <option th:each="r : ${buttonRoleOptions}" th:value="${r.id}"
+                                    th:text="${r.assignable or r.hint == null} ? ${r.name} : ${r.name + ' — ' + @panelMessages.get(r.hint)}"></option>
+                        </select>
+                        <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.button.role.hint}">Rollen mit Hinweis kann der Bot nicht oder nur eingeschränkt vergeben — beim Speichern wird geprüft.</p>
+                    </div>
+                    <div class="form-group">
+                        <label for="dc-button-label" class="form-label" th:text="#{discord-admin.button.label}">Beschriftung</label>
+                        <input id="dc-button-label" type="text" name="label" class="form-input" maxlength="80" />
+                    </div>
+                    <div class="dc-grid2">
+                        <div class="form-group">
+                            <label for="dc-button-emoji" class="form-label" th:text="#{discord-admin.common.emoji}">Emoji</label>
+                            <input id="dc-button-emoji" type="text" name="emoji" class="form-input" maxlength="100"
+                                   th:placeholder="#{discord-admin.button.emoji.placeholder('🎮')}" />
+                        </div>
+                        <div class="form-group">
+                            <label for="dc-button-style" class="form-label" th:text="#{discord-admin.button.style}">Farbe</label>
+                            <select id="dc-button-style" name="style" class="form-input">
+                                <option th:each="s : ${buttonStyles}" th:value="${s.name()}" th:text="#{${s.labelKey}}"
+                                        th:selected="${s.name() == 'SECONDARY'}"></option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="dc-emoji-picker" th:unless="${#lists.isEmpty(customEmojis)}" data-emoji-target="dc-button-emoji">
+                        <p class="t-meta t-muted" th:text="#{discord-admin.emoji.server}">Server-Emojis — Klick setzt das Emoji ein:</p>
+                        <div class="dc-emoji-list">
+                            <button type="button" class="dc-emoji-btn" th:each="e : ${customEmojis}"
+                                    th:data-emoji-value="${e.formatted}"
+                                    th:title="${e.name}" th:aria-label="#{discord-admin.emoji.label(${e.name})}">
+                                <img th:src="${e.imageUrl}" alt="" loading="lazy" width="22" height="22" />
+                            </button>
+                        </div>
+                    </div>
+                    <p class="t-meta t-muted" th:text="#{discord-admin.button.text-or-emoji}">Beschriftung oder Emoji muss gesetzt sein.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="dcButtonModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/discord-preview.js}"></script>
+    <script th:src="@{/js/discord-role-panels.js}"></script>
+</body>
+</html>

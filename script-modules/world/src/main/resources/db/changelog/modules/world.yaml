@@ -1,0 +1,50 @@
+# Liquibase of the script module world (script-modules/world/, docs/modules.md).
+# Runs after the core changelog (includeAll in db.changelog-master.yaml); foreign keys only point at core tables.
+databaseChangeLog:
+  - changeSet:
+      id: world-001-table-world_action_log
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: world_action_log
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_world_action_log
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: ${type.datetime}
+              - column:
+                  name: created_by_id
+                  type: BIGINT
+              - column:
+                  name: action
+                  type: VARCHAR(64)
+              - column:
+                  name: detail
+                  type: ${type.text}
+  - changeSet:
+      id: world-001-index-IDX1nuansc36mic1y177pd1a7tl4
+      author: te-admin-panel
+      changes:
+        - createIndex:
+            tableName: world_action_log
+            indexName: IDX1nuansc36mic1y177pd1a7tl4
+            columns:
+              - column:
+                  name: created_at
+  - changeSet:
+      id: world-001-fk-FK1ikdcf1ihhyg71u8cius5ir09
+      author: te-admin-panel
+      changes:
+        - addForeignKeyConstraint:
+            baseTableName: world_action_log
+            baseColumnNames: created_by_id
+            referencedTableName: users
+            referencedColumnNames: id
+            constraintName: FK1ikdcf1ihhyg71u8cius5ir09

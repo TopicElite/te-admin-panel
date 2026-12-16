@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin('txAdmin')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <h1>txAdmin</h1>
+            <p class="page-desc" th:text="#{txadmin.page.desc}"></p>
+        </div>
+
+        <div th:if="${notConfigured}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{txadmin.not-configured}"></span>
+        </div>
+
+        <th:block th:unless="${notConfigured}">
+        <div id="csrf-holder" th:data-token="${_csrf.token}" th:data-header="${_csrf.headerName}" style="display:none"></div>
+        <div id="txadmin-root"
+             th:data-server="${server.key}"
+             th:data-server-name="${server.name}"
+             th:data-live="${live}"
+             th:data-tab="${tab}"
+             th:data-can-control="${access.control}"
+             th:data-can-schedule="${access.schedule}"
+             th:data-can-resources="${access.viewResources}"
+             th:data-can-manage-resources="${access.manageResources}"
+             th:data-can-console="${access.viewConsole}"
+             th:data-can-use-console="${access.useConsole}"
+             th:data-can-logs="${access.viewLogs}">
+
+        <!-- Server-Umschalter -->
+        <nav class="fivem-tabs tx-server-switch" th:aria-label="#{txadmin.server-switch}" th:if="${#lists.size(servers) > 1}">
+            <a th:each="s : ${servers}" class="fivem-tab" style="text-decoration:none;"
+               th:href="@{/fivem/txadmin(server=${s.key}, tab=${tab})}"
+               th:classappend="${s == server} ? 'active'" th:attr="aria-current=${s == server} ? 'page' : null"
+               th:text="${s.name}"></a>
+        </nav>
+
+        <div class="error-banner" th:if="${server.live}" style="align-items:flex-start;">
+            <span class="icon">&#9888;</span>
+            <span><b th:text="#{txadmin.live-banner.title}"></b> <th:block th:text="#{txadmin.live-banner.text}"></th:block></span>
+        </div>
+
+        <div class="error-banner" th:unless="${live}" style="align-items:flex-start;">
+            <span class="icon">&#8505;</span>
+            <span th:text="${access.maintenance and access.configs} ? #{txadmin.no-access.both} : (${access.configs} ? #{txadmin.no-access.configs} : #{txadmin.no-access.maintenance})"></span>
+        </div>
+
+        <div class="panel-card tx-status" th:if="${live}">
+            <div class="tx-status-item">
+                <span class="t-meta t-sub" th:text="#{txadmin.status.connection}"></span>
+                <span id="txConn" class="status-badge warning" th:text="#{txadmin.status.connecting}"></span>
+            </div>
+            <div class="tx-status-item">
+                <span class="t-meta t-sub" th:text="#{txadmin.status.server}"></span>
+                <span id="txHealth" class="status-badge">—</span>
+            </div>
+            <div class="tx-status-item">
+                <span class="t-meta t-sub" th:text="#{txadmin.status.uptime}"></span>
+                <span id="txUptime" class="t-ui">—</span>
+            </div>
+            <div class="tx-status-item">
+                <span class="t-meta t-sub" th:text="#{txadmin.status.next-restart}"></span>
+                <span class="t-ui"><span id="txNext">—</span> <span id="txNextBadge"></span></span>
+            </div>
+        </div>
+        <p id="txConnError" class="t-body t-muted" style="display:none;margin:-8px 0 16px;" th:if="${live}"></p>
+
+        <nav class="fivem-tabs" th:aria-label="#{txadmin.tabs}" role="tablist">
+            <button type="button" class="fivem-tab" data-tx-tab="control" th:if="${#lists.contains(tabs, 'control')}" th:text="#{txadmin.tab.control}"></button>
+            <button type="button" class="fivem-tab" data-tx-tab="maintenance" th:if="${#lists.contains(tabs, 'maintenance')}" th:text="#{txadmin.tab.maintenance}"></button>
+            <button type="button" class="fivem-tab" data-tx-tab="resources" th:if="${#lists.contains(tabs, 'resources')}" th:text="#{txadmin.tab.resources}"></button>
+            <button type="button" class="fivem-tab" data-tx-tab="console" th:if="${#lists.contains(tabs, 'console')}" th:text="#{txadmin.tab.console}"></button>
+            <button type="button" class="fivem-tab" data-tx-tab="logs" th:if="${#lists.contains(tabs, 'logs')}" th:text="#{txadmin.tab.logs}"></button>
+            <button type="button" class="fivem-tab" data-tx-tab="configs" th:if="${#lists.contains(tabs, 'configs')}" th:text="#{txadmin.tab.configs}"></button>
+        </nav>
+
+        <!-- ═════ Overview (key stays "control" for old links) ═════ -->
+        <section data-tx-panel="control" hidden>
+            <div class="tx-grid">
+                <div class="panel-card panel-card--padded" th:if="${access.control}">
+                    <h2 class="t-h3" style="margin-bottom:6px;" th:text="#{txadmin.control.title}"></h2>
+                    <p class="t-body t-muted" style="margin-bottom:14px;" th:text="#{txadmin.control.desc}"></p>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                        <form method="post" th:action="@{/fivem/txadmin/server}"
+                              th:data-te-confirm="#{txadmin.control.start.confirm}"
+                              th:data-te-confirm-title="#{txadmin.control.start.confirm-title}" th:data-te-confirm-label="#{txadmin.control.start}" data-te-confirm-level="normal">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <input type="hidden" name="server" th:value="${server.key}"/>
+                            <input type="hidden" name="action" value="start"/>
+                            <button type="submit" class="btn btn-primary" id="txStartBtn" th:text="#{txadmin.control.start}"></button>
+                        </form>
+                        <button type="button" class="btn btn-danger" data-tx-server-action="restart" th:text="#{txadmin.control.restart}"></button>
+                        <button type="button" class="btn btn-danger" data-tx-server-action="stop" th:text="#{txadmin.control.stop}"></button>
+                    </div>
+                </div>
+
+                <div class="panel-card panel-card--padded" th:if="${access.schedule}">
+                    <h2 class="t-h3" style="margin-bottom:6px;" th:text="#{txadmin.schedule.title}"></h2>
+                    <p class="t-body t-muted" style="margin-bottom:14px;" th:text="#{txadmin.schedule.desc}"></p>
+
+                    <form method="post" th:action="@{/fivem/txadmin/schedule}" id="txSkipForm" style="margin-bottom:16px;"
+                          th:data-te-confirm="#{js.txadmin.skip.confirm}"
+                          th:data-te-confirm-title="#{js.txadmin.skip.title}" th:data-te-confirm-label="#{js.txadmin.skip.label}" data-te-confirm-level="normal">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <input type="hidden" name="server" th:value="${server.key}"/>
+                        <input type="hidden" name="action" value="skip" id="txSkipAction"/>
+                        <button type="submit" class="btn" id="txSkipBtn" disabled th:text="#{js.txadmin.skip.button}"></button>
+                    </form>
+
+                    <form method="post" th:action="@{/fivem/txadmin/schedule}"
+                          style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;"
+                          th:data-te-confirm="#{txadmin.schedule.once.confirm}"
+                          th:data-te-confirm-title="#{txadmin.schedule.once.confirm-title}" th:data-te-confirm-label="#{txadmin.schedule.once.set}" data-te-confirm-level="normal">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <input type="hidden" name="server" th:value="${server.key}"/>
+                        <input type="hidden" name="action" value="once"/>
+                        <div>
+                            <label for="txOnceTime" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{txadmin.schedule.once.label}"></label>
+                            <input id="txOnceTime" type="time" name="time" class="search-input" required style="width:140px;">
+                        </div>
+                        <button type="submit" class="btn btn-primary" th:text="#{txadmin.schedule.once.set}"></button>
+                    </form>
+                    <p class="t-meta t-muted" style="margin-top:8px;" th:text="#{txadmin.schedule.once.note}"></p>
+                </div>
+            </div>
+
+            <!-- Players online: names/characters only for the main server (txadmin.js → /online) -->
+            <div class="panel-card tx-players panel-card--padded" style="margin-top: 20px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+                    <h2 class="t-h3" style="margin:0;display:flex;align-items:center;gap:10px;"><th:block th:text="#{txadmin.online.title}"></th:block> <span id="txOnlineCount" class="status-badge count" style="display:none;"></span></h2>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        <input type="search" id="txOnlineSearch" class="search-input" th:placeholder="#{txadmin.online.search}" style="width:220px;" th:aria-label="#{txadmin.online.filter}">
+                        <button type="button" class="btn btn-sm" id="txOnlineReload" th:text="#{txadmin.reload}"></button>
+                    </div>
+                </div>
+                <p id="txOnlineNote" class="t-body t-muted" style="display:none;margin:0;"></p>
+                <div class="user-table-container" id="txOnlineTableWrap">
+                    <table class="user-table">
+                        <thead><tr><th scope="col">ID</th><th scope="col" th:text="#{txadmin.online.player}"></th><th scope="col">Discord</th><th scope="col" th:text="#{txadmin.online.character}"></th></tr></thead>
+                        <tbody id="txOnlineBody"><tr><td colspan="4" class="t-muted" th:text="#{txadmin.loading}"></td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ═════ Wartungsmodus (Hauptserver) ═════ -->
+        <section data-tx-panel="maintenance" hidden th:if="${access.maintenance}">
+            <th:block th:replace="~{fragments/maintenance :: panel}"></th:block>
+        </section>
+
+        <!-- ═════ Resources ═════ -->
+        <section data-tx-panel="resources" hidden>
+            <div class="error-banner" th:if="${!access.manageResources and server.live}" style="align-items:flex-start;">
+                <span class="icon">&#8505;</span>
+                <span th:text="#{txadmin.resources.live-readonly}"></span>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
+                <input type="search" id="txResSearch" class="search-input" th:placeholder="#{txadmin.resources.search}" style="width:240px;" th:aria-label="#{txadmin.resources.search-label}">
+                <select id="txResFilter" class="search-input" style="width:170px;" th:aria-label="#{txadmin.resources.filter}">
+                    <option value="" th:text="#{txadmin.resources.filter.all}"></option>
+                    <option value="started" th:text="#{txadmin.resources.filter.started}"></option>
+                    <option value="stopped" th:text="#{txadmin.resources.filter.stopped}"></option>
+                </select>
+                <button type="button" class="btn" id="txResReload" th:text="#{txadmin.resources.reload}"></button>
+                <button type="button" class="btn" id="txResRefresh" th:if="${access.manageResources}" th:text="#{txadmin.resources.refresh}"></button>
+                <span id="txResCount" class="status-badge count" style="display:none;"></span>
+            </div>
+            <div class="user-table-container">
+                <table class="user-table tx-res-table">
+                    <thead><tr>
+                        <th scope="col">Resource</th><th scope="col" th:text="#{txadmin.resources.folder}"></th><th scope="col">Status</th><th scope="col">Version</th>
+                        <th scope="col" th:if="${access.manageResources}"><span class="sr-only" th:text="#{txadmin.actions}"></span></th>
+                    </tr></thead>
+                    <tbody id="txResBody"><tr><td colspan="5" class="t-muted" th:text="#{txadmin.loading}"></td></tr></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ═════ Live-Konsole ═════ -->
+        <section data-tx-panel="console" hidden>
+            <div style="display:flex;gap:16px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
+                <label class="t-ui" style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="txAutoscroll" checked> <th:block th:text="#{txadmin.console.autoscroll}"></th:block></label>
+                <button type="button" class="btn btn-sm" id="txConsoleClear" th:text="#{txadmin.console.clear}"></button>
+            </div>
+            <pre id="txConsole" class="tx-console" tabindex="0" th:aria-label="#{txadmin.console.label}" aria-live="off"></pre>
+            <div class="error-banner" th:if="${access.useConsole and !consoleWritable}" style="margin-top:8px;align-items:flex-start;">
+                <span class="icon">&#9888;</span>
+                <span th:text="#{txadmin.console.no-permission.hint(${server.name})}"></span>
+            </div>
+            <form id="txConsoleForm" class="tx-console-input" th:if="${access.useConsole and consoleWritable}" autocomplete="off">
+                <span class="tx-prompt" aria-hidden="true">&gt;</span>
+                <input type="text" id="txConsoleCmd" class="search-input" th:placeholder="#{txadmin.console.placeholder}" th:aria-label="#{txadmin.console.command}" maxlength="2000">
+                <button type="submit" class="btn btn-primary" th:text="#{txadmin.console.send}"></button>
+            </form>
+            <p class="t-meta t-muted" th:if="${access.useConsole and consoleWritable}" style="margin-top:6px;" th:text="#{txadmin.console.note}"></p>
+        </section>
+
+        <!-- ═════ Logs ═════ -->
+        <section data-tx-panel="logs" hidden th:if="${access.viewLogs}">
+            <nav class="fivem-tabs tx-subtabs" th:aria-label="#{txadmin.logs.kind}">
+                <button type="button" class="fivem-tab" data-tx-log="server" th:text="#{txadmin.logs.server}"></button>
+                <button type="button" class="fivem-tab" data-tx-log="action" th:text="#{txadmin.logs.action}"></button>
+                <button type="button" class="fivem-tab" data-tx-log="console" th:text="#{txadmin.logs.system}"></button>
+                <button type="button" class="fivem-tab" data-tx-log="panel" th:text="#{txadmin.logs.panel}"></button>
+            </nav>
+
+            <div data-tx-log-panel="server" hidden>
+                <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
+                    <input type="search" id="txLogSearch" class="search-input" th:placeholder="#{txadmin.logs.filter}" style="width:240px;" th:aria-label="#{txadmin.logs.filter-server}">
+                    <button type="button" class="btn btn-sm" id="txLogOlder" th:text="#{txadmin.logs.older}"></button>
+                </div>
+                <pre id="txServerLog" class="tx-console" tabindex="0" th:aria-label="#{txadmin.logs.server}"></pre>
+            </div>
+            <div data-tx-log-panel="action" hidden>
+                <button type="button" class="btn btn-sm" data-tx-log-reload="action" style="margin-bottom:8px;" th:text="#{txadmin.reload}"></button>
+                <pre id="txLogAction" class="tx-console" tabindex="0" th:aria-label="#{txadmin.logs.action}"></pre>
+            </div>
+            <div data-tx-log-panel="console" hidden>
+                <button type="button" class="btn btn-sm" data-tx-log-reload="console" style="margin-bottom:8px;" th:text="#{txadmin.reload}"></button>
+                <pre id="txLogConsole" class="tx-console" tabindex="0" th:aria-label="#{txadmin.logs.system-log}"></pre>
+            </div>
+            <div data-tx-log-panel="panel" hidden>
+                <p class="t-body t-muted" style="margin-bottom:10px;" th:text="#{txadmin.logs.panel.desc}"></p>
+                <div class="user-table-container">
+                    <table class="user-table">
+                        <thead><tr><th scope="col" th:text="#{txadmin.logs.col.time}"></th><th scope="col" th:text="#{txadmin.logs.col.who}"></th><th scope="col" th:text="#{txadmin.logs.col.action}"></th><th scope="col" th:text="#{txadmin.logs.col.target}"></th><th scope="col" th:text="#{txadmin.logs.col.result}"></th></tr></thead>
+                        <tbody>
+                            <tr th:each="e : ${actionLog}">
+                                <td th:text="${#times.format(e.createdAt, #messages.msg('format.date-time-seconds'))}"></td>
+                                <td th:text="${e.createdBy != null ? e.createdBy.username : #messages.msg('txadmin.logs.system-user')}"></td>
+                                <td th:text="#{${e.action.labelKey}}"></td>
+                                <td><code th:if="${e.target != null}" th:text="${e.target}"></code></td>
+                                <td>
+                                    <span class="status-badge" th:classappend="${e.success} ? 'active' : 'inactive'" th:text="${e.success} ? #{common.state.ok} : #{common.state.error}"></span>
+                                    <span class="t-meta t-muted" th:text="${#stored.text(e.message)}"></span>
+                                </td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(actionLog)}"><td colspan="5" class="t-muted" th:text="#{txadmin.logs.empty}"></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ═════ Configs (.cfg in the data folder) — txadmin.js loads the list (TxAdminConfigController /list) ═════ -->
+        <section data-tx-panel="configs" hidden th:if="${access.configs}">
+            <div id="txConfigs" th:data-url="@{/fivem/txadmin/configs/list(server=${server.key})}">
+                <p class="t-body t-muted" th:text="#{txadmin.loading}"></p>
+            </div>
+        </section>
+        </div>
+
+        <!-- Create a config (canManageTxAdminConfigs… only) — the button is in fivem/txadmin-configs :: list -->
+        <div th:if="${canManageConfigs}" id="txConfigCreateModal" class="modal-overlay">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 class="modal-title" th:text="#{txadmin.config.create.title}"></h2>
+                    <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="txConfigCreateModal">&times;</button>
+                </div>
+                <form method="post" th:action="@{/fivem/txadmin/configs/create}">
+                    <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+                        <p class="t-body t-muted" style="margin:0;" th:text="#{txadmin.config.create.text(${server.name})}"></p>
+                        <div>
+                            <label for="txConfigName" class="t-body" style="display:block;margin-bottom:6px;" th:text="#{txadmin.config.create.name}"></label>
+                            <input type="text" id="txConfigName" name="name" class="search-input" required maxlength="44"
+                                   pattern="[a-z0-9][a-z0-9_\-]{0,39}(\.cfg)?" th:placeholder="#{txadmin.config.create.name-placeholder}" autocomplete="off" style="width:100%;">
+                            <p class="t-meta t-muted" style="margin-top:4px;" th:text="#{txadmin.config.create.name-hint}"></p>
+                        </div>
+                        <div>
+                            <label for="txConfigDesc" class="t-body" style="display:block;margin-bottom:6px;" th:text="#{txadmin.config.create.purpose}"></label>
+                            <input type="text" id="txConfigDesc" name="description" class="search-input" maxlength="200" style="width:100%;">
+                        </div>
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <input type="hidden" name="server" th:value="${server.key}"/>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn" data-close-modal="txConfigCreateModal" th:text="#{common.cancel}"></button>
+                        <button type="submit" class="btn btn-primary" th:text="#{txadmin.config.create.submit}"></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Confirmation for stop/restart: player list + type the server name (level 3) -->
+        <div th:if="${access.control}" id="txServerModal" class="modal-overlay">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 class="modal-title" id="txServerModalTitle" th:text="#{js.txadmin.server.restart.title(${server.name})}"></h2>
+                    <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="txServerModal">&times;</button>
+                </div>
+                <form method="post" th:action="@{/fivem/txadmin/server}" id="txServerForm">
+                    <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+                        <p id="txServerModalText" style="margin:0;"></p>
+                        <div>
+                            <div class="t-body t-muted" style="margin-bottom:6px;" id="txPlayersHead" th:text="#{txadmin.server-modal.players}"></div>
+                            <div class="t-ui" id="txPlayerList"
+                                 style="max-height:180px;overflow-y:auto;border:1px solid var(--border);border-radius: var(--radius-sm);padding:8px 10px;"></div>
+                            <div class="t-body" id="txPlayersHint"
+                                 style="display:none;margin-top:10px;padding:10px 12px;border-radius: var(--radius-sm);background:color-mix(in srgb, var(--accent-yellow) 12%, transparent);color:var(--accent-yellow);"
+                                 th:text="#{txadmin.server-modal.hint}"></div>
+                        </div>
+                        <div>
+                            <label for="txConfirmName" class="t-body" style="display:block;margin-bottom:6px;">
+                                <th:block th:text="#{txadmin.server-modal.confirm}"></th:block> <b th:text="${server.name}"></b>
+                            </label>
+                            <input type="text" id="txConfirmName" name="confirmName" class="search-input" autocomplete="off" style="width:100%;">
+                        </div>
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <input type="hidden" name="server" th:value="${server.key}"/>
+                        <input type="hidden" name="action" id="txServerAction"/>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn" data-close-modal="txServerModal" th:text="#{common.cancel}"></button>
+                        <button type="submit" class="btn btn-danger" id="txServerConfirm" disabled th:text="#{txadmin.server-modal.run}"></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <!-- Never th:if and th:replace on the same tag: Thymeleaf evaluates th:replace first and the th:if is lost -->
+        <th:block th:if="${access.maintenance}"><th:block th:replace="~{fragments/maintenance :: modals}"></th:block></th:block>
+        </th:block>
+    </main>
+
+    <style>
+        .tx-status { display:flex; gap:28px; flex-wrap:wrap; padding:16px 20px; margin-bottom:20px; }
+        .tx-status-item { display:flex; flex-direction:column; gap:6px; min-width:120px; }
+        .tx-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:20px; }
+        .tx-grid .panel-card { padding:20px; margin-bottom:0; }
+        .tx-console {
+            height:60vh; min-height:280px; overflow:auto; margin:0; padding:12px 14px;
+            background:var(--bg-secondary, #0b0b0d); border:1px solid var(--border); border-radius:8px;
+            font-family:'DM Mono', ui-monospace, monospace; font-size:12px; line-height:1.5;
+            white-space:pre-wrap; word-break:break-word; color:var(--text);
+        }
+        .tx-console-input { display:flex; gap:8px; align-items:center; margin-top:8px; }
+        /* ANSI colours of the console (txadmin.js → ansiRenderer), tuned to be readable on a dark surface;
+           "black" is grey on purpose, otherwise it vanishes on the console background. */
+        .ansi-bold { font-weight:700; }
+        .ansi-ts { color:var(--text-muted); }
+        .ansi-30 { color:#7d8590; } .ansi-31 { color:#f47067; } .ansi-32 { color:#57ab5a; } .ansi-33 { color:#c69026; }
+        .ansi-34 { color:#539bf5; } .ansi-35 { color:#b083f0; } .ansi-36 { color:#39c5cf; } .ansi-37 { color:#d1d7e0; }
+        .ansi-90 { color:#9198a1; } .ansi-91 { color:#ff938a; } .ansi-92 { color:#6bc46d; } .ansi-93 { color:#daaa3f; }
+        .ansi-94 { color:#6cb6ff; } .ansi-95 { color:#dcbdfb; } .ansi-96 { color:#56d4dd; } .ansi-97 { color:#f0f6fc; }
+        .ansi-bg-40, .ansi-bg-100 { background:#2d333b; } .ansi-bg-41, .ansi-bg-101 { background:#5d1f1f; }
+        .ansi-bg-42, .ansi-bg-102 { background:#1b4721; } .ansi-bg-43, .ansi-bg-103 { background:#4d3800; }
+        .ansi-bg-44, .ansi-bg-104 { background:#143d79; } .ansi-bg-45, .ansi-bg-105 { background:#3b2a5b; }
+        .ansi-bg-46, .ansi-bg-106 { background:#0f4a4f; } .ansi-bg-47, .ansi-bg-107 { background:#545d68; }
+        .tx-console-input input { flex:1; font-family:'DM Mono', ui-monospace, monospace; }
+        .tx-prompt { font-family:'DM Mono', ui-monospace, monospace; color:var(--text-muted); }
+        .tx-subtabs { margin-bottom:12px; }
+        /* Resource buttons: two fixed columns so "Restart | Stop" and "Start | ensure" line up row by row
+           (words of different length would zigzag). */
+        .tx-res-table td { padding-top: 6px; padding-bottom: 6px; vertical-align: middle; }
+        .tx-res-actions { display:grid; grid-template-columns: repeat(2, 6.75rem); gap:6px; justify-content:end; }
+        .tx-res-actions .btn { width:100%; justify-content:center; padding-top:3px; padding-bottom:3px; }
+        @media (max-width: 640px) { .tx-status { gap:16px; } .tx-console { height:50vh; } }
+    </style>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:unless="${notConfigured}" th:src="@{/js/txadmin.js}"></script>
+    <th:block th:unless="${notConfigured}"><th:block th:if="${access.maintenance}"><th:block th:replace="~{fragments/maintenance :: script}"></th:block></th:block></th:block>
+</body>
+</html>

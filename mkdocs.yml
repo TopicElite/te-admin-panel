@@ -1,0 +1,202 @@
+# Documentation website (MkDocs Material), published to GitHub Pages from the public repository by
+# .github/workflows/docs.yml. Local preview: scripts/docs/mkdocs.sh serve
+#
+# Two languages with mkdocs-static-i18n: page.md is English (served under /), page.de.md is German
+# (served under /de/). Every public page exists in both languages; scripts/docs/check-translations.sh
+# fails the workflow otherwise. Package versions: docs/requirements.txt.
+site_name: TE Admin Panel
+site_description: Self-hosted admin panel for FiveM roleplay communities
+site_url: https://topicelite.github.io/te-admin-panel/
+repo_url: https://github.com/TopicElite/te-admin-panel
+repo_name: TopicElite/te-admin-panel
+edit_uri: edit/main/docs/
+copyright: TE Admin Panel · AGPL-3.0-or-later
+
+docs_dir: docs
+strict: true
+
+# Only the public pages are part of the site; the working notes next to them stay out.
+exclude_docs: |
+  hooks/
+  requirements.txt
+
+# Also checks anchors: a link to page.md#heading fails the strict build when the heading is missing.
+validation:
+  anchors: warn
+
+plugins:
+  - search
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: false
+      reconfigure_material: true
+      reconfigure_search: true
+      languages:
+        - locale: en
+          default: true
+          name: English
+          build: true
+        - locale: de
+          name: Deutsch
+          build: true
+          site_description: Selbst gehostetes Admin-Panel für FiveM-Roleplay-Communities
+          nav_translations:
+            Home: Start
+            Getting started: Erste Schritte
+            Installation: Installation
+            Configuration: Konfiguration
+            Owners and the first start: Owner und der erste Start
+            Setup guide: Einrichtungs-Führung
+            Game servers: Spielserver
+            Servers: Server
+            Databases: Datenbanken
+            Game database mapping: Zuordnung der Spiel-Datenbank
+            Discord and login: Discord und Login
+            Login providers: Login-Anbieter
+            Setting up Discord: Discord einrichten
+            Features: Funktionen
+            Modules: Module
+            Integrations: Integrationen
+            Import: Import
+            Operations: Betrieb
+            Security: Sicherheit
+            Contributing: Mitmachen
+            Development: Entwicklung
+            Kotlin for Java developers: Kotlin für Java-Entwickler
+            Items from the database: Items aus der Datenbank
+            Administration: Administration
+            Overview: Übersicht
+            Architecture: Architektur
+            Bridge interface: Bridge-Schnittstelle
+            User guide: Handbuch
+            Players: Spieler
+            Sanctions: Sanktionen
+            Game data: Spieldaten
+            Characters and vehicles: Charaktere und Fahrzeuge
+            Factions: Fraktionen
+            Game content: Spielinhalte
+            Items, shops and crafting: Items, Shops und Crafting
+            Jobs and world: Jobs und Welt
+            Vehicle scripts: Fahrzeug-Skripte
+            HUD and radio: HUD und Funk
+            Housing: Häuser
+            Garages and fleet: Garagen und Flotte
+            Coin shop: Coin-Shop
+            Creator codes: Creator Codes
+            In-game menu: IC-Menü
+            Team and Discord: Team und Discord
+            Team: Team
+            Tools: Werkzeuge
+            API tokens: API-Tokens
+            Deploy requests: Deploy-Anfragen
+            Live map: Live-Map
+            Embed builder: Embed-Builder
+            Administration in the panel: Administration im Panel
+            Groups and templates: Gruppen und Vorlagen
+            Rights reference: Rechte-Referenz
+
+hooks:
+  - docs/hooks/repo_links.py
+  - docs/hooks/script_modules.py
+  - docs/hooks/search_per_language.py
+
+theme:
+  name: material
+  language: en
+  features:
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - search.suggest
+    - content.code.copy
+    - content.action.edit
+  palette:
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: black
+      accent: red
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: black
+      accent: red
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.details
+
+# Three tabs: the user guide for the team (docs/handbook/, also shown inside the panel under /docs),
+# administration for operators, development for contributors. Each tab starts with an overview page.
+nav:
+  - User guide:
+      - Overview: handbook/index.md
+      - Players:
+          - Players: handbook/players.md
+          - Sanctions: handbook/sanctions.md
+      - Game data:
+          - Characters and vehicles: handbook/characters.md
+          - Factions: handbook/factions.md
+      - Game content:
+          - Items, shops and crafting: handbook/game-content.md
+          - Jobs and world: handbook/jobs-world.md
+          - In-game menu: handbook/ic-menu.md
+      - Team and Discord:
+          - Team: handbook/team.md
+          - Discord: handbook/discord.md
+      - Tools:
+          - Deploy requests: handbook/deploy.md
+          - txAdmin: handbook/txadmin.md
+          - Live map: handbook/livemap.md
+          - Embed builder: handbook/embed-builder.md
+          - Twitch: handbook/twitch.md
+          - API tokens: handbook/api-tokens.md
+      - Administration in the panel:
+          - Administration: handbook/administration.md
+          - Groups and templates: handbook/groups.md
+          - Rights reference: handbook/permissions.md
+  - Administration:
+      - Overview: index.md
+      - Getting started:
+          - Installation: installation.md
+          - Configuration: configuration.md
+          - Owners and the first start: owner-and-permissions.md
+          - Setup guide: setup-guide.md
+      - Game servers:
+          - Servers: servers.md
+          - te_bridge: bridge.md
+          - te_staff: te-staff.md
+          - Jobs and world: jobs-world.md
+          - Databases: database.md
+          - Game database mapping: game-database.md
+      - Discord and login:
+          - Setting up Discord: discord-setup.md
+          - Discord: discord.md
+          - Login providers: login-providers.md
+      - Features:
+          - Modules: modules.md
+          - Integrations: integrations.md
+          - Import: import.md
+          - Items from the database: items.md
+      - Operations:
+          - Security: security.md
+  - Development:
+      - Overview: contributing.md
+      - Development: development.md
+      - Kotlin for Java developers: kotlin-for-java-developers.md
+      - Architecture: architecture.md
+      - API: api.md
+      - Bridge interface: bridge-api.md

@@ -1,0 +1,27 @@
+# Gitleaks configuration (secret scan, .github/workflows/secret-scan.yml).
+# Default rules plus the exceptions below. Keep exceptions narrow and give each a reason.
+
+title = "TE Admin Panel"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Obvious placeholders in examples and documentation"
+regexTarget = "match"
+regexes = [
+  '''(?i)change-me''',
+  '''(?i)replace-with-''',
+  '''(?i)your-(bot-token|client-secret)''',
+  '''cfxk_x{20}_x{6}''',
+  '''123456789012345678''',
+  '''(?i)YOUR_API''',
+  '''cs_your''',
+]
+
+[[allowlists]]
+description = "Alphabet for generated passwords, not a secret"
+regexTarget = "line"
+regexes = [
+  '''PASSWORD_CHARS\s*=''',
+]

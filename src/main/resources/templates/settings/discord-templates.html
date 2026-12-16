@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{template.list.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <!-- Settings → Discord → Templates: list of message kinds (DiscordTemplateController). Docs: docs/discord.md -->
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: success}"></th:block>
+
+        <div class="page-header"><h1 th:text="#{settings.title}">Einstellungen</h1></div>
+
+        <nav class="ct-tabs dc-tabs" th:aria-label="#{settings.tabs}">
+            <a th:each="t : ${tabs}" class="ct-tab" th:href="@{'/settings/' + ${t.slug}}" th:text="#{${t.labelKey}}"
+               th:classappend="${t.slug == activeTab} ? 'active'"
+               th:aria-current="${t.slug == activeTab} ? 'page' : null"></a>
+        </nav>
+        <nav th:replace="~{settings/discord-subtabs :: subtabs('templates')}"></nav>
+
+        <div class="panel-card panel-card--padded">
+            <p class="t-body t-muted" style="margin:0;max-width:760px;">
+                <span th:text="#{template.list.intro}"></span>
+                <span th:text="#{template.list.placeholders.before}"></span> <code>{panel.name}</code> <span th:text="#{template.list.placeholders.after}"></span>
+            </p>
+        </div>
+
+        <div class="panel-card panel-card--padded" th:each="g : ${groups}">
+            <h2 class="t-h3" th:text="#{${g.group.labelKey}}">Gruppe</h2>
+            <div class="user-table-container">
+                <table class="user-table" style="table-layout:fixed;">
+                    <colgroup><col><col style="width:170px;"><col style="width:260px;"></colgroup>
+                    <thead><tr>
+                        <th scope="col" th:text="#{template.list.col.message}">Nachricht</th>
+                        <th scope="col" th:text="#{template.list.col.state}">Stand</th>
+                        <th scope="col" th:text="#{template.list.col.changed}">Geändert</th>
+                    </tr></thead>
+                    <tbody>
+                        <tr th:each="r : ${g.rows}">
+                            <td>
+                                <a th:href="@{'/settings/discord/templates/' + ${r.kind.slug}}" th:text="#{${r.kind.labelKey}}">Art</a>
+                                <span th:if="${r.kind.medium.name() != 'DISCORD'}" class="t-meta t-muted">· <span th:text="#{${r.kind.medium.labelKey}}"></span></span>
+                                <div th:if="${r.kind.hinted}" class="t-meta t-muted" th:text="#{${r.kind.hintKey}}"></div>
+                            </td>
+                            <td>
+                                <span th:if="${r.customized.isEmpty()}" class="status-badge inactive" th:text="#{template.state.default}">Standard</span>
+                                <th:block th:unless="${r.customized.isEmpty()}">
+                                    <span class="status-badge active" th:text="#{template.state.customized}">angepasst</span>
+                                    <div class="t-meta t-muted"><th:block th:each="l, st : ${r.customized}"><span th:lang="${l.tag}" th:text="#{${l.labelKey}}">Deutsch</span><th:block th:unless="${st.last}">, </th:block></th:block></div>
+                                </th:block>
+                            </td>
+                            <td class="t-body" th:text="${r.updatedAt != null} ? ${#times.format(r.updatedAt, #messages.msg('format.date-time')) + ' · ' + (r.updatedBy ?: '–')} : '–'"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

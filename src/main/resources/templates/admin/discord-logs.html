@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{discord-admin.logs.title})}"></head>
+<style>
+    /* Page-local, the classes are not needed elsewhere. Colours via --te-* tokens only. */
+    .dl-card-head {
+        padding: 20px 24px 16px;
+        border-bottom: 1px solid color-mix(in srgb, var(--overlay-base) 8%, transparent);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+    .dl-card-body { padding: 24px; }
+    .dl-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 16px;
+        margin-bottom: 16px;
+    }
+    .dl-switches { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+    .dl-dev-banner {
+        padding: 14px 18px;
+        border-radius: var(--radius-md);
+        margin-bottom: 20px;
+        background: color-mix(in srgb, var(--te-warn) 8%, transparent);
+        border: 1px solid color-mix(in srgb, var(--te-warn) 30%, transparent);
+        color: var(--te-warn-text);
+    }
+    .dl-issues { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .dl-issue {
+        padding: 8px 12px;
+        border-left: 3px solid var(--te-bad);
+        border-radius: var(--radius-sm);
+        background: color-mix(in srgb, var(--te-bad) 7%, transparent);
+        color: var(--te-bad-text);
+    }
+    .dl-issue--warn {
+        border-left-color: var(--te-warn);
+        background: color-mix(in srgb, var(--te-warn) 7%, transparent);
+        color: var(--te-warn-text);
+    }
+    .dl-privacy {
+        margin: 6px 0 0;
+        padding: 8px 12px;
+        border-left: 3px solid var(--te-warn);
+        border-radius: var(--radius-sm);
+        background: color-mix(in srgb, var(--te-warn) 6%, transparent);
+    }
+    .dl-toolbar { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .dl-toolbar .form-group { flex: 1; min-width: 220px; margin: 0; }
+    .dl-cat-row th { text-transform: none; letter-spacing: normal; }
+    .dl-cat-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .dl-cat-tools { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .dl-cat-tools select.form-input { width: auto; min-width: 200px; margin: 0; }
+    .dl-events select.form-input { min-width: 200px; margin: 0; }
+    .dl-col-check { text-align: center; width: 120px; }
+    .dl-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; flex-wrap: wrap; }
+    /* `hidden` must win against table rules with their own display (search, "unsaved" hint). */
+    .dl-events [hidden], .dl-actions [hidden] { display: none !important; }
+</style>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{discord-admin.logs.title}">Discord-Logs</h1>
+                <p class="page-desc" th:text="#{discord-admin.logs.intro}">
+                    Was auf dem Discord-Server passiert, landet als Eintrag in den Log-Kanälen: Beitritte,
+                    Nachrichten, Moderation, Sprachkanäle, Kanal-, Rollen- und Server-Änderungen. Je Ereignis
+                    lässt sich ein- und ausschalten, wohin es geht und ob Aktionen unseres eigenen Bots
+                    mitgeloggt werden.
+                </p>
+            </div>
+        </div>
+
+        <div th:replace="~{admin/discord-tabs :: tabs('logs', ${webUser})}"></div>
+
+        <div th:unless="${sendsToDiscord}" class="dl-dev-banner t-ui" role="status">
+            <strong th:text="#{discord-admin.notice.not-sending}">Diese Instanz sendet nicht an Discord</strong>
+            <span th:text="#{discord-admin.notice.not-sending.logs}">(Einstellungen → Discord). Sie loggt nichts
+            und sendet keinen Test-Eintrag.</span>
+        </div>
+
+        <section class="panel-card" aria-labelledby="dl-general-title">
+            <div class="dl-card-head">
+                <h2 class="t-h3" id="dl-general-title" style="margin: 0;" th:text="#{discord-admin.logs.general}">Allgemein</h2>
+                <span th:if="${config.enabled}" class="status-badge active" th:text="#{discord-admin.logs.active}">Aktiv</span>
+                <span th:unless="${config.enabled}" class="status-badge inactive" th:text="#{discord-admin.logs.inactive}">Ausgeschaltet</span>
+            </div>
+            <div class="dl-card-body">
+                <form th:action="@{/admin/discord/logs/save}" method="post">
+                    <div class="dl-switches">
+                        <label class="permission-item">
+                            <input type="checkbox" name="enabled" value="true" th:checked="${config.enabled}" />
+                            <span class="permission-label" th:text="#{discord-admin.logs.enabled}">Discord-Logs aktiv (Hauptschalter)</span>
+                        </label>
+                        <label class="permission-item">
+                            <input type="checkbox" name="ignoreBots" value="true" th:checked="${config.ignoreBots}" />
+                            <span class="permission-label" th:text="#{discord-admin.logs.ignore-bots}">Nachrichten und Profiländerungen anderer Bots ignorieren (Beitritt und Austritt werden immer geloggt)</span>
+                        </label>
+                    </div>
+
+                    <div class="dl-grid">
+                        <div class="form-group">
+                            <label for="dl-default-channel" class="form-label" th:text="#{discord-admin.logs.default-channel}">Standard-Kanal</label>
+                            <select id="dl-default-channel" name="defaultChannelId" class="form-input">
+                                <option value="0" th:selected="${config.defaultChannelId == 0}" th:text="#{discord-admin.logs.default-channel.none}">— Kein Standard-Kanal —</option>
+                                <option th:each="ch : ${logChannelOptions}"
+                                        th:value="${ch.id}"
+                                        th:text="${ch.label}"
+                                        th:selected="${config.defaultChannelId == ch.id}"></option>
+                            </select>
+                            <p class="t-meta t-muted" style="margin: 4px 0 0;" th:text="#{discord-admin.logs.default-channel.hint}">
+                                Hierhin gehen alle Ereignisse, die in der Tabelle unten keinen eigenen Kanal haben.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="dl-grid">
+                        <div class="form-group">
+                            <label for="dl-ignored-channels" class="form-label" th:text="#{discord-admin.logs.ignored-channels}">Ignorierte Kanäle</label>
+                            <select id="dl-ignored-channels" name="ignoredChannelIds" class="form-input" multiple size="6">
+                                <option th:each="ch : ${ignoredChannelOptions}"
+                                        th:value="${ch.id}"
+                                        th:text="${ch.label}"
+                                        th:selected="${#sets.contains(config.ignoredChannelIds, ch.id)}"></option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="dl-ignored-categories" class="form-label" th:text="#{discord-admin.logs.ignored-categories}">Ignorierte Kategorien</label>
+                            <select id="dl-ignored-categories" name="ignoredCategoryIds" class="form-input" multiple size="6">
+                                <option th:each="cat : ${ignoredCategoryOptions}"
+                                        th:value="${cat.id}"
+                                        th:text="${cat.label}"
+                                        th:selected="${#sets.contains(config.ignoredCategoryIds, cat.id)}"></option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="dl-ignored-roles" class="form-label" th:text="#{discord-admin.logs.ignored-roles}">Ignorierte Rollen</label>
+                            <select id="dl-ignored-roles" name="ignoredRoleIds" class="form-input" multiple size="6">
+                                <option th:each="r : ${ignoredRoleOptions}"
+                                        th:value="${r.id}"
+                                        th:text="${r.label}"
+                                        th:selected="${#sets.contains(config.ignoredRoleIds, r.id)}"></option>
+                            </select>
+                        </div>
+                    </div>
+                    <p class="t-meta t-muted" style="margin: -8px 0 16px;" th:text="#{discord-admin.logs.ignored.hint}">
+                        Nachrichten aus ignorierten Kanälen und Kategorien (auch Threads darin) und von Mitgliedern
+                        mit einer ignorierten Rolle werden weder zwischengespeichert noch beim Bearbeiten oder
+                        Löschen geloggt. Mehrfachauswahl mit Strg bzw. Cmd.
+                    </p>
+
+                    <div class="dl-switches">
+                        <label class="permission-item">
+                            <input type="checkbox" name="messageCacheEnabled" value="true" th:checked="${config.messageCacheEnabled}" />
+                            <span class="permission-label" th:text="#{discord-admin.logs.cache}">Nachrichteninhalte zwischenspeichern (nötig, damit bearbeitete und gelöschte Nachrichten mit Inhalt geloggt werden)</span>
+                        </label>
+                        <label class="permission-item">
+                            <input type="checkbox" name="resolveDeleteActor" value="true" th:checked="${config.resolveDeleteActor}" />
+                            <span class="permission-label" th:text="#{discord-admin.logs.delete-actor}">Bei gelöschten Nachrichten im Audit-Log nachsehen, wer gelöscht hat (bestmöglich)</span>
+                        </label>
+                    </div>
+
+                    <div class="dl-grid">
+                        <div class="form-group">
+                            <label for="dl-retention" class="form-label" th:text="#{discord-admin.logs.retention}">Aufbewahrung im Zwischenspeicher (Tage)</label>
+                            <input id="dl-retention" type="number" name="messageCacheRetentionDays" class="form-input"
+                                   min="1" max="30" step="1" required
+                                   th:value="${config.messageCacheRetentionDays}" />
+                            <p class="dl-privacy t-meta t-sub" th:text="#{discord-admin.logs.retention.privacy}">
+                                Datenschutz: Nachrichteninhalte aller Mitglieder werden so lange gespeichert und
+                                erscheinen in den Log-Kanälen – Ticket- und Team-Kategorien ausschließen.
+                                Im Panel selbst werden keine Inhalte angezeigt; gelöscht wird jede Nacht um 03:20 Uhr.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="dl-actions">
+                        <span th:if="${config.updatedAt != null}" class="t-meta t-muted"
+                              th:with="who=${config.updatedBy != null} ? ${config.updatedBy} : #{discord-admin.common.unknown}, when=${#times.format(config.updatedAt, #messages.msg('format.date-time'))}"
+                              th:text="#{discord-admin.logs.updated(${when}, ${who})}">
+                            Zuletzt geändert am …
+                        </span>
+                        <button type="submit" class="btn btn-primary" th:text="#{discord-admin.logs.save-settings}">Einstellungen speichern</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <section class="panel-card" aria-labelledby="dl-rights-title">
+            <div class="dl-card-head">
+                <h2 class="t-h3" id="dl-rights-title" style="margin: 0;" th:text="#{discord-admin.logs.rights}">Bot-Rechte</h2>
+            </div>
+            <div class="dl-card-body">
+                <p class="t-body t-muted" style="margin: 0 0 12px;" th:text="#{discord-admin.logs.rights.intro}">
+                    Geprüft werden „Audit-Log anzeigen" (Auslöser von Bans, Kicks, Rollen- und Kanaländerungen),
+                    „Server verwalten" (welche Einladung ein neues Mitglied benutzt hat) und das Senderecht in
+                    jedem Log-Kanal. Fehlt ein Recht, fehlen die Einträge in Discord ohne weitere Meldung.
+                </p>
+
+                <ul th:unless="${#lists.isEmpty(botIssues)}" class="dl-issues">
+                    <li th:each="issue : ${botIssues}" class="dl-issue t-body" th:text="${issue}"></li>
+                </ul>
+
+                <ul th:if="${config.enabled and config.defaultChannelId == 0}" class="dl-issues">
+                    <li class="dl-issue dl-issue--warn t-body" th:text="#{discord-admin.logs.no-default-channel}">
+                        Kein Standard-Kanal gewählt – Ereignisse ohne eigenen Kanal werden nicht geloggt.
+                    </li>
+                </ul>
+
+                <th:block th:each="entry : ${channelIssues}" th:if="${!#lists.isEmpty(entry.value)}">
+                    <p class="t-ui t-fg" style="margin: 0 0 6px;"
+                       th:text="${channelNames[entry.key] != null} ? ${channelNames[entry.key]} : #{discord-admin.message.channel-id(${entry.key.toString()})}"></p>
+                    <ul class="dl-issues">
+                        <li th:each="issue : ${entry.value}" class="dl-issue t-body" th:text="${issue}"></li>
+                    </ul>
+                </th:block>
+
+                <p th:if="${#lists.isEmpty(botIssues) and !channelIssuesFound}" class="t-ok t-ui" style="margin: 0;">
+                    &#10003; <span th:text="#{discord-admin.logs.rights.ok}">Alle nötigen Rechte vorhanden.</span>
+                </p>
+            </div>
+        </section>
+
+        <section class="panel-card" aria-labelledby="dl-events-title">
+            <div class="dl-card-head">
+                <h2 class="t-h3" id="dl-events-title" style="margin: 0;" th:text="#{discord-admin.logs.events}">Ereignisse</h2>
+                <span class="t-meta t-muted" data-log-total></span>
+            </div>
+            <div class="dl-card-body">
+                <div class="dl-toolbar">
+                    <div class="form-group">
+                        <label for="dl-filter" class="form-label" th:text="#{discord-admin.logs.search}">Ereignis suchen</label>
+                        <input id="dl-filter" type="search" class="form-input" autocomplete="off"
+                               th:placeholder="#{discord-admin.logs.search.placeholder}" data-log-filter />
+                    </div>
+                </div>
+                <p class="t-meta t-muted" style="margin: 0 0 16px;">
+                    <strong th:text="#{discord-admin.logs.legend.channel}">Kanal:</strong>
+                    <span th:text="#{discord-admin.logs.legend.channel.text}">„Standard-Kanal" nimmt den Kanal aus der Karte „Allgemein".</span>
+                    <strong th:text="#{discord-admin.logs.legend.bot}">Bot-Aktionen:</strong>
+                    <span th:text="#{discord-admin.logs.legend.bot.text}">auch Einträge loggen, die unser eigener Bot ausgelöst hat –
+                    etwa Sanktionen aus dem Panel oder vergebene Rollen.</span>
+                </p>
+
+                <form th:action="@{/admin/discord/logs/events/save}" method="post" data-log-events-form>
+                    <div class="user-table-container">
+                        <table class="user-table dl-events">
+                            <thead>
+                                <tr>
+                                    <th scope="col" th:text="#{discord-admin.logs.column.event}">Ereignis</th>
+                                    <th scope="col" class="dl-col-check" th:text="#{discord-admin.logs.column.active}">Aktiv</th>
+                                    <th scope="col" th:text="#{discord-admin.common.channel}">Kanal</th>
+                                    <th scope="col" class="dl-col-check" th:text="#{discord-admin.logs.column.bot}">Bot-Aktionen</th>
+                                </tr>
+                            </thead>
+                            <tbody th:each="group : ${eventGroups}" data-log-category
+                                   th:data-category="${group.first.name()}">
+                                <tr class="dl-cat-row">
+                                    <th scope="rowgroup" colspan="4">
+                                        <div class="dl-cat-head">
+                                            <span class="t-ui t-fg" th:text="#{${group.first.labelKey}}"></span>
+                                            <span class="t-meta t-muted" data-cat-count></span>
+                                            <div class="dl-cat-tools">
+                                                <button type="button" class="btn btn-sm" data-cat-all="on" th:text="#{discord-admin.logs.all-on}">Alle an</button>
+                                                <button type="button" class="btn btn-sm" data-cat-all="off" th:text="#{discord-admin.logs.all-off}">Alle aus</button>
+                                                <label class="sr-only"
+                                                       th:for="${'dl-cat-channel-' + group.first.name()}"
+                                                       th:with="catLabel=#{${group.first.labelKey}}"
+                                                       th:text="#{discord-admin.logs.category-channel(${catLabel})}"></label>
+                                                <select class="form-input" data-cat-channel
+                                                        th:id="${'dl-cat-channel-' + group.first.name()}">
+                                                    <option value="" selected th:text="#{discord-admin.logs.channel-for-all}">Kanal für alle …</option>
+                                                    <option value="0" th:text="#{discord-admin.logs.default-channel}">Standard-Kanal</option>
+                                                    <option th:each="ch : ${logChannelOptions}"
+                                                            th:value="${ch.id}"
+                                                            th:text="${ch.label}"></option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </th>
+                                </tr>
+                                <tr th:each="row : ${group.second}" data-log-row
+                                    th:with="key=${row.type.name()}, label=#{${row.type.labelKey}}, description=#{${row.type.descriptionKey}}"
+                                    th:data-search="${#strings.toLowerCase(label + ' ' + description + ' ' + row.type.name())}">
+                                    <td>
+                                        <label class="t-ui t-fg" th:for="${'dl-enabled-' + key}" th:text="${label}"></label>
+                                        <div class="t-meta t-muted" th:text="${description}"></div>
+                                    </td>
+                                    <td class="dl-col-check">
+                                        <input type="checkbox" value="true" data-log-enabled
+                                               th:id="${'dl-enabled-' + key}"
+                                               th:name="${'enabled_' + key}"
+                                               th:checked="${row.enabled}" />
+                                    </td>
+                                    <td>
+                                        <label class="sr-only" th:for="${'dl-channel-' + key}"
+                                               th:text="#{discord-admin.logs.event-channel(${label})}"></label>
+                                        <select class="form-input" data-log-channel
+                                                th:id="${'dl-channel-' + key}"
+                                                th:name="${'channel_' + key}">
+                                            <option value="0" th:selected="${row.channelId == 0}"
+                                                    th:text="${defaultChannelLabel != null} ? #{discord-admin.logs.default-channel.named(${defaultChannelLabel})} : #{discord-admin.logs.default-channel}">Standard-Kanal</option>
+                                            <option th:each="ch : ${logChannelOptions}"
+                                                    th:value="${ch.id}"
+                                                    th:text="${ch.label}"
+                                                    th:selected="${row.channelId == ch.id}"></option>
+                                        </select>
+                                    </td>
+                                    <td class="dl-col-check">
+                                        <label class="sr-only" th:for="${'dl-ownbot-' + key}"
+                                               th:text="#{discord-admin.logs.event-own-bot(${label})}"></label>
+                                        <input type="checkbox" value="true"
+                                               th:id="${'dl-ownbot-' + key}"
+                                               th:name="${'ownBot_' + key}"
+                                               th:checked="${row.includeOwnBot}" />
+                                    </td>
+                                </tr>
+                            </tbody>
+                            <tbody>
+                                <tr th:if="${#lists.isEmpty(eventGroups)}">
+                                    <td colspan="4" class="empty-state" th:text="#{discord-admin.logs.events.empty}">Keine Ereignisse definiert.</td>
+                                </tr>
+                                <tr data-log-filter-empty hidden>
+                                    <td colspan="4" class="empty-state" th:text="#{discord-admin.logs.events.no-match}">Kein Ereignis passt zur Suche.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="dl-actions" style="margin-top: 16px;">
+                        <span class="t-meta t-warn" data-log-dirty hidden th:text="#{discord-admin.logs.unsaved}">Ungespeicherte Änderungen</span>
+                        <button type="submit" class="btn btn-primary" th:text="#{discord-admin.logs.save-events}">Ereignisse speichern</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <section class="panel-card" aria-labelledby="dl-test-title">
+            <div class="dl-card-head">
+                <h2 class="t-h3" id="dl-test-title" style="margin: 0;" th:text="#{discord-admin.logs.test}">Test</h2>
+            </div>
+            <div class="dl-card-body">
+                <form th:action="@{/admin/discord/logs/test}" method="post" class="dl-toolbar" style="margin: 0;">
+                    <div class="form-group">
+                        <label for="dl-test-channel" class="form-label" th:text="#{discord-admin.logs.test.channel}">Kanal für den Test-Eintrag</label>
+                        <select id="dl-test-channel" name="channelId" class="form-input">
+                            <option value="0"
+                                    th:text="${defaultChannelLabel != null} ? #{discord-admin.logs.default-channel.named(${defaultChannelLabel})} : #{discord-admin.logs.default-channel}">Standard-Kanal</option>
+                            <option th:each="ch : ${logChannelOptions}"
+                                    th:value="${ch.id}"
+                                    th:text="${ch.label}"></option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary" th:disabled="${!sendsToDiscord}" th:text="#{discord-admin.logs.test.send}">Test-Eintrag senden</button>
+                </form>
+                <p class="t-meta t-muted" style="margin: 8px 0 0;">
+                    <span th:text="#{discord-admin.logs.test.hint}">Sendet einen Beispiel-Eintrag in den gewählten Kanal – so lässt sich prüfen, ob der Bot dort
+                    schreiben darf.</span>
+                    <span th:unless="${sendsToDiscord}" th:text="#{discord-admin.notice.not-sending.short}">Diese Instanz sendet nicht an Discord.</span>
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/discord-logs.js}"></script>
+</body>
+</html>

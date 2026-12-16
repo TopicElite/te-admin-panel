@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{game-schema.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <!-- Schema mapping of a server (GameSchemaController, docs/game-database.md). No JavaScript: every row is a form of its own. -->
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: success}"></th:block>
+        <div th:if="${errors != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span><th:block th:each="e, st : ${errors}"><span th:text="${e}"></span><br th:unless="${st.last}"></th:block></span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+
+        <div class="page-header">
+            <p class="t-meta" style="margin-bottom:6px;">
+                <a th:href="@{/settings/servers/{key}(key=${server.key})}">&larr; <span th:text="${server.name}"></span></a>
+            </p>
+            <h1 th:text="#{game-schema.heading(${server.name})}">Datenbank</h1>
+        </div>
+
+        <nav class="ct-tabs dc-tabs" th:aria-label="#{settings.tabs}">
+            <a th:each="t : ${tabs}" class="ct-tab" th:href="@{'/settings/' + ${t.slug}}" th:text="#{${t.labelKey}}"
+               th:classappend="${t.slug == activeTab} ? 'active'"
+               th:aria-current="${t.slug == activeTab} ? 'page' : null"></a>
+        </nav>
+
+        <!-- ─── Profile ─── -->
+        <div class="panel-card panel-card--padded">
+            <h2 class="t-h3" th:text="#{game-schema.profiles.heading}">Profile</h2>
+            <p class="t-body t-muted" style="max-width:760px;" th:text="#{settings.server-database.profiles.intro}"></p>
+            <p th:unless="${choice.resourcesReported}" class="t-body t-warn" th:text="#{settings.server-database.resources.none}"></p>
+            <p th:each="c : ${choice.conflicts}" class="t-body t-warn" data-profile-conflict>
+                <span th:text="#{settings.server-database.conflict}">Diese Skript-Profile schließen sich aus:</span>
+                <th:block th:each="cp, st : ${c.profiles}"><strong th:text="${@panelMessages.get(cp.labelText)}"></strong><th:block th:unless="${st.last}">, </th:block></th:block>.
+                <span th:text="#{settings.server-database.conflict.choose}">Keines wird genommen, bis du eines wählst.</span>
+            </p>
+            <p th:unless="${reachable}" class="t-body" style="color: var(--accent-orange);" th:text="#{game-schema.unreachable}">
+                Die Game-DB ist nicht erreichbar oder nicht eingetragen.
+            </p>
+            <p class="t-body">
+                <span th:text="#{game-schema.profiles.framework}">Framework:</span>
+                <strong th:text="${choice.framework != null} ? ${@panelMessages.get(choice.framework.labelText)} : #{game-schema.profiles.framework-none}"></strong>
+                <span class="t-muted" th:text="${'(' + @panelMessages.get(choice.frameworkReason) + ')'}"></span>
+                · <span th:text="#{game-schema.profiles.scripts}">Skripte:</span>
+                <strong th:if="${#lists.isEmpty(choice.scripts)}" th:text="#{game-schema.profiles.scripts-none}"></strong>
+                <strong th:unless="${#lists.isEmpty(choice.scripts)}"><th:block th:each="cs, st : ${choice.scripts}"><span th:text="${@panelMessages.get(cs.labelText)}"></span><th:block th:unless="${st.last}">, </th:block></th:block></strong>
+                <span class="t-muted" th:text="${choice.scriptsDetected} ? #{game-schema.profiles.detected} : #{game-schema.profiles.chosen}"></span>
+            </p>
+            <th:block th:with="fd=${choice.framework != null ? choice.detection(choice.framework.key) : null}">
+                <p th:if="${fd != null and fd.tablesMissing}" class="t-body t-warn"
+                   th:text="#{settings.server-database.profile.tables-missing(${#strings.listJoin(fd.missing, ', ')})}"></p>
+            </th:block>
+            <form th:action="@{/settings/servers/{key}/database/profiles(key=${server.key})}" method="post">
+                <div class="form-group">
+                    <label for="schema-framework" th:text="#{game-schema.profiles.framework-label}">Framework-Profil</label>
+                    <select id="schema-framework" name="framework" class="form-input">
+                        <option value="" th:text="#{game-schema.profiles.automatic}">Automatisch</option>
+                        <option th:each="f : ${frameworks}" th:value="${f.key}" th:text="${@panelMessages.get(f.labelText)}"
+                                th:selected="${selection != null and selection.framework == f.key}"></option>
+                    </select>
+                </div>
+                <fieldset class="form-group" style="border:0;padding:0;margin:0 0 14px;min-width:0;">
+                    <legend class="t-ui" th:text="#{game-schema.profiles.scripts-label}">Skript-Profile</legend>
+                    <label class="form-checkbox">
+                        <input type="radio" name="scriptMode" value="auto" th:checked="${selection == null or selection.scriptProfiles == null}">
+                        <span class="checkbox-label"><span th:text="#{settings.server-database.scripts.auto}"></span></span>
+                    </label>
+                    <label class="form-checkbox">
+                        <input type="radio" name="scriptMode" value="manual" th:checked="${selection != null and selection.scriptProfiles != null}">
+                        <span class="checkbox-label"><span th:text="#{game-schema.profiles.scripts-manual}">Nur die angehakten</span></span>
+                    </label>
+                    <p class="t-meta t-muted" style="max-width:760px;margin:4px 0 8px;" th:text="#{settings.server-database.scripts.untick-hint}">
+                        Automatisch: ein erkanntes Profil ohne Haken bleibt draußen, auch wenn seine Tabellen da sind.
+                    </p>
+                    <label th:each="s : ${scripts}" class="form-checkbox">
+                        <input type="checkbox" name="scripts" th:value="${s.key}"
+                               th:checked="${#lists.contains(choice.scripts.![key], s.key)}">
+                        <span class="checkbox-toggle"></span>
+                        <span class="checkbox-label" th:with="d=${choice.detection(s.key)}">
+                            <span th:text="${@panelMessages.get(s.labelText)}"></span>
+                            <span th:unless="${#lists.isEmpty(s.resources)}" class="t-meta t-muted mono"
+                                  th:text="#{settings.server-database.profile.resources(${#strings.listJoin(s.resources, ', ')})}"></span>
+                            <span th:unless="${#lists.isEmpty(s.detect)}" class="t-meta t-muted mono"
+                                  th:text="#{settings.server-database.profile.tables(${#strings.listJoin(s.detect, ', ')})}"></span>
+                            <span th:if="${d != null and d.running == true and !d.tablesMissing}" class="t-meta t-ok"
+                                  th:text="#{settings.server-database.profile.running}"></span>
+                            <span th:if="${d != null and d.guessed and d.tablesMatch == true}" class="t-meta t-muted"
+                                  th:title="#{settings.server-database.profile.guessed.help}"
+                                  th:text="#{settings.server-database.profile.guessed}"></span>
+                            <span th:if="${d != null and d.guessed and d.tablesMatch == true}" class="t-meta t-muted" style="display:block;"
+                                  th:text="${#lists.isEmpty(s.resources)} ? #{settings.server-database.profile.guessed.no-resource} : #{settings.server-database.profile.guessed.not-reported}"></span>
+                            <span th:if="${choice.isExcluded(s.key)}" class="t-meta t-warn"
+                                  th:text="#{settings.server-database.profile.excluded}"></span>
+                            <span th:if="${d != null and d.tablesMissing}" class="t-meta t-warn"
+                                  th:text="#{settings.server-database.profile.tables-missing(${#strings.listJoin(d.missing, ', ')})}"></span>
+                            <span th:if="${d != null and d.notReported}" class="t-meta t-info"
+                                  th:text="#{settings.server-database.profile.not-reported}"></span>
+                            <span th:if="${choice.inConflict(s.key)}" class="t-meta t-warn"
+                                  th:text="#{settings.server-database.profile.conflict}"></span>
+                        </span>
+                    </label>
+                </fieldset>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                    <button type="submit" class="btn btn-primary" th:text="#{game-schema.profiles.save}">Profile speichern</button>
+                </div>
+            </form>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+                <form th:action="@{/settings/servers/{key}/database/refresh(key=${server.key})}" method="post">
+                    <button type="submit" class="btn btn-sm" th:text="#{game-schema.refresh}">Neu einlesen</button>
+                </form>
+                <a class="btn btn-sm" th:if="${reachable}" th:href="@{/settings/servers/{key}/database(key=${server.key}, probe=true)}"
+                   th:text="#{game-schema.probe.run}">Probelauf (je Entität 5 Zeilen)</a>
+                <a class="btn btn-sm" th:href="@{/settings/servers/{key}/database/export(key=${server.key})}"
+                   th:text="#{game-schema.export}">Anpassungen exportieren (YAML)</a>
+            </div>
+        </div>
+
+        <div class="panel-card panel-card--padded" id="character-id">
+            <h2 class="t-h3" th:text="#{game-schema.character-id.heading}">Charakter-Kennung</h2>
+            <p class="t-body t-muted" style="max-width:760px;" th:text="#{game-schema.character-id.intro}">
+                Wie das Framework die Kennung eines Charakters bildet.
+            </p>
+            <p class="t-body">
+                <span th:text="#{game-schema.character-id.format}">Format:</span>
+                <strong class="mono" th:text="${characterIdFormat.template}">char{slot}:{license}</strong>
+                <span class="t-muted" th:text="${characterIdSource != null} ? #{game-schema.character-id.source(${characterIdSource})} : #{game-schema.character-id.default}"></span>
+                · <span th:text="${characterIdFormat.multiCharacter} ? #{game-schema.character-id.multi} : #{game-schema.character-id.single}"></span>
+            </p>
+            <th:block th:if="${characterIdFit != null}">
+                <p class="t-body" th:if="${characterIdFit.total > 0}">
+                    <span th:text="#{game-schema.character-id.fit(${characterIdFit.matching}, ${characterIdFit.total})}"></span>
+                    <span class="t-meta t-muted mono" th:text="#{game-schema.character-id.samples(${#strings.listJoin(characterIdFit.samples, ', ')})}"></span>
+                </p>
+                <p class="t-body t-muted" th:if="${characterIdFit.total == 0}" th:text="#{game-schema.character-id.no-rows}">
+                    Noch keine Charaktere in der Datenbank — kein Vorschlag möglich.
+                </p>
+                <form th:if="${characterIdFit.suggestsOther}" method="post" class="callout-warn"
+                      th:action="@{/settings/servers/{key}/database/character-id(key=${server.key})}"
+                      style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
+                    <input type="hidden" name="mode" value="format">
+                    <input type="hidden" name="format" th:value="${characterIdFit.suggestion.format.template}">
+                    <span class="t-body">
+                        <span th:text="#{game-schema.character-id.suggestion}">Vorschlag aus den Zeilen:</span>
+                        <strong class="mono" th:text="${characterIdFit.suggestion.format.template}"></strong>
+                        <span class="t-muted" th:text="#{game-schema.character-id.suggestion-fit(${characterIdFit.suggestion.matching}, ${characterIdFit.suggestion.total})}"></span>
+                    </span>
+                    <button type="submit" class="btn btn-sm btn-primary" th:text="#{game-schema.character-id.apply}">Vorschlag übernehmen</button>
+                </form>
+            </th:block>
+            <p class="t-body" th:if="${bridgeCharacterIdFormat != null}">
+                <span th:text="#{game-schema.character-id.bridge}">te_bridge meldet:</span>
+                <strong class="mono" th:text="${bridgeCharacterIdFormat}"></strong>
+                <span class="t-warn" th:if="${bridgeCharacterIdFormat != 'auto' and bridgeCharacterIdFormat != characterIdFormat.template}"
+                      th:text="#{game-schema.character-id.bridge-differs}">
+                    — weicht ab, characterIdFormat in te_bridge/config/config.lua angleichen
+                </span>
+            </p>
+            <form th:action="@{/settings/servers/{key}/database/character-id(key=${server.key})}" method="post"
+                  style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+                <input type="hidden" name="mode" value="format">
+                <div>
+                    <label for="character-id-format" class="t-meta t-sub" style="display:block;margin-bottom:4px;"
+                           th:text="#{game-schema.character-id.own}">Eigenes Format</label>
+                    <input id="character-id-format" name="format" class="form-input mono" maxlength="60" style="width:260px;"
+                           th:value="${characterIdFormat.template}" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm" th:text="#{game-schema.character-id.save}">Format speichern</button>
+            </form>
+            <form th:if="${characterIdSource == server.key}" style="margin-top:8px;"
+                  th:action="@{/settings/servers/{key}/database/character-id(key=${server.key})}" method="post">
+                <input type="hidden" name="mode" value="profile">
+                <button type="submit" class="btn btn-sm" th:text="#{game-schema.character-id.remove}">Eigenes Format entfernen (Profil entscheidet)</button>
+            </form>
+            <th:block th:if="${slotsMapped}">
+                <h3 class="t-ui" style="margin-top:16px;" th:text="#{game-schema.slots.heading}">Standard-Slots</h3>
+                <p class="t-body t-muted" style="max-width:760px;" th:text="#{game-schema.slots.intro}"></p>
+                <p class="t-body">
+                    <strong th:text="${defaultSlots != null} ? ${defaultSlots} : #{game-schema.slots.unknown}"></strong>
+                    <span class="t-muted" th:if="${defaultSlotsSource != null}" th:text="#{game-schema.character-id.source(${defaultSlotsSource})}"></span>
+                </p>
+                <form th:action="@{/settings/servers/{key}/database/character-slots(key=${server.key})}" method="post"
+                      style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+                    <input type="hidden" name="mode" value="value">
+                    <div>
+                        <label for="default-slots" class="t-meta t-sub" style="display:block;margin-bottom:4px;"
+                               th:text="#{game-schema.slots.own}">Eigener Wert</label>
+                        <input id="default-slots" name="slots" type="number" min="1" th:max="${maxSlots}" class="form-input" style="width:100px;"
+                               th:value="${defaultSlots}" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm" th:text="#{game-schema.slots.save}">Speichern</button>
+                </form>
+                <form th:if="${defaultSlotsSource == server.key}" style="margin-top:8px;"
+                      th:action="@{/settings/servers/{key}/database/character-slots(key=${server.key})}" method="post">
+                    <input type="hidden" name="mode" value="profile">
+                    <button type="submit" class="btn btn-sm" th:text="#{game-schema.slots.remove}">Eigenen Wert entfernen (Profil entscheidet)</button>
+                </form>
+            </th:block>
+        </div>
+
+        <!-- ─── Kennzeichen (PlateSettings, PlateLocations; docs/game-database.md → Plates) ─── -->
+        <div class="panel-card panel-card--padded" id="plates">
+            <h2 class="t-h3" th:text="#{game-schema.plates.heading}">Kennzeichen</h2>
+            <p class="t-body t-muted" style="max-width:760px;" th:text="#{game-schema.plates.intro}">
+                Wie dieser Server Kennzeichen vergleicht, was ein Kennzeichenwechsel mitnimmt und welches Kennzeichen te_staff vergibt.
+            </p>
+
+            <h3 class="t-ui" style="margin-top:12px;" th:text="#{game-schema.plates.comparison.heading}">Vergleich</h3>
+            <form th:action="@{/settings/servers/{key}/database/plates/comparison(key=${server.key})}" method="post">
+                <label class="form-checkbox">
+                    <input type="checkbox" name="ignoreCase" value="true" th:checked="${plateRules.comparison.ignoreCase}">
+                    <span class="checkbox-toggle"></span>
+                    <span class="checkbox-label">
+                        <span th:text="#{game-schema.plates.comparison.ignore-case}">Groß-/Kleinschreibung nicht unterscheiden</span>
+                        <span class="t-meta t-muted" th:text="#{game-schema.plates.comparison.ignore-case.hint}"></span>
+                    </span>
+                </label>
+                <label class="form-checkbox">
+                    <input type="checkbox" name="trimEdges" value="true" th:checked="${plateRules.comparison.trimEdges}">
+                    <span class="checkbox-toggle"></span>
+                    <span class="checkbox-label">
+                        <span th:text="#{game-schema.plates.comparison.trim-edges}">Leerzeichen am Rand nicht beachten</span>
+                        <span class="t-meta t-muted" th:text="#{game-schema.plates.comparison.trim-edges.hint}"></span>
+                    </span>
+                </label>
+                <button type="submit" class="btn btn-primary btn-sm" th:text="#{game-schema.plates.comparison.save}">Vergleich speichern</button>
+            </form>
+
+            <h3 class="t-ui" style="margin-top:16px;" th:text="#{game-schema.plates.format.heading}">Format für „In DB geben“</h3>
+            <p class="t-body t-muted" style="max-width:760px;" th:text="#{game-schema.plates.format.intro}"></p>
+            <form th:action="@{/settings/servers/{key}/database/plates/format(key=${server.key})}" method="post"
+                  style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+                <input type="hidden" name="mode" value="format">
+                <div>
+                    <label for="plate-pattern" class="t-meta t-sub" style="display:block;margin-bottom:4px;"
+                           th:text="#{game-schema.plates.format.pattern}">Muster</label>
+                    <input id="plate-pattern" name="pattern" class="form-input mono" style="width:140px;"
+                           th:maxlength="${plateMaxLength}" th:value="${plateRules.format.pattern}" required>
+                </div>
+                <div>
+                    <label for="plate-max-length" class="t-meta t-sub" style="display:block;margin-bottom:4px;"
+                           th:text="#{game-schema.plates.format.max-length}">Höchstlänge</label>
+                    <input id="plate-max-length" name="maxLength" type="number" min="1" class="form-input" style="width:90px;"
+                           th:max="${plateMaxLength}" th:value="${plateRules.format.maxLength}" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm" th:text="#{game-schema.plates.format.save}">Format speichern</button>
+            </form>
+            <form th:unless="${plateRules.format.pattern == plateDefaultPattern and plateRules.format.maxLength == plateMaxLength}"
+                  th:action="@{/settings/servers/{key}/database/plates/format(key=${server.key})}" method="post" style="margin-top:8px;">
+                <input type="hidden" name="mode" value="default">
+                <button type="submit" class="btn btn-sm" th:text="#{game-schema.plates.format.reset(${plateDefaultPattern}, ${plateMaxLength})}">Standard</button>
+            </form>
+
+            <h3 class="t-ui" style="margin-top:16px;" th:text="#{game-schema.plates.columns.heading}">Fundstellen beim Kennzeichenwechsel</h3>
+            <p class="t-body t-muted" style="max-width:760px;" th:text="#{game-schema.plates.columns.intro}"></p>
+            <p class="t-body" th:unless="${#sets.isEmpty(plateRules.keptColumns)}">
+                <span th:text="#{game-schema.plates.columns.kept}">Bleiben stehen:</span>
+                <span class="mono" th:text="${#strings.setJoin(plateRules.keptColumns, ', ')}"></span>
+            </p>
+            <form th:action="@{/settings/servers/{key}/database#plates(key=${server.key})}" method="get">
+                <input type="hidden" name="plates" value="true">
+                <button type="submit" class="btn btn-sm" th:text="#{game-schema.plates.columns.search}">Fundstellen suchen</button>
+            </form>
+            <th:block th:if="${plateSurveyed != null}">
+                <p th:if="${plateSurvey == null}" class="t-body t-bad" style="margin-top:12px;"
+                   th:text="#{game-schema.plates.columns.unreachable}">Die Game-DB ist nicht erreichbar oder die Fahrzeugtabelle nicht zugeordnet.</p>
+                <form th:if="${plateSurvey != null}" style="margin-top:12px;"
+                      th:action="@{/settings/servers/{key}/database/plates/columns(key=${server.key})}" method="post">
+                    <p class="t-body t-muted" th:text="#{game-schema.plates.columns.summary(${plateSurvey.sampled}, ${plateSurvey.scannedColumns})}"></p>
+                    <p th:if="${#lists.isEmpty(plateSurvey.locations)}" class="t-body t-muted" th:text="#{game-schema.plates.columns.none}"></p>
+                    <div th:unless="${#lists.isEmpty(plateSurvey.locations)}" class="user-table-container">
+                        <table class="user-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col" th:text="#{game-schema.plates.columns.rewrite}">Umschreiben</th>
+                                    <th scope="col" th:text="#{game-schema.plates.columns.place}">Fundstelle</th>
+                                    <th scope="col" th:text="#{game-schema.references.match}">Art</th>
+                                    <th scope="col" th:text="#{game-schema.plates.columns.hits}">Treffer</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="l, st : ${plateSurvey.locations}">
+                                    <td>
+                                        <input th:unless="${l.fixed}" type="hidden" name="listed" th:value="${l.label}">
+                                        <label class="form-checkbox" style="margin:0;">
+                                            <input type="checkbox" name="rewrite" th:value="${l.label}" th:id="'plate-col-' + ${st.index}"
+                                                   th:checked="${l.rewritten}" th:disabled="${l.fixed}"
+                                                   th:aria-label="#{game-schema.plates.columns.rewrite-label(${l.label})}">
+                                            <span class="checkbox-toggle"></span>
+                                        </label>
+                                    </td>
+                                    <td class="t-body">
+                                        <span class="mono" th:text="${l.label}"></span>
+                                        <div class="t-meta t-muted" th:if="${l.entry != null and l.entry.note != null}"
+                                             th:text="${l.entry.noteText != null} ? ${@panelMessages.get(l.entry.noteText)} : ${l.entry.note}"></div>
+                                        <div class="t-meta t-muted" th:if="${l.forced}" th:text="#{game-schema.plates.columns.forced}">gehört zum Fahrzeug, wird immer umgeschrieben</div>
+                                        <div class="t-meta t-muted" th:if="${l.foreign}" th:text="#{game-schema.plates.columns.foreign}">Rolle foreign in der Verweis-Liste, bleibt stehen</div>
+                                    </td>
+                                    <td class="t-body" th:text="${l.embedded} ? #{game-schema.reference.match.embedded} : #{game-schema.reference.match.exact}"></td>
+                                    <td class="t-body" th:text="${l.plates > 0} ? #{game-schema.plates.columns.hits-value(${l.plates}, ${l.rows})} : #{game-schema.plates.columns.no-hits}"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <button th:unless="${#lists.isEmpty(plateSurvey.locations)}" type="submit" class="btn btn-primary btn-sm" style="margin-top:10px;"
+                            th:text="#{game-schema.plates.columns.save}">Auswahl speichern</button>
+                </form>
+            </th:block>
+        </div>
+
+        <!-- ─── Probelauf ─── -->
+        <div th:if="${probe != null}" class="panel-card panel-card--padded">
+            <h2 class="t-h3" th:text="#{game-schema.probe.heading}">Probelauf</h2>
+            <p class="t-body t-muted" th:text="#{game-schema.probe.intro}">So liest das Panel die Daten mit der jetzigen Zuordnung.</p>
+            <p class="t-body" th:if="${characterIdFit != null and characterIdFit.total > 0}">
+                <span th:text="#{game-schema.probe.character-id}">Charakter-Kennung im Format</span>
+                <strong class="mono" th:text="${characterIdFormat.template}"></strong>:
+                <span th:text="#{game-schema.probe.fit(${characterIdFit.matching}, ${characterIdFit.total})}"
+                      th:classappend="${characterIdFit.matching == characterIdFit.total} ? 't-ok' : 't-warn'"></span>
+            </p>
+            <div th:each="p : ${probe}" style="margin-top:20px;">
+                <h3 class="t-ui" th:text="#{${p.entity.labelKey}}"></h3>
+                <p th:if="${p.error != null}" class="t-body t-bad" th:text="#{game-schema.probe.error(${p.error})}"></p>
+                <p th:if="${p.error == null and #lists.isEmpty(p.rows)}" class="t-body t-muted" th:text="#{game-schema.probe.no-rows}">Keine Zeilen.</p>
+                <div th:if="${!#lists.isEmpty(p.rows)}" class="user-table-container">
+                    <table class="user-table">
+                        <thead><tr><th scope="col" th:each="c : ${p.columns}" th:text="#{${c.labelKey}}"></th></tr></thead>
+                        <tbody>
+                            <tr th:each="r : ${p.rows}"><td class="t-body mono" th:each="v : ${r}" th:text="${v ?: '–'}"></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div th:if="${check != null}" th:each="e : ${check.entities}" class="panel-card panel-card--padded">
+            <h2 class="t-h3">
+                <span th:text="#{${e.entity.labelKey}}"></span>
+                <span class="t-meta t-muted mono" th:text="${e.entity.key}"></span>
+                <span th:if="${e.problems > 0}" class="status-badge inactive" th:text="#{game-schema.check.problems(${e.problems})}"></span>
+            </h2>
+            <form th:action="@{/settings/servers/{key}/database/table(key=${server.key})}" method="post"
+                  style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px;">
+                <input type="hidden" name="entity" th:value="${e.entity.key}">
+                <div>
+                    <label th:for="${'tbl-' + e.entity.key}" class="t-meta t-sub" style="display:block;margin-bottom:4px;"
+                           th:text="#{game-schema.table}">Tabelle</label>
+                    <input th:id="${'tbl-' + e.entity.key}" name="table" class="form-input mono" maxlength="64"
+                           th:value="${e.table != null ? e.table.name : ''}" th:placeholder="#{game-schema.table.placeholder}">
+                </div>
+                <button type="submit" class="btn btn-sm" th:text="#{common.save}">Speichern</button>
+                <span class="t-meta t-muted" th:if="${e.table != null}"
+                      th:text="${e.tableExists} ? #{game-schema.table.exists(${e.tableSource})} : #{game-schema.table.missing(${e.tableSource})}"></span>
+                <span class="t-meta t-muted" th:if="${e.table == null}" th:text="#{game-schema.table.none}">Keine Tabelle: diese Entität gibt es auf dem Server nicht.</span>
+            </form>
+            <div class="user-table-container">
+                <table class="user-table user-table--fit">
+                    <thead>
+                        <tr>
+                            <th scope="col" style="min-width: 9rem;" th:text="#{game-schema.col.field}">Feld</th>
+                            <th scope="col" th:text="#{game-schema.col.mapping}">Zuordnung</th>
+                            <th scope="col" style="min-width: 7rem;" th:text="#{game-schema.col.check}">Prüfung</th>
+                            <th scope="col" th:text="#{game-schema.col.used-by}">Gebraucht von</th>
+                            <th scope="col" th:text="#{game-schema.col.change}">Ändern</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="f : ${e.fields}" th:with="fieldLabel=#{${f.field.labelKey}}">
+                            <td class="t-body">
+                                <span th:text="${fieldLabel}"></span><span th:if="${f.field.required}" th:title="#{game-schema.required}">*</span>
+                                <div class="t-meta t-muted mono"><span th:text="${f.field.key}"></span> · <span th:text="#{${f.field.type.labelKey}}"></span></div>
+                            </td>
+                            <td class="t-body mono">
+                                <span th:if="${f.mapping == null}">–</span>
+                                <span th:if="${f.mapping != null and f.mapping.toString() == 'absent'}" th:text="#{game-schema.mapping.absent}">nicht vorhanden</span>
+                                <span th:if="${f.mapping != null and f.mapping.toString() != 'absent'}" th:text="${f.mapping.toString()}"></span>
+                                <div class="t-meta t-muted" th:if="${f.source != null}" th:text="#{game-schema.from(${f.source})}"></div>
+                            </td>
+                            <td class="t-body">
+                                <span class="status-badge" th:classappend="${f.status.badge}" th:text="#{${f.status.labelKey}}"></span>
+                                <span class="t-meta t-muted mono" th:if="${f.actualType != null}" th:text="${f.actualType}"></span>
+                                <div class="t-meta" th:if="${!#lists.isEmpty(f.suggestions) and !f.unmappedCandidate}" th:text="#{game-schema.similar(${#strings.listJoin(f.suggestions, ', ')})}"></div>
+                                <div class="t-meta t-warn" th:if="${f.unmappedCandidate}" data-unmapped-candidate
+                                     th:text="#{game-schema.similar.unmapped(${#strings.listJoin(f.suggestions, ', ')})}"></div>
+                            </td>
+                            <td class="t-meta t-muted"><th:block th:each="u, st : ${f.field.usedBy}"><span th:text="#{${u.labelKey}}"></span><th:block th:unless="${st.last}">, </th:block></th:block></td>
+                            <td>
+                                <form th:action="@{/settings/servers/{key}/database/field(key=${server.key})}" method="post"
+                                      style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                                    <input type="hidden" name="entity" th:value="${e.entity.key}">
+                                    <input type="hidden" name="field" th:value="${f.field.key}">
+                                    <select name="mode" class="form-input" th:aria-label="#{game-schema.mode.label(${fieldLabel})}">
+                                        <option value="column" th:text="#{game-schema.mode.column}">Spalte</option>
+                                        <option value="absent" th:text="#{game-schema.mapping.absent}">nicht vorhanden</option>
+                                        <option value="profile" th:text="#{game-schema.mode.profile}">wie im Profil</option>
+                                    </select>
+                                    <input name="column" class="form-input mono" maxlength="64" style="width:100%;max-width:130px;" th:placeholder="#{game-schema.column.placeholder}"
+                                           th:aria-label="#{game-schema.column.label(${fieldLabel})}">
+                                    <input name="json" class="form-input mono" maxlength="200" style="width:100%;max-width:110px;" th:placeholder="#{game-schema.json.placeholder}"
+                                           th:aria-label="#{game-schema.json.label(${fieldLabel})}">
+                                    <input th:if="${f.field.type.name() == 'DATE'}" name="format" class="form-input mono" maxlength="20"
+                                           style="width:100%;max-width:110px;" placeholder="yyyy-MM-dd" th:title="#{game-schema.date-format.title}"
+                                           th:aria-label="#{game-schema.date-format.label(${fieldLabel})}">
+                                    <input th:if="${!#maps.isEmpty(f.field.values)}" name="values" class="form-input mono" maxlength="300"
+                                           style="width:100%;max-width:200px;" th:placeholder="${#strings.setJoin(f.field.values.keySet(), '=…; ') + '=…'}"
+                                           th:title="#{game-schema.values.title}"
+                                           th:aria-label="#{game-schema.values.label(${fieldLabel})}">
+                                    <button type="submit" class="btn btn-sm" th:text="#{game-schema.set}">Setzen</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ─── Verweise ─── -->
+        <div th:if="${check != null}" class="panel-card panel-card--padded">
+            <h2 class="t-h3" th:text="#{game-schema.references.heading}">Verweis-Listen</h2>
+            <p class="t-body t-muted" style="max-width:760px;" th:text="#{game-schema.references.intro}">
+                Wo ein Kennzeichen, eine Telefonnummer oder eine Charakter-Kennung sonst noch steht.
+            </p>
+            <div class="user-table-container">
+                <table class="user-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{game-schema.references.value}">Wert</th>
+                            <th scope="col" th:text="#{game-schema.references.column}">Spalte</th>
+                            <th scope="col" th:text="#{game-schema.references.match}">Art</th>
+                            <th scope="col" th:text="#{game-schema.references.role}">Rolle</th>
+                            <th scope="col" th:text="#{game-schema.references.source}">Herkunft</th>
+                            <th scope="col" th:text="#{game-schema.references.exists}">Vorhanden</th>
+                            <th scope="col"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="r : ${check.references}">
+                            <td class="t-body" th:text="#{${r.entry.kind.labelKey}}"></td>
+                            <td class="t-body mono t-break">
+                                <span th:text="${r.entry.label}"></span>
+                                <div class="t-meta t-muted" th:if="${r.entry.note != null}"
+                                     th:text="${r.entry.noteText != null} ? ${@panelMessages.get(r.entry.noteText)} : ${r.entry.note}"></div>
+                            </td>
+                            <td class="t-body" th:text="#{${r.entry.match.labelKey}}"></td>
+                            <td class="t-body" th:text="#{${r.entry.role.labelKey}}"></td>
+                            <td class="t-meta t-muted t-break" th:text="${r.entry.source}"></td>
+                            <td><span class="status-badge" th:classappend="${r.exists} ? 'active' : 'warning'"
+                                      th:text="${r.exists} ? '✓' : #{game-schema.references.missing}"></span></td>
+                            <td>
+                                <form th:action="@{/settings/servers/{key}/database/reference/remove(key=${server.key})}" method="post">
+                                    <input type="hidden" name="id" th:value="${r.entry.id}">
+                                    <button type="submit" class="btn btn-sm" th:text="#{game-schema.references.remove}">Entfernen</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <h3 class="t-ui" style="margin-top:16px;" th:text="#{game-schema.suggest.heading}">Passende Spalten vorschlagen</h3>
+            <p class="t-body t-muted" style="max-width:760px;" th:text="#{game-schema.suggest.intro}">
+                Sucht Textspalten, deren Name nach dem Wert aussieht. Nur lesend.
+            </p>
+            <form th:action="@{/settings/servers/{key}/database(key=${server.key})}" method="get"
+                  style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+                <div>
+                    <label for="suggest-kind" class="t-meta t-sub" style="display:block;margin-bottom:4px;"
+                           th:text="#{game-schema.references.value}">Wert</label>
+                    <select id="suggest-kind" name="suggest" class="form-input">
+                        <option th:each="k : ${referenceKinds}" th:value="${k.name()}" th:text="#{${k.labelKey}}"
+                                th:selected="${suggestKind != null and suggestKind == k}"></option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-sm" th:text="#{game-schema.suggest.heading}">Passende Spalten vorschlagen</button>
+            </form>
+            <div th:if="${suggestKind != null}" style="margin-top:12px;">
+                <p th:if="${suggestions == null}" class="t-body t-bad" th:text="#{game-schema.suggest.unreachable}">Die Game-DB ist nicht erreichbar.</p>
+                <p th:if="${suggestions != null and #lists.isEmpty(suggestions)}" class="t-body t-muted"
+                   th:text="#{game-schema.suggest.none}">Keine weiteren Spalten gefunden.</p>
+                <div th:if="${suggestions != null and !#lists.isEmpty(suggestions)}" class="user-table-container">
+                    <table class="user-table">
+                        <thead>
+                            <tr>
+                                <th scope="col" th:text="#{game-schema.references.column}">Spalte</th>
+                                <th scope="col" th:text="#{game-schema.suggest.hits}">Treffer (von 5 Werten)</th>
+                                <th scope="col"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="sg : ${suggestions}">
+                                <td class="t-body mono" th:text="${sg.label}"></td>
+                                <td class="t-body" th:text="${sg.hits != null} ? ${sg.hits} : #{game-schema.suggest.unreadable}"></td>
+                                <td>
+                                    <form th:action="@{/settings/servers/{key}/database/reference(key=${server.key})}" method="post">
+                                        <input type="hidden" name="kind" th:value="${sg.kind.name()}">
+                                        <input type="hidden" name="table" th:value="${sg.table}">
+                                        <input type="hidden" name="column" th:value="${sg.column}">
+                                        <input type="hidden" name="match" value="EXACT">
+                                        <input type="hidden" name="role" value="OWN">
+                                        <input type="hidden" name="note" th:value="#{game-schema.suggest.note}">
+                                        <button type="submit" class="btn btn-sm" th:text="#{game-schema.suggest.apply}">Übernehmen (ganzer Wert, eigene Daten)</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <h3 class="t-ui" style="margin-top:16px;" th:text="#{game-schema.references.add}">Eintrag hinzufügen oder ändern</h3>
+            <form th:action="@{/settings/servers/{key}/database/reference(key=${server.key})}" method="post"
+                  style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+                <div>
+                    <label for="ref-kind" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{game-schema.references.value}">Wert</label>
+                    <select id="ref-kind" name="kind" class="form-input">
+                        <option th:each="k : ${referenceKinds}" th:value="${k.name()}" th:text="#{${k.labelKey}}"></option>
+                    </select>
+                </div>
+                <div>
+                    <label for="ref-table" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{game-schema.table}">Tabelle</label>
+                    <input id="ref-table" name="table" class="form-input mono" maxlength="64" required>
+                </div>
+                <div>
+                    <label for="ref-column" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{game-schema.references.column}">Spalte</label>
+                    <input id="ref-column" name="column" class="form-input mono" maxlength="64" required>
+                </div>
+                <div>
+                    <label for="ref-match" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{game-schema.references.match}">Art</label>
+                    <select id="ref-match" name="match" class="form-input">
+                        <option th:each="m : ${referenceMatches}" th:value="${m.name()}" th:text="#{${m.labelKey}}"></option>
+                    </select>
+                </div>
+                <div>
+                    <label for="ref-role" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{game-schema.references.role}">Rolle</label>
+                    <select id="ref-role" name="role" class="form-input">
+                        <option th:each="r : ${referenceRoles}" th:value="${r.name()}" th:text="#{${r.labelKey}}" th:selected="${r.name() == 'OWN'}"></option>
+                    </select>
+                </div>
+                <div>
+                    <label for="ref-note" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{game-schema.references.note}">Notiz</label>
+                    <input id="ref-note" name="note" class="form-input" maxlength="300">
+                </div>
+                <button type="submit" class="btn btn-sm" th:text="#{common.save}">Speichern</button>
+            </form>
+        </div>
+
+        <!-- ─── Own adjustments ─── -->
+        <div class="panel-card panel-card--padded">
+            <h2 class="t-h3" th:text="#{game-schema.overrides.heading}">Eigene Anpassungen</h2>
+            <p th:if="${#lists.isEmpty(overrides)}" class="t-body t-muted" th:text="#{game-schema.overrides.none}">Keine. Es gelten nur die Profile.</p>
+            <div th:unless="${#lists.isEmpty(overrides)}" class="user-table-container">
+                <table class="user-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{game-schema.overrides.entity}">Entität</th>
+                            <th scope="col" th:text="#{game-schema.col.field}">Feld</th>
+                            <th scope="col" th:text="#{game-schema.col.mapping}">Zuordnung</th>
+                            <th scope="col" th:text="#{game-schema.overrides.changed}">Geändert</th>
+                            <th scope="col"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="o : ${overrides}">
+                            <td class="t-body mono" th:text="${o.entity}"></td>
+                            <td class="t-body mono" th:text="${o.field}"></td>
+                            <td class="t-body mono" th:text="${o.mappingJson}"></td>
+                            <td class="t-meta t-muted" th:text="${#times.format(o.updatedAt, #messages.msg('format.date-time')) + ' · ' + (o.updatedBy ?: '–')}"></td>
+                            <td>
+                                <form th:if="${o.entity == '@references'}" th:action="@{/settings/servers/{key}/database/reference/reset(key=${server.key})}" method="post">
+                                    <input type="hidden" name="id" th:value="${o.field}">
+                                    <button type="submit" class="btn btn-sm" th:text="#{game-schema.overrides.reset}">Zurücksetzen</button>
+                                </form>
+                                <form th:if="${o.entity != '@references' and o.field == '@table'}" th:action="@{/settings/servers/{key}/database/table(key=${server.key})}" method="post">
+                                    <input type="hidden" name="entity" th:value="${o.entity}">
+                                    <button type="submit" class="btn btn-sm" th:text="#{game-schema.overrides.reset}">Zurücksetzen</button>
+                                </form>
+                                <form th:if="${o.entity != '@references' and o.field != '@table'}" th:action="@{/settings/servers/{key}/database/field(key=${server.key})}" method="post">
+                                    <input type="hidden" name="entity" th:value="${o.entity}">
+                                    <input type="hidden" name="field" th:value="${o.field}">
+                                    <input type="hidden" name="mode" value="profile">
+                                    <button type="submit" class="btn btn-sm" th:text="#{game-schema.overrides.reset}">Zurücksetzen</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <form th:action="@{/settings/servers/{key}/database/import(key=${server.key})}" method="post" style="margin-top:16px;"
+                  th:data-te-confirm="#{game-schema.import.confirm}"
+                  th:data-te-confirm-title="#{game-schema.import.confirm-title}" th:data-te-confirm-label="#{game-schema.import.submit}">
+                <div class="form-group">
+                    <label for="schema-import" th:text="#{game-schema.import.label}">Anpassungen importieren (YAML, wie der Export)</label>
+                    <textarea id="schema-import" name="yaml" class="form-input mono" rows="8" maxlength="200000" required
+                              placeholder="kind: override"></textarea>
+                </div>
+                <button type="submit" class="btn" th:text="#{game-schema.import.submit}">Importieren</button>
+            </form>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

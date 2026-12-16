@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{cheaterstats.errors.title})}"></head>
+<style>
+    /* Page-local: the two classes are not needed anywhere else. */
+    .cs-inactive { opacity: 0.55; }
+    .cs-error-body {
+        white-space: pre-wrap;
+        word-break: break-all;
+        max-height: 220px;
+        overflow: auto;
+        margin: 6px 0 0;
+        padding: 8px;
+        border-radius: var(--radius-md);
+        background: color-mix(in srgb, var(--text-muted) 12%, transparent);
+        font-family: 'DM Mono', monospace;
+        font-size: 12px;
+    }
+</style>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <main class="container" id="content">
+        <div th:if="${param.acknowledged != null}" class="success-banner">
+            <span class="icon">&#10003;</span>
+            <span th:text="#{cheaterstats.errors.acknowledged}">Fehler wurde als gemeldet markiert.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.notFound != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{cheaterstats.errors.not-found}">Eintrag wurde nicht gefunden.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{cheaterstats.errors.title}">CheaterStats API-Fehler</h1>
+                <p class="page-desc" th:text="#{cheaterstats.errors.intro}">
+                    Gleiche Fehler werden innerhalb einer Stunde zu einer Zeile zusammengefasst und gezählt.
+                    „Details kopieren" legt einen fertigen Text für den CheaterStats-Support in die Zwischenablage.
+                </p>
+            </div>
+            <div class="page-actions">
+                <a href="/admin/config/cheaterstats" class="btn" th:text="#{cheaterstats.to-config}">Zur Konfiguration</a>
+            </div>
+        </div>
+
+        <div class="user-table-container">
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{cheaterstats.errors.col.last}">Zuletzt</th>
+                        <th scope="col" th:text="#{cheaterstats.errors.col.endpoint}">Endpunkt</th>
+                        <th scope="col" th:text="#{cheaterstats.errors.col.error}">Fehler</th>
+                        <th scope="col" th:text="#{cheaterstats.errors.col.count}">Anzahl</th>
+                        <th scope="col" th:text="#{cheaterstats.errors.col.message}">Meldung</th>
+                        <th scope="col" th:text="#{cheaterstats.errors.col.affected}">Betroffen</th>
+                        <th scope="col" th:text="#{cheaterstats.errors.col.status}">Status</th>
+                        <th scope="col" th:text="#{cheaterstats.action}">Aktion</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="error : ${errors}" th:classappend="${error.acknowledged} ? 'cs-inactive' : ''">
+                        <td>
+                            <span th:text="${#times.format(error.lastOccurredAt, #messages.msg('format.date-time'))}">01.01.2026 00:00</span>
+                            <span th:if="${error.occurrenceCount > 1}" class="text-hint"
+                                  th:text="#{cheaterstats.errors.since(${#times.format(error.firstOccurredAt, #messages.msg('format.day-time'))})}"></span>
+                        </td>
+                        <td>
+                            <span th:text="#{${error.endpoint.labelKey}}">Server-Einträge</span>
+                            <span class="text-hint" th:text="${error.endpoint.path}">gta/checkUser</span>
+                        </td>
+                        <td>
+                            <span class="status-badge"
+                                  th:classappend="${error.errorType.allowsFallback} ? 'warn-type' : 'ban-type'"
+                                  th:text="#{${error.errorType.labelKey}}">Token ungültig</span>
+                            <span th:if="${error.httpStatus != null}" class="text-hint"
+                                  th:text="'HTTP ' + ${error.httpStatus}">HTTP 401</span>
+                        </td>
+                        <td th:text="${error.occurrenceCount} + '×'">1×</td>
+                        <td>
+                            <div th:text="${error.message}">Meldung</div>
+                            <div class="text-hint" th:text="#{${error.errorType.hintKey}}">Hinweis</div>
+                            <details th:if="${error.responseBody != null}" style="margin-top: 6px;">
+                                <summary class="text-hint" th:text="#{cheaterstats.errors.show-response}">Antwort anzeigen</summary>
+                                <pre class="cs-error-body" th:text="${error.responseBody}"></pre>
+                            </details>
+                        </td>
+                        <td>
+                            <a th:if="${error.affectedDiscordId != null}"
+                               th:href="@{'/user/' + ${error.affectedDiscordId} + '/view'}"
+                               th:text="${error.affectedDiscordId}">123</a>
+                            <span th:if="${error.affectedDiscordId == null}" class="text-hint">—</span>
+                            <span class="text-hint" th:text="#{cheaterstats.errors.source(${error.source})}">Quelle: connect</span>
+                        </td>
+                        <td>
+                            <span th:if="${error.acknowledged}" class="status-badge active" th:text="#{cheaterstats.errors.reported}">gemeldet</span>
+                            <span th:if="${!error.acknowledged}" class="status-badge" th:text="#{cheaterstats.errors.open}">offen</span>
+                        </td>
+                        <td>
+                            <button type="button" class="btn btn-sm"
+                                    th:with="when=#{format.date-time}"
+                                    th:data-payload="#{cheaterstats.errors.payload(${#messages.msg(error.endpoint.labelKey)}, ${error.endpoint.path},
+                                        ${error.errorType.name()}, ${error.httpStatus != null ? error.httpStatus.toString() : '-'},
+                                        ${#times.format(error.firstOccurredAt, when)}, ${#times.format(error.lastOccurredAt, when)},
+                                        ${error.occurrenceCount.toString()}, ${error.requestUrl != null ? error.requestUrl : '-'},
+                                        ${error.queryValue != null ? error.queryValue : '-'}, ${error.message},
+                                        ${error.responseBody != null ? error.responseBody : '-'})}"
+                                    data-action="copyErrorDetails" th:text="#{cheaterstats.errors.copy}">Details kopieren</button>
+                            <form th:if="${canEdit and !error.acknowledged}"
+                                  th:action="@{'/admin/config/cheaterstats/errors/' + ${error.id} + '/acknowledge'}"
+                                  method="post" style="display: inline;">
+                                <input type="hidden" name="page" th:value="${currentPage}">
+                                <button type="submit" class="btn btn-sm" th:text="#{cheaterstats.errors.mark-reported}">Als gemeldet markieren</button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(errors)}">
+                        <td class="t-muted t-center" colspan="8" style="padding: 32px;" th:text="#{cheaterstats.errors.empty}">
+                            Keine API-Fehler aufgezeichnet.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div th:if="${totalPages > 1}" class="pagination">
+            <a th:if="${currentPage > 0}"
+               th:href="@{/admin/config/cheaterstats/errors(page=${currentPage - 1})}"
+               class="pagination-btn" th:text="#{cheaterstats.page.previous}">&laquo; Zurück</a>
+            <span class="pagination-info" th:text="#{cheaterstats.page.of(${currentPage + 1}, ${totalPages})}">Seite 1 von 1</span>
+            <a th:if="${currentPage < totalPages - 1}"
+               th:href="@{/admin/config/cheaterstats/errors(page=${currentPage + 1})}"
+               class="pagination-btn" th:text="#{cheaterstats.page.next}">Weiter &raquo;</a>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:nonce="${cspNonce}">
+        // The text is built on the server (data-payload), so the clipboard holds
+        // exactly what the page shows, without rebuilding the formatting in JS.
+        function copyErrorDetails(btn) {
+            const text = btn.dataset.payload || '';
+            const done = () => {
+                const original = btn.textContent;
+                btn.textContent = TEI18n.t('js.cheaterstats.copied');
+                setTimeout(() => { btn.textContent = original; }, 1500);
+            };
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+            } else {
+                fallbackCopy(text, done);
+            }
+        }
+
+        function fallbackCopy(text, done) {
+            const area = document.createElement('textarea');
+            area.value = text;
+            area.style.position = 'fixed';
+            area.style.opacity = '0';
+            document.body.appendChild(area);
+            area.select();
+            try { document.execCommand('copy'); done(); } catch (e) { /* ignoriert */ }
+            document.body.removeChild(area);
+        }
+
+        TEActions.register({ copyErrorDetails: copyErrorDetails });
+    </script>
+</body>
+</html>

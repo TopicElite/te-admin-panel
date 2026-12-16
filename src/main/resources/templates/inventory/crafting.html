@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{inventory.crafting.page-title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+    <!-- Crafting styles live in admin.css (render-blocking in the head); here only the reset of the browser
+         defaults for the accordion heads, which are <button>s. -->
+    <style>
+        /* Look and hover come from `.acc-head` in admin.css — a <button> only needs the UA defaults reset.
+           A rule and not a style attribute: an inline `background` beats every stylesheet rule and would
+           kill the hover. `font: inherit` takes the parent's step. No `outline: none` — the focus ring
+           from te-base.css must stay visible. */
+        button.acc-head {
+            width: 100%;
+            background: none;
+            border: 0;
+            color: inherit;
+            font: inherit;
+            text-align: left;
+        }
+    </style>
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header page-header--top">
+            <div><h1 th:text="#{inventory.crafting.title}"></h1>
+                <p class="page-desc" th:with="workshop=${@gameServerRoles.serverName('WORKSHOP') ?: #messages.msg('server.role.workshop')},
+                                              deployTarget=${@gameServerRoles.serverName('DEPLOY_TARGET') ?: #messages.msg('server.role.deploy-target')}">
+                    <span th:text="#{inventory.crafting.desc}"></span>
+                    <span th:text="#{inventory.workflow.hint(${workshop}, ${deployTarget})}"></span></p></div>
+            <div class="page-actions">
+                <th:block th:replace="~{fragments/devserver :: workflow-actions(@{/fivem/regenerate}, '/fivem/crafting', 'resource', 'crafting')}"></th:block>
+            </div>
+        </div>
+
+        <div class="ct-tabs">
+            <button type="button" class="ct-tab active" data-tab="tab-cats" th:text="#{inventory.crafting.tab.categories}">Kategorien &amp; Rezepte</button>
+            <button type="button" class="ct-tab" data-tab="tab-wbs" th:text="#{inventory.crafting.tab.workbenches(${workbenches.size()})}">Werkbänke</button>
+        </div>
+
+        <!-- ══════════ Tab 1: Kategorien & Rezepte ══════════ -->
+        <div id="tab-cats" class="ct-panel">
+            <div style="margin-bottom:12px;"><button type="button" class="btn btn-primary btn-sm" data-open-modal="newCategoryModal" th:text="#{inventory.crafting.category.add}">+ Kategorie</button></div>
+
+            <div th:each="c : ${categories}" class="acc">
+                <!-- Toggle as a real <button>: focus, Enter and Space come for free. aria-controls points to the body,
+                     aria-expanded announces what the arrow only shows. -->
+                <button type="button" class="acc-head" data-acc-toggle aria-expanded="false"
+                        th:attr="aria-controls='acc-cat-' + ${c.id}">
+                    <span class="acc-arrow"></span>
+                    <span><b th:text="${c.label != '' ? c.label : c.catKey}"></b> <span class="mono" th:text="'· ' + ${c.catKey}"></span></span>
+                    <span class="acc-meta" th:text="#{inventory.crafting.category.meta(${recipeCountByCat.getOrDefault(c.catKey,0)}, ${workbenchCountByCat.getOrDefault(c.catKey,0)})}"></span>
+                    <span class="status-badge badge--state badge--pill" th:style="'--state-color:' + ${c.publishState.color}" th:text="#{${c.publishState.labelKey}}"></span>
+                </button>
+                <div class="acc-body" th:id="'acc-cat-' + ${c.id}" style="display:none;">
+                    <form th:action="@{/fivem/crafting/category}" method="post" class="inline-form">
+                        <input type="hidden" name="id" th:value="${c.id}"/>
+                        <div><label class="form-label" th:for="'craft-cat-key-'+${c.id}" th:text="#{inventory.crafting.key}">Key</label><input th:id="'craft-cat-key-'+${c.id}" type="text" name="catKey" class="form-input" th:value="${c.catKey}" required style="width:160px;"/></div>
+                        <div><label class="form-label" th:for="'craft-cat-label-'+${c.id}" th:text="#{inventory.items.field.label}">Label</label><input th:id="'craft-cat-label-'+${c.id}" type="text" name="label" class="form-input" th:value="${c.label}" style="width:240px;"/></div>
+                        <button type="submit" class="btn btn-primary btn-sm" th:text="#{common.save}">Speichern</button>
+                        <button type="button" class="btn btn-danger btn-sm"
+                                th:data-te-form="'catdel-'+${c.id}"
+                                th:data-te-confirm-title="#{inventory.crafting.category.delete.title}"
+                                th:data-te-confirm="#{inventory.crafting.category.delete.confirm}"
+                                th:data-te-confirm-label="#{inventory.common.delete}" th:text="#{inventory.common.delete}">Löschen</button>
+                    </form>
+                    <form th:id="'catdel-'+${c.id}" th:action="@{'/fivem/crafting/category/'+${c.id}+'/delete'}" method="post" style="display:none;"></form>
+                    <div class="wb-chips" th:if="${wbByCat.get(c.catKey) != ''}" th:text="#{inventory.crafting.category.workbenches(${wbByCat.get(c.catKey)})}"></div>
+
+                    <div th:each="r : ${recipesByCat.get(c.catKey)}" class="acc acc2">
+                        <button type="button" class="acc-head acc-head2" data-acc-toggle aria-expanded="false"
+                                th:attr="aria-controls='acc-rec-' + ${r.id}">
+                            <span class="acc-arrow"></span>
+                            <span th:text="${r.label != '' ? r.label : r.itemName}"></span>
+                            <span class="mono acc-meta" th:text="'· ' + ${r.itemName}"></span>
+                            <span class="status-badge badge--state badge--pill" th:style="'--state-color:' + ${r.publishState.color}" th:text="#{${r.publishState.labelKey}}"></span>
+                        </button>
+                        <div class="acc-body" th:id="'acc-rec-' + ${r.id}" style="display:none;">
+                            <form th:action="@{/fivem/crafting/recipe}" method="post" style="display:flex;flex-direction:column;gap:12px;">
+                                <input type="hidden" name="id" th:value="${r.id}"/>
+                                <div class="grid3">
+                                    <div><label class="form-label" th:for="'craft-category-'+${r.id}" th:text="#{inventory.crafting.category}">Kategorie</label><input th:id="'craft-category-'+${r.id}" list="craftCatKeys" name="categoryKey" class="form-input" th:value="${r.categoryKey}" autocomplete="off" required/></div>
+                                    <div><label class="form-label" th:for="'craft-item-'+${r.id}" th:text="#{inventory.crafting.result}">Item (Ergebnis)</label><input th:id="'craft-item-'+${r.id}" list="invItemNames" name="itemName" class="form-input" th:value="${r.itemName}" autocomplete="off" required/></div>
+                                    <div><label class="form-label" th:for="'craft-label-'+${r.id}" th:text="#{inventory.items.field.label}">Label</label><input th:id="'craft-label-'+${r.id}" type="text" name="label" class="form-input" th:value="${r.label}"/></div>
+                                </div>
+                                <div class="grid5">
+                                    <div><label class="form-label" th:for="'craft-amount-'+${r.id}" th:text="#{inventory.crafting.amount}">Menge</label><input th:id="'craft-amount-'+${r.id}" type="number" name="amount" class="form-input" th:value="${r.amount}"/></div>
+                                    <div><label class="form-label" th:for="'craft-amount-min-'+${r.id}" th:text="#{inventory.crafting.amount-min}">Menge min</label><input th:id="'craft-amount-min-'+${r.id}" type="number" name="amountMin" class="form-input" th:value="${r.amountMin}"/></div>
+                                    <div><label class="form-label" th:for="'craft-amount-max-'+${r.id}" th:text="#{inventory.crafting.amount-max}">Menge max</label><input th:id="'craft-amount-max-'+${r.id}" type="number" name="amountMax" class="form-input" th:value="${r.amountMax}"/></div>
+                                    <div><label class="form-label" th:for="'craft-time-'+${r.id}" th:text="#{inventory.crafting.time}">Zeit (s)</label><input th:id="'craft-time-'+${r.id}" type="number" name="time" class="form-input" th:value="${r.time}"/></div>
+                                    <div><label class="form-label" th:for="'craft-success-'+${r.id}" th:text="#{inventory.crafting.success}">Erfolg (%)</label><input th:id="'craft-success-'+${r.id}" type="number" name="successRate" class="form-input" th:value="${r.successRate}"/></div>
+                                </div>
+                                <div>
+                                    <label class="form-label" th:text="#{inventory.crafting.ingredients}">Zutaten — Item + Menge</label>
+                                    <div th:id="'ing-'+${r.id}" data-ingrows="1" th:attr="data-hidden='ingt-'+${r.id},data-add='inga-'+${r.id}"></div>
+                                    <button type="button" class="btn btn-sm" style="margin-top:4px;" th:id="'inga-'+${r.id}" th:text="#{inventory.crafting.ingredients.add}">+ Zutat</button>
+                                    <textarea th:id="'ingt-'+${r.id}" name="ingredientsText" th:text="${ingByRecipe.get(r.id)}" style="display:none;"></textarea>
+                                </div>
+                                <div style="display:flex;gap:8px;">
+                                    <button type="submit" class="btn btn-primary btn-sm" th:text="#{common.save}">Speichern</button>
+                                    <button type="button" class="btn btn-danger btn-sm"
+                                            th:data-te-form="'recdel-'+${r.id}"
+                                            th:data-te-confirm-title="#{inventory.crafting.recipe.delete.title}"
+                                            th:data-te-confirm="#{inventory.crafting.recipe.delete.confirm}"
+                                            th:data-te-confirm-label="#{inventory.common.delete}" th:text="#{inventory.common.delete}">Löschen</button>
+                                </div>
+                            </form>
+                            <form th:id="'recdel-'+${r.id}" th:action="@{'/fivem/crafting/recipe/'+${r.id}+'/delete'}" method="post" style="display:none;"></form>
+                        </div>
+                    </div>
+
+                    <button type="button" class="btn btn-sm" style="margin-top:10px;" data-action="openNewRecipe" th:data-category="${c.catKey}" th:text="#{inventory.crafting.recipe.add}">+ Rezept</button>
+                </div>
+            </div>
+
+            <div th:if="${!uncategorizedRecipes.empty}" class="acc" style="border-color:color-mix(in srgb, var(--accent-yellow) 30%, transparent);">
+                <!-- Open in the DOM, hence aria-expanded="true" as start value. -->
+                <button type="button" class="acc-head open" data-acc-toggle aria-expanded="true" aria-controls="acc-uncat">
+                    <span class="acc-arrow"></span>
+                    <span style="color:var(--accent-yellow);" th:text="#{inventory.crafting.uncategorized}">Ohne gültige Kategorie</span>
+                    <span class="acc-meta" th:text="#{inventory.crafting.recipes(${uncategorizedRecipes.size()})}"></span>
+                </button>
+                <div class="acc-body" id="acc-uncat">
+                    <div th:each="r : ${uncategorizedRecipes}" style="padding:6px 0;">
+                        <a th:href="@{/fivem/crafting(recipeId=${r.id})}" class="t-fg" style="text-decoration:none;">
+                            <b th:text="${r.label != '' ? r.label : r.itemName}"></b>
+                            <span class="mono" th:text="' · ' + ${r.itemName} + ' · ' + #{inventory.crafting.uncategorized.category(${r.categoryKey})}"></span>
+                        </a>
+                    </div>
+                    <p class="t-meta t-muted" style="margin-top:8px;" th:text="#{inventory.crafting.uncategorized.hint}"></p>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-wbs" class="ct-panel" style="display:none;">
+            <div style="margin-bottom:12px;"><button type="button" class="btn btn-primary btn-sm" data-open-modal="newWorkbenchModal" th:text="#{inventory.crafting.workbench.add}">+ Werkbank</button></div>
+
+            <div th:each="wb : ${workbenches}" class="acc">
+                <button type="button" class="acc-head" data-acc-toggle aria-expanded="false"
+                        th:attr="aria-controls='acc-wb-' + ${wb.id}">
+                    <span class="acc-arrow"></span>
+                    <span><b th:text="${wb.label}"></b></span>
+                    <span class="acc-meta">
+                        <span th:text="'📦 ' + ${wbCats.getOrDefault(wb.id,'—')}"></span>
+                        <span th:if="${wbJobs.get(wb.id) != ''}" th:text="'   👷 ' + ${wbJobs.get(wb.id)}"></span>
+                    </span>
+                    <span class="status-badge badge--state badge--pill" th:style="'--state-color:' + ${wb.publishState.color}" th:text="#{${wb.publishState.labelKey}}"></span>
+                </button>
+                <div class="acc-body" th:id="'acc-wb-' + ${wb.id}" style="display:none;">
+                    <form th:action="@{/fivem/crafting/workbench}" method="post" style="display:flex;flex-direction:column;gap:14px;">
+                        <input type="hidden" name="id" th:value="${wb.id}"/>
+                        <input type="hidden" name="coordsText" th:id="'wbcoh-'+${wb.id}" th:value="${wb.coordsText}"/>
+                        <div class="acc-coords" data-coords="1" data-coord-group th:attr="data-hidden='wbcoh-'+${wb.id}" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:12px;align-items:end;">
+                            <div><label class="form-label" th:for="'workbench-label-'+${wb.id}" th:text="#{inventory.crafting.workbench.label}">Bezeichnung</label><input th:id="'workbench-label-'+${wb.id}" type="text" name="label" class="form-input" th:value="${wb.label}" required/></div>
+                            <div><label class="form-label" th:for="'workbench-x-'+${wb.id}">X</label><input th:id="'workbench-x-'+${wb.id}" type="number" step="any" class="form-input cx" data-coord="x"/></div>
+                            <div><label class="form-label" th:for="'workbench-y-'+${wb.id}">Y</label><input th:id="'workbench-y-'+${wb.id}" type="number" step="any" class="form-input cy" data-coord="y"/></div>
+                            <div><label class="form-label" th:for="'workbench-z-'+${wb.id}">Z</label><input th:id="'workbench-z-'+${wb.id}" type="number" step="any" class="form-input cz" data-coord="z"/></div>
+                        </div>
+                        <div class="grid2">
+                            <div>
+                                <label class="form-label" th:text="#{inventory.crafting.workbench.categories}">Kategorien (hier verfügbare Craftings)</label>
+                                <div th:id="'wbc-'+${wb.id}" data-catrows="1" th:attr="data-hidden='wbct-'+${wb.id},data-add='wbca-'+${wb.id}"></div>
+                                <button type="button" class="btn btn-sm" style="margin-top:4px;" th:id="'wbca-'+${wb.id}" th:text="#{inventory.crafting.category.add}">+ Kategorie</button>
+                                <textarea th:id="'wbct-'+${wb.id}" name="categoriesText" th:text="${wb.categoriesText}" style="display:none;"></textarea>
+                            </div>
+                            <div>
+                                <label class="form-label" th:text="#{inventory.crafting.workbench.jobs}">Erlaubte Jobs (leer = alle)</label>
+                                <div th:id="'wbj-'+${wb.id}" data-jobrows="1" th:attr="data-hidden='wbjt-'+${wb.id},data-add='wbja-'+${wb.id}"></div>
+                                <button type="button" class="btn btn-sm" style="margin-top:4px;" th:id="'wbja-'+${wb.id}" th:text="#{inventory.crafting.workbench.jobs.add}">+ Job</button>
+                                <textarea th:id="'wbjt-'+${wb.id}" name="jobsText" th:text="${wb.jobsText}" style="display:none;"></textarea>
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:24px;">
+                            <label class="permission-item" style="cursor:pointer;"><input type="checkbox" name="noCrime" value="true" th:checked="${wb.noCrime}"/><span class="permission-label">noCrime</span></label>
+                            <label class="permission-item" style="cursor:pointer;"><input type="checkbox" name="noState" value="true" th:checked="${wb.noState}"/><span class="permission-label">noState</span></label>
+                        </div>
+                        <div style="display:flex;gap:8px;">
+                            <button type="submit" class="btn btn-primary btn-sm" th:text="#{common.save}">Speichern</button>
+                            <button type="button" class="btn btn-danger btn-sm"
+                                    th:data-te-form="'wbdel-'+${wb.id}"
+                                    th:data-te-confirm-title="#{inventory.crafting.workbench.delete.title}"
+                                    th:data-te-confirm="#{inventory.crafting.workbench.delete.confirm}"
+                                    th:data-te-confirm-label="#{inventory.common.delete}" th:text="#{inventory.common.delete}">Löschen</button>
+                        </div>
+                    </form>
+                    <form th:id="'wbdel-'+${wb.id}" th:action="@{'/fivem/crafting/workbench/'+${wb.id}+'/delete'}" method="post" style="display:none;"></form>
+                </div>
+            </div>
+            <div th:if="${workbenches.empty}" class="t-muted" style="padding:16px;" th:text="#{inventory.crafting.workbench.empty}">Keine Werkbänke</div>
+        </div>
+    </main>
+
+    <!-- ══════════ Modals ══════════ -->
+    <div id="newCategoryModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header"><h2 class="modal-title" th:text="#{inventory.crafting.category.new}">Neue Kategorie</h2><button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="newCategoryModal">&times;</button></div>
+            <form th:action="@{/fivem/crafting/category}" method="post">
+                <div class="modal-body">
+                    <div class="form-group"><label for="cat-key" th:text="#{inventory.crafting.category.key('ammo')}">Key (z. B. ammo)</label><input id="cat-key" type="text" name="catKey" class="form-input" required/></div>
+                    <div class="form-group"><label for="crafting-label" th:text="#{inventory.crafting.category.label}">Label (Anzeige)</label><input id="crafting-label" type="text" name="label" class="form-input"/></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn-cancel" data-close-modal="newCategoryModal" th:text="#{common.cancel}">Abbrechen</button><button type="submit" class="btn-submit" th:text="#{inventory.common.create}">Anlegen</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div id="newRecipeModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header"><h2 class="modal-title" th:text="#{inventory.crafting.recipe.new}">Neues Rezept</h2><button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="newRecipeModal">&times;</button></div>
+            <form th:action="@{/fivem/crafting/recipe}" method="post">
+                <div class="modal-body">
+                    <div class="grid3">
+                        <div class="form-group"><label for="nrCategory" th:text="#{inventory.crafting.category}">Kategorie</label><input list="craftCatKeys" id="nrCategory" name="categoryKey" class="form-input" autocomplete="off" required/></div>
+                        <div class="form-group"><label for="item-name" th:text="#{inventory.crafting.result}">Item (Ergebnis)</label><input id="item-name" list="invItemNames" name="itemName" class="form-input" autocomplete="off" required/></div>
+                        <div class="form-group"><label for="crafting-label-2" th:text="#{inventory.items.field.label}">Label</label><input id="crafting-label-2" type="text" name="label" class="form-input"/></div>
+                    </div>
+                    <div class="grid5">
+                        <div class="form-group"><label for="crafting-amount" th:text="#{inventory.crafting.amount}">Menge</label><input id="crafting-amount" type="number" name="amount" class="form-input"/></div>
+                        <div class="form-group"><label for="amount-min">min</label><input id="amount-min" type="number" name="amountMin" class="form-input"/></div>
+                        <div class="form-group"><label for="amount-max">max</label><input id="amount-max" type="number" name="amountMax" class="form-input"/></div>
+                        <div class="form-group"><label for="crafting-time" th:text="#{inventory.crafting.time}">Zeit (s)</label><input id="crafting-time" type="number" name="time" class="form-input"/></div>
+                        <div class="form-group"><label for="success-rate" th:text="#{inventory.crafting.success}">Erfolg (%)</label><input id="success-rate" type="number" name="successRate" class="form-input"/></div>
+                    </div>
+                    <div class="form-group">
+                        <label th:text="#{inventory.crafting.ingredients}">Zutaten — Item + Menge</label>
+                        <div id="nrIngRows" data-ingrows="1" data-hidden="nrIngText" data-add="nrIngAdd"></div>
+                        <button type="button" class="btn btn-sm" style="margin-top:4px;" id="nrIngAdd" th:text="#{inventory.crafting.ingredients.add}">+ Zutat</button>
+                        <textarea id="nrIngText" name="ingredientsText" style="display:none;"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn-cancel" data-close-modal="newRecipeModal" th:text="#{common.cancel}">Abbrechen</button><button type="submit" class="btn-submit" th:text="#{inventory.common.create}">Anlegen</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div id="newWorkbenchModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header"><h2 class="modal-title" th:text="#{inventory.crafting.workbench.new}">Neue Werkbank</h2><button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="newWorkbenchModal">&times;</button></div>
+            <form th:action="@{/fivem/crafting/workbench}" method="post">
+                <input type="hidden" name="coordsText" id="nwCoords"/>
+                <div class="modal-body">
+                    <div class="acc-coords" data-coords="1" data-coord-group data-hidden="nwCoords" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:12px;align-items:end;">
+                        <div class="form-group"><label for="crafting-label-3" th:text="#{inventory.crafting.workbench.label}">Bezeichnung</label><input id="crafting-label-3" type="text" name="label" class="form-input" required/></div>
+                        <div class="form-group"><label for="crafting-x">X</label><input id="crafting-x" type="number" step="any" class="form-input cx" data-coord="x"/></div>
+                        <div class="form-group"><label for="crafting-y">Y</label><input id="crafting-y" type="number" step="any" class="form-input cy" data-coord="y"/></div>
+                        <div class="form-group"><label for="crafting-z">Z</label><input id="crafting-z" type="number" step="any" class="form-input cz" data-coord="z"/></div>
+                    </div>
+                    <div class="grid2" style="margin-top:8px;">
+                        <div class="form-group">
+                            <label th:text="#{inventory.crafting.workbench.categories}">Kategorien (hier verfügbare Craftings)</label>
+                            <div id="nwCatRows" data-catrows="1" data-hidden="nwCatText" data-add="nwCatAdd"></div>
+                            <button type="button" class="btn btn-sm" style="margin-top:4px;" id="nwCatAdd" th:text="#{inventory.crafting.category.add}">+ Kategorie</button>
+                            <textarea id="nwCatText" name="categoriesText" style="display:none;"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label th:text="#{inventory.crafting.workbench.jobs}">Erlaubte Jobs (leer = alle)</label>
+                            <div id="nwJobRows" data-jobrows="1" data-hidden="nwJobText" data-add="nwJobAdd"></div>
+                            <button type="button" class="btn btn-sm" style="margin-top:4px;" id="nwJobAdd" th:text="#{inventory.crafting.workbench.jobs.add}">+ Job</button>
+                            <textarea id="nwJobText" name="jobsText" style="display:none;"></textarea>
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:24px;">
+                        <label class="permission-item" style="cursor:pointer;"><input type="checkbox" name="noCrime" value="true"/><span class="permission-label">noCrime</span></label>
+                        <label class="permission-item" style="cursor:pointer;"><input type="checkbox" name="noState" value="true"/><span class="permission-label">noState</span></label>
+                    </div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn-cancel" data-close-modal="newWorkbenchModal" th:text="#{common.cancel}">Abbrechen</button><button type="submit" class="btn-submit" th:text="#{inventory.common.create}">Anlegen</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div id="publishModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header"><h2 class="modal-title" th:text="#{inventory.crafting.publish.title}">Crafting veröffentlichen</h2><button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="publishModal">&times;</button></div>
+            <form th:action="@{/fivem/crafting/publish}" method="post">
+                <div class="modal-body">
+                    <p class="t-body t-muted" style="margin:0 0 12px;" th:text="#{inventory.crafting.publish.intro}">Nur Einträge auf Testing werden gezogen → Review + Deploy-Anfrage.</p>
+                    <div style="margin:0 0 14px;padding:10px 12px;background:color-mix(in srgb, var(--overlay-base) 4%, transparent);border-radius: var(--radius-md);max-height:170px;overflow-y:auto;">
+                        <div class="t-meta t-muted" style="margin-bottom:6px;"
+                             th:text="${testingRemovals.empty} ? #{inventory.crafting.publish.list(${testingWorkbenches.size()}, ${testingCats.size()}, ${testingRecipes.size()})} : #{inventory.crafting.publish.list-removed(${testingWorkbenches.size()}, ${testingCats.size()}, ${testingRecipes.size()}, ${testingRemovals.size()})}"></div>
+                        <div th:if="${testingWorkbenches.empty and testingCats.empty and testingRecipes.empty and testingRemovals.empty}" class="t-body" style="color:var(--te-warn-text);" th:text="#{inventory.publish.nothing(${@gameServerRoles.serverName('WORKSHOP') ?: #messages.msg('server.role.workshop')})}"></div>
+                        <div th:each="w : ${testingWorkbenches}" class="t-body">🔨 <span th:text="${w.label}"></span></div>
+                        <div th:each="cc : ${testingCats}" class="t-body">📦 <span th:text="${cc.label != '' ? cc.label : cc.catKey}"></span></div>
+                        <div th:each="rr : ${testingRecipes}" class="t-body">🧪 <span th:text="${rr.label != '' ? rr.label : rr.itemName}"></span> <span class="t-meta t-muted" style="font-family:monospace;" th:text="'· ' + ${rr.categoryKey}"></span></div>
+                        <div th:each="rm : ${testingRemovals}" class="t-body" style="color:var(--accent-red);"><span th:text="#{inventory.publish.deleted}">🗑 Gelöscht:</span> <span th:text="${rm.entryKey}" style="font-family:monospace;"></span></div>
+                    </div>
+                    <div class="form-group"><label for="changelog-message" th:text="#{inventory.publish.changelog-short}">Changelog</label><textarea id="changelog-message" name="changelogMessage" class="form-input" rows="3" required maxlength="2100" data-changelog-points data-type-emoji="✏️" th:placeholder="#{inventory.crafting.publish.changelog.placeholder}"></textarea><th:block th:replace="~{fragments/changelog-visibility :: toggle}"></th:block></div>
+                    <div class="form-group"><label for="dev-note" th:text="#{inventory.publish.dev-note}">Notiz für Deploy-Team (optional)</label><textarea id="dev-note" name="devNote" class="form-input" rows="2" th:placeholder="#{inventory.publish.dev-note.placeholder(${#messages.msg('inventory.crafting.title')})}"></textarea></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn-cancel" data-close-modal="publishModal" th:text="#{common.cancel}">Abbrechen</button><button type="submit" class="btn-submit" th:text="#{inventory.publish.submit}">Veröffentlichen &amp; Anfrage erstellen</button></div>
+            </form>
+        </div>
+    </div>
+
+    <datalist id="invItemNames"><option th:each="n : ${itemNames}" th:value="${n.name}" th:label="${#strings.isEmpty(n.label) ? n.name : n.label + ' (' + n.name + ')'}"></option></datalist>
+    <datalist id="craftCatKeys"><option th:each="c : ${categories}" th:value="${c.catKey}" th:label="${c.label}"></option></datalist>
+    <datalist id="jobNames"><option th:each="j : ${jobNames}" th:value="${j.name}" th:label="${#strings.isEmpty(j.label) ? j.name : j.label + ' (' + j.name + ')'}"></option></datalist>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/changelog-points.js}"></script>
+    <script th:src="@{/js/inventory-rows.js}"></script>
+    <script th:src="@{/js/crafting-ui.js}"></script>
+    <script th:nonce="${cspNonce}">
+    /*
+     * Accordion without a mouse: the heads are <button>s with data-acc-toggle, handled by delegation on
+     * document like modal.js. ctToggle() (crafting-ui.js) stays the truth about open/closed and sets the
+     * class `open`; this only adds the announcement (aria-expanded).
+     */
+    document.addEventListener('click', function (e) {
+        var head = e.target.closest('[data-acc-toggle]');
+        if (!head) return;
+        ctToggle(head);
+        head.setAttribute('aria-expanded', head.classList.contains('open') ? 'true' : 'false');
+    });
+    </script>
+<th:block th:replace="~{fragments/devserver :: restart-modal}"></th:block>
+</body>
+</html>

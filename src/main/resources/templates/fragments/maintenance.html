@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<body>
+
+<!--
+  Maintenance mode — tab "Maintenance" of the txAdmin page (fivem/txadmin.html).
+  The forms post to /admin/maintenance (MaintenanceController), the response redirects back to
+  /fivem/txadmin?tab=maintenance.
+
+  Expects in the model: config, bypassRoles, bypassUsers, discordRoles (set by TxAdminController).
+  Include:  ~{fragments/maintenance :: panel}   (in the tab)
+            ~{fragments/maintenance :: modals}  (once per page, outside the tab)
+            ~{fragments/maintenance :: script}  (after the scripts fragment)
+  Texts: txadmin.maintenance.* (i18n/txadmin.properties); heading and message on the connect screen
+  are stored game texts and stay as entered.
+-->
+<th:block th:fragment="panel">
+        <p class="t-body t-muted" style="margin:0 0 16px;" th:text="#{txadmin.maintenance.desc}"></p>
+        <!-- Status + Toggle -->
+        <div class="panel-card panel-card--padded" style="margin-bottom: 20px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;">
+                <div style="display: flex; align-items: center; gap: 14px;">
+                    <span th:if="${config.active}" style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--accent-yellow); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-yellow) 18%, transparent);"></span>
+                    <span th:unless="${config.active}" style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--accent-green); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-green) 18%, transparent);"></span>
+                    <div>
+                        <div class="t-h2 t-strong"
+                             th:text="${config.active} ? #{txadmin.maintenance.active} : #{txadmin.maintenance.open}"></div>
+                        <div class="t-body t-muted"
+                             th:if="${config.active and config.activatedAt != null}">
+                            <span th:text="#{txadmin.maintenance.since(${#times.format(config.activatedAt, #messages.msg('format.date-time'))})}"></span>
+                            <span th:if="${config.activatedBy != null}" th:text="' · ' + ${config.activatedBy.user.username}"></span>
+                        </div>
+                        <div class="t-body t-muted" th:unless="${config.active}" th:text="#{txadmin.maintenance.open.desc}"></div>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <form th:if="${config.active}" th:action="@{/admin/maintenance/kick-others}" method="post"
+                          th:data-te-confirm-title="#{txadmin.maintenance.kick}"
+                          th:data-te-confirm="#{txadmin.maintenance.kick.confirm}"
+                          th:data-te-confirm-label="#{txadmin.maintenance.kick.label}">
+                        <button type="submit" class="btn" th:text="#{txadmin.maintenance.kick}"></button>
+                    </form>
+                    <!-- Only switching ON asks; switching off frees the server again and is the harmless direction.
+                         th:attr removes the attribute when null. -->
+                    <form th:action="@{/admin/maintenance/toggle}" method="post"
+                          th:data-te-confirm-title="#{txadmin.maintenance.activate.title}"
+                          th:data-te-confirm-label="#{txadmin.maintenance.activate.label}"
+                          data-te-confirm-level="normal"
+                          th:data-te-confirm="${config.active} ? null : #{txadmin.maintenance.activate.confirm}">
+                        <input type="hidden" name="active" th:value="${config.active} ? 'false' : 'true'" />
+                        <button type="submit" th:class="${config.active} ? 'btn btn-primary btn-lg' : 'btn btn-danger btn-lg'"
+                                th:text="${config.active} ? #{txadmin.maintenance.stop} : #{txadmin.maintenance.start}"></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Texte -->
+        <div class="panel-card panel-card--padded" style="margin-bottom: 20px;">
+            <h2 class="t-body t-muted" style="text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 14px;" th:text="#{txadmin.maintenance.texts.title}"></h2>
+            <form th:action="@{/admin/maintenance/texts}" method="post" style="display: flex; flex-direction: column; gap: 14px;">
+                <div class="form-group">
+                    <label for="maintenance-title" th:text="#{txadmin.maintenance.texts.heading}"></label>
+                    <input id="maintenance-title" type="text" name="title" class="form-input" th:value="${config.title}" maxlength="80" required />
+                </div>
+                <div class="form-group">
+                    <label for="maintenance-message" th:text="#{txadmin.maintenance.texts.message}"></label>
+                    <textarea id="maintenance-message" name="message" class="form-input" rows="4" th:text="${config.message}"></textarea>
+                    <p class="t-meta t-muted" style="margin: 6px 0 0;" th:text="#{txadmin.maintenance.texts.hint}"></p>
+                </div>
+                <div>
+                    <button type="submit" class="btn btn-primary" th:text="#{txadmin.maintenance.texts.save}"></button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Freigegebene Rollen -->
+        <div class="page-header" style="margin-top: 28px;">
+            <div>
+                <h2 class="t-h2" th:text="#{txadmin.maintenance.roles.title}"></h2>
+                <p class="page-desc" th:text="#{txadmin.maintenance.roles.desc}"></p>
+            </div>
+            <button class="btn btn-primary" data-open-modal="addRoleModal" th:text="#{txadmin.maintenance.roles.add}"></button>
+        </div>
+        <div class="user-table-container">
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{txadmin.maintenance.role}"></th>
+                        <th scope="col" th:text="#{txadmin.maintenance.role-id}"></th>
+                        <th class="t-center" scope="col" th:text="#{txadmin.actions}"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="role : ${bypassRoles}">
+                        <td th:text="${role.label}"></td>
+                        <td style="font-family: monospace;" th:text="${role.discordRoleId}"></td>
+                        <td class="t-center">
+                            <form th:action="@{'/admin/maintenance/roles/' + ${role.id} + '/delete'}" method="post" style="display: inline;"
+                                  th:data-te-confirm-title="#{txadmin.maintenance.roles.remove.title}"
+                                  th:data-te-confirm="#{txadmin.maintenance.roles.remove.confirm}"
+                                  th:data-te-confirm-label="#{txadmin.maintenance.remove}">
+                                <button type="submit" class="btn btn-danger" th:text="#{txadmin.maintenance.remove}"></button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr th:if="${bypassRoles.empty}">
+                        <td colspan="3" class="empty-state" th:text="#{txadmin.maintenance.roles.empty}"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Freigegebene Benutzer -->
+        <div class="page-header" style="margin-top: 28px;">
+            <div>
+                <h2 class="t-h2" th:text="#{txadmin.maintenance.users.title}"></h2>
+                <p class="page-desc" th:text="#{txadmin.maintenance.users.desc}"></p>
+            </div>
+            <button class="btn btn-primary" data-open-modal="addUserModal" th:text="#{txadmin.maintenance.users.add}"></button>
+        </div>
+        <div class="user-table-container">
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{txadmin.maintenance.user}"></th>
+                        <th scope="col" th:text="#{txadmin.maintenance.discord-id}"></th>
+                        <th scope="col" th:text="#{txadmin.maintenance.note}"></th>
+                        <th class="t-center" scope="col" th:text="#{txadmin.actions}"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="entry : ${bypassUsers}">
+                        <td th:text="${entry.user?.username}"></td>
+                        <td style="font-family: monospace;" th:text="${entry.user?.discordIdLong}"></td>
+                        <td th:text="${entry.note}"></td>
+                        <td class="t-center">
+                            <form th:action="@{'/admin/maintenance/users/' + ${entry.id} + '/delete'}" method="post" style="display: inline;"
+                                  th:data-te-confirm-title="#{txadmin.maintenance.users.remove.title}"
+                                  th:data-te-confirm="#{txadmin.maintenance.users.remove.confirm}"
+                                  th:data-te-confirm-label="#{txadmin.maintenance.users.remove.label}">
+                                <button type="submit" class="btn btn-danger" th:text="#{txadmin.maintenance.remove}"></button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr th:if="${bypassUsers.empty}">
+                        <td colspan="4" class="empty-state" th:text="#{txadmin.maintenance.users.empty}"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Hinweise -->
+        <div class="panel-card panel-card--padded" style="margin-top: 20px;">
+            <h2 class="t-body t-muted" style="text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 12px;" th:text="#{txadmin.maintenance.notes}"></h2>
+            <ul class="t-muted t-ui" style="margin: 0; padding-left: 20px; line-height: 1.8;">
+                <li th:text="#{txadmin.maintenance.notes.not-kicked}"></li>
+                <li th:text="#{txadmin.maintenance.notes.priorities}"></li>
+                <li th:text="#{txadmin.maintenance.notes.reconnect}"></li>
+                <li th:text="#{txadmin.maintenance.notes.connected}"></li>
+            </ul>
+        </div>
+</th:block>
+
+<th:block th:fragment="modals">
+    <!-- Modal: Rolle freigeben -->
+    <div id="addRoleModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{txadmin.maintenance.roles.modal}"></h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="addRoleModal">&times;</button>
+            </div>
+            <form th:action="@{/admin/maintenance/roles}" method="post">
+                <div class="modal-body" style="display: flex; flex-direction: column; gap: 16px;">
+                    <div class="form-group">
+                        <label for="discord-role-id" th:text="#{txadmin.maintenance.role}"></label>
+                        <select id="discord-role-id" name="discordRoleId" class="form-input" required>
+                            <option value="" th:text="#{txadmin.maintenance.roles.choose}"></option>
+                            <option th:each="role : ${discordRoles}" th:value="${role.id}" th:text="${role.label}"></option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="addRoleModal" th:text="#{common.cancel}"></button>
+                    <button type="submit" class="btn btn-primary" th:text="#{txadmin.maintenance.release}"></button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Benutzer freigeben -->
+    <div id="addUserModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{txadmin.maintenance.users.modal}"></h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="addUserModal">&times;</button>
+            </div>
+            <form th:action="@{/admin/maintenance/users}" method="post">
+                <div class="modal-body" style="display: flex; flex-direction: column; gap: 16px;">
+                    <div class="form-group">
+                        <label for="userSearchInput" th:text="#{txadmin.maintenance.user}"></label>
+                        <input type="text" id="userSearchInput" class="form-input" autocomplete="off"
+                               th:placeholder="#{txadmin.maintenance.users.search}">
+                        <input type="hidden" name="userId" id="userIdField">
+                        <div id="userSearchResults" style="display: none; max-height: 180px; overflow-y: auto;
+                             border: 1px solid var(--border); border-radius: var(--radius-sm); margin-top: 4px;"></div>
+                        <small class="t-muted" id="userSearchHint" th:text="#{js.txadmin.maintenance.min-chars}"></small>
+                    </div>
+                    <div class="form-group">
+                        <label for="maintenance-note" th:text="#{txadmin.maintenance.note-optional}"></label>
+                        <input id="maintenance-note" type="text" name="note" class="form-input">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="addUserModal" th:text="#{common.cancel}"></button>
+                    <button type="submit" class="btn btn-primary" th:text="#{txadmin.maintenance.release}"></button>
+                </div>
+            </form>
+        </div>
+    </div>
+</th:block>
+
+<th:block th:fragment="script">
+    <script th:nonce="${cspNonce}">
+        // Benutzer-Typeahead (Muster: twitch/overview.html)
+        (function () {
+            const input = document.getElementById('userSearchInput');
+            if (!input) return;
+            const results = document.getElementById('userSearchResults');
+            const hidden = document.getElementById('userIdField');
+            const hint = document.getElementById('userSearchHint');
+            let timer = null;
+
+            function clearSelection() {
+                hidden.value = '';
+                hint.textContent = TEI18n.t('js.txadmin.maintenance.min-chars');
+                hint.style.color = 'var(--text-muted)';
+            }
+
+            function select(option) {
+                hidden.value = option.id;
+                input.value = option.label;
+                results.style.display = 'none';
+                hint.textContent = TEI18n.t('js.txadmin.maintenance.selected', option.label, option.discordId);
+                hint.style.color = 'var(--accent-green)';
+            }
+
+            input.addEventListener('input', () => {
+                clearSelection();
+                clearTimeout(timer);
+                const q = input.value.trim();
+                if (q.length < 2) { results.style.display = 'none'; return; }
+                timer = setTimeout(async () => {
+                    try {
+                        const options = await (await fetch('/admin/maintenance/api/users?q=' + encodeURIComponent(q))).json();
+                        results.innerHTML = '';
+                        if (!options.length) { results.style.display = 'none'; return; }
+                        options.forEach(option => {
+                            const row = document.createElement('div');
+                            row.textContent = option.label;
+                            row.style.cssText = 'padding: 8px 10px; cursor: pointer;';
+                            row.addEventListener('mouseenter', () => row.style.background = 'color-mix(in srgb, var(--overlay-base) 6%, transparent)');
+                            row.addEventListener('mouseleave', () => row.style.background = '');
+                            row.addEventListener('click', () => select(option));
+                            results.appendChild(row);
+                        });
+                        results.style.display = 'block';
+                    } catch (e) { results.style.display = 'none'; }
+                }, 250);
+            });
+        })();
+    </script>
+</th:block>
+
+</body>
+</html>

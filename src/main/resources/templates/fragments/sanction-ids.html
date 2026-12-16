@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!--/* Sanction ids of an activity card (ActivityItem.txAdminId / antiCheatId), labelled in the reader's language.
+       Used by the timelines of the player record (user/view.html) and the team member (webuser/view.html). */-->
+<th:block th:fragment="ids(txAdminId, antiCheatId)">
+    <div th:if="${txAdminId != null}" class="timeline-card-meta">
+        <span th:text="#{user.view.label.txadmin-id}">txAdmin-ID: </span><span th:text="${txAdminId}">ID</span>
+    </div>
+    <div th:if="${antiCheatId != null}" class="timeline-card-meta">
+        <span th:text="#{user.view.label.anticheat-id}">Anti-Cheat-ID: </span><span th:text="${antiCheatId}">ID</span>
+    </div>
+</th:block>
+</body>
+</html>

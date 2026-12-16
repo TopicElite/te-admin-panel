@@ -1,0 +1,11 @@
+# Discord templates, part 2 (phase 3b.2): the Twitch live post takes its color from the template
+# TWITCH_LIVE (Settings → Discord → Vorlagen) instead of its own column.
+databaseChangeLog:
+  - changeSet:
+      id: 071-drop-config_twitch_notify-embed_color_hex
+      author: te-admin-panel
+      comment: Color of the Twitch embed moved to the Discord template TWITCH_LIVE
+      changes:
+        - dropColumn:
+            tableName: config_twitch_notify
+            columnName: embed_color_hex

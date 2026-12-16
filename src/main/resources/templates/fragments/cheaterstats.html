@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<!--
+  CheaterStats blocks of the security tab (`user/view.html`).
+
+  Both fragments are rendered in TWO places:
+    1. on the normal page build (`th:insert` in `user/view.html`)
+    2. after a check via AJAX (`UserSecurityController.checkCheaterStatsAjax` returns
+       "fragments/cheaterstats :: <fragment>" as view)
+  So only the content is here, not the surrounding card: the JS replaces the `innerHTML` of the
+  existing container, tab selection and scroll position stay untouched.
+
+  ⚠️ The two main fragments are deliberately PARAMETERLESS and read context variables, whose names
+  must match at both call sites — in `user/view.html` via `th:with`, in the controller as model
+  attributes:
+    serverPane:   csDiscordId · cheaterStatsEntries · cheaterStatsLastChecked ·
+                  csCheckUserPolicy · csCheckUserSnapshot · csCheckUserCost ·
+                  csCheckUserCard · canRunCsChecks
+    endpointCard: csDiscordId · csEp · csSnap · csPol · csCard · csConnectBudget ·
+                  canRunCsChecks
+
+  `csCard` / `csCheckUserCard` are `CheaterStatsCardView` from `CheaterStatsPresentationService`:
+  figures, single findings and the verdict against the CURRENT thresholds. Shared blocks live in
+  `fragments/cheaterstats-parts.html`.
+
+  ⚠️ **This file must NOT reference itself**: rendering `endpointCard` as an AJAX response would pull
+  `serverPane` into evaluation, whose `csCheckUserSnapshot` is not set there.
+-->
+<body>
+
+<!-- ============================================================
+     Tab "Server entries" — the endpoint CHECK_USER
+     ============================================================ -->
+<th:block th:fragment="serverPane">
+    <!-- Message of the last AJAX check; the JS lifts it into the bar above the tabs and removes the element. -->
+    <span th:if="${csAjaxMessage != null}" data-cs-msg hidden
+          th:data-ok="${csAjaxMessageOk}" th:text="${csAjaxMessage}"></span>
+
+    <div class="flex-between" style="margin-bottom: 12px; gap: 14px; flex-wrap: wrap;">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span th:if="${csCheckUserPolicy == null or csCheckUserPolicy.mode.name() == 'DISABLED'}"
+                  class="status-badge" th:text="#{user.cs.mode.disabled}">nicht freigeschaltet</span>
+            <span th:if="${csCheckUserPolicy != null and csCheckUserPolicy.mode.name() == 'AUTO_ON_CONNECT'}"
+                  class="status-badge active" th:text="#{user.cs.mode.auto}">automatisch</span>
+            <span th:if="${csCheckUserPolicy != null and csCheckUserPolicy.mode.name() == 'AUTO_ON_FIRST_CONNECT'}"
+                  class="status-badge active" title="Läuft nur beim allerersten Connect eines Spielers" th:title="#{user.cs.mode.first-connect.hint}" th:text="#{user.cs.mode.first-connect}">nur 1. Connect</span>
+            <span th:if="${csCheckUserPolicy != null and csCheckUserPolicy.mode.name() == 'MANUAL_ONLY'}"
+                  class="status-badge" th:text="#{user.cs.mode.manual}">nur händisch</span>
+            <span class="text-hint" th:text="#{user.cs.cost-per-query(${csCheckUserCost})}">3 Tokens je Abruf</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 14px;">
+            <div th:if="${cheaterStatsLastChecked != null}" class="cs-last-checked">
+                <span class="cs-lc-label" th:text="#{user.cs.last-check}">Letzte Prüfung:</span>
+                <span class="cs-lc-time" th:text="${#times.format(cheaterStatsLastChecked, #messages.msg('user.format.date-time-clock'))}"></span>
+            </div>
+            <div th:if="${cheaterStatsLastChecked == null}" class="cs-last-checked">
+                <span class="cs-lc-label" th:text="#{user.cs.never-checked}">Noch nie geprüft</span>
+            </div>
+            <!-- Same condition as for the other endpoints: without the right or when DISABLED the controller rejects
+                 the POST anyway. `data-cs-target` = container whose content the response replaces. -->
+            <form th:if="${canRunCsChecks and csCheckUserPolicy != null and csCheckUserPolicy.mode.name() != 'DISABLED'}"
+                  th:action="@{'/user/' + ${csDiscordId} + '/cs/check'}" method="post" style="margin: 0;"
+                  data-cs-ajax data-cs-target="cs-pane-server">
+                <button type="submit" class="btn btn-primary btn-sm"
+                        th:text="'↻ ' + #{user.cs.check-again(${csCheckUserCost})}">
+                    &#8635; Erneut prüfen
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Figures and verdict: "2 server entries, 1 of them with an incriminating role" says more than a bare
+         list of hits. -->
+    <th:block th:replace="~{fragments/cheaterstats-parts :: metrics(${csCheckUserCard})}"></th:block>
+    <th:block th:replace="~{fragments/cheaterstats-parts :: verdict(${csCheckUserCard})}"></th:block>
+
+    <div th:if="${cheaterStatsEntries == null or #lists.isEmpty(cheaterStatsEntries)}" class="activity-empty">
+        <div class="icon" style="color: var(--accent-green);">&#10003;</div>
+        <p th:text="#{user.cs.no-entries}">Keine CheaterStats Einträge gefunden</p>
+    </div>
+
+    <div th:if="${cheaterStatsEntries != null and !#lists.isEmpty(cheaterStatsEntries)}" class="timeline">
+        <div th:each="entry : ${cheaterStatsEntries}" class="timeline-item">
+            <div class="timeline-icon" style="color: var(--te-bad-text); background: color-mix(in srgb, var(--danger) 20%, transparent);">&#9888;</div>
+            <div class="timeline-card" style="border-left: 3px solid var(--danger);">
+                <div class="timeline-card-header">
+                    <div class="cs-server-meta">
+                        <span class="timeline-card-title" style="color: var(--te-bad-text);" th:text="${entry.serverName}">Server Name</span>
+                        <span th:if="${entry.joinedAt != null}" class="cs-joined-at"
+                              th:text="#{user.cs.joined(${#times.format(entry.joinedAt, #messages.msg('format.date-time'))})}">
+                        </span>
+                    </div>
+                    <span class="timeline-card-time" th:text="${#times.format(entry.detectedAt, #messages.msg('format.date-time'))}">01.01.2024 00:00</span>
+                </div>
+                <div class="timeline-card-body">
+                    <div style="margin-bottom: 8px;">
+                        <span class="t-muted" th:text="#{user.cs.roles}">Rollen:</span>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px;">
+                            <span th:each="role : ${entry.roles}"
+                                  class="status-badge cs-role-badge t-bad"
+                                  style="background: color-mix(in srgb, var(--danger) 20%, transparent);"
+                                  th:text="${role.roleName}"
+                                  th:data-tooltip="#{user.cs.detected(${#times.format(role.roleDetected, #messages.msg('format.date-time'))})}">
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div th:if="${csCheckUserSnapshot != null}" style="margin-top: 10px;">
+        <p class="text-hint">
+            <th:block th:text="#{user.cs.queried}">Abgefragt:</th:block> <span th:text="${csCheckUserSnapshot.queryValue}">123</span>
+            · <th:block th:text="#{user.cs.source}">Quelle:</th:block> <span th:text="${csCheckUserSnapshot.source}">connect</span>
+        </p>
+        <details th:if="${csCheckUserSnapshot != null and csCheckUserSnapshot.rawJson != null}" style="margin-top: 6px;">
+            <summary class="text-hint" th:text="#{user.cs.raw}">Rohdaten anzeigen</summary>
+            <pre class="cs-raw" th:text="${csCheckUserSnapshot.rawJson}"></pre>
+        </details>
+    </div>
+</th:block>
+
+<!-- ============================================================
+     One card in the tab "Other CS queries"
+     ============================================================ -->
+<th:block th:fragment="endpointCard">
+    <span th:if="${csAjaxMessage != null}" data-cs-msg hidden
+          th:data-ok="${csAjaxMessageOk}" th:text="${csAjaxMessage}"></span>
+
+    <div class="timeline-card-header">
+        <div class="cs-server-meta">
+            <span class="timeline-card-title" th:text="#{${csEp.labelKey}}">Endpunkt</span>
+            <span class="text-hint" th:text="#{user.cs.cost-per-query(${csEp.tokenCost})}">3 Tokens</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+            <span th:if="${csPol == null or csPol.mode.name() == 'DISABLED'}"
+                  class="status-badge" th:text="#{user.cs.mode.disabled}">nicht freigeschaltet</span>
+            <span th:if="${csPol != null and csPol.mode.name() == 'AUTO_ON_CONNECT'}"
+                  class="status-badge active" th:text="#{user.cs.mode.auto}">automatisch</span>
+            <span th:if="${csPol != null and csPol.mode.name() == 'AUTO_ON_FIRST_CONNECT'}"
+                  class="status-badge active" title="Läuft nur beim allerersten Connect eines Spielers" th:title="#{user.cs.mode.first-connect.hint}" th:text="#{user.cs.mode.first-connect}">nur 1. Connect</span>
+            <span th:if="${csPol != null and csPol.mode.name() == 'MANUAL_ONLY'}"
+                  class="status-badge" th:text="#{user.cs.mode.manual}">nur händisch</span>
+            <span th:if="${csSnap != null}" class="timeline-card-time"
+                  th:text="${#times.format(csSnap.fetchedAt, #messages.msg('format.date-time'))}">01.01.2026</span>
+        </div>
+    </div>
+
+    <div class="timeline-card-body">
+        <p th:if="${csSnap == null}" class="text-hint" th:text="#{user.cs.never-queried}">Noch nie abgefragt.</p>
+
+        <div th:if="${csSnap != null}">
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+                <span class="status-badge"
+                      th:classappend="${csSnap.found} ? 'ban-type' : 'active'"
+                      th:text="${csSnap.found} ? #{user.cs.hits(${csSnap.hitCount})} : #{user.cs.no-hit}">—</span>
+            </div>
+
+            <th:block th:replace="~{fragments/cheaterstats-parts :: metrics(${csCard})}"></th:block>
+            <th:block th:replace="~{fragments/cheaterstats-parts :: verdict(${csCard})}"></th:block>
+            <th:block th:replace="~{fragments/cheaterstats-parts :: details(${csCard})}"></th:block>
+
+            <p class="text-hint" style="margin-top: 8px;">
+                <th:block th:text="#{user.cs.queried}">Abgefragt:</th:block> <span th:text="${csSnap.queryValue}">123</span>
+                <span th:if="${csSnap.queryKeyword != null}" th:text="' · ' + #{user.cs.keyword(${csSnap.queryKeyword})}"></span>
+                · <th:block th:text="#{user.cs.source}">Quelle:</th:block> <span th:text="${csSnap.source}">connect</span>
+            </p>
+            <details th:if="${csSnap != null and csSnap.rawJson != null}" style="margin-top: 6px;">
+                <summary class="text-hint" th:text="#{user.cs.raw}">Rohdaten anzeigen</summary>
+                <pre class="cs-raw" th:text="${csSnap.rawJson}"></pre>
+            </details>
+        </div>
+
+        <!-- Check button: only when enabled AND permitted. With costs above the connect budget an extra
+             confirmation, so a 25-token query does not happen by accident. -->
+        <form th:if="${canRunCsChecks and csPol != null and csPol.mode.name() != 'DISABLED'}"
+              th:action="@{'/user/' + ${csDiscordId} + '/cs/check/' + ${csEp.name()}}"
+              method="post" style="margin-top: 10px;"
+              data-cs-ajax th:data-cs-target="'cs-card-' + ${csEp.name()}"
+              data-te-confirm-label="Abrufen" th:data-te-confirm-label="#{user.cs.confirm.fetch}" data-te-confirm-level="normal"
+              th:data-te-confirm-title="${csEp.tokenCost > csConnectBudget} ? #{user.cs.confirm.title(${csEp.tokenCost})} : null"
+              th:data-te-confirm="${csEp.tokenCost > csConnectBudget} ? #{user.cs.confirm.text} : null">
+            <button type="submit" class="btn btn-primary btn-sm"
+                    th:text="#{user.cs.check(${csEp.tokenCost})}">Prüfen</button>
+        </form>
+
+        <details th:if="${canRunCsChecks and csEp.name() == 'WS' and csPol != null and csPol.mode.name() != 'DISABLED'}"
+                 style="margin-top: 8px;">
+            <summary class="text-hint" th:text="#{user.cs.extended-search}">Erweiterte Suche (Lizenz oder Name)</summary>
+            <form th:action="@{'/user/' + ${csDiscordId} + '/cs/check/WS'}"
+                  method="post" style="display: flex; gap: 8px; margin-top: 8px;"
+                  data-cs-ajax data-cs-target="cs-card-WS"
+                  data-te-confirm-title="Abruf kostet 25 Tokens" th:data-te-confirm-title="#{user.cs.confirm.title(25)}"
+                  data-te-confirm="Die Tokens werden dem Monatsbudget belastet, auch wenn der Abruf nichts findet." th:data-te-confirm="#{user.cs.confirm.text}"
+                  data-te-confirm-label="Abrufen" th:data-te-confirm-label="#{user.cs.confirm.fetch}"
+                  data-te-confirm-level="normal">
+                <select aria-label="Suche nach" th:aria-label="#{user.cs.search-by}" name="queryMode" class="form-input" style="max-width: 140px;">
+                    <option value="license" th:text="#{user.cs.search.license}">Lizenz</option>
+                    <option value="name" th:text="#{user.chars.col.name}">Name</option>
+                </select>
+                <input aria-label="Lizenz-Hash oder Spielername" th:aria-label="#{user.cs.search.value}" type="text" name="queryValue" class="form-input"
+                       placeholder="Lizenz-Hash oder Spielername" th:placeholder="#{user.cs.search.value}" required style="flex: 1;">
+                <button type="submit" class="btn btn-primary btn-sm" th:text="#{user.cs.search.submit(25)}">Suchen (25 Tokens)</button>
+            </form>
+        </details>
+    </div>
+</th:block>
+
+</body>
+</html>

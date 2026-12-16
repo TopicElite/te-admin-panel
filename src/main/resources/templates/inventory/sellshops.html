@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{inventory.sellshops.page-title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header page-header--top">
+            <div><h1 th:text="#{inventory.sellshops.title}"></h1>
+                <p class="page-desc" th:with="workshop=${@gameServerRoles.serverName('WORKSHOP') ?: #messages.msg('server.role.workshop')},
+                                              deployTarget=${@gameServerRoles.serverName('DEPLOY_TARGET') ?: #messages.msg('server.role.deploy-target')}">
+                    <span th:text="#{inventory.sellshops.desc}"></span>
+                    <span th:text="#{inventory.workflow.hint(${workshop}, ${deployTarget})}"></span></p></div>
+            <div class="page-actions">
+                <th:block th:replace="~{fragments/devserver :: workflow-actions(@{/fivem/regenerate}, '/fivem/sellshops', 'resource', 'sellshops')}"></th:block>
+            </div>
+        </div>
+
+        <div class="list-editor">
+            <div class="panel-card filterlist" data-key="sellshops" data-filter="all">
+                <div class="panel-card__head panel-card__head--block">
+                    <div class="fl-title flex-between">
+                        <h2 class="panel-card__label"><span th:text="#{inventory.sellshops.page-title}">Ankauf-Shops</span> <span class="fl-count"></span></h2>
+                        <a href="/fivem/sellshops" class="btn btn-primary btn-sm" th:text="#{inventory.common.new}">+ Neu</a>
+                    </div>
+                    <input type="text" th:aria-label="#{inventory.sellshops.search.label}" class="fl-search form-input" th:placeholder="#{inventory.sellshops.search.placeholder}" />
+                    <select th:aria-label="#{inventory.sellshops.sort.label}" class="fl-sort form-input">
+                        <option value="name" th:text="#{inventory.common.sort.key}">Key A–Z</option>
+                        <option value="label" th:text="#{inventory.common.sort.label}">Label A–Z</option>
+                        <option value="state" th:text="#{inventory.common.sort.state}">Status (Draft zuerst)</option>
+                    </select>
+                    <div class="fl-filters">
+                        <button aria-pressed="false" type="button" class="fl-filter" data-filter="all" th:text="#{inventory.common.filter.all}">Alle</button>
+                        <button aria-pressed="false" type="button" class="fl-filter" data-filter="draft" th:text="#{inventory.state.draft}">Entwurf</button>
+                        <button aria-pressed="false" type="button" class="fl-filter" data-filter="testing" th:text="#{inventory.state.testing}">Testing</button>
+                        <button aria-pressed="false" type="button" class="fl-filter" data-filter="review" th:text="#{inventory.state.review}">Review</button>
+                        <button aria-pressed="false" type="button" class="fl-filter" data-filter="published" th:text="#{inventory.state.published}">Published</button>
+                    </div>
+                </div>
+                <div class="fl-list">
+                    <a class="fl-item side-list-item" th:each="s : ${shops}" th:href="@{/fivem/sellshops(selectedId=${s.id})}"
+                       th:attr="data-name=${s.sellKey},data-label=${s.label},data-state=${s.publishState.name().toLowerCase()},data-tags=${s.publishState.name().toLowerCase()}"
+                       th:with="isSelected=${selected != null and selected.id == s.id}"
+                       th:classappend="${isSelected} ? 'is-selected'" th:aria-current="${isSelected} ? 'page'">
+                        <span class="dot" th:style="'--state-color:' + ${s.publishState.color}" th:title="#{${s.publishState.labelKey}}"></span>
+                        <span class="side-list-item__text">
+                            <span class="side-list-item__title" th:text="${s.label != '' ? s.label : s.sellKey}"></span>
+                            <span class="side-list-item__key t-meta t-muted" th:text="${s.sellKey}"></span>
+                        </span>
+                    </a>
+                    <div th:if="${shops.empty}" class="side-list-empty t-muted t-center" th:text="#{inventory.sellshops.empty}">Keine Ankauf-Shops</div>
+                </div>
+            </div>
+
+            <div class="panel-card panel-card--padded">
+                <form data-coord-group th:action="@{/fivem/sellshops}" method="post" style="display:flex;flex-direction:column;gap:16px;">
+                    <input type="hidden" name="id" th:value="${selected?.id}"/>
+                    <input type="hidden" name="coordsText" id="coordsText" th:value="${selected?.coordsText}"/>
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <h2 class="t-h2" style="margin:0" th:text="${selected != null} ? ${selected.sellKey} : #{inventory.sellshops.new}"></h2>
+                        <div style="margin-left:auto;display:flex;gap:8px;">
+                            <button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button>
+                            <!-- data-te-form instead of form.submit(): a click handler from te-dialog.js asks first;
+                                 form.submit() does not fire the submit event. -->
+                            <button th:if="${selected != null}" type="button" class="btn btn-danger"
+                                    data-te-form="delForm"
+                                    th:data-te-confirm-title="#{inventory.sellshops.delete.title}"
+                                    th:data-te-confirm="#{inventory.sellshops.delete.confirm}"
+                                    th:data-te-confirm-label="#{inventory.common.delete}" th:text="#{inventory.common.delete}">Löschen</button>
+                        </div>
+                    </div>
+                    <div class="form-grid">
+                        <div><label for="sell-key" class="form-label" th:text="#{inventory.sellshops.key}">Shop-Key (id)</label><input id="sell-key" type="text" name="sellKey" class="form-input" th:value="${selected?.sellKey}" required/></div>
+                        <div><label for="sellshops-label" class="form-label" th:text="#{inventory.items.field.label}">Label</label><input id="sellshops-label" type="text" name="label" class="form-input" th:value="${selected?.label}"/></div>
+                        <div><label for="sellshops-ped" class="form-label" th:text="#{inventory.sellshops.ped}">Ped-Modell</label><input id="sellshops-ped" type="text" name="ped" class="form-input" th:value="${selected?.ped}"/></div>
+                        <div><label for="scenario" class="form-label" th:text="#{inventory.sellshops.scenario}">Scenario</label><input id="scenario" type="text" name="scenario" class="form-input" th:value="${selected?.scenario}"/></div>
+                        <div>
+                            <label for="currency" class="form-label" th:text="#{inventory.sellshops.currency}">Währung</label>
+                            <select id="currency" name="currency" class="form-input">
+                                <option th:each="c : ${currencies}" th:value="${c.lua}" th:text="#{${c.labelKey}}"
+                                        th:selected="${c == selectedCurrency}"></option>
+                            </select>
+                        </div>
+                        <div><label for="heading" class="form-label" th:text="#{inventory.sellshops.heading}">Heading</label><input id="heading" type="number" step="any" name="heading" class="form-input" data-coord="h" th:value="${selected?.heading}"/></div>
+                    </div>
+                    <div class="field-row">
+                        <div><label for="cx" class="form-label" th:text="#{inventory.sellshops.coord-x}">Koordinate X</label><input type="number" step="any" id="cx" class="form-input" data-coord="x"/></div>
+                        <div><label for="cy" class="form-label">Y</label><input type="number" step="any" id="cy" class="form-input" data-coord="y"/></div>
+                        <div><label for="cz" class="form-label">Z</label><input type="number" step="any" id="cz" class="form-input" data-coord="z"/></div>
+                        <label class="permission-item" style="cursor:pointer;"><input type="checkbox" name="useBlip" value="true" th:checked="${selected != null and selected.useBlip}"/><span class="permission-label" th:text="#{inventory.sellshops.use-blip}">Blip zeigen</span></label>
+                    </div>
+
+                    <div>
+                        <label class="form-label" th:text="#{inventory.sellshops.items}">Ankauf — Item + Preis</label>
+                        <div id="sellItemsRows"></div>
+                        <button type="button" id="sellItemsAdd" class="btn btn-sm" style="margin-top:4px;" th:text="#{inventory.common.add-item}">+ Item</button>
+                        <textarea name="itemsText" id="sellItemsText" th:text="${itemsText}" style="display:none;"></textarea>
+                    </div>
+
+                    <div th:if="${pricesLinked}" class="info-banner" style="align-items:flex-start;">
+                        <span class="icon">&#9432;</span>
+                        <div style="flex:1;">
+                            <div th:if="${canEditPrices}"><b th:text="#{inventory.sellshops.catalog.title}">Preise kommen aus dem Wirtschafts-Katalog.</b>
+                                <span th:text="#{inventory.sellshops.catalog.edit('sellitems.<shop>.<item>')}"></span></div>
+                            <div th:unless="${canEditPrices}"><b th:text="#{inventory.sellshops.catalog.title}">Preise kommen aus dem Wirtschafts-Katalog.</b>
+                                <span th:text="#{inventory.sellshops.catalog.readonly}"></span></div>
+                            <div th:if="${canEditPrices}" class="field-row" style="margin-top:8px;">
+                                <div class="form-group" style="margin:0;"><label for="sell-eco-comment" th:text="#{inventory.sellshops.catalog.comment}">Kommentar für den Katalog</label>
+                                    <input id="sell-eco-comment" class="form-input" name="economyComment" maxlength="500"/></div>
+                                <label class="permission-item" style="margin:0;"><input type="checkbox" name="economyConfirmed" value="true"/>
+                                    <span class="permission-label" th:text="#{inventory.sellshops.catalog.confirmed}">Katalog-Warnungen bestätigt</span></label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <details>
+                        <summary class="t-body t-muted" style="cursor:pointer;" th:text="#{inventory.sellshops.rare}">Blip-Details / Raw-Lua</summary>
+                        <div class="field-row" style="margin-top:10px;">
+                            <div><label for="blip-sprite" class="form-label" th:text="#{inventory.common.blip.sprite}">Blip Sprite</label><input id="blip-sprite" type="number" name="blipSprite" class="form-input" th:value="${selected?.blipSprite}"/></div>
+                            <div><label for="blip-color" class="form-label" th:text="#{inventory.common.blip.colour}">Blip Farbe</label><input id="blip-color" type="number" name="blipColor" class="form-input" th:value="${selected?.blipColor}"/></div>
+                            <div><label for="blip-scale" class="form-label" th:text="#{inventory.common.blip.scale}">Blip Größe</label><input id="blip-scale" type="number" step="any" name="blipScale" class="form-input" th:value="${selected?.blipScale}"/></div>
+                            <div><label for="blip-name" class="form-label" th:text="#{inventory.common.blip.name}">Blip Name</label><input id="blip-name" type="text" name="blipName" class="form-input" th:value="${selected?.blipName}"/></div>
+                        </div>
+                        <!-- Raw Lua (right canEditItemRawLua) — without the right the stored value stays -->
+                        <th:block th:if="${canEditRawLua}">
+                            <label for="raw-lua" class="form-label" style="margin-top:10px;" th:text="#{inventory.common.raw-lua}">Raw-Lua (nur für Sonderfälle, meist leer)</label>
+                            <textarea id="raw-lua" name="rawLua" class="form-input lua-editor" rows="4" th:text="${selected?.rawLua}"></textarea>
+                        </th:block>
+                    </details>
+                </form>
+                <form id="delForm" th:if="${selected != null}" th:action="@{'/fivem/sellshops/' + ${selected.id} + '/delete'}" method="post" style="display:none;"></form>
+            </div>
+        </div>
+    </main>
+    <div id="publishModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header"><h2 class="modal-title" th:text="#{inventory.sellshops.publish.title}">Ankauf-Shops veröffentlichen</h2><button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="publishModal">&times;</button></div>
+            <form th:action="@{/fivem/sellshops/publish}" method="post">
+                <div class="modal-body">
+                    <p class="t-body t-muted" style="margin:0 0 12px;" th:text="#{inventory.sellshops.publish.intro}">Nur Ankauf-Shops auf Testing werden gezogen → Review + Deploy-Anfrage.</p>
+                    <div style="margin:0 0 14px;padding:10px 12px;background:color-mix(in srgb, var(--overlay-base) 4%, transparent);border-radius: var(--radius-md);max-height:150px;overflow-y:auto;">
+                        <div class="t-meta t-muted" style="margin-bottom:6px;" th:text="#{inventory.publish.count(${testingSells.size() + testingRemovals.size()})}"></div>
+                        <div th:if="${testingSells.empty and testingRemovals.empty}" class="t-body" style="color:var(--te-warn-text);" th:text="#{inventory.publish.nothing(${@gameServerRoles.serverName('WORKSHOP') ?: #messages.msg('server.role.workshop')})}"></div>
+                        <div th:each="ts : ${testingSells}" class="t-body"><span th:text="${ts.label != '' ? ts.label : ts.sellKey}" style="font-weight:500;"></span> <span class="t-meta t-muted" style="font-family:monospace;" th:text="'· ' + ${ts.sellKey}"></span></div>
+                        <div th:each="rm : ${testingRemovals}" class="t-body" style="color:var(--accent-red);"><span th:text="#{inventory.publish.deleted}">🗑 Gelöscht:</span> <span th:text="${rm.entryKey}" style="font-family:monospace;"></span></div>
+                    </div>
+                    <div class="form-group"><label for="changelog-message" th:text="#{inventory.publish.changelog}">Changelog (was wurde geändert?)</label><textarea id="changelog-message" name="changelogMessage" class="form-input" rows="3" required maxlength="2100" data-changelog-points data-type-emoji="✏️" th:placeholder="#{inventory.sellshops.publish.changelog.placeholder}"></textarea><th:block th:replace="~{fragments/changelog-visibility :: toggle}"></th:block></div>
+                    <div class="form-group"><label for="dev-note" th:text="#{inventory.publish.dev-note}">Notiz für Deploy-Team (optional)</label><textarea id="dev-note" name="devNote" class="form-input" rows="2" th:placeholder="#{inventory.publish.dev-note.placeholder(${#messages.msg('inventory.sellshops.title')})}"></textarea></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn-cancel" data-close-modal="publishModal" th:text="#{common.cancel}">Abbrechen</button><button type="submit" class="btn-submit" th:text="#{inventory.publish.submit}">Veröffentlichen &amp; Anfrage erstellen</button></div>
+            </form>
+        </div>
+    </div>
+    <datalist id="invItemNames"><option th:each="n : ${itemNames}" th:value="${n.name}" th:label="${#strings.isEmpty(n.label) ? n.name : n.label + ' (' + n.name + ')'}"></option></datalist>
+    <link rel="stylesheet" th:href="@{/vendor/codemirror/codemirror.min.css}"/>
+    <link rel="stylesheet" th:href="@{/vendor/codemirror/material-darker.min.css}"/>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/changelog-points.js}"></script>
+    <script th:src="@{/vendor/codemirror/codemirror.min.js}"></script>
+    <script th:src="@{/vendor/codemirror/lua.min.js}"></script>
+    <script th:src="@{/js/lua-editor.js}"></script>
+    <script th:src="@{/js/inventory-rows.js}"></script>
+    <script th:src="@{/js/list-filter.js}"></script>
+    <script th:nonce="${cspNonce}">
+        invRowsInit({container:'sellItemsRows',hidden:'sellItemsText',addBtn:'sellItemsAdd',columns:[{ph:TEI18n.t('js.inventory.ph.search-item'),list:'invItemNames',flex:true},{ph:TEI18n.t('js.inventory.ph.price'),type:'number',step:'1',width:'120px'}]});
+        (function(){
+            const h=document.getElementById('coordsText'), cx=document.getElementById('cx'), cy=document.getElementById('cy'), cz=document.getElementById('cz');
+            const p=(h.value||'').split('|'); cx.value=p[0]||''; cy.value=p[1]||''; cz.value=p[2]||'';
+            const form=h.closest('form');
+            form.addEventListener('submit',function(){ h.value=(cx.value.trim()||cy.value.trim()||cz.value.trim())? (cx.value.trim()+'|'+cy.value.trim()+'|'+cz.value.trim()):''; });
+        })();
+    </script>
+<th:block th:replace="~{fragments/devserver :: restart-modal}"></th:block>
+</body>
+</html>

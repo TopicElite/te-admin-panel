@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head-users(#{fivem.phone.title})}"></head>
+<body>
+
+<th:block th:replace="~{fragments/layout :: navbar-user(${webUser})}"></th:block>
+
+<main class="container" id="content">
+    <!--/* Bean calls are forbidden inside fragment parameters (restricted mode): compute the value with th:with first. */-->
+    <th:block th:with="backToPage=${@gameDataServers.currentPage()} ?: '/fivem/characters'">
+        <div th:replace="~{fragments/game-feature :: other-server(${backToPage})}"></div>
+    </th:block>
+
+    <a th:href="@{${owner.characterPath}}" class="back-link" th:text="#{fivem.phone.back}">&#8592; Zum Charakter</a>
+
+    <!-- Result as flash attribute: the message names the backup file. -->
+    <div th:if="${phoneAppMessage != null}" th:class="${phoneAppMessageOk} ? 'success-banner' : 'error-banner'" style="margin-bottom:16px;">
+        <span class="icon" th:text="${phoneAppMessageOk} ? '&#10003;' : '&#9888;'"></span>
+        <span th:text="${phoneAppMessage}"></span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+    </div>
+
+    <div class="page-header page-header--top">
+        <div>
+            <div class="page-header__title">
+                <span class="header-nr" th:if="${owner.charNum != null}" th:text="'#' + ${owner.charNum}">#1</span>
+                <h1 th:text="#{fivem.phone.heading(${owner.fullName})}">Handy</h1>
+            </div>
+            <div class="page-header__meta">
+                <span class="status-badge identifier" th:text="${owner.phoneNumber != null} ? ${owner.phoneNumber} : #{fivem.phone.no-phone}">—</span>
+                <span th:if="${owner.online}" class="status-badge online" th:text="#{fivem.common.online}">Online</span>
+                <span th:if="${!owner.online}" class="status-badge offline" th:text="#{fivem.common.offline}">Offline</span>
+            </div>
+            <div th:replace="~{fragments/game-feature :: source(null)}"></div>
+        </div>
+    </div>
+
+    <div th:if="${owner.online and canEdit}" class="warn-banner" role="status" style="margin-bottom:16px;">
+        <span class="icon">&#9888;</span>
+        <span th:text="#{fivem.phone.online-warning}">Der Charakter ist online. Ansehen geht, ändern erst, wenn er offline ist — LB-Phone hält das Handy
+            eines eingeloggten Charakters im Speicher.</span>
+    </div>
+
+    <div th:if="${owner.phoneNumber == null}" class="info-banner" role="status">
+        <span class="icon">&#9432;</span>
+        <span th:text="#{fivem.phone.not-registered}">Für diesen Charakter ist kein Handy registriert (oder mehr als eins — das muss von Hand geprüft werden).</span>
+    </div>
+
+    <th:block th:if="${owner.phoneNumber != null}" th:with="locked=${!canEdit or owner.online}">
+
+    <nav class="fivem-tabs" th:aria-label="#{fivem.phone.tabs}" style="margin-bottom:16px;">
+        <a class="fivem-tab" style="text-decoration:none;" th:href="@{${base}(tab='contacts')}"
+           th:classappend="${tab == 'contacts'} ? 'active'" th:attr="aria-current=${tab == 'contacts'} ? 'page' : null" th:text="#{fivem.phone.tab.contacts}">Kontakte</a>
+        <a class="fivem-tab" style="text-decoration:none;" th:href="@{${base}(tab='messages')}"
+           th:classappend="${tab == 'messages'} ? 'active'" th:attr="aria-current=${tab == 'messages'} ? 'page' : null" th:text="#{fivem.phone.tab.messages}">Nachrichten</a>
+        <a class="fivem-tab" style="text-decoration:none;" th:href="@{${base}(tab='accounts')}"
+           th:classappend="${tab == 'accounts'} ? 'active'" th:attr="aria-current=${tab == 'accounts'} ? 'page' : null" th:text="#{fivem.phone.tab.accounts}">Social-Konten</a>
+        <a class="fivem-tab" style="text-decoration:none;" th:href="@{${base}(tab='wallet')}"
+           th:classappend="${tab == 'wallet'} ? 'active'" th:attr="aria-current=${tab == 'wallet'} ? 'page' : null" th:text="#{fivem.phone.tab.wallet}">Wallet &amp; Krypto</a>
+        <a class="fivem-tab" style="text-decoration:none;" th:href="@{${base}(tab='photos')}"
+           th:classappend="${tab == 'photos'} ? 'active'" th:attr="aria-current=${tab == 'photos'} ? 'page' : null" th:text="#{fivem.phone.tab.photos}">Fotos</a>
+    </nav>
+
+    <!-- ═══ Kontakte ═══ -->
+    <div th:if="${tab == 'contacts'}">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h2 class="t-h3" th:text="#{fivem.phone.contacts.count(${#lists.size(contacts)})}">Kontakte</h2>
+            <button th:if="${canEdit}" type="button" class="btn btn-primary btn-sm" th:disabled="${owner.online}"
+                    data-phone-contact data-new="true" th:text="#{fivem.phone.contacts.add}">+ Kontakt</button>
+        </div>
+        <div class="user-table-container" style="position:relative;">
+        <table class="user-table">
+            <thead><tr>
+                <th scope="col" th:text="#{fivem.common.name}">Name</th>
+                <th scope="col" th:text="#{fivem.phone.number}">Nummer</th>
+                <th scope="col" th:text="#{fivem.phone.belongs-to}">Gehört zu</th>
+                <th scope="col" th:text="#{fivem.phone.email}">E-Mail</th>
+                <th scope="col" th:text="#{fivem.phone.address}">Adresse</th>
+                <th scope="col" style="width:40px;"><span class="sr-only" th:text="#{fivem.phone.favourite}">Favorit</span>&#9733;</th>
+                <th scope="col" th:if="${canEdit}" style="width:170px;"><span class="sr-only" th:text="#{fivem.char.jobs.actions}">Aktionen</span></th>
+            </tr></thead>
+            <tbody>
+                <tr th:each="c : ${contacts}">
+                    <td th:text="${c.displayName}"></td>
+                    <td class="mono" th:text="${c.number}"></td>
+                    <td class="t-sub" th:text="${c.ownerName != null ? c.ownerName : '—'}"></td>
+                    <td class="t-sub" th:text="${c.email != null ? c.email : ''}"></td>
+                    <td class="t-sub" th:text="${c.address != null ? c.address : ''}"></td>
+                    <td th:text="${c.favourite ? '★' : ''}"></td>
+                    <td th:if="${canEdit}">
+                        <div style="display:flex;gap:6px;">
+                            <button type="button" class="btn btn-sm" th:disabled="${owner.online}" data-phone-contact
+                                    th:data-number="${c.number}" th:data-first="${c.firstName}" th:data-last="${c.lastName}"
+                                    th:data-email="${c.email}" th:data-address="${c.address}" th:data-favourite="${c.favourite}"
+                                    th:aria-label="#{fivem.phone.contact.edit-label(${c.displayName})}" th:text="#{fivem.common.edit}">Bearbeiten</button>
+                            <form th:action="@{${base} + '/contact/delete'}" method="post" style="display:inline;"
+                                  th:data-te-confirm-title="#{fivem.phone.contact.delete}" th:data-te-confirm-label="#{fivem.common.delete}"
+                                  th:data-te-confirm="#{fivem.phone.contact.delete.confirm(${c.displayName}, ${c.number})}">
+                                <input type="hidden" name="number" th:value="${c.number}"/>
+                                <button type="submit" class="btn btn-danger btn-sm" th:disabled="${owner.online}"
+                                        th:aria-label="#{fivem.phone.contact.delete-label(${c.displayName})}" th:text="#{fivem.common.delete}">Löschen</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(contacts)}"><td th:colspan="${canEdit ? 7 : 6}" class="empty-state" th:text="#{fivem.phone.contacts.none}">Keine Kontakte.</td></tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+
+    <!-- ═══ Nachrichten ═══ -->
+    <div th:if="${tab == 'messages'}" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:20px;align-items:start;">
+        <div style="min-width:0;">
+            <h2 class="t-h3" style="margin-bottom:8px;" th:text="#{fivem.phone.chats.count(${#lists.size(chats)})}">Chats</h2>
+            <p th:if="${#lists.size(chats) >= chatLimit}" class="text-hint" th:text="#{fivem.phone.chats.limit(${chatLimit})}"></p>
+            <div class="panel-card" style="max-height: 70vh; overflow: auto;">
+                <a th:each="c : ${chats}" th:href="@{${base}(tab='messages',chat=${c.id})}"
+                   th:with="isSelected=${chat != null and chat.id == c.id}"
+                   class="side-list-item side-list-item--stacked" th:classappend="${isSelected} ? 'is-selected'"
+                   th:aria-current="${isSelected} ? 'true'">
+                    <div style="display:flex;justify-content:space-between;gap:8px;">
+                        <span class="t-ui t-fg" th:text="${c.title}">Chat</span>
+                        <span class="t-meta t-muted" th:text="${c.lastTimestamp != null ? #times.format(c.lastTimestamp, #messages.msg('format.date-time')) : ''}"></span>
+                    </div>
+                    <div class="t-body t-sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" th:text="${c.lastMessage}"></div>
+                    <div class="t-meta t-muted">
+                        <span th:text="${c.messageCount == 1} ? #{fivem.phone.messages.one} : #{fivem.phone.messages.count(${c.messageCount})}"></span>
+                        <span th:if="${c.isGroup}" th:text="' · ' + #{fivem.phone.chat.group}"> · Gruppe</span>
+                        <span th:if="${c.hiddenByOwner}" th:text="' · ' + #{fivem.phone.chat.hidden}"> · vom Charakter ausgeblendet</span>
+                    </div>
+                </a>
+                <div th:if="${#lists.isEmpty(chats)}" class="empty-state" th:text="#{fivem.phone.chats.none}">Keine Chats.</div>
+            </div>
+        </div>
+        <div style="min-width:0;">
+            <div th:if="${chat == null}" class="empty-state" th:text="#{fivem.phone.chats.choose}">Links einen Chat wählen.</div>
+            <th:block th:if="${chat != null}">
+                <h2 class="t-h3" style="margin-bottom:4px;" th:text="${chat.title}">Chat</h2>
+                <p class="t-body t-sub" style="margin-bottom:8px;">
+                    <span th:each="m, st : ${chat.others}" th:text="${m.number} + (${m.ownerName != null} ? ' (' + ${m.ownerName} + ')' : '') + (${st.last} ? '' : ' · ')"></span>
+                </p>
+                <p th:if="${messages != null and #lists.size(messages) >= messageLimit}" class="text-hint"
+                   th:text="#{fivem.phone.messages.limit(${messageLimit})}"></p>
+                <div class="panel-card panel-card--padded" style="max-height: 70vh; overflow: auto; display: flex; flex-direction: column; gap: 10px;">
+                    <div th:each="m : ${messages}"
+                         th:style="${m.own} ? 'align-self:flex-end;max-width:80%;text-align:right;' : 'align-self:flex-start;max-width:80%;'">
+                        <div class="t-meta t-muted">
+                            <span th:text="${m.own} ? #{fivem.phone.sender.own} : ${m.senderLabel}"></span> ·
+                            <span th:text="${m.timestamp != null ? #times.format(m.timestamp, #messages.msg('format.date-time')) : ''}"></span>
+                            · <span class="mono" th:text="'#' + ${m.id}"></span>
+                        </div>
+                        <div class="t-body t-fg" style="white-space:pre-wrap;word-break:break-word;" th:text="${m.content}"></div>
+                        <div th:each="a : ${m.attachments}" class="t-meta">
+                            <a th:if="${#strings.startsWith(a, 'https://')}" th:href="${a}" target="_blank" rel="noopener noreferrer" th:text="${a}"></a>
+                            <span th:unless="${#strings.startsWith(a, 'https://')}" class="t-muted" th:text="${a}"></span>
+                        </div>
+                        <div th:if="${canEdit}" style="display:flex;gap:6px;margin-top:4px;" th:style="${m.own} ? 'display:flex;gap:6px;margin-top:4px;justify-content:flex-end;' : null">
+                            <button type="button" class="btn btn-sm" th:disabled="${owner.online}" data-phone-message
+                                    th:data-id="${m.id}" th:data-content="${m.content}" th:aria-label="#{fivem.phone.message.edit-label(${m.id.toString()})}" th:text="#{fivem.vehicle.change}">Ändern</button>
+                            <form th:action="@{${base} + '/message/delete'}" method="post" style="display:inline;"
+                                  th:data-te-confirm-title="#{fivem.phone.message.delete}" th:data-te-confirm-label="#{fivem.common.delete}"
+                                  th:data-te-confirm="#{fivem.phone.message.delete.confirm(${m.id.toString()})}">
+                                <input type="hidden" name="channelId" th:value="${chat.id}"/>
+                                <input type="hidden" name="messageId" th:value="${m.id}"/>
+                                <button type="submit" class="btn btn-danger btn-sm" th:disabled="${owner.online}"
+                                        th:aria-label="#{fivem.phone.message.delete-label(${m.id.toString()})}" th:text="#{fivem.common.delete}">Löschen</button>
+                            </form>
+                        </div>
+                    </div>
+                    <div th:if="${messages == null or #lists.isEmpty(messages)}" class="empty-state" th:text="#{fivem.phone.messages.none}">Keine Nachrichten.</div>
+                </div>
+            </th:block>
+        </div>
+    </div>
+
+    <!-- ═══ Social-Konten ═══ -->
+    <div th:if="${tab == 'accounts'}">
+        <h2 class="t-h3" style="margin-bottom:8px;" th:text="#{fivem.phone.accounts.title}">Konten auf diesem Handy</h2>
+        <p class="text-hint" th:text="#{fivem.phone.accounts.hint}">Konten, die auf diesem Handy angelegt wurden oder dort angemeldet sind. Benutzernamen sind nicht änderbar —
+            an ihnen hängen Beiträge, Follower und Nachrichten.</p>
+        <div class="user-table-container" style="position:relative;">
+        <table class="user-table">
+            <thead><tr>
+                <th scope="col" th:text="#{fivem.phone.app}">App</th>
+                <th scope="col" th:text="#{fivem.phone.user}">Benutzer</th>
+                <th scope="col" th:text="#{fivem.phone.display-name}">Anzeigename</th>
+                <th scope="col" th:text="#{fivem.phone.bio}">Bio</th>
+                <th scope="col" th:text="#{fivem.common.status}">Status</th>
+                <th scope="col" th:if="${canEdit}" style="width:260px;"><span class="sr-only" th:text="#{fivem.char.jobs.actions}">Aktionen</span></th>
+            </tr></thead>
+            <tbody>
+                <tr th:each="a : ${accounts}">
+                    <td th:text="${a.app.label}"></td>
+                    <td class="mono" th:text="${a.username}"></td>
+                    <td th:text="${a.displayName != null ? a.displayName : ''}"></td>
+                    <td class="t-sub" th:text="${a.bio != null ? a.bio : ''}"></td>
+                    <td class="t-meta">
+                        <span th:if="${a.createdHere}" class="status-badge" th:text="#{fivem.phone.account.created-here}">hier angelegt</span>
+                        <span th:if="${a.activeHere}" class="status-badge online" th:text="#{fivem.char.jobs.active}">aktiv</span>
+                        <span th:if="${a.loggedInHere and !a.activeHere}" class="status-badge" th:text="#{fivem.phone.account.logged-in}">angemeldet</span>
+                        <span th:if="${a.verified}" class="status-badge" th:text="#{fivem.phone.account.verified}">verifiziert</span>
+                        <span th:if="${a.private}" class="status-badge" th:text="#{fivem.phone.account.private}">privat</span>
+                        <span th:if="${a.followers != null}" class="t-muted" th:text="#{fivem.phone.account.followers(${a.followers})}"></span>
+                    </td>
+                    <td th:if="${canEdit}">
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                            <button th:if="${a.app.displayColumn != null or a.app.hasBio}" type="button" class="btn btn-sm"
+                                    th:disabled="${owner.online}" data-phone-account
+                                    th:data-app="${a.app.app}" th:data-label="${a.app.label}" th:data-username="${a.username}"
+                                    th:data-display="${a.displayName}" th:data-bio="${a.bio}" th:data-verified="${a.verified}" th:data-private="${a.private}"
+                                    th:data-has-display="${a.app.displayColumn != null}" th:data-has-bio="${a.app.hasBio}"
+                                    th:data-has-verified="${a.app.hasVerified}" th:data-has-private="${a.app.hasPrivate}"
+                                    th:aria-label="#{fivem.phone.account.edit-label(${a.app.label}, ${a.username})}" th:text="#{fivem.common.edit}">Bearbeiten</button>
+                            <button type="button" class="btn btn-sm" th:disabled="${owner.online}" data-phone-password
+                                    th:data-app="${a.app.app}" th:data-label="${a.app.label}" th:data-username="${a.username}"
+                                    th:aria-label="#{fivem.phone.account.password-label(${a.app.label}, ${a.username})}" th:text="#{fivem.phone.password}">Passwort</button>
+                            <form th:if="${a.loggedInHere}" th:action="@{${base} + '/account/logout'}" method="post" style="display:inline;"
+                                  th:data-te-confirm-title="#{fivem.phone.account.logout.title}" th:data-te-confirm-label="#{fivem.phone.account.logout}"
+                                  th:data-te-confirm="#{fivem.phone.account.logout.confirm(${a.app.label}, ${a.username})}">
+                                <input type="hidden" name="app" th:value="${a.app.app}"/>
+                                <input type="hidden" name="username" th:value="${a.username}"/>
+                                <button type="submit" class="btn btn-danger btn-sm" th:disabled="${owner.online}"
+                                        th:aria-label="#{fivem.phone.account.logout-label(${a.app.label}, ${a.username})}" th:text="#{fivem.phone.account.logout}">Abmelden</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(accounts)}"><td th:colspan="${canEdit ? 6 : 5}" class="empty-state" th:text="#{fivem.phone.accounts.none}">Keine Konten.</td></tr>
+            </tbody>
+        </table>
+        </div>
+
+        <h2 class="t-h3" style="margin:24px 0 8px;" th:text="#{fivem.phone.tinder}">Tinder-Profil</h2>
+        <div th:if="${tinder == null}" class="t-sub" th:text="#{fivem.phone.tinder.no-profile}">Kein Tinder-Profil.</div>
+        <form th:if="${tinder != null}" th:action="@{${base} + '/tinder/save'}" method="post" class="panel-card panel-card--padded" style="max-width: 640px;">
+            <div style="display:grid;grid-template-columns:1fr 180px;gap:12px;">
+                <div class="form-group">
+                    <label for="tinderName" th:text="#{fivem.common.name}">Name</label>
+                    <input type="text" id="tinderName" name="name" class="form-input" maxlength="50" required th:value="${tinder.name}" th:disabled="${locked}">
+                </div>
+                <div class="form-group">
+                    <label for="tinderDob" th:text="#{fivem.phone.dob}">Geburtsdatum</label>
+                    <input type="date" id="tinderDob" name="dob" class="form-input" required th:value="${tinder.dob}" th:disabled="${locked}">
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="tinderBio" th:text="#{fivem.phone.bio}">Bio</label>
+                <textarea id="tinderBio" name="bio" class="form-input" maxlength="500" rows="3" th:text="${tinder.bio}" th:disabled="${locked}"></textarea>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                <input type="checkbox" name="active" value="true" th:checked="${tinder.active}" th:disabled="${locked}"> <span th:text="#{fivem.phone.tinder.active}">Profil aktiv (wird anderen angezeigt)</span>
+            </label>
+            <p class="text-hint" th:text="#{fivem.phone.tinder.dob-hint}">Das Geburtsdatum zieht automatisch mit, wenn es auf der Charakterseite geändert wird.</p>
+            <button th:if="${canEdit}" type="submit" class="btn btn-primary" th:disabled="${owner.online}" th:text="#{fivem.phone.tinder.save}">Tinder-Profil speichern</button>
+        </form>
+    </div>
+
+    <!-- ═══ Wallet & Krypto ═══ -->
+    <div th:if="${tab == 'wallet'}">
+        <h2 class="t-h3" style="margin-bottom:8px;" th:text="#{fivem.phone.crypto}">Krypto-Bestände</h2>
+        <p th:if="${#lists.isEmpty(crypto)}" class="t-sub" th:text="#{fivem.phone.crypto.empty}">Keine Krypto-Bestände (die Krypto-App ist ggf. auf dem Server abgeschaltet).</p>
+        <div th:if="${!#lists.isEmpty(crypto)}" class="user-table-container" style="position:relative;">
+        <table class="user-table">
+            <thead><tr>
+                <th scope="col" th:text="#{fivem.phone.crypto.coin}">Coin</th>
+                <th scope="col" th:text="#{fivem.phone.crypto.amount}">Menge</th>
+                <th scope="col" th:text="#{fivem.phone.crypto.invested}">Eingesetzt ($)</th>
+                <th scope="col" th:if="${canEdit}" style="width:200px;"><span class="sr-only" th:text="#{fivem.char.jobs.actions}">Aktionen</span></th>
+            </tr></thead>
+            <tbody>
+                <tr th:each="h, st : ${crypto}">
+                    <td class="mono" th:text="${h.coin}"></td>
+                    <td><input type="number" class="form-input te-num" style="max-width:160px;" step="any" min="0" name="amount" th:value="${h.amount}"
+                               th:attr="form=${'cryptoForm' + st.index},aria-label=#{fivem.phone.crypto.amount-label(${h.coin})}" th:disabled="${locked}"></td>
+                    <td><input type="number" class="form-input te-num" style="max-width:160px;" step="1" min="0" name="invested" th:value="${h.invested}"
+                               th:attr="form=${'cryptoForm' + st.index},aria-label=#{fivem.phone.crypto.invested-label(${h.coin})}" th:disabled="${locked}"></td>
+                    <td th:if="${canEdit}">
+                        <div style="display:flex;gap:6px;">
+                            <form th:id="${'cryptoForm' + st.index}" th:action="@{${base} + '/crypto/save'}" method="post" style="display:inline;">
+                                <input type="hidden" name="coin" th:value="${h.coin}"/>
+                                <button type="submit" class="btn btn-sm" th:disabled="${owner.online}"
+                                        th:aria-label="#{fivem.phone.crypto.save-label(${h.coin})}" th:text="#{fivem.common.save}">Speichern</button>
+                            </form>
+                            <form th:action="@{${base} + '/crypto/delete'}" method="post" style="display:inline;"
+                                  th:data-te-confirm-title="#{fivem.phone.crypto.delete}" th:data-te-confirm-label="#{fivem.common.delete}"
+                                  th:data-te-confirm="#{fivem.phone.crypto.delete.confirm(${h.coin})}">
+                                <input type="hidden" name="coin" th:value="${h.coin}"/>
+                                <button type="submit" class="btn btn-danger btn-sm" th:disabled="${owner.online}"
+                                        th:aria-label="#{fivem.phone.crypto.delete-label(${h.coin})}" th:text="#{fivem.common.delete}">Löschen</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+        </div>
+
+        <h2 class="t-h3" style="margin:24px 0 8px;" th:text="#{fivem.phone.wallet}">Wallet-Buchungen</h2>
+        <p class="text-hint"><span th:text="#{fivem.phone.wallet.hint}">Nur der Verlauf in der Wallet-App — der Kontostand selbst steht beim Charakter (ESX).</span>
+            <span th:if="${#lists.size(transactions) >= walletLimit}" th:text="#{fivem.phone.wallet.limit(${walletLimit})}"></span></p>
+        <div class="user-table-container" style="position:relative;">
+        <table class="user-table">
+            <thead><tr>
+                <th scope="col" th:text="#{fivem.phone.wallet.time}">Zeit</th>
+                <th scope="col" th:text="#{fivem.phone.wallet.party}">Empfänger / Absender</th>
+                <th scope="col" th:text="#{fivem.phone.wallet.amount}">Betrag ($)</th>
+                <th scope="col" th:if="${canEdit}" style="width:100px;"><span class="sr-only" th:text="#{fivem.char.jobs.actions}">Aktionen</span></th>
+            </tr></thead>
+            <tbody>
+                <tr th:each="t : ${transactions}">
+                    <td class="t-sub" th:text="${t.timestamp != null ? #times.format(t.timestamp, #messages.msg('format.date-time')) : ''}"></td>
+                    <td th:text="${t.company}"></td>
+                    <td class="te-num" th:text="${#numbers.formatInteger(t.amount, 1, 'DEFAULT')}"
+                        th:classappend="${t.amount < 0} ? 't-bad'"></td>
+                    <td th:if="${canEdit}">
+                        <form th:action="@{${base} + '/wallet/delete'}" method="post" style="display:inline;"
+                              th:data-te-confirm-title="#{fivem.phone.wallet.delete}" th:data-te-confirm-label="#{fivem.common.delete}"
+                              th:data-te-confirm="#{fivem.phone.wallet.delete.confirm(${t.company}, ${t.amount}, ${t.id.toString()})}">
+                            <input type="hidden" name="id" th:value="${t.id}"/>
+                            <button type="submit" class="btn btn-danger btn-sm" th:disabled="${owner.online}"
+                                    th:aria-label="#{fivem.phone.wallet.delete-label(${t.company}, ${t.id.toString()})}" th:text="#{fivem.common.delete}">Löschen</button>
+                        </form>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(transactions)}"><td th:colspan="${canEdit ? 4 : 3}" class="empty-state" th:text="#{fivem.phone.wallet.none}">Keine Buchungen.</td></tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+
+    <!-- ═══ Fotos ═══ -->
+    <div th:if="${tab == 'photos'}">
+        <h2 class="t-h3" style="margin-bottom:8px;" th:text="#{fivem.phone.photos.count(${photoTotal})}">Fotos</h2>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;">
+            <div th:each="p : ${photos}" class="panel-card panel-card--padded" style="display: flex; flex-direction: column; gap: 6px;">
+                <a th:if="${p.embeddable}" th:href="${p.link}" target="_blank" rel="noopener noreferrer" style="display:block;">
+                    <video th:if="${p.isVideo}" th:src="${p.link}" preload="none" muted style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:var(--radius-sm);background:var(--te-sunk);"></video>
+                    <img th:unless="${p.isVideo}" th:src="${p.link}" loading="lazy" referrerpolicy="no-referrer"
+                         th:alt="#{fivem.phone.photo.alt(${p.id.toString()})}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:var(--radius-sm);">
+                </a>
+                <span th:unless="${p.embeddable}" class="t-meta t-muted" style="word-break:break-all;" th:text="${p.link}"></span>
+                <div class="t-meta t-muted">
+                    <span th:text="${p.timestamp != null ? #times.format(p.timestamp, #messages.msg('format.date-time')) : ''}"></span>
+                    <span th:if="${p.isVideo}" th:text="' · ' + #{fivem.phone.photo.video}"> · Video</span>
+                    <span th:if="${p.favourite}"> · &#9733;</span>
+                </div>
+                <form th:if="${canEdit}" th:action="@{${base} + '/photo/delete'}" method="post"
+                      th:data-te-confirm-title="#{fivem.phone.photo.delete}" th:data-te-confirm-label="#{fivem.common.delete}"
+                      th:data-te-confirm="#{fivem.phone.photo.delete.confirm(${p.id.toString()})}">
+                    <input type="hidden" name="id" th:value="${p.id}"/>
+                    <input type="hidden" name="page" th:value="${photoPage}"/>
+                    <button type="submit" class="btn btn-danger btn-sm" style="width:100%;" th:disabled="${owner.online}"
+                            th:aria-label="#{fivem.phone.photo.delete-label(${p.id.toString()})}" th:text="#{fivem.common.delete}">Löschen</button>
+                </form>
+            </div>
+        </div>
+        <div th:if="${photoTotal == 0}" class="empty-state" th:text="#{fivem.phone.photos.none}">Keine Fotos.</div>
+        <div th:if="${photoPages > 1}" style="display:flex;gap:8px;align-items:center;justify-content:center;margin-top:16px;">
+            <a th:if="${photoPage > 0}" class="btn btn-sm" th:href="@{${base}(tab='photos',page=${photoPage - 1})}" th:text="#{fivem.common.previous}">&larr; Zurück</a>
+            <span class="t-body t-sub" th:text="#{fivem.common.page(${photoPage + 1}, ${photoPages})}"></span>
+            <a th:if="${photoPage + 1 < photoPages}" class="btn btn-sm" th:href="@{${base}(tab='photos',page=${photoPage + 1})}" th:text="#{fivem.common.next}">Weiter &rarr;</a>
+        </div>
+    </div>
+
+    </th:block>
+</main>
+
+<th:block th:if="${canEdit and owner.phoneNumber != null}">
+
+<div id="phoneContactModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title" id="phoneContactTitle" th:text="#{fivem.phone.contact}">Kontakt</h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="phoneContactModal">&times;</button>
+        </div>
+        <form th:action="@{${base} + '/contact/save'}" method="post">
+            <input type="hidden" id="phoneContactOriginal" name="originalNumber" value=""/>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="phoneContactNumber" th:text="#{fivem.phone.number-required}">Nummer *</label>
+                    <input type="text" id="phoneContactNumber" name="number" class="form-input" pattern="[0-9]{1,15}" maxlength="15" required inputmode="numeric">
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    <div class="form-group">
+                        <label for="phoneContactFirst" th:text="#{fivem.common.first-name}">Vorname</label>
+                        <input type="text" id="phoneContactFirst" name="firstName" class="form-input" maxlength="50">
+                    </div>
+                    <div class="form-group">
+                        <label for="phoneContactLast" th:text="#{fivem.common.last-name}">Nachname</label>
+                        <input type="text" id="phoneContactLast" name="lastName" class="form-input" maxlength="50">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="phoneContactEmail" th:text="#{fivem.phone.email}">E-Mail</label>
+                    <input type="text" id="phoneContactEmail" name="email" class="form-input" maxlength="50">
+                </div>
+                <div class="form-group">
+                    <label for="phoneContactAddress" th:text="#{fivem.phone.address}">Adresse</label>
+                    <input type="text" id="phoneContactAddress" name="address" class="form-input" maxlength="50">
+                </div>
+                <label style="display:flex;align-items:center;gap:8px;">
+                    <input type="checkbox" id="phoneContactFavourite" name="favourite" value="true"> <span th:text="#{fivem.phone.favourite}">Favorit</span>
+                </label>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="phoneContactModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" class="btn btn-primary btn-lg" th:text="#{fivem.common.save}">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div th:if="${tab == 'messages' and chat != null}" id="phoneMessageModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title" th:text="#{fivem.phone.message.edit}">Nachricht ändern</h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="phoneMessageModal">&times;</button>
+        </div>
+        <form th:action="@{${base} + '/message/edit'}" method="post">
+            <input type="hidden" name="channelId" th:value="${chat.id}"/>
+            <input type="hidden" id="phoneMessageId" name="messageId" value=""/>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="phoneMessageContent" th:text="#{fivem.phone.message.text}">Text *</label>
+                    <textarea id="phoneMessageContent" name="content" class="form-input" rows="5" maxlength="1000" required></textarea>
+                </div>
+                <p class="text-hint" th:text="#{fivem.phone.message.edit.hint}">Die Änderung sehen alle im Chat. Anhänge bleiben unverändert.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="phoneMessageModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" class="btn btn-primary btn-lg" th:text="#{fivem.common.save}">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div th:if="${tab == 'accounts'}" id="phoneAccountModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title" id="phoneAccountTitle" th:text="#{fivem.phone.account.edit}">Konto bearbeiten</h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="phoneAccountModal">&times;</button>
+        </div>
+        <form th:action="@{${base} + '/account/save'}" method="post">
+            <input type="hidden" id="phoneAccountApp" name="app" value=""/>
+            <input type="hidden" id="phoneAccountUsername" name="username" value=""/>
+            <div class="modal-body">
+                <div class="form-group" id="phoneAccountDisplayGroup">
+                    <label for="phoneAccountDisplay" th:text="#{fivem.phone.display-name-required}">Anzeigename *</label>
+                    <input type="text" id="phoneAccountDisplay" name="displayName" class="form-input" maxlength="30">
+                </div>
+                <div class="form-group" id="phoneAccountBioGroup">
+                    <label for="phoneAccountBio" th:text="#{fivem.phone.bio}">Bio</label>
+                    <textarea id="phoneAccountBio" name="bio" class="form-input" rows="3" maxlength="100"></textarea>
+                </div>
+                <label id="phoneAccountVerifiedGroup" data-shown-display="flex" style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+                    <input type="checkbox" id="phoneAccountVerified" name="verified" value="true"> <span th:text="#{fivem.phone.account.verified-label}">Verifiziert (Haken am Profil)</span>
+                </label>
+                <label id="phoneAccountPrivateGroup" data-shown-display="flex" style="display:flex;align-items:center;gap:8px;">
+                    <input type="checkbox" id="phoneAccountPrivate" name="private" value="true"> <span th:text="#{fivem.phone.account.private-label}">Privates Konto</span>
+                </label>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="phoneAccountModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" class="btn btn-primary btn-lg" th:text="#{fivem.common.save}">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div th:if="${tab == 'accounts'}" id="phonePasswordModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title" id="phonePasswordTitle" th:text="#{fivem.phone.password.reset}">Passwort zurücksetzen</h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="phonePasswordModal">&times;</button>
+        </div>
+        <form th:action="@{${base} + '/account/password'}" method="post" autocomplete="off">
+            <input type="hidden" id="phonePasswordApp" name="app" value=""/>
+            <input type="hidden" id="phonePasswordUsername" name="username" value=""/>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="phonePasswordValue" th:text="#{fivem.phone.password.new}">Neues Passwort *</label>
+                    <input type="text" id="phonePasswordValue" name="password" class="form-input" required autocomplete="off"
+                           th:attr="minlength=${passwordMin},maxlength=${passwordMax}">
+                </div>
+                <p class="text-hint" th:text="#{fivem.phone.password.hint}">Das Passwort dem Spieler mitteilen — es wird nur verschlüsselt gespeichert und ist danach nicht mehr einsehbar.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="phonePasswordModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" class="btn btn-primary btn-lg" th:text="#{fivem.phone.password.set}">Passwort setzen</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+</th:block>
+
+<th:block th:replace="~{fragments/layout :: footer}"></th:block>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script th:if="${canEdit}" th:src="@{/js/fivem-phone.js}"></script>
+</body>
+</html>

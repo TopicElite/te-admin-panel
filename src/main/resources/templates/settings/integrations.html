@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{settings.tab.integrations})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: success}"></th:block>
+        <div th:if="${errors != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span><th:block th:each="e, st : ${errors}"><span th:text="${e}"></span><br th:unless="${st.last}"></th:block></span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+
+        <div class="page-header"><h1 th:text="#{settings.title}">Einstellungen</h1></div>
+
+        <nav class="ct-tabs dc-tabs" th:aria-label="#{settings.tabs}">
+            <a th:each="t : ${tabs}" class="ct-tab" th:href="@{'/settings/' + ${t.slug}}" th:text="#{${t.labelKey}}"
+               th:classappend="${t.slug == activeTab} ? 'active'"
+               th:aria-current="${t.slug == activeTab} ? 'page' : null"></a>
+        </nav>
+
+        <div class="panel-card panel-card--padded">
+            <p class="t-body t-muted" style="margin:0 0 16px;max-width:720px;" th:text="#{settings.integrations.intro}"></p>
+            <p th:if="${#lists.isEmpty(integrations)}" class="t-muted" th:text="#{settings.integrations.none}">Keine Integrationen.</p>
+            <div th:unless="${#lists.isEmpty(integrations)}" class="user-table-container">
+                <table class="user-table">
+                    <thead><tr><th scope="col" th:text="#{settings.integrations.col.integration}">Integration</th><th scope="col" th:text="#{settings.modules.col.module}">Modul</th><th scope="col" th:text="#{settings.integrations.col.own-values}">Eigene Werte</th></tr></thead>
+                    <tbody>
+                        <tr th:each="i : ${integrations}">
+                            <td><a th:href="@{'/settings/integrations/' + ${i.category.slug}}" th:text="#{${i.category.labelKey}}"></a></td>
+                            <td><span class="status-badge" th:classappend="${i.enabled} ? 'active' : 'inactive'" th:text="${i.enabled} ? #{common.state.on} : #{common.state.off}"></span></td>
+                            <td class="t-body" th:text="${i.storedSettings}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-users(#{activity.reports.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{activity.reports.title}">Reports aus dem Spiel</h1>
+                <p class="page-desc"><span th:text="#{activity.reports.intro.before}">Was Spieler mit</span> <code>/report</code> <span th:text="#{activity.reports.intro.after}">gemeldet haben, …</span></p>
+            </div>
+        </div>
+
+        <form th:if="${canView}" method="get" action="/activity/reports"
+              class="filter-bar">
+            <div class="form-group" style="min-width: 180px; margin: 0;">
+                <label for="reports-status" class="form-label" style="margin-bottom: 6px; display: block;" th:text="#{activity.reports.filter.status}">Status</label>
+                <select id="reports-status" name="status" class="form-input">
+                    <option value="" th:selected="${status == ''}" th:text="#{activity.ratings.filter.all}">Alle</option>
+                    <option value="TICKET" th:selected="${status == 'TICKET'}" th:text="#{activity.reports.status.ticket}">Ticket eröffnet</option>
+                    <option value="SAVED" th:selected="${status == 'SAVED'}" th:text="#{reports.status.saved}">Gespeichert</option>
+                    <option value="TICKET_FAILED" th:selected="${status == 'TICKET_FAILED'}" th:text="#{activity.reports.status.ticket-failed}">Ticket gescheitert</option>
+                    <option value="REJECTED" th:selected="${status == 'REJECTED'}" th:text="#{activity.reports.status.rejected}">Abgelehnt</option>
+                </select>
+            </div>
+            <div class="form-group" style="min-width: 200px; margin: 0;">
+                <label for="reports-discord" class="form-label" style="margin-bottom: 6px; display: block;" th:text="#{activity.reports.filter.reporter}">Melder (Discord-ID)</label>
+                <input id="reports-discord" type="text" inputmode="numeric" name="discordId" class="form-input" th:value="${discordId}" />
+            </div>
+            <div class="filter-bar__actions">
+                <button type="submit" class="btn btn-primary" th:text="#{activity.filter.apply}">Filtern</button>
+                <a href="/activity/reports" class="btn" th:text="#{activity.filter.reset}">Zurücksetzen</a>
+            </div>
+        </form>
+
+        <div th:if="${canView}" class="user-table-container" style="margin-bottom: 28px;">
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th scope="col">#</th>
+                        <th scope="col" th:text="#{activity.reports.col.time}">Zeitpunkt</th>
+                        <th scope="col" th:text="#{activity.reports.col.reporter}">Melder</th>
+                        <th scope="col" th:text="#{activity.reports.col.topic}">Thema</th>
+                        <th scope="col" th:text="#{activity.reports.col.status}">Status</th>
+                        <th scope="col" th:text="#{activity.reports.col.players}">Spieler</th>
+                        <th scope="col" th:text="#{activity.reports.col.images}">Bilder</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${rows}">
+                        <td><a th:href="@{/activity/reports/{id}(id=${row.report.id})}" th:text="${row.report.id.toString()}">1</a></td>
+                        <td class="t-body" th:text="${#times.format(row.report.createdAt, #messages.msg('format.date-time'))}"></td>
+                        <td>
+                            <a th:href="@{/user/{d}/view(d=${row.report.reporterDiscordId})}" th:text="${row.reporterName}">Name</a>
+                            <div class="t-meta t-muted" th:text="#{activity.reports.server-id(${row.report.reporterServerId.toString()}, ${row.report.server})}"></div>
+                        </td>
+                        <td class="t-body" th:text="${row.report.topic}"></td>
+                        <td class="t-body">
+                            <span th:switch="${row.report.status}">
+                                <span th:case="'TICKET'" th:text="#{activity.ratings.ticket-number(${#numbers.formatInteger(row.report.ticketNumber, 4)})}">Ticket</span>
+                                <span th:case="'SAVED'" th:text="#{reports.status.saved}" th:title="#{reports.status.saved.hint}">Gespeichert</span>
+                                <span class="t-bad" th:case="'TICKET_FAILED'" th:title="${row.report.rejectReason}" th:text="#{activity.reports.status.ticket-failed}">Ticket gescheitert</span>
+                                <span th:case="'REJECTED'" class="t-muted" th:text="#{activity.reports.status.rejected-reason(${row.report.rejectReason})}">Abgelehnt</span>
+                            </span>
+                        </td>
+                        <td class="t-body te-num" th:text="${row.playerCount}">0</td>
+                        <td class="t-body te-num" th:text="${row.shotCount}">0</td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(rows)}">
+                        <td class="empty-state" colspan="7" th:text="#{activity.reports.empty}">Keine Reports zu diesem Filter.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div th:if="${canView and page.totalPages > 1}"
+             style="display: flex; justify-content: center; align-items: center; gap: 8px; margin: -12px 0 28px; flex-wrap: wrap;">
+            <a th:if="${page.number > 0}" th:href="@{/activity/reports(status=${status},discordId=${discordId},page=${page.number - 1})}" class="btn btn-sm" th:text="#{activity.page.back}">← Zurück</a>
+            <span class="t-body t-muted" th:text="#{activity.page.of(${page.number + 1}, ${page.totalPages})}">Seite 1 von 1</span>
+            <a th:if="${page.number < page.totalPages - 1}" th:href="@{/activity/reports(status=${status},discordId=${discordId},page=${page.number + 1})}" class="btn btn-sm" th:text="#{activity.page.next}">Weiter →</a>
+        </div>
+
+        <!-- Report-Verbote -->
+        <div class="panel-card">
+            <div class="panel-card__head panel-card__head--block">
+                <h2 class="t-h3" th:text="#{activity.reports.blocks.heading}">Report-Verbote</h2>
+                <p class="t-meta t-muted" style="margin: 4px 0 0;" th:text="#{activity.reports.blocks.intro('/report')}">Wer hier steht, bekommt bei /report nur den Hinweis, sich über ein Discord-Ticket zu melden.</p>
+            </div>
+            <div class="panel-card__body">
+                <form th:if="${canBlock}" th:action="@{/activity/reports/ban}" method="post"
+                      style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px;">
+                    <div class="form-group" style="min-width: 200px; margin: 0;">
+                        <label for="block-discord" class="form-label" style="margin-bottom: 6px; display: block;" th:text="#{activity.reports.blocks.discord-id}">Discord-ID</label>
+                        <input id="block-discord" type="text" inputmode="numeric" pattern="[0-9]{5,20}" name="discordId" class="form-input" required />
+                    </div>
+                    <div class="form-group" style="flex: 1; min-width: 240px; margin: 0;">
+                        <label for="block-reason" class="form-label" style="margin-bottom: 6px; display: block;" th:text="#{activity.reports.blocks.reason}">Grund</label>
+                        <input id="block-reason" type="text" name="reason" maxlength="500" class="form-input" required />
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="flex-shrink: 0;" th:text="#{activity.reports.blocks.set}">Verbot setzen</button>
+                </form>
+                <div class="user-table-container">
+                    <table class="user-table">
+                        <thead>
+                            <tr>
+                                <th scope="col" th:text="#{activity.reports.col.players}">Spieler</th>
+                                <th scope="col" th:text="#{activity.reports.blocks.col.reason}">Grund</th>
+                                <th scope="col" th:text="#{activity.reports.blocks.col.by}">Von</th>
+                                <th scope="col" th:text="#{activity.reports.blocks.col.since}">Seit</th>
+                                <th scope="col" th:if="${canBlock}" th:text="#{activity.reports.blocks.col.action}">Aktion</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="b : ${blocks}">
+                                <td><a th:href="@{/user/{d}/view(d=${b.discordId})}" th:text="${b.discordId.toString()}">id</a></td>
+                                <td class="t-body" th:text="${b.reason}"></td>
+                                <td class="t-body" th:text="${b.blockedByName}"></td>
+                                <td class="t-body" th:text="${#times.format(b.blockedAt, #messages.msg('format.date-time'))}"></td>
+                                <td th:if="${canBlock}">
+                                    <form th:action="@{/activity/reports/ban/{d}/revoke(d=${b.discordId})}" method="post" style="margin: 0;"
+                                          th:data-te-confirm-title="#{activity.reports.blocks.revoke.title}"
+                                          th:data-te-confirm="#{activity.reports.blocks.revoke.text}"
+                                          th:data-te-confirm-label="#{activity.reports.blocks.revoke}">
+                                        <button type="submit" class="btn btn-sm" th:text="#{activity.reports.blocks.revoke}">Aufheben</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(blocks)}">
+                                <td class="empty-state" th:colspan="${canBlock ? 5 : 4}" th:text="#{activity.reports.blocks.empty}">Kein Spieler hat ein Report-Verbot.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

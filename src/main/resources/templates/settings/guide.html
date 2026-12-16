@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{settings.tab.guide})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <!-- Setup guide: overview and summary (SetupGuideController). States come from the settings themselves;
+         only "skipped" and "hidden" are stored. Docs: docs/setup-guide.md -->
+    <main class="container" id="content">
+        <div th:replace="~{settings/guide-steps :: banners}"></div>
+
+        <div class="page-header"><h1 th:text="#{settings.title}">Einstellungen</h1></div>
+
+        <nav class="ct-tabs dc-tabs" th:aria-label="#{settings.tabs}">
+            <a th:each="t : ${tabs}" class="ct-tab" th:href="@{'/settings/' + ${t.slug}}" th:text="#{${t.labelKey}}"
+               th:classappend="${t.slug == activeTab} ? 'active'"
+               th:aria-current="${t.slug == activeTab} ? 'page' : null"></a>
+        </nav>
+
+        <div class="panel-card">
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{guide.heading}">Einrichtung</h2>
+                <p class="t-body t-muted guide-lead" th:text="#{guide.lead}"></p>
+                <div th:replace="~{settings/guide-steps :: progress(${progress})}"></div>
+                <p class="guide-actions">
+                    <a th:if="${progress.next != null}" class="btn btn-primary" th:href="@{'/settings/guide/' + ${progress.next.step.key}}"
+                       th:text="#{guide.next(${#messages.msg(progress.next.step.titleKey)})}">Weiter</a>
+                    <span th:if="${progress.next == null}" class="t-body" th:text="#{guide.all-settled}"></span>
+                </p>
+            </div>
+
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{guide.summary}">Zusammenfassung</h2>
+                <ol class="guide-summary">
+                    <li th:each="e : ${progress.entries}" class="guide-summary__item">
+                        <span class="guide-summary__number" th:text="${e.position}" aria-hidden="true">1</span>
+                        <div class="guide-summary__body">
+                            <a class="t-ui t-fg" th:href="@{'/settings/guide/' + ${e.step.key}}" th:text="#{${e.step.titleKey}}">Schritt</a>
+                            <span class="status-badge" th:classappend="${e.state.badge}" th:text="#{${e.state.labelKey}}">offen</span>
+                            <span th:if="${e.step.ownerOnly}" class="status-badge owner" th:text="#{guide.owner-only}">nur Owner</span>
+                            <div th:if="${e.status.detail != null}" class="t-meta t-muted" th:text="${@panelMessages.get(e.status.detail)}"></div>
+                        </div>
+                    </li>
+                </ol>
+            </div>
+
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{guide.dashboard.heading}">Auf dem Dashboard</h2>
+                <th:block th:unless="${guideHidden}">
+                    <p class="t-body t-muted" th:text="#{guide.dashboard.shown}"></p>
+                    <form th:action="@{/settings/guide/hide}" method="post">
+                        <button type="submit" class="btn btn-sm" th:text="#{guide.dashboard.hide}">Führung ausblenden</button>
+                    </form>
+                </th:block>
+                <th:block th:if="${guideHidden}">
+                    <p class="t-body t-muted" th:text="#{guide.dashboard.hidden}"></p>
+                    <form th:action="@{/settings/guide/show}" method="post">
+                        <button type="submit" class="btn btn-sm" th:text="#{guide.dashboard.show}">Wieder einblenden</button>
+                    </form>
+                </th:block>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

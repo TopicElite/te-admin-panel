@@ -1,0 +1,54 @@
+# Rights of the txAdmin area are split by server kind (TEST/LIVE) instead of the former fixed pair
+# dev/prod. RENAME COLUMN keeps type, default and values and works on all three databases.
+databaseChangeLog:
+  - changeSet:
+      id: 012-rename-tool_permission_groups
+      author: te-admin-panel
+      comment: can_*_dev/_prod of the txAdmin area become can_*_test/_live
+      changes:
+        - sql: { sql: ALTER TABLE tool_permission_groups RENAME COLUMN can_control_tx_admin_dev TO can_control_tx_admin_test }
+        - sql: { sql: ALTER TABLE tool_permission_groups RENAME COLUMN can_manage_tx_admin_schedule_dev TO can_manage_tx_admin_schedule_test }
+        - sql: { sql: ALTER TABLE tool_permission_groups RENAME COLUMN can_view_tx_admin_resources_dev TO can_view_tx_admin_resources_test }
+        - sql: { sql: ALTER TABLE tool_permission_groups RENAME COLUMN can_view_tx_admin_console_dev TO can_view_tx_admin_console_test }
+        - sql: { sql: ALTER TABLE tool_permission_groups RENAME COLUMN can_use_tx_admin_console_dev TO can_use_tx_admin_console_test }
+        - sql: { sql: ALTER TABLE tool_permission_groups RENAME COLUMN can_view_tx_admin_logs_dev TO can_view_tx_admin_logs_test }
+        - sql: { sql: ALTER TABLE tool_permission_groups RENAME COLUMN can_manage_tx_admin_configs_dev TO can_manage_tx_admin_configs_test }
+        - sql: { sql: ALTER TABLE tool_permission_groups RENAME COLUMN can_control_tx_admin_prod TO can_control_tx_admin_live }
+        - sql: { sql: ALTER TABLE tool_permission_groups RENAME COLUMN can_manage_tx_admin_schedule_prod TO can_manage_tx_admin_schedule_live }
+        - sql: { sql: ALTER TABLE tool_permission_groups RENAME COLUMN can_view_tx_admin_resources_prod TO can_view_tx_admin_resources_live }
+        - sql: { sql: ALTER TABLE tool_permission_groups RENAME COLUMN can_view_tx_admin_console_prod TO can_view_tx_admin_console_live }
+        - sql: { sql: ALTER TABLE tool_permission_groups RENAME COLUMN can_use_tx_admin_console_prod TO can_use_tx_admin_console_live }
+        - sql: { sql: ALTER TABLE tool_permission_groups RENAME COLUMN can_view_tx_admin_logs_prod TO can_view_tx_admin_logs_live }
+        - sql: { sql: ALTER TABLE tool_permission_groups RENAME COLUMN can_manage_tx_admin_configs_prod TO can_manage_tx_admin_configs_live }
+        - sql: { sql: ALTER TABLE tool_permission_groups RENAME COLUMN can_manage_tx_admin_resources_dev TO can_manage_tx_admin_resources_test }
+        - sql: { sql: ALTER TABLE tool_permission_groups RENAME COLUMN can_restart_dev_server TO can_restart_test_server }
+  - changeSet:
+      id: 012-rename-web_user_permissions
+      author: te-admin-panel
+      comment: can_*_dev/_prod of the txAdmin area become can_*_test/_live
+      changes:
+        - sql: { sql: ALTER TABLE web_user_permissions RENAME COLUMN can_control_tx_admin_dev TO can_control_tx_admin_test }
+        - sql: { sql: ALTER TABLE web_user_permissions RENAME COLUMN can_manage_tx_admin_schedule_dev TO can_manage_tx_admin_schedule_test }
+        - sql: { sql: ALTER TABLE web_user_permissions RENAME COLUMN can_view_tx_admin_resources_dev TO can_view_tx_admin_resources_test }
+        - sql: { sql: ALTER TABLE web_user_permissions RENAME COLUMN can_view_tx_admin_console_dev TO can_view_tx_admin_console_test }
+        - sql: { sql: ALTER TABLE web_user_permissions RENAME COLUMN can_use_tx_admin_console_dev TO can_use_tx_admin_console_test }
+        - sql: { sql: ALTER TABLE web_user_permissions RENAME COLUMN can_view_tx_admin_logs_dev TO can_view_tx_admin_logs_test }
+        - sql: { sql: ALTER TABLE web_user_permissions RENAME COLUMN can_manage_tx_admin_configs_dev TO can_manage_tx_admin_configs_test }
+        - sql: { sql: ALTER TABLE web_user_permissions RENAME COLUMN can_control_tx_admin_prod TO can_control_tx_admin_live }
+        - sql: { sql: ALTER TABLE web_user_permissions RENAME COLUMN can_manage_tx_admin_schedule_prod TO can_manage_tx_admin_schedule_live }
+        - sql: { sql: ALTER TABLE web_user_permissions RENAME COLUMN can_view_tx_admin_resources_prod TO can_view_tx_admin_resources_live }
+        - sql: { sql: ALTER TABLE web_user_permissions RENAME COLUMN can_view_tx_admin_console_prod TO can_view_tx_admin_console_live }
+        - sql: { sql: ALTER TABLE web_user_permissions RENAME COLUMN can_use_tx_admin_console_prod TO can_use_tx_admin_console_live }
+        - sql: { sql: ALTER TABLE web_user_permissions RENAME COLUMN can_view_tx_admin_logs_prod TO can_view_tx_admin_logs_live }
+        - sql: { sql: ALTER TABLE web_user_permissions RENAME COLUMN can_manage_tx_admin_configs_prod TO can_manage_tx_admin_configs_live }
+        - sql: { sql: ALTER TABLE web_user_permissions RENAME COLUMN can_manage_tx_admin_resources_dev TO can_manage_tx_admin_resources_test }
+        - sql: { sql: ALTER TABLE web_user_permissions RENAME COLUMN can_restart_dev_server TO can_restart_test_server }
+  - changeSet:
+      id: 012-rename-api-token-scopes
+      author: te-admin-panel
+      comment: Scopes txadmin-dev:* apply to every test server and are called txadmin-test:*
+      changes:
+        - sql: { sql: UPDATE api_token_scope SET scope = 'TXADMIN_TEST_READ' WHERE scope = 'TXADMIN_DEV_READ' }
+        - sql: { sql: UPDATE api_token_scope SET scope = 'TXADMIN_TEST_RESOURCES' WHERE scope = 'TXADMIN_DEV_RESOURCES' }
+        - sql: { sql: UPDATE api_token_scope SET scope = 'TXADMIN_TEST_CONSOLE' WHERE scope = 'TXADMIN_DEV_CONSOLE' }
+        - sql: { sql: UPDATE api_token_scope SET scope = 'TXADMIN_TEST_CONTROL' WHERE scope = 'TXADMIN_DEV_CONTROL' }

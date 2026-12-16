@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<body>
+<!--
+  File picker in the panel's style instead of the grey browser field.
+  Looks like an input (.form-input): file name on the left, the "Choose file" segment on the right in
+  the same frame. The whole field is the <label> of the real <input type="file">, which stays in the
+  form and in the tab order (only visually hidden). File name, drag and drop: static/js/file-input.js.
+  Texts from the message bundles (common.file.*), not from the browser.
+  Uploading is a separate button next to or below it (the card's `.btn-primary`).
+
+  <th:block th:replace="~{fragments/file-input :: picker(id='im-file', name='file', accept='.csv', required=true)}"></th:block>
+-->
+<span th:fragment="picker(id, name, accept, required)" class="te-file" data-file-drop>
+    <input type="file" class="te-file__input" th:id="${id}" th:name="${name}" th:accept="${accept}"
+           th:required="${required}">
+    <label th:for="${id}" class="te-file__field">
+        <span class="te-file__name" aria-live="polite" th:data-empty="#{common.file.none}" th:text="#{common.file.none}">Keine Datei gewählt</span>
+        <span class="te-file__btn">
+            <svg class="te-file__icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                <path d="M8 10.5V2.5M4.75 5.75 8 2.5l3.25 3.25M2.5 10v2.25c0 .7.55 1.25 1.25 1.25h8.5c.7 0 1.25-.55 1.25-1.25V10"
+                      fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span th:text="#{common.file.choose}">Datei wählen</span>
+        </span>
+    </label>
+</span>
+
+<!--
+  Fixed-size image preview. Without an image a quiet placeholder stays instead of a broken image icon:
+  if the <img> fails, static/js/file-input.js hides it (action teThumbMissing) and the placeholder
+  below shows. The describing text belongs to the heading next to it, not into alt.
+
+  <th:block th:replace="~{fragments/file-input :: thumb(${url})}"></th:block>
+-->
+<span th:fragment="thumb(src)" class="te-thumb">
+    <span class="te-thumb__empty t-meta" th:text="#{common.file.no-image}">Kein Bild</span>
+    <img class="te-thumb__img" th:src="${src}" alt="" data-action-error="teThumbMissing">
+</span>
+</body>
+</html>

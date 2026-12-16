@@ -1,0 +1,167 @@
+/* ============================================================================
+   TE ADMIN PANEL — BASE BEHAVIOUR
+   What every page needs regardless of its components: focus, selection, press feedback, browser
+   surfaces, skip link. Requires te-tokens.css; imported by main.css right after it. Component rules
+   belong in components.css, not here.
+   ============================================================================ */
+
+/* ============================================================================
+   SKIP LINK
+   First focusable element of the page. Off-screen until it gets focus, then it shows at the top.
+   Never hide it with display:none or visibility:hidden — the keyboard could not reach it either.
+   ============================================================================ */
+.skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    z-index: calc(var(--te-z-toast) + 10);
+    background: var(--te-accent-solid);
+    color: var(--te-accent-ink);
+    font: 600 var(--te-t-ui)/1 var(--te-font);
+    padding: var(--te-s3) var(--te-s5);
+    border-radius: 0 0 var(--te-r-ctrl) 0;
+    text-decoration: none;
+}
+.skip-link:focus {
+    left: 0;
+}
+
+/* ============================================================================
+   SCREEN READERS ONLY
+   For labels that MUST exist but cannot be visible: search fields in toolbars, inline editors,
+   rows built by scripts. A real <label for> with this class beats aria-label: clicking the label
+   hits the field, and the link lives in the markup.
+   NOT display:none or visibility:hidden — that removes it for screen readers too. The combination
+   below takes it out of the flow but keeps it in the accessibility tree.
+   ============================================================================ */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* Exception: skip links become visible as soon as they get focus. */
+.sr-only--focusable:focus,
+.sr-only--focusable:focus-visible {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+}
+
+/* ============================================================================
+   FOCUS
+   In a tool used to ban people, an invisible keyboard focus is not a cosmetic issue.
+   :focus-visible instead of :focus — the ring shows for the keyboard, not on every click.
+   ============================================================================ */
+:focus-visible {
+    outline: 2px solid var(--te-accent);
+    outline-offset: 2px;
+    border-radius: 1px;
+}
+
+/* Fields also show focus on their border — the ring alone sits visually too far out. */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline-offset: 1px;
+    border-color: var(--te-accent);
+}
+
+/* A container that only gets focus programmatically (modal, panel) shows no ring — the ring belongs
+   to the control inside it. */
+[tabindex="-1"]:focus-visible {
+    outline: none;
+}
+
+/* ============================================================================
+   PRESS FEEDBACK
+   Confirms a click. 110 ms and 3 % scale are noticeable without making the interface wobble.
+   ============================================================================ */
+button,
+.btn,
+.action-btn,
+.filter-btn,
+.btn-submit,
+.btn-cancel,
+.pagination-btn,
+.modal-close,
+.banner-close {
+    transition: transform var(--te-fast) var(--te-ease-out),
+                background var(--te-base) var(--te-ease-out),
+                border-color var(--te-base) var(--te-ease-out),
+                color var(--te-base) var(--te-ease-out);
+}
+
+button:active,
+.btn:active,
+.action-btn:active,
+.filter-btn:active,
+.btn-submit:active,
+.btn-cancel:active,
+.pagination-btn:active,
+.modal-close:active,
+.banner-close:active {
+    transform: scale(.97);
+}
+
+button:disabled,
+.btn:disabled,
+.action-btn:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+button:disabled:active,
+.btn:disabled:active {
+    transform: none;
+}
+
+/* ============================================================================
+   BROWSER SURFACES
+   Selection, caret and scrollbars are part of the design.
+   ============================================================================ */
+::selection {
+    background: var(--te-accent-wash);
+    color: var(--te-fg);
+}
+
+/* Scrollbars are styled completely in main.css — not repeated here, one source per thing. */
+html {
+    caret-color: var(--te-accent);
+}
+
+/* ============================================================================
+   NUMBERS
+   Tabular figures and mono, right-aligned in lists. Without them amounts jump from row to row and
+   cannot be compared at a glance. For money, IDs, plates, phone numbers, durations, playtime.
+   ============================================================================ */
+.te-num {
+    font-family: var(--te-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    letter-spacing: -.01em;
+}
+
+.te-num--right {
+    text-align: right;
+}
+
+/* ============================================================================
+   HOVER ONLY WITH A REAL POINTER
+   On touch :hover fires on tap and then sticks. New hover rules belong in this block.
+   ============================================================================ */
+@media (hover: hover) and (pointer: fine) {
+    .te-hoverable:hover {
+        background: color-mix(in srgb, var(--te-overlay) 4%, transparent);
+    }
+}

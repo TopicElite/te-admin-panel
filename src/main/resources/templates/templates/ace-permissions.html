@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{sanction-templates.ace.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <!-- Banners -->
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <h1 th:text="#{sanction-templates.ace.title}">ACE Vorlagen</h1>
+            <div style="display: flex; align-items: center; gap: 16px;">
+                <span class="status-badge" th:text="#{sanction-templates.ace.count(${#lists.size(templates)})}"></span>
+                <button th:if="${canEdit}" class="btn btn-primary" data-open-modal="createTemplateModal" th:text="#{sanction-templates.ace.new}">+ Neue Vorlage</button>
+            </div>
+        </div>
+
+        <div class="user-table-container">
+            <table class="user-table" th:if="${!templates.empty}">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{sanction-templates.ace.name}">Name</th>
+                        <th scope="col">ACE</th>
+                        <th scope="col" th:text="#{sanction-templates.ace.value}">Wert</th>
+                        <th scope="col" th:text="#{sanction-templates.field.description}">Beschreibung</th>
+                        <th scope="col" th:if="${canEdit}"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="tpl : ${templates}">
+                        <td th:text="${tpl.name}" style="font-weight: 500;"></td>
+                        <td><code class="t-body" th:text="${tpl.ace}"></code></td>
+                        <td>
+                            <span th:if="${tpl.value == 'allow'}" class="status-badge status-active">allow</span>
+                            <span th:unless="${tpl.value == 'allow'}" class="status-badge status-banned">deny</span>
+                        </td>
+                        <td class="text-hint" th:text="${tpl.description ?: '-'}"></td>
+                        <td class="t-right" th:if="${canEdit}">
+                            <!-- One form per row instead of a shared modal whose action JS rewrites: the target is in the markup.
+                                 The confirmation comes from the guard in te-dialog.js (capture phase). -->
+                            <form method="post" style="display:inline;"
+                                  th:action="@{/templates/ace-permissions/{id}/delete(id=${tpl.id})}">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                <button type="submit" class="btn btn-danger btn-sm"
+                                        th:data-te-confirm-title="#{sanction-templates.ace.delete-title}"
+                                        th:data-te-confirm="#{sanction-templates.ace.delete-confirm(${tpl.name})}"
+                                        th:data-te-confirm-label="#{sanction-templates.delete}"
+                                        th:text="#{sanction-templates.delete}">Löschen</button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(templates)}">
+                        <td colspan="5" class="empty-state" th:text="#{sanction-templates.ace.empty}">Keine ACE-Vorlagen angelegt.</td>
+                    </tr>
+                </tbody>
+            </table>
+            <div th:if="${templates.empty}" class="no-results">
+                <p th:text="#{sanction-templates.ace.none}">Keine Vorlagen vorhanden.</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal: Neue Vorlage -->
+    <div id="createTemplateModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{sanction-templates.ace.create-title}">Neue ACE Vorlage</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="createTemplateModal">&times;</button>
+            </div>
+            <form th:action="@{/templates/ace-permissions}" method="post">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="ace-permissions-name" class="form-label" th:text="#{sanction-templates.ace.name}">Name</label>
+                        <input id="ace-permissions-name" type="text" name="name" class="form-input" th:placeholder="#{sanction-templates.ace.name-placeholder}" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="ace-permissions-ace" class="form-label">ACE</label>
+                        <input id="ace-permissions-ace" type="text" name="ace" class="form-input" placeholder="command.changejob" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="ace-permissions-value" class="form-label" th:text="#{sanction-templates.ace.value}">Wert</label>
+                        <select id="ace-permissions-value" name="value" class="form-input">
+                            <option value="allow">allow</option>
+                            <option value="deny">deny</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="ace-permissions-description" class="form-label" th:text="#{sanction-templates.ace.description}">Beschreibung (optional)</label>
+                        <input id="ace-permissions-description" type="text" name="description" class="form-input" th:placeholder="#{sanction-templates.ace.description-placeholder}">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="createTemplateModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn-danger btn-lg" th:text="#{sanction-templates.ace.create}">Erstellen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

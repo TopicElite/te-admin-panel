@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head-users(#{fivem.stash.title})}"></head>
+<body>
+
+<th:block th:replace="~{fragments/layout :: navbar-user(${webUser})}"></th:block>
+
+<main class="container" id="content">
+
+    <div th:replace="~{fragments/game-feature :: other-server('/fivem/stash')}"></div>
+
+    <div th:if="${param.notFound}" class="error-banner" style="margin-bottom:16px;">
+        <span class="icon">✕</span> <span th:text="#{fivem.stash.not-found}">Dieses Lager gibt es nicht (mehr).</span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+
+    <div class="page-header">
+        <div>
+            <h1 th:text="#{fivem.stash.title}">FiveM Lager</h1>
+            <div th:replace="~{fragments/game-feature :: source('/fivem/stash')}"></div>
+            <p class="page-desc" th:text="#{fivem.stash.desc}">
+                Lager des Inventar-Skripts — persönliche Lager, Fraktions- und Firmenlager.
+            </p>
+        </div>
+    </div>
+
+    <!-- Suchformular -->
+    <form method="get" action="/fivem/stash">
+        <div class="filter-bar">
+            <div>
+                <label for="stash-name" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{fivem.stash.name}">Lagername</label>
+                <input id="stash-name" type="text" name="name" class="search-input" th:value="${filter_name}"
+                       placeholder="police_stash" style="width:200px;">
+            </div>
+            <div>
+                <label for="stash-owner-name" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{fivem.common.owner-name}">Besitzer Name</label>
+                <input id="stash-owner-name" type="text" name="ownerName" class="search-input" th:value="${filter_ownerName}"
+                       placeholder="Max Mustermann" th:placeholder="#{fivem.common.full-name.example}" style="width:200px;">
+            </div>
+            <div>
+                <label for="stash-item" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{fivem.stash.contains-item}">Enthält Item (exakter Name)</label>
+                <input id="stash-item" type="text" name="item" class="search-input" th:value="${filter_item}"
+                       placeholder="black_money" style="width:200px;">
+            </div>
+            <div>
+                <label for="stash-linked" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{fivem.common.owner}">Besitzer</label>
+                <select id="stash-linked" name="linked" class="search-input" style="width:190px;">
+                    <option value="" th:selected="${filter_linked == ''}" th:text="#{fivem.stash.linked.all}">Alle Lager</option>
+                    <option value="char" th:selected="${filter_linked == 'char'}" th:text="#{fivem.stash.linked.char}">Nur mit Charakter</option>
+                    <option value="none" th:selected="${filter_linked == 'none'}" th:text="#{fivem.stash.linked.none}">Nur geteilte Lager</option>
+                </select>
+            </div>
+            <div class="filter-bar__actions">
+                <button type="submit" class="btn btn-primary btn-lg" th:text="#{fivem.common.search}">Suchen</button>
+                <a href="/fivem/stash" class="btn btn-lg" th:text="#{fivem.common.reset}">Zurücksetzen</a>
+            </div>
+            <span th:if="${hasFilter}" class="status-badge count"
+                  th:text="#{fivem.common.results(${total})}"></span>
+        </div>
+    </form>
+
+    <!-- Ergebnistabelle -->
+    <div class="user-table-container" th:if="${!#lists.isEmpty(stashes)}">
+        <table class="user-table">
+            <thead>
+                <tr>
+                    <th scope="col" th:text="#{fivem.stash.stash}">Lager</th>
+                    <th scope="col" th:text="#{fivem.common.owner}">Besitzer</th>
+                    <th scope="col" th:text="#{fivem.stash.used-slots}">Belegte Slots</th>
+                    <th scope="col" th:text="#{fivem.stash.last-saved}">Zuletzt gespeichert</th>
+                    <th scope="col"></th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="st : ${stashes}">
+                    <td th:text="${st.name}" style="font-weight:500;">police_stash_1_1</td>
+                    <td>
+                        <a th:if="${st.ownerPath != null and webUser.permissions.canViewFiveMCharacterDetails}"
+                           th:href="@{${st.ownerPath}}"
+                           th:text="${st.ownerName ?: st.owner}">Max Mustermann</a>
+                        <span th:if="${st.ownerPath != null and !webUser.permissions.canViewFiveMCharacterDetails}"
+                              th:text="${st.ownerName ?: st.owner}">Max Mustermann</span>
+                        <!-- Owner set, but no character identifier: show the raw value instead of guessing -->
+                        <span th:if="${st.hasOwner and st.ownerPath == null}" class="mono t-muted" th:text="${st.owner}">—</span>
+                        <span th:if="${!st.hasOwner}" class="t-muted" th:text="#{fivem.stash.shared-short}">— geteilt</span>
+                    </td>
+                    <td th:text="${st.itemCount ?: 0}">0</td>
+                    <td th:text="${st.lastUpdated != null ? #times.format(st.lastUpdated, #messages.msg('format.date-time')) : '—'}">—</td>
+                    <td>
+                        <a th:href="@{/fivem/stash/view(name=${st.name}, owner=${st.owner})}"
+                           class="btn btn-sm" th:text="#{fivem.common.details}">
+                            Details ›
+                        </a>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Paginierung -->
+        <div th:if="${totalPages > 1}"
+             style="display:flex;gap:8px;align-items:center;padding:16px 20px;border-top:1px solid var(--border);">
+            <a th:if="${currentPage > 0}"
+               th:href="@{/fivem/stash(page=${currentPage - 1}, name=${filter_name}, ownerName=${filter_ownerName}, item=${filter_item}, linked=${filter_linked})}"
+               class="btn btn-primary btn-sm" th:text="#{fivem.common.previous}">&#8592; Zurück</a>
+            <span class="t-body t-sub"
+                  th:text="#{fivem.common.page(${currentPage + 1}, ${totalPages})}"></span>
+            <a th:if="${currentPage + 1 < totalPages}"
+               th:href="@{/fivem/stash(page=${currentPage + 1}, name=${filter_name}, ownerName=${filter_ownerName}, item=${filter_item}, linked=${filter_linked})}"
+               class="btn btn-sm" th:text="#{fivem.common.next}">Weiter &#8594;</a>
+        </div>
+    </div>
+
+    <div class="user-table-container" th:if="${#lists.isEmpty(stashes)}">
+        <div class="t-sub t-center" style="padding:40px 32px;">
+            <strong th:text="#{fivem.stash.empty}">Keine Lager gefunden</strong>
+            <p class="t-muted" style="margin-top:6px;" th:text="#{fivem.common.adjust-search}">Passe die Suchkriterien an.</p>
+        </div>
+    </div>
+
+</main>
+
+<th:block th:replace="~{fragments/layout :: footer}"></th:block>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

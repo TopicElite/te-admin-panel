@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{login-provider.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <!-- Create or edit a further login provider (LoginProviderController). The client secret never reaches the
+         HTML with its value. Only owners save; admins see the page locked. Docs: docs/login-providers.md -->
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: success}"></th:block>
+        <div th:if="${errors != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span><th:block th:each="e, st : ${errors}"><span th:text="${e}"></span><br th:unless="${st.last}"></th:block></span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+
+        <div class="page-header">
+            <p class="t-meta" style="margin-bottom:6px;"><a th:href="@{/settings/login}">&larr; <span th:text="#{settings.tab.login}">Anmeldung</span></a></p>
+            <h1 th:text="${provider != null} ? ${provider.name} : #{login-provider.new}">Login-Anbieter</h1>
+        </div>
+
+        <nav class="ct-tabs dc-tabs" th:aria-label="#{settings.tabs}">
+            <a th:each="t : ${tabs}" class="ct-tab" th:href="@{'/settings/' + ${t.slug}}" th:text="#{${t.labelKey}}"
+               th:classappend="${t.slug == activeTab} ? 'active'"
+               th:aria-current="${t.slug == activeTab} ? 'page' : null"></a>
+        </nav>
+
+        <div th:if="${provider != null}" class="panel-card panel-card--padded">
+            <h2 class="t-h3" th:text="#{login-provider.state}">Zustand</h2>
+            <p class="t-body" style="margin:6px 0;">
+                <span class="status-badge" th:classappend="${!provider.enabled} ? 'offline' : (${state.error == null} ? 'active' : 'inactive')"
+                      th:text="${!provider.enabled} ? #{login-provider.state.off} : (${state.error == null} ? #{settings.providers.ready} : #{common.state.error})">Bereit</span>
+                <span th:if="${state.error != null}" th:text="${@panelMessages.get(state.error)}"></span>
+                <span th:if="${provider.enabled and state.error == null}" th:text="#{login-provider.state.button-shown}">Der Knopf steht auf der Login-Seite.</span>
+            </p>
+            <p th:if="${discoveryLocation != null}" class="hint"><span th:text="#{login-provider.state.discovery}">Discovery:</span> <code th:text="${discoveryLocation}"></code></p>
+            <form th:action="@{/settings/login/providers/{id}/check(id=${provider.registrationId})}" method="post">
+                <button type="submit" class="btn btn-sm" th:text="#{login-provider.state.check}">Erneut prüfen</button>
+            </form>
+        </div>
+
+        <p th:if="${readOnly}" class="t-body t-muted" th:text="#{settings.login.owners-only}">Nur Owner ändern die Anmeldung.</p>
+        <form class="panel-card" method="post"
+              th:action="${provider != null} ? @{/settings/login/providers/{id}(id=${provider.registrationId})} : @{/settings/login/providers/new}">
+            <fieldset th:disabled="${readOnly}" style="border:0;padding:0;margin:0;">
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{login-provider.general}">Allgemein</h2>
+                <div class="form-group">
+                    <label for="lp-name" th:text="#{login-provider.field.button-name}">Name auf dem Knopf</label>
+                    <input id="lp-name" name="name" class="form-input" maxlength="60" required th:value="${form.name}" placeholder="Keycloak">
+                    <p class="hint" th:if="${provider != null}"><span th:text="#{login-provider.id.before}">Kennung:</span> <code th:text="${provider.registrationId}"></code> <span th:text="#{login-provider.id.after}">(fest)</span></p>
+                    <p class="hint" th:if="${provider == null}"><span th:text="#{login-provider.id.new.before}"></span> <code th:text="#{login-provider.id.new.example}">firmen-sso</code><span th:text="#{login-provider.id.new.after}"></span></p>
+                </div>
+                <div class="form-group">
+                    <label for="lp-kind" th:text="#{login-provider.field.kind}">Art</label>
+                    <select id="lp-kind" name="kind" class="form-input">
+                        <option th:each="k : ${kinds}" th:value="${k.name()}" th:text="#{${k.labelKey}}" th:selected="${k == form.kind}"></option>
+                    </select>
+                    <p class="hint"><span th:text="#{login-provider.kind.hint.oidc}"></span>
+                        <span th:text="#{login-provider.kind.hint.oauth2}"></span></p>
+                </div>
+                <div class="form-group">
+                    <label for="lp-order" th:text="#{login-provider.field.sort-order}">Reihenfolge</label>
+                    <input id="lp-order" type="number" name="sortOrder" class="form-input" required th:value="${form.sortOrder}">
+                </div>
+                <label class="form-checkbox">
+                    <input type="checkbox" name="enabled" value="true" th:checked="${form.enabled}">
+                    <span class="checkbox-toggle"></span>
+                    <div class="checkbox-label">
+                        <span th:text="#{login-provider.enabled}">Aktiv</span>
+                        <span th:text="#{login-provider.enabled.hint}"></span>
+                    </div>
+                </label>
+                <p class="hint"><span th:text="#{login-provider.redirect.before}">Redirect-URI beim Anbieter eintragen:</span> <code th:text="${redirectUri}"></code>
+                    <span th:text="#{login-provider.redirect.source}">(aus</span> <code>panel.base-url</code>).</p>
+            </div>
+
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{login-provider.access}">Zugang</h2>
+                <div class="form-group">
+                    <label for="lp-client-id" th:text="#{login-provider.field.client-id}">Client-ID</label>
+                    <input id="lp-client-id" name="clientId" class="form-input" maxlength="255" required autocomplete="off" th:value="${form.clientId}">
+                </div>
+                <div class="form-group">
+                    <label for="lp-client-secret" th:text="#{login-provider.field.client-secret}">Client-Secret</label>
+                    <input id="lp-client-secret" type="password" name="clientSecret" class="form-input" autocomplete="new-password"
+                           th:placeholder="${provider != null and provider.hasSecret} ? #{settings.secret.keep} : #{settings.secret.unset}">
+                    <p class="hint" th:text="#{login-provider.client-secret.hint}"></p>
+                </div>
+                <label class="form-checkbox">
+                    <input type="checkbox" name="pkce" value="true" th:checked="${form.pkce}">
+                    <span class="checkbox-toggle"></span>
+                    <div class="checkbox-label">
+                        <span>PKCE</span>
+                        <span th:text="#{login-provider.pkce.hint}"></span>
+                    </div>
+                </label>
+                <div class="form-group">
+                    <label for="lp-scopes" th:text="#{login-provider.field.scopes}">Scopes</label>
+                    <input id="lp-scopes" name="scopes" class="form-input mono" maxlength="255" th:value="${form.scopes}">
+                    <p class="hint"><span th:text="#{login-provider.scopes.hint.before}"></span> <code>openid</code> <span th:text="#{login-provider.scopes.hint.after}"></span></p>
+                </div>
+            </div>
+
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{login-provider.kind.oidc}">OpenID Connect</h2>
+                <div class="form-group">
+                    <label for="lp-issuer" th:text="#{login-provider.field.issuer}">Issuer-URL</label>
+                    <input id="lp-issuer" name="issuerUri" class="form-input mono" maxlength="255" th:value="${form.issuerUri}"
+                           placeholder="https://sso.example.com/realms/panel">
+                    <p class="hint"><span th:text="#{login-provider.issuer.hint.before}"></span> <code>iss</code> <span th:text="#{login-provider.issuer.hint.after}"></span></p>
+                </div>
+                <div class="form-group">
+                    <label for="lp-discovery" th:text="#{login-provider.field.discovery-optional}">Discovery-Adresse (optional)</label>
+                    <input id="lp-discovery" name="discoveryUri" class="form-input mono" maxlength="255" th:value="${form.discoveryUri}"
+                           placeholder="http://keycloak:8080/realms/panel/.well-known/openid-configuration">
+                    <p class="hint"><span th:text="#{login-provider.discovery.hint}"></span> <code>/.well-known/openid-configuration</code>.</p>
+                </div>
+            </div>
+
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{login-provider.kind.oauth2}">OAuth2</h2>
+                <div class="form-group">
+                    <label for="lp-auth" th:text="#{login-provider.field.authorization}">Adresse zum Anmelden</label>
+                    <input id="lp-auth" name="authorizationUri" class="form-input mono" maxlength="255" th:value="${form.authorizationUri}"
+                           placeholder="https://github.com/login/oauth/authorize">
+                </div>
+                <div class="form-group">
+                    <label for="lp-token" th:text="#{login-provider.field.token}">Token-Adresse</label>
+                    <input id="lp-token" name="tokenUri" class="form-input mono" maxlength="255" th:value="${form.tokenUri}"
+                           placeholder="https://github.com/login/oauth/access_token">
+                </div>
+                <div class="form-group">
+                    <label for="lp-userinfo" th:text="#{login-provider.field.user-info}">Adresse der Nutzerdaten</label>
+                    <input id="lp-userinfo" name="userInfoUri" class="form-input mono" maxlength="255" th:value="${form.userInfoUri}"
+                           placeholder="https://api.github.com/user">
+                </div>
+                <div class="form-group">
+                    <label for="lp-subject" th:text="#{login-provider.field.subject}">Feld mit der ID</label>
+                    <input id="lp-subject" name="subjectClaim" class="form-input mono" maxlength="128" th:value="${form.subjectClaim}" placeholder="id">
+                    <p class="hint"><span th:text="#{login-provider.subject.hint.before}"></span> <code>data.0.id</code><span th:text="#{login-provider.subject.hint.middle}"></span> <code>sub</code>.</p>
+                </div>
+            </div>
+
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{login-provider.claims}">Felder, Gruppen und Team</h2>
+                <div class="form-group">
+                    <label for="lp-name-claim" th:text="#{login-provider.field.name-claim}">Feld mit dem Namen</label>
+                    <input id="lp-name-claim" name="nameClaim" class="form-input mono" maxlength="128" th:value="${form.nameClaim}" placeholder="preferred_username">
+                </div>
+                <div class="form-group">
+                    <label for="lp-email-claim" th:text="#{login-provider.field.email-claim}">Feld mit der E-Mail</label>
+                    <input id="lp-email-claim" name="emailClaim" class="form-input mono" maxlength="128" th:value="${form.emailClaim}" placeholder="email">
+                    <p class="hint" th:text="#{login-provider.claims.hint}"></p>
+                </div>
+                <div class="form-group">
+                    <label for="lp-groups-claim" th:text="#{login-provider.field.groups-claim-optional}">Feld mit den Gruppen (optional)</label>
+                    <input id="lp-groups-claim" name="groupsClaim" class="form-input mono" maxlength="128" th:value="${form.groupsClaim}" placeholder="groups">
+                </div>
+                <div class="form-group">
+                    <label for="lp-team-source" th:text="#{login-provider.field.team-source}">Teamzugehörigkeit bei diesem Anbieter</label>
+                    <select id="lp-team-source" name="teamSource" class="form-input">
+                        <option th:each="t : ${teamSources}" th:value="${t.name()}" th:text="#{${t.labelKey}}" th:selected="${t == form.teamSource}"></option>
+                    </select>
+                    <p class="hint" th:text="#{login-provider.team-source.hint}"></p>
+                </div>
+                <div class="form-group">
+                    <label for="lp-team-group" th:text="#{login-provider.field.team-group}">Team-Gruppe</label>
+                    <input id="lp-team-group" name="teamGroup" class="form-input mono" maxlength="255" th:value="${form.teamGroup}" placeholder="panel-team">
+                </div>
+                <div class="form-group">
+                    <label for="lp-mappings" th:text="#{login-provider.field.mappings}">Gruppen → Tool-Gruppen (optional)</label>
+                    <textarea id="lp-mappings" name="groupMappings" class="form-input mono" rows="4"
+                              placeholder="panel-support = Support" th:text="${form.groupMappings}"></textarea>
+                    <p class="hint">
+                        <span th:text="#{login-provider.mappings.hint.before}"></span> <code th:text="#{login-provider.mappings.hint.syntax}">Gruppe = Tool-Gruppe</code><span th:text="#{login-provider.mappings.hint.after}"></span>
+                        <th:block th:if="${!#lists.isEmpty(toolGroupNames)}"><span th:text="#{login-provider.mappings.tool-groups}">Tool-Gruppen:</span>
+                            <th:block th:each="n, st : ${toolGroupNames}"><code th:text="${n}"></code><th:block th:unless="${st.last}">, </th:block></th:block>
+                        </th:block>
+                    </p>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="submit" class="btn btn-danger btn-lg" th:text="#{common.save}">Speichern</button>
+            </div>
+            </fieldset>
+        </form>
+
+        <div th:if="${provider != null}" class="panel-card">
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{login-provider.identities}">Verknüpfte Konten</h2>
+                <p th:if="${#lists.isEmpty(identities)}" class="t-muted" th:text="#{login-provider.identities.none}">Noch niemand hat sich darüber angemeldet.</p>
+                <div th:unless="${#lists.isEmpty(identities)}" class="user-table-container">
+                    <table class="user-table">
+                        <thead>
+                            <tr>
+                                <th scope="col" th:text="#{login-provider.identities.col.account}">Panel-Konto</th>
+                                <th scope="col" th:text="#{login-provider.identities.col.discord-id}">Discord-ID</th>
+                                <th scope="col" th:text="#{login-provider.identities.col.linked}">Verknüpft</th>
+                                <th scope="col" th:text="#{login-provider.identities.col.last-login}">Letzter Login</th>
+                                <th scope="col" th:text="#{login-provider.field.team-group}">Team-Gruppe</th><th scope="col"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="i : ${identities}">
+                                <td th:text="${i.user.username}"></td>
+                                <td class="mono" th:text="${i.user.discordIdLong}"></td>
+                                <td class="t-meta" th:text="${#times.format(i.linkedAt, #messages.msg('format.date-time'))}"></td>
+                                <td class="t-meta" th:text="${i.lastLoginAt != null} ? ${#times.format(i.lastLoginAt, #messages.msg('format.date-time'))} : '–'"></td>
+                                <td th:text="${i.teamMember} ? #{login-provider.identities.team.yes} : #{login-provider.identities.team.no}"></td>
+                                <td>
+                                    <form th:unless="${readOnly}" th:action="@{/settings/login/providers/{id}/identities/{iid}/delete(id=${provider.registrationId},iid=${i.id})}" method="post"
+                                          th:data-te-confirm="#{login-provider.unlink.confirm(${i.user.username}, ${provider.name})}"
+                                          th:data-te-confirm-title="#{login-provider.unlink.title}" th:data-te-confirm-label="#{login-provider.unlink}">
+                                        <button type="submit" class="btn btn-sm" th:text="#{login-provider.unlink}">Lösen</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="panel-card__section" th:if="${provider.hasSecret and !readOnly}">
+                <h2 class="t-h3" th:text="#{login-provider.clear-secret}">Client-Secret leeren</h2>
+                <form th:action="@{/settings/login/providers/{id}/clear-secret(id=${provider.registrationId})}" method="post"
+                      th:data-te-confirm="#{login-provider.clear-secret.confirm}"
+                      th:data-te-confirm-title="#{settings.secret.clear-title}" th:data-te-confirm-label="#{settings.secret.clear}">
+                    <button type="submit" class="btn btn-sm" th:text="#{login-provider.clear-secret}">Client-Secret leeren</button>
+                </form>
+            </div>
+            <div class="panel-card__section" th:unless="${readOnly}">
+                <h2 class="t-h3" th:text="#{login-provider.delete.heading}">Anbieter löschen</h2>
+                <p class="t-body t-muted" th:text="#{login-provider.delete.intro}"></p>
+                <form th:action="@{/settings/login/providers/{id}/delete(id=${provider.registrationId})}" method="post" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+                    <div>
+                        <label for="lp-confirm" class="t-meta t-sub" style="display:block;margin-bottom:4px;"><span th:text="#{login-provider.delete.type}">Zur Bestätigung eintippen:</span> <b th:text="${provider.name}"></b></label>
+                        <input id="lp-confirm" name="confirmName" class="form-input" autocomplete="off" required>
+                    </div>
+                    <button type="submit" class="btn btn-danger" th:text="#{login-provider.delete}">Löschen</button>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,32 @@
+# lb-phone: one phone per character in phone_phones (owner_id = character key). Almost every lb-phone table hangs
+# on phone_phones.phone_number with ON UPDATE/DELETE CASCADE; the panel reads those foreign keys at run time.
+# The references below are the columns WITHOUT a foreign key, which the panel has to write itself.
+key: lb-phone
+label: lb-phone
+kind: script
+resources: [lb-phone]
+detect: [phone_phones.phone_number, phone_phones.owner_id]
+entities:
+  phone:
+    table: phone_phones
+    fields:
+      number: phone_number
+      owner: owner_id
+references:
+  - { kind: PHONE_NUMBER, table: phone_phone_contacts, column: phone_number }
+  - { kind: PHONE_NUMBER, table: phone_phone_contacts, column: contact_phone_number, role: foreign, note: "another player’s contact list, keeps the old number" }
+  - { kind: PHONE_NUMBER, table: phone_phone_blocked_numbers, column: phone_number }
+  - { kind: PHONE_NUMBER, table: phone_phone_blocked_numbers, column: blocked_number, role: foreign, note: "another player’s block list" }
+  - { kind: PHONE_NUMBER, table: phone_phone_calls, column: caller }
+  - { kind: PHONE_NUMBER, table: phone_phone_calls, column: callee }
+  - { kind: PHONE_NUMBER, table: phone_phone_voicemail, column: caller }
+  - { kind: PHONE_NUMBER, table: phone_phone_voicemail, column: callee }
+  - { kind: PHONE_NUMBER, table: phone_message_members, column: phone_number }
+  - { kind: PHONE_NUMBER, table: phone_message_messages, column: sender }
+  - { kind: PHONE_NUMBER, table: phone_services_channels, column: phone_number }
+  - { kind: PHONE_NUMBER, table: phone_services_messages, column: sender }
+  - { kind: PHONE_NUMBER, table: phone_yellow_pages_posts, column: phone_number }
+  - { kind: PHONE_NUMBER, table: phone_tinder_matches, column: latest_sender, note: "the match row itself hangs on phone_number_1/_2 by foreign key, this column does not" }
+  - { kind: CHARACTER_ID, table: phone_phones, column: owner_id }
+  - { kind: CHARACTER_ID, table: phone_crypto, column: id, note: "character key, not the number" }
+  - { kind: CHARACTER_ID, table: phone_backups, column: id, note: "character key, not the number" }

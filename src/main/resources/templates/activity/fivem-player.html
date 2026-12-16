@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-users(#{user.fivem-activity.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <!-- Page Header -->
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{user.fivem-activity.heading}">FiveM Spieler-Aktivitäten</h1>
+                <p class="page-desc" th:text="#{user.fivem-activity.intro}">Letzte 8 Stunden - Server Join/Leave Events</p>
+            </div>
+        </div>
+
+        <!-- Activity Stream -->
+        <div class="activity-stream" style="max-width: 100%;">
+            <div class="activity-header">
+                <h2 style="display:flex; align-items:center; gap:10px;">
+                    <th:block th:text="#{user.fivem-activity.list}">Aktivitäten</th:block>
+                    <span id="activityLiveBadge" class="live-badge" style="display:none;">
+                        <span class="live-dot"></span>LIVE
+                    </span>
+                </h2>
+                <span id="activityCount" class="count t-ui" th:text="${#lists.size(activities)}" style="background: var(--te-raised); padding: 4px 12px; border-radius: 999px;">0</span>
+            </div>
+
+            <div class="activity-content" style="max-height: 100%;">
+                <!-- All Activities -->
+                <div id="tab-all" class="activity-list active">
+                    <!-- Empty State -->
+                    <div th:if="${#lists.isEmpty(activities)}" class="activity-empty">
+                        <div class="icon">&#127918;</div>
+                        <p th:text="#{user.fivem-activity.empty}">Keine FiveM Aktivitäten in den letzten 8 Stunden</p>
+                    </div>
+
+                    <!-- Timeline -->
+                    <div th:if="${!#lists.isEmpty(activities)}" class="timeline">
+                        <div th:each="activity : ${activities}" class="timeline-item">
+                            <!-- FiveM Event Icons -->
+                            <div th:if="${activity.type.name() == 'FIVEM_EVENT_JOIN'}" class="timeline-icon fivem-event-join">&#127918;</div>
+                            <div th:if="${activity.type.name() == 'FIVEM_EVENT_LEAVE'}" class="timeline-icon fivem-event-leave">&#127918;</div>
+                            <div th:if="${activity.type.name() == 'FIVEM_CHAR_JOIN'}" class="timeline-icon fivem-char-join">&#128100;</div>
+                            <div th:if="${activity.type.name() == 'FIVEM_CHAR_LEAVE'}" class="timeline-icon fivem-char-leave">&#128100;</div>
+
+                            <div class="timeline-card"
+                                 th:classappend="${
+                                     activity.type.name() == 'FIVEM_CHAR_JOIN' ? ' fivem-char-join' :
+                                     activity.type.name() == 'FIVEM_CHAR_LEAVE' ? ' fivem-char-leave' :
+                                     activity.type.name() == 'FIVEM_EVENT_JOIN' ? ' fivem-event-join' :
+                                     activity.type.name() == 'FIVEM_EVENT_LEAVE' ? ' fivem-event-leave' :
+                                     null
+                                 }
+                            ">
+                                <div class="timeline-card-header">
+                                    <span th:if="${activity.type.name() == 'FIVEM_EVENT_JOIN'}" class="timeline-card-title fivem-event-join" th:text="#{user.activity.event.player-online}">Spieler online</span>
+                                    <span th:if="${activity.type.name() == 'FIVEM_EVENT_LEAVE'}" class="timeline-card-title fivem-event-leave" th:text="#{user.activity.event.player-offline}">Spieler offline</span>
+                                    <span th:if="${activity.type.name() == 'FIVEM_CHAR_JOIN'}" class="timeline-card-title fivem-char-join" th:text="#{user.activity.event.char-online}">Character online</span>
+                                    <span th:if="${activity.type.name() == 'FIVEM_CHAR_LEAVE'}" class="timeline-card-title fivem-char-leave" th:text="#{user.activity.event.char-offline}">Character offline</span>
+                                    <span class="timeline-card-time" th:text="${#times.format(activity.timeStamp, #messages.msg('format.date-time'))}">01.01.2024 00:00</span>
+                                </div>
+
+                                <!-- Message (when is not empty) -->
+                                <div th:if="${activity.message != null and !#strings.isEmpty(activity.message)}" class="timeline-card-body" th:text="${activity.message}">
+                                    Grund
+                                </div>
+
+                                <!-- Player Info -->
+                                <div class="timeline-card-footer">
+                                    <span th:text="#{user.activity.player}">Spieler:</span>
+                                    <div class="from-user">
+                                        <div class="from-avatar">
+                                            <span th:text="${activity.affectedUserName != null and !#strings.isEmpty(activity.affectedUserName)} ? ${#strings.substring(activity.affectedUserName, 0, 1).toUpperCase()} : 'U'">U</span>
+                                        </div>
+                                        <a th:if="${activity.affectedUserDiscordId != null}"
+                                           th:href="@{'/user/' + ${activity.affectedUserDiscordId} + '/view'}"
+                                           th:text="${activity.affectedUserName != null and !#strings.isEmpty(activity.affectedUserName)} ? ${activity.affectedUserName} : #{user.unknown}">Spieler</a>
+                                        <span th:if="${activity.affectedUserDiscordId == null}"
+                                              th:text="${activity.affectedUserName != null and !#strings.isEmpty(activity.affectedUserName)} ? ${activity.affectedUserName} : #{user.unknown}">Spieler</span>
+                                        <span class="t-muted t-ui" th:if="${activity.playerName != null and !#strings.isEmpty(activity.playerName)}"
+                                              style="margin-left: 8px;"
+                                              th:text="${activity.playerId != null and !#strings.isEmpty(activity.playerId)} ? #{user.activity.fivem-name-id(${activity.playerName}, ${activity.playerId})} : #{user.activity.fivem-name(${activity.playerName})}">
+                                            (FiveM: Name)
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+
+    <script th:src="@{/js/activity-sse.js}"></script>
+
+    <style>
+        /* Make activity stream fill available height */
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: calc(100vh - 80px); /* Navbar height */
+            padding-bottom: 32px;
+            box-sizing: border-box;
+        }
+
+        .page-header {
+            flex-shrink: 0;
+        }
+
+        .activity-stream {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0; /* Important for nested flex scroll */
+            overflow: hidden;
+        }
+
+        .activity-header {
+            flex-shrink: 0;
+        }
+
+        .activity-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0; /* Important for nested flex scroll */
+            overflow: hidden;
+        }
+
+        .activity-list {
+            flex: 1;
+            overflow-y: auto;
+            min-height: 0; /* Important for nested flex scroll */
+        }
+
+        .timeline {
+            padding-bottom: 24px;
+        }
+
+        /* Live-Badge */
+        .live-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: color-mix(in srgb, var(--danger) 12%, transparent);
+            border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+            color: var(--te-bad-text);
+            font-size: 0.6rem;
+            font-weight: 800;
+            letter-spacing: 0.1em;
+            padding: 3px 8px;
+            border-radius: var(--radius-sm);
+            text-transform: uppercase;
+            flex-shrink: 0;
+        }
+
+        .live-dot {
+            width: 6px;
+            height: 6px;
+            background: var(--accent-green);
+            border-radius: 50%;
+            flex-shrink: 0;
+            animation: live-dot-blink 1.4s ease-in-out infinite;
+        }
+
+        @keyframes live-dot-blink {
+            0%, 100% { opacity: 1; box-shadow: 0 0 5px color-mix(in srgb, var(--accent-green) 53%, transparent); }
+            50%       { opacity: 0.2; box-shadow: none; }
+        }
+
+        /* Neue SSE-Items sanft einblenden */
+        @keyframes slideInFade {
+            from { opacity: 0; transform: translateY(-8px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .sse-new {
+            animation: slideInFade 0.3s ease forwards;
+        }
+    </style>
+</body>
+</html>

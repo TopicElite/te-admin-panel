@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{deploy.list.title})}"></head>
+<style>
+    .deploy-progress-bar {
+        height: 8px;
+        border-radius: var(--radius-sm);
+        background: color-mix(in srgb, var(--overlay-base) 8%, transparent);
+        overflow: hidden;
+        margin-bottom: 8px;
+    }
+    .deploy-progress-bar-fill {
+        height: 100%;
+        width: 35%;
+        border-radius: var(--radius-sm);
+        background: var(--accent, #6366f1);
+        animation: deploy-indeterminate 1.1s ease-in-out infinite;
+    }
+    /* As soon as rsync reports percent: a real bar instead of the running light */
+    .deploy-progress-bar.is-determinate .deploy-progress-bar-fill {
+        width: 0;
+        margin-left: 0;
+        animation: none;
+        transition: width .4s ease-out;
+    }
+    .deploy-progress-meta {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 8px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .deploy-progress-bar-fill { animation-duration: 3s; }
+        .deploy-progress-bar.is-determinate .deploy-progress-bar-fill { transition: none; }
+    }
+    @keyframes deploy-indeterminate {
+        0%   { margin-left: -35%; }
+        100% { margin-left: 100%; }
+    }
+</style>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{deploy.list.title}">Deploy-Anfragen</h1>
+                <p class="page-desc" th:text="#{deploy.list.intro}">
+                    Übersicht aller Änderungen, die von einem Server auf einen anderen übertragen werden sollen.
+                </p>
+            </div>
+            <div class="page-actions">
+                <a href="/deploy/team-log" class="btn" th:text="#{deploy.list.team-log}">🔒 Team-Log</a>
+                <span class="page-actions__sep" aria-hidden="true"></span>
+                <button th:if="${webUser.permissions.canManageDeployRequests}"
+                        class="btn" data-action="openChangelogOverlay"
+                        id="changelogBtn">
+                    <span th:text="#{deploy.list.send-changelog(${deployedCount})}">📋 Changelog senden (0)</span>
+                </button>
+                <a th:if="${webUser.permissions.canCreateDeployRequest}" href="/deploy/create" class="btn btn-primary" th:text="#{deploy.list.new}">+ Neue Anfrage</a>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap;">
+            <button class="btn btn-sm status-filter active" data-filter="all" th:text="#{deploy.list.filter.all}">Alle</button>
+            <button class="btn btn-sm status-filter" data-filter="PENDING" th:text="#{deploy.list.filter.pending}">⏳ Ausstehend</button>
+            <button class="btn btn-sm status-filter" data-filter="DEPLOYED" th:text="#{deploy.list.filter.deployed}">✅ Deployed</button>
+            <button class="btn btn-sm status-filter" data-filter="PUBLISHED" th:text="#{deploy.list.filter.published}">📢 Veröffentlicht</button>
+        </div>
+
+        <div class="user-table-container">
+            <table class="user-table" id="deployTable">
+                <thead>
+                    <tr>
+                        <th scope="col" style="width: 60px;" th:text="#{deploy.list.col.id}">ID</th>
+                        <th scope="col" style="width: 120px;" th:text="#{deploy.list.col.type}">Typ</th>
+                        <th scope="col" th:text="#{deploy.list.col.changelog}">Changelog</th>
+                        <th scope="col" style="width: 30%; min-width: 180px;" th:text="#{deploy.list.col.paths}">Pfade</th>
+                        <th scope="col" th:text="#{deploy.list.col.created-by}">Erstellt von</th>
+                        <th scope="col" style="min-width: 120px;" th:text="#{deploy.list.col.date}">Datum</th>
+                        <th scope="col" th:text="#{deploy.list.col.status}">Status</th>
+                        <th scope="col" style="text-align: center; width: 120px;" th:text="#{deploy.list.col.action}">Aktion</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- One block per request: the progress row must sit directly below its request -->
+                    <th:block th:each="req : ${requests}">
+                    <tr th:data-status="${req.status.name()}" th:data-id="${req.id}" th:id="'req-' + ${req.id}">
+                        <td class="t-meta t-muted" style="font-family: monospace;" th:text="${req.id}"></td>
+                        <td>
+                            <span style="font-size: 16px;" th:text="${req.category.emoji}"></span>
+                            <span class="t-meta t-muted" th:text="#{${req.category.labelKey}}"></span>
+                            <br>
+                            <span th:text="${req.changeType.emoji} + ' ' + #{${req.changeType.labelKey}}"
+                                  class="t-meta t-muted"></span>
+                        </td>
+                        <td>
+                            <th:block th:with="points=${@changelogLines.points(req.changelogMessage)}">
+                                <span th:if="${points.size() <= 1}" th:text="${req.changelogMessage}" class="t-ui"></span>
+                                <ul th:if="${points.size() > 1}" class="cl-point-list t-ui">
+                                    <li th:each="p : ${points}" th:text="${p}"></li>
+                                </ul>
+                            </th:block>
+                            <span th:if="${req.changelogVisibility != null and req.changelogVisibility.name() == 'INTERNAL'}"
+                                  class="t-meta" style="margin-left: 6px; padding: 1px 8px; border-radius: var(--radius-md); background: var(--surface-2);"
+                                  th:title="#{deploy.list.internal.hint}" th:text="#{deploy.list.internal}">🔒 intern</span>
+                            <div th:if="${!req.planeTickets.isEmpty()}" class="t-meta" style="margin-top: 4px; display: flex; gap: 8px; flex-wrap: wrap;">
+                                <a th:each="t : ${req.planeTickets}" th:href="${planeBrowseBase + t + '/'}" target="_blank" rel="noopener"
+                                   th:text="${'🎫 ' + t}"></a>
+                                <span th:if="${req.liveAt != null}" class="t-muted"
+                                      th:text="#{deploy.list.live-since(${#times.format(req.liveAt, #messages.msg('format.day-time'))})}"></span>
+                            </div>
+                            <div th:if="${req.devNote != null and !req.devNote.isBlank()}"
+                                 class="t-meta t-muted" style="margin-top: 4px; font-style: italic;"
+                                 th:text="#{deploy.list.note(${req.devNote})}"></div>
+                            <!-- Log of the last transfer (warnings come first, see TransferLogCollector) -->
+                            <details th:if="${webUser.permissions.canManageDeployRequests and req.transferLog != null and !req.transferLog.isBlank()}"
+                                     style="margin-top: 6px;">
+                                <summary class="t-meta" style="cursor: pointer;"
+                                         th:with="warned=${req.transferLog.startsWith('⟦js.deploy.log.warnings') or req.transferLog.startsWith('Warnungen')}"
+                                         th:classappend="${warned} ? 't-warn' : ''"
+                                         th:text="${warned} ? #{deploy.list.transfer-log.warnings} : #{deploy.list.transfer-log}"></summary>
+                                <pre class="t-meta" style="background: var(--surface-2); border-radius: var(--radius-md); padding: 8px; max-height: 300px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0;"
+                                     th:text="${@panelMessages.stored(req.transferLog)}"></pre>
+                            </details>
+                            <!-- Log of the last rollback: what came back from the backup, what was removed -->
+                            <details th:if="${webUser.permissions.canManageDeployRequests and req.rollbackLog != null and !req.rollbackLog.isBlank()}"
+                                     style="margin-top: 6px;">
+                                <summary class="t-meta" style="cursor: pointer;" th:text="#{deploy.list.rollback-log}"></summary>
+                                <pre class="t-meta" style="background: var(--surface-2); border-radius: var(--radius-md); padding: 8px; max-height: 300px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0;"
+                                     th:text="${@panelMessages.stored(req.rollbackLog)}"></pre>
+                            </details>
+                        </td>
+                        <td>
+                            <!-- Break only when a path does not fit the line (break-all chopped every name) -->
+                            <div class="t-meta t-muted" style="font-family: monospace; white-space: pre-line; overflow-wrap: anywhere; max-height: 60px; overflow: hidden; cursor: pointer;"
+                                 th:text="${req.filePaths}"
+                                 th:title="#{deploy.list.paths.expand}"
+                                 data-action="toggleFilePaths">
+                            </div>
+                            <div class="t-meta" style="margin-top: 4px;"
+                                 th:text="${(req.sourceServerName != null ? req.sourceServerName + ' → ' : '') + (req.targetServerName != null ? req.targetServerName : '?')}"></div>
+                        </td>
+                        <td class="t-body">
+                            <span class="t-nowrap" th:text="${req.createdBy.user.username}"></span>
+                        </td>
+                        <td class="t-meta t-muted">
+                            <span th:text="${#times.format(req.createdAt, #messages.msg('format.date-time'))}"></span>
+                            <div th:if="${req.deployedAt != null}" class="t-meta" style="margin-top: 2px;">
+                                ✅ <span th:text="${#times.format(req.deployedAt, #messages.msg('format.date-time'))}"></span>
+                                <span th:if="${req.deployedBy != null}" th:text="#{deploy.list.deployed-by(${req.deployedBy.user.username})}"></span>
+                            </div>
+                            <div th:if="${req.rolledBackAt != null}" class="t-meta" style="margin-top: 2px;">
+                                ↩️ <span th:text="${#times.format(req.rolledBackAt, #messages.msg('format.date-time'))}"></span>
+                                <span th:if="${req.rolledBackBy != null}" th:text="#{deploy.list.deployed-by(${req.rolledBackBy.user.username})}"></span>
+                            </div>
+                        </td>
+                        <td>
+                            <span th:switch="${req.status.name()}" class="t-meta" style="padding: 3px 8px; border-radius: var(--radius-lg); font-weight: 600;">
+                                <span class="badge--state" th:case="'PENDING'" style="--state-color: var(--accent-yellow)" th:text="#{deploy.status.pending}">⏳ Ausstehend</span>
+                                <span class="badge--state" th:case="'TRANSFERRING'" style="--state-color: var(--accent-blue)" th:text="#{deploy.status.transferring}">🔄 Transfer läuft</span>
+                                <span class="badge--state" th:case="'TRANSFER_FAILED'" style="--state-color: var(--danger)" th:text="#{deploy.status.transfer-failed}">❌ Fehlgeschlagen</span>
+                                <span class="badge--state" th:case="'DEPLOYED'" style="--state-color: var(--accent-green)" th:text="#{deploy.status.deployed}">✅ Deployed</span>
+                                <span class="badge--state" th:case="'PUBLISHED'" style="--state-color: var(--accent-purple)" th:text="#{deploy.status.published}">📢 Veröffentlicht</span>
+                                <span class="badge--state" th:case="'ROLLING_BACK'" style="--state-color: var(--accent-blue)" th:text="#{deploy.status.rolling-back}">🔄 Rollback läuft</span>
+                                <span class="badge--state" th:case="'ROLLED_BACK'" style="--state-color: var(--te-fg-3)" th:text="#{deploy.status.rolled-back}">↩️ Zurückgerollt</span>
+                                <span class="badge--state" th:case="'ROLLBACK_FAILED'" style="--state-color: var(--danger)" th:text="#{deploy.status.rollback-failed}">❌ Rollback fehlgeschlagen</span>
+                            </span>
+                            <span th:switch="${req.transferMode != null ? req.transferMode.name() : ''}">
+                                <div th:case="'DELETE_AND_REUPLOAD'" class="t-meta t-bad" style="margin-top: 4px;" th:text="#{deploy.list.mode.delete-and-reupload}">⚠️ Löschen + Neu-Upload</div>
+                                <div th:case="'DELETE_ONLY'" class="t-meta t-bad" style="margin-top: 4px;" th:text="#{deploy.list.mode.delete-only}">🗑️ Nur Löschen (kein Upload)</div>
+                            </span>
+                        </td>
+                        <td style="text-align: center;">
+                            <div th:if="${#sets.contains(transferable, req.id)}">
+                                <div th:if="${#sets.contains(sameFolder, req.id)}" class="t-meta t-bad" style="margin-bottom: 4px;"
+                                     th:text="#{deploy.list.same-folder}">Quelle und Ziel sind derselbe Ordner</div>
+                                <button th:if="${req.status.name() == 'PENDING' and req.createdViaBrowser and !#sets.contains(sameFolder, req.id)}"
+                                        type="button" class="btn btn-sm btn-success transfer-btn"
+                                        th:data-source="${req.sourceServerName}" th:data-target="${req.targetServerName}"
+                                        th:with="routeKey=${@deployRequestService.routeKey(req)}" th:data-route="${routeKey}"
+                                        th:data-id="${req.id}" th:data-paths="${req.filePaths}" th:data-mode="${req.transferMode != null ? req.transferMode.name() : 'COPY'}" th:text="#{deploy.list.transfer.start}">
+                                    🚀 Transfer starten
+                                </button>
+                                <button th:if="${req.status.name() == 'TRANSFER_FAILED' and req.createdViaBrowser and !#sets.contains(sameFolder, req.id)}"
+                                        type="button" class="btn btn-sm btn-danger transfer-btn"
+                                        th:data-source="${req.sourceServerName}" th:data-target="${req.targetServerName}"
+                                        th:with="routeKey=${@deployRequestService.routeKey(req)}" th:data-route="${routeKey}"
+                                        th:data-id="${req.id}" th:data-paths="${req.filePaths}" th:data-mode="${req.transferMode != null ? req.transferMode.name() : 'COPY'}" th:text="#{deploy.list.transfer.retry}">
+                                    🔁 Erneut versuchen
+                                </button>
+                                <button th:if="${req.status.name() == 'TRANSFERRING' or req.status.name() == 'ROLLING_BACK'}"
+                                        type="button" class="btn btn-sm show-progress-btn" th:data-id="${req.id}" th:text="#{deploy.list.progress}">
+                                    ⏳ Fortschritt
+                                </button>
+                                <button th:if="${(req.status.name() == 'DEPLOYED' or req.status.name() == 'PUBLISHED') and rollbackExpiry.containsKey(req.id)}"
+                                        type="button" class="btn btn-sm rollback-btn"
+                                        th:data-id="${req.id}" th:data-paths="${req.filePaths}" th:data-mode="${req.transferMode != null ? req.transferMode.name() : 'COPY'}"
+                                        th:data-expiry="${#times.format(rollbackExpiry.get(req.id), #messages.msg('format.date-time'))}" th:text="#{deploy.list.rollback}">
+                                    ↩️ Rollback
+                                </button>
+                                <button th:if="${req.status.name() == 'ROLLBACK_FAILED' and rollbackExpiry.containsKey(req.id)}"
+                                        type="button" class="btn btn-sm btn-danger rollback-btn"
+                                        th:data-id="${req.id}" th:data-paths="${req.filePaths}" th:data-mode="${req.transferMode != null ? req.transferMode.name() : 'COPY'}"
+                                        th:data-expiry="${#times.format(rollbackExpiry.get(req.id), #messages.msg('format.date-time'))}" th:text="#{deploy.list.rollback.retry}">
+                                    🔁 Rollback erneut versuchen
+                                </button>
+                                <!-- Marking done is offered for every open or failed request: the files may have reached the
+                                     target by other means. Requests without a checked file list have nothing else. -->
+                                <form th:if="${@deployRequestService.completable(req)}"
+                                      th:action="@{'/deploy/' + ${req.id} + '/complete'}" method="post"
+                                      style="display: inline-block; margin-top: 4px;">
+                                    <button type="submit" class="btn btn-sm" th:classappend="${req.createdViaBrowser} ? '' : 'btn-success'"
+                                            th:data-te-confirm-title="#{deploy.list.complete.title}"
+                                            th:data-te-confirm="#{deploy.list.complete.text}"
+                                            th:data-te-confirm-label="#{deploy.list.complete.confirm}"
+                                            data-te-confirm-level="normal"
+                                            th:title="#{deploy.list.complete.hint}" th:text="#{deploy.list.complete}">
+                                        Manuell transferiert, abhaken ✅
+                                    </button>
+                                </form>
+                            </div>
+                            <div th:if="${(req.status.name() == 'PENDING' and req.createdBy.id == webUser.id) or (webUser.administrator and req.status.name() != 'TRANSFERRING' and req.status.name() != 'ROLLING_BACK')}"
+                                 style="display:flex; gap:6px; justify-content:center; margin-top:4px;">
+                                <a th:href="@{'/deploy/' + ${req.id} + '/edit'}" class="btn btn-sm" th:text="#{deploy.list.edit}">✏️ Bearbeiten</a>
+                                <form th:if="${req.status.name() == 'PENDING' and req.createdBy.id == webUser.id}" th:action="@{'/deploy/' + ${req.id} + '/withdraw'}" method="post" style="display: inline;">
+                                    <button type="submit" class="btn btn-sm btn-danger"
+                                            th:data-te-confirm-title="#{deploy.list.withdraw.title}"
+                                            th:data-te-confirm="#{deploy.list.withdraw.text}"
+                                            th:data-te-confirm-label="#{deploy.list.withdraw.confirm}" th:text="#{deploy.list.withdraw}">
+                                        🗑️ Zurückziehen
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr th:id="'drawer-' + ${req.id}" class="progress-drawer" style="display:none;">
+                        <td colspan="8" style="padding: 0;">
+                            <div style="padding:12px; background: var(--surface-2);">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                                    <strong class="t-body" th:text="#{deploy.list.progress.title}">Transfer-Fortschritt</strong>
+                                    <span th:id="'drawer-status-' + ${req.id}" class="t-meta t-muted"></span>
+                                </div>
+                                <div th:id="'drawer-bar-' + ${req.id}" class="deploy-progress-bar" style="display:none;"
+                                     role="progressbar" th:aria-label="#{deploy.list.progress.title}" aria-valuemin="0" aria-valuemax="100">
+                                    <div class="deploy-progress-bar-fill"></div>
+                                </div>
+                                <div th:id="'drawer-meta-' + ${req.id}" class="deploy-progress-meta t-meta t-muted" style="display:none;">
+                                    <span data-percent></span>
+                                    <span data-detail></span>
+                                </div>
+                                <pre th:id="'drawer-log-' + ${req.id}"
+                                     class="t-meta" style="background: var(--surface-2); border-radius: var(--radius-md); padding:10px; max-height:400px; overflow-y:auto; white-space:pre-wrap; margin:0;"></pre>
+                            </div>
+                        </td>
+                    </tr>
+                    </th:block>
+                    <tr th:if="${requests.empty}">
+                        <td colspan="8"
+                            class="empty-state" th:text="#{deploy.list.empty}">
+                            Keine Deploy-Anfragen vorhanden.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <!-- Changelog-Overlay -->
+    <div id="changelogOverlay" class="modal-overlay">
+        <div class="modal" style="max-width: 1100px; width: 96vw; max-height: 90vh; overflow: hidden; display: flex; flex-direction: column;">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{deploy.changelog.title}">📋 Changelog senden</h2>
+                <div style="display: flex; align-items: center; gap: 12px; margin-left: auto;">
+                    <img th:with="brandingUrl=${@branding.darkLogoUrl}" th:src="@{${brandingUrl}}" style="width: 36px; height: 36px; object-fit: contain;" alt="">
+                    <button th:aria-label="#{common.close-dialog}" class="modal-close" data-action="closeChangelogOverlay">&times;</button>
+                </div>
+            </div>
+            <div class="modal-body" style="overflow: hidden; flex: 1; display: flex; padding: 0;">
+                <!-- Left: Editor -->
+                <div style="flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; border-right: 1px solid var(--border);">
+                    <div id="changelogRequests" class="cl-entries">
+                        <p class="text-hint" th:text="#{deploy.changelog.loading}">Lädt...</p>
+                    </div>
+                    <details class="cl-new">
+                        <summary th:text="#{deploy.changelog.new}">+ Zeile ohne Deploy-Anfrage</summary>
+                        <div class="cl-new-row">
+                            <select id="clNewCategory" class="form-select" th:aria-label="#{deploy.changelog.category}">
+                                <option th:each="c : ${categories}" th:value="${c.name()}" th:text="${c.emoji} + ' ' + #{${c.labelKey}}"></option>
+                            </select>
+                            <select id="clNewType" class="form-select" th:aria-label="#{deploy.changelog.change-type}">
+                                <option th:each="t : ${changeTypes}" th:value="${t.name()}" th:text="${t.emoji} + ' ' + #{${t.labelKey}}"></option>
+                            </select>
+                        </div>
+                        <textarea id="clNewText" class="form-input" rows="2" maxlength="2100" th:placeholder="#{deploy.changelog.text.placeholder}" th:aria-label="#{deploy.changelog.text.label}" data-changelog-points="compact"></textarea>
+                        <div class="cl-new-row">
+                            <label class="t-body cl-new-internal"><input type="checkbox" id="clNewInternal"> <span th:text="#{deploy.changelog.internal}">🔒 Nur intern</span></label>
+                            <button type="button" class="btn btn-sm" data-action="clCreateEntry" th:text="#{deploy.changelog.add}">Zeile hinzufügen</button>
+                        </div>
+                    </details>
+                    <div style="display: flex; align-items: center; gap: 16px;">
+                        <label for="clAccentColor" class="t-ui" style="font-weight: 600;" th:text="#{deploy.changelog.accent}">Accent-Farbe</label>
+                        <input type="color" id="clAccentColor" value="#00b600" style="height: 34px; width: 56px; cursor: pointer; border: none; padding: 2px;" data-action-change="clUpdatePreview">
+                    </div>
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        <button type="button" class="btn btn-sm" data-action="clAddTextBlock" th:text="#{deploy.changelog.add-text}">+ Text</button>
+                        <button type="button" class="btn btn-sm" data-action="clAddSeparatorBlock" th:text="#{deploy.changelog.add-separator}">─ Trenner</button>
+                        <button type="button" class="btn btn-sm" data-action="clAddSectionBlock" th:text="#{deploy.changelog.add-section}">📋 Section</button>
+                    </div>
+                    <div id="clComponents" style="display: flex; flex-direction: column; gap: 10px;"></div>
+                </div>
+                <!-- Right: Discord Preview -->
+                <div style="width: 420px; flex-shrink: 0; overflow-y: auto; background: #313338; padding: 20px;">
+                    <div class="t-caps" style="font-weight: 600; color: #949ba4; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.8px;" th:text="#{deploy.changelog.preview}">Vorschau</div>
+                    <div id="clPreview"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <div style="display: flex; flex-direction: column; gap: 2px;">
+                    <div class="t-meta t-muted" id="clIncludedIds"></div>
+                    <a href="/embed/sent?source=DEPLOY_CHANGELOG" class="t-meta" th:text="#{deploy.changelog.edit-sent}">Gesendete Changelogs bearbeiten →</a>
+                </div>
+                <div style="display: flex; gap: 10px; margin-left: auto;">
+                    <button type="button" class="btn" data-action="closeChangelogOverlay" th:text="#{deploy.changelog.cancel}">Abbrechen</button>
+                    <button type="button" class="btn btn-primary" data-action="publishChangelog" id="clSendBtn" th:text="#{deploy.changelog.send}">Senden & Veröffentlichen</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/changelog-points.js}"></script>
+    <div id="deployTransferConfig" hidden th:data-backup-kept="#{deploy.transfer.backup-kept(${backupRetentionDays})}"></div>
+    <script th:nonce="${cspNonce}" th:inline="javascript">
+        const CSRF_TOKEN = /*[[${_csrf.token}]]*/ '';
+        const CSRF_HEADER = /*[[${_csrf.headerName}]]*/ 'X-CSRF-TOKEN';
+        const PANEL_NAME = /*[[${@branding.panelName}]]*/ '';
+        const PANEL_LOGO_URL = /*[[${@branding.darkLogoUrl}]]*/ '';
+        // Retention of the transfer backups = setting deploy.backup-retention-days (tab "Operation"),
+        // The text arrives as a data attribute of #deployTransferConfig
+        const BACKUP_KEPT_TEXT = document.getElementById('deployTransferConfig')?.dataset.backupKept || '';
+
+        // Own escaping (also " and ', so safe in attributes) — deliberately independent of escapeHtml from utils.js
+        function clEsc(value) {
+            return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+        /** Only http(s) as thumbnail — everything else is dropped */
+        function clSafeUrl(url) { return /^https?:\/\//i.test(url || '') ? url : ''; }
+
+        document.querySelectorAll('.status-filter').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.status-filter').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                const filter = btn.dataset.filter;
+                document.querySelectorAll('#deployTable tbody tr[data-status]').forEach(row => {
+                    const visible = (filter === 'all' || row.dataset.status === filter);
+                    row.style.display = visible ? '' : 'none';
+                    if (!visible) {
+                        const drawer = document.getElementById('drawer-' + row.dataset.id);
+                        if (drawer) drawer.style.display = 'none';
+                    }
+                });
+            });
+        });
+
+        // ─── Changelog Overlay ──────────────────────────────────────────────
+
+        let clEntryIds = [];
+        let clCompCounter = 0;
+
+        async function clPost(url, body) {
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', [CSRF_HEADER]: CSRF_TOKEN },
+                body: JSON.stringify(body)
+            });
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                teToast(data.error || TEI18n.t('js.deploy.save-failed', res.status), { level: 'error' });
+                return false;
+            }
+            return true;
+        }
+
+        function clEntryRow(e) {
+            const row = document.createElement('div');
+            row.className = 'cl-entry' + (e.internal ? ' is-internal' : '') + (e.duplicate ? ' is-duplicate' : '');
+            const icons = document.createElement('span');
+            icons.className = 'cl-entry-icons';
+            icons.textContent = e.categoryEmoji + ' ' + e.changeTypeEmoji;
+            icons.title = e.categoryName + ' · ' + e.changeTypeName;
+            // One point per line (changelog-points.js): a line break is a new point in the post
+            const input = document.createElement('textarea');
+            input.className = 'form-input cl-entry-text';
+            input.value = e.text;
+            input.rows = Math.max(1, e.text.split('\n').length);
+            input.maxLength = 2100;
+            input.setAttribute('aria-label', TEI18n.t('js.deploy.cl.text-label'));
+            input.title = TEI18n.t('js.deploy.cl.text-hint');
+            input.addEventListener('change', async () => {
+                if (await clPost('/api/deploy/changelog/entries/' + e.id, { text: input.value })) openChangelogOverlay();
+            });
+            const meta = document.createElement('span');
+            meta.className = 'cl-entry-meta';
+            const bits = [];
+            if (e.deployRequestId) bits.push('#' + e.deployRequestId);
+            (e.tickets || []).forEach(t => bits.push(t));
+            meta.textContent = bits.join(' · ');
+            const internalBtn = document.createElement('button');
+            internalBtn.type = 'button';
+            internalBtn.className = 'btn btn-sm';
+            internalBtn.textContent = e.internal ? TEI18n.t('js.deploy.cl.internal') : TEI18n.t('js.deploy.cl.public');
+            internalBtn.title = e.internal ? TEI18n.t('js.deploy.cl.make-public') : TEI18n.t('js.deploy.cl.make-internal');
+            internalBtn.addEventListener('click', async () => {
+                if (await clPost('/api/deploy/changelog/entries/' + e.id, { internal: !e.internal })) openChangelogOverlay();
+            });
+            const dropBtn = document.createElement('button');
+            dropBtn.type = 'button';
+            dropBtn.className = 'btn btn-sm';
+            dropBtn.textContent = '×';
+            dropBtn.title = TEI18n.t('js.deploy.cl.drop.hint');
+            dropBtn.setAttribute('aria-label', TEI18n.t('js.deploy.cl.drop'));
+            dropBtn.addEventListener('click', async () => {
+                if (await clPost('/api/deploy/changelog/entries/' + e.id, { drop: true })) openChangelogOverlay();
+            });
+            row.append(icons, input, internalBtn, dropBtn);
+            if (e.duplicate || bits.length) {
+                const sub = document.createElement('div');
+                sub.className = 'cl-entry-sub';
+                if (e.duplicate) {
+                    const dup = document.createElement('span');
+                    dup.className = 'status-badge warning';
+                    dup.textContent = TEI18n.t('js.deploy.cl.duplicate');
+                    sub.appendChild(dup);
+                }
+                sub.appendChild(meta);
+                row.appendChild(sub);
+            }
+            return row;
+        }
+
+        async function clCreateEntry() {
+            const text = document.getElementById('clNewText').value.trim();
+            if (!text) {
+                teToast(TEI18n.t('js.deploy.cl.text-missing'), { level: 'error' });
+                return;
+            }
+            const ok = await clPost('/api/deploy/changelog/entries', {
+                text,
+                category: document.getElementById('clNewCategory').value,
+                changeType: document.getElementById('clNewType').value,
+                internal: document.getElementById('clNewInternal').checked,
+            });
+            if (ok) {
+                document.getElementById('clNewText').value = '';
+                document.getElementById('clNewText').dispatchEvent(new Event('input'));
+                document.getElementById('clNewInternal').checked = false;
+                openChangelogOverlay();
+            }
+        }
+
+        async function openChangelogOverlay() {
+            openModal('changelogOverlay');
+            clCompCounter = 0;
+            document.getElementById('clComponents').innerHTML = '';
+
+            const res = await fetch('/api/deploy/changelog/preview', {
+                headers: { [CSRF_HEADER]: CSRF_TOKEN }
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            clEntryIds = data.entries.map(e => e.id);
+            const publicCount = data.entries.filter(e => !e.internal).length;
+            const internalCount = data.entries.length - publicCount;
+            const dupCount = data.entries.filter(e => e.duplicate).length;
+
+            const container = document.getElementById('changelogRequests');
+            container.textContent = '';
+            if (data.entries.length === 0) {
+                container.innerHTML = '<p class="text-hint">' + clEsc(TEI18n.t('js.deploy.cl.none')) + '</p>';
+            } else {
+                if (dupCount > 0) {
+                    const hint = document.createElement('p');
+                    hint.className = 'cl-dup-hint';
+                    hint.textContent = TEI18n.t('js.deploy.cl.duplicates', dupCount);
+                    container.appendChild(hint);
+                }
+                data.entries.forEach(e => container.appendChild(clEntryRow(e)));
+                const note = document.createElement('p');
+                note.className = 'text-hint';
+                note.textContent = TEI18n.t('js.deploy.cl.rebuild');
+                container.appendChild(note);
+            }
+            document.getElementById('clIncludedIds').textContent = internalCount > 0
+                ? TEI18n.t('js.deploy.cl.count-internal', publicCount, internalCount)
+                : TEI18n.t('js.deploy.cl.count', publicCount);
+
+            if (data.changelogText) {
+                // Header, colour, thumbnail and footer from the template "Changelog post" (Settings → Discord → Templates)
+                const template = data.template;
+                document.getElementById('clAccentColor').value = template.color;
+                if (template.thumbnailUrl) clAddSectionBlock(template.headline, template.thumbnailUrl);
+                else clAddTextBlock(template.headline);
+                clAddSeparatorBlock('large-divider');
+                data.changelogText.split(/\n---\n/).forEach((part, index, arr) => {
+                    if (part.trim()) clAddTextBlock(part.trim());
+                    if (index < arr.length - 1) clAddSeparatorBlock('small-divider');
+                });
+                if (template.footer) {
+                    clAddSeparatorBlock('large-divider');
+                    clAddTextBlock(template.footer.split('\n').map(line => '-# ' + line).join('\n'));
+                }
+            }
+            clUpdatePreview();
+        }
+
+        function closeChangelogOverlay() {
+            closeModal('changelogOverlay');
+            clEntryIds = [];
+        }
+
+        function clAddTextBlock(content = '') {
+            const id = ++clCompCounter;
+            const list = document.getElementById('clComponents');
+            const div = document.createElement('div');
+            div.className = 'comp-block';
+            div.dataset.type = 'text';
+            div.dataset.cid = id;
+            div.style.cssText = 'display:flex;gap:8px;align-items:flex-start;';
+            div.innerHTML = `
+                <textarea aria-label="${clEsc(TEI18n.t('js.deploy.cl.block-text'))}" class="form-input comp-content t-body" rows="4" placeholder="${clEsc(TEI18n.t('js.deploy.cl.markdown'))}"
+                          style="flex:1; font-family:monospace; resize:vertical;"
+                          data-action-input="clUpdatePreview"></textarea>
+                <button aria-label="${clEsc(TEI18n.t('js.deploy.cl.remove'))}" type="button" class="btn btn-sm btn-danger" data-action="clRemoveBlock" data-cid="${id}" style="flex-shrink:0;margin-top:2px;">×</button>`;
+            // The changelog text is user input — set it as a value, never as HTML
+            div.querySelector('.comp-content').value = content;
+            list.appendChild(div);
+            clUpdatePreview();
+        }
+
+        function clAddSeparatorBlock(style = 'small-divider') {
+            const id = ++clCompCounter;
+            const list = document.getElementById('clComponents');
+            const div = document.createElement('div');
+            div.className = 'comp-block';
+            div.dataset.type = 'separator';
+            div.dataset.cid = id;
+            div.style.cssText = 'display:flex;gap:10px;align-items:center;padding:6px 0;';
+            div.innerHTML = `
+                <select aria-label="${clEsc(TEI18n.t('js.deploy.cl.separator-style'))}" class="form-input sep-style t-body" style="width:200px;" data-action-change="clUpdatePreview">
+                    ${[ ['small-divider', TEI18n.t('js.deploy.cl.sep.small-divider')], ['large-divider', TEI18n.t('js.deploy.cl.sep.large-divider')],
+                       ['small-space', TEI18n.t('js.deploy.cl.sep.small-space')], ['large-space', TEI18n.t('js.deploy.cl.sep.large-space')] ].map(([v, label]) =>
+                        `<option value="${v}" ${style === v ? 'selected' : ''}>${clEsc(label)}</option>`).join('')}
+                </select>
+                <div style="flex:1;height:1px;background:var(--border);"></div>
+                <button aria-label="${clEsc(TEI18n.t('js.deploy.cl.remove'))}" type="button" class="btn btn-sm btn-danger" data-action="clRemoveBlock" data-cid="${id}">×</button>`;
+            list.appendChild(div);
+            clUpdatePreview();
+        }
+
+        function clAddSectionBlock(content = '', thumbnailUrl = '') {
+            const id = ++clCompCounter;
+            const list = document.getElementById('clComponents');
+            const div = document.createElement('div');
+            div.className = 'comp-block';
+            div.dataset.type = 'section';
+            div.dataset.cid = id;
+            div.className = 'edit-block';
+            div.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                    <span class="t-body" style="font-weight:600;">${clEsc(TEI18n.t('js.deploy.cl.section'))} <span class="t-muted t-meta" style="font-weight:normal;">${clEsc(TEI18n.t('js.deploy.cl.section.hint'))}</span></span>
+                    <button aria-label="${clEsc(TEI18n.t('js.deploy.cl.remove'))}" type="button" class="btn btn-sm btn-danger" data-action="clRemoveBlock" data-cid="${id}">×</button>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 220px;gap:10px;align-items:flex-start;">
+                    <textarea aria-label="${clEsc(TEI18n.t('js.deploy.cl.section-text'))}" class="form-input comp-content t-body" rows="3" placeholder="${clEsc(TEI18n.t('js.deploy.cl.markdown'))}"
+                              style="font-family:monospace; resize:vertical;"
+                              data-action-input="clUpdatePreview"></textarea>
+                    <div>
+                        <label class="t-meta t-muted" style="display:block; margin-bottom:4px;">${clEsc(TEI18n.t('js.deploy.cl.thumbnail'))}</label>
+                        <input type="url" aria-label="${clEsc(TEI18n.t('js.deploy.cl.thumbnail'))}" class="form-input section-thumb t-body" placeholder="https://..."
+                               style="font-family:monospace;" data-action-input="clUpdatePreview">
+                        <p class="t-meta t-muted" style="margin-top:6px;">${clEsc(TEI18n.t('js.deploy.cl.thumbnail.hint'))}</p>
+                    </div>
+                </div>`;
+            div.querySelector('.comp-content').value = content;
+            div.querySelector('.section-thumb').value = thumbnailUrl;
+            list.appendChild(div);
+            clUpdatePreview();
+        }
+
+        function clRemoveBlock(id) {
+            const el = document.querySelector(`#clComponents .comp-block[data-cid="${id}"]`);
+            if (el) { el.remove(); clUpdatePreview(); }
+        }
+
+        function clGatherComponents() {
+            const result = [];
+            document.querySelectorAll('#clComponents .comp-block').forEach(el => {
+                const type = el.dataset.type;
+                if (type === 'text') {
+                    const content = el.querySelector('.comp-content')?.value?.trim();
+                    if (content) result.push({ type: 'text', content });
+                } else if (type === 'separator') {
+                    const style = el.querySelector('.sep-style')?.value || 'small-divider';
+                    const spacing = style.startsWith('large') ? 'LARGE' : 'SMALL';
+                    const divider = style.endsWith('divider');
+                    result.push({ type: 'separator', spacing, divider });
+                } else if (type === 'section') {
+                    const content = el.querySelector('.comp-content')?.value?.trim();
+                    const thumbnailUrl = el.querySelector('.section-thumb')?.value?.trim() || null;
+                    if (content) result.push({ type: 'section', content, thumbnailUrl });
+                }
+            });
+            return result;
+        }
+
+        function clRenderMarkdown(text) {
+            return text
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/\|\|(.+?)\|\|/gs, '<span style="background:#1e1f22;border-radius:3px;padding:0 3px;color:transparent;user-select:none;filter:blur(3px);">$1</span>')
+                .replace(/^-# (.+)$/gm, '<span style="font-size:11px;color:#80848e;display:block;">$1</span>')
+                .replace(/^### (.+)$/gm, '<span style="font-size:15px;font-weight:700;display:block;margin-bottom:2px;">$1</span>')
+                .replace(/^## (.+)$/gm, '<span style="font-size:17px;font-weight:700;display:block;margin-bottom:4px;">$1</span>')
+                .replace(/^# (.+)$/gm, '<span style="font-size:20px;font-weight:700;display:block;margin-bottom:4px;">$1</span>')
+                .replace(/^- (.+)$/gm, '<span style="display:block;padding-left:14px;color:#dbdee1;">$1</span>')
+                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.+?)\*/g, '<em>$1</em>')
+                .replace(/`(.+?)`/g, '<code style="background:#1e1f22;padding:1px 4px;border-radius:3px;font-family:monospace;font-size:13px;">$1</code>');
+        }
+
+        function clUpdatePreview() {
+            const preview = document.getElementById('clPreview');
+            if (!preview) return;
+            const accentColor = document.getElementById('clAccentColor')?.value || '#00b600';
+            const now = new Date();
+            const timeStr = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+
+            const items = clGatherComponents();
+            let body = '';
+            if (items.length === 0) {
+                body = '<div style="padding:10px 14px;color:#949ba4;font-size:13px;">' + clEsc(TEI18n.t('js.deploy.cl.no-components')) + '</div>';
+            } else {
+                items.forEach(c => {
+                    if (c.type === 'text') {
+                        body += `<div style="color:#dbdee1;font-size:14px;line-height:1.6;padding:10px 14px;">${clRenderMarkdown(c.content)}</div>`;
+                    } else if (c.type === 'separator') {
+                        if (!c.divider) {
+                            body += `<div style="height:${c.spacing === 'LARGE' ? '24px' : '8px'};"></div>`;
+                        } else {
+                            const h = c.spacing === 'LARGE' ? '3px' : '1px';
+                            const m = c.spacing === 'LARGE' ? '10px' : '6px';
+                            body += `<div style="padding:${m} 14px;"><div style="height:${h};background:#404249;"></div></div>`;
+                        }
+                    } else if (c.type === 'section') {
+                        const text = `<div style="color:#dbdee1;font-size:14px;line-height:1.6;flex:1;">${clRenderMarkdown(c.content || '')}</div>`;
+                        const thumbUrl = clSafeUrl(c.thumbnailUrl);
+                        const thumb = thumbUrl
+                            ? `<img src="${clEsc(thumbUrl)}" style="width:72px;height:72px;object-fit:cover;border-radius:6px;flex-shrink:0;" data-action-error="clDimImage" alt="">`
+                            : '';
+                        body += `<div style="display:flex;gap:12px;align-items:flex-start;padding:10px 14px;">${text}${thumb}</div>`;
+                    }
+                });
+            }
+
+            preview.innerHTML = `
+                <div style="display:flex;gap:12px;font-family:'gg sans','Noto Sans',sans-serif;background:#313338;padding:14px;border-radius:8px;">
+                    <img src="${clEsc(PANEL_LOGO_URL)}" style="width:40px;height:40px;object-fit:contain;flex-shrink:0;" alt="">
+                    <div style="flex:1;min-width:0;">
+                        <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:6px;">
+                            <span style="font-weight:600;color:#fff;font-size:15px;">${clEsc(PANEL_NAME)}</span>
+                            <span style="font-size:11px;color:#949ba4;">${clEsc(TEI18n.t('js.deploy.cl.today-at', timeStr))}</span>
+                        </div>
+                        <div style="border-left:4px solid ${clEsc(accentColor)};background:#2b2d31;border-radius:4px;overflow:hidden;">${body}</div>
+                    </div>
+                </div>`;
+        }
+
+        async function publishChangelog() {
+            if (clEntryIds.length === 0) {
+                teToast(TEI18n.t('js.deploy.cl.no-entries'), { level: 'error' });
+                return;
+            }
+            const components = clGatherComponents();
+            if (components.length === 0) {
+                teToast(TEI18n.t('js.deploy.cl.no-components-error'), { level: 'error' });
+                return;
+            }
+            const accentColor = document.getElementById('clAccentColor').value;
+            const payloadJson = JSON.stringify({ accentColor, components });
+
+            document.getElementById('clSendBtn').disabled = true;
+            document.getElementById('clSendBtn').textContent = TEI18n.t('js.deploy.cl.sending');
+
+            const res = await fetch('/api/deploy/changelog/publish', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', [CSRF_HEADER]: CSRF_TOKEN },
+                body: JSON.stringify({ payloadJson, entryIds: clEntryIds })
+            });
+
+            if (res.ok) {
+                closeChangelogOverlay();
+                location.reload();
+            } else {
+                const data = await res.json().catch(() => ({}));
+                // Name the actual refusal instead of blaming the channel for every rejection (also "too long")
+                teToast(data.error || TEI18n.t('js.deploy.cl.send-failed', res.status), { level: 'error' });
+                document.getElementById('clSendBtn').disabled = false;
+                document.getElementById('clSendBtn').textContent = TEI18n.t('js.deploy.cl.send');
+            }
+        }
+
+        // ─── Deploy-Transfer ────────────────────────────────────────────────
+
+        const activeEventSources = {};
+        const drawerOpType = {};
+
+        function toggleDrawer(id, show) {
+            const row = document.getElementById('drawer-' + id);
+            if (row) row.style.display = show ? 'table-row' : 'none';
+        }
+
+        function openProgressDrawer(id, opType) {
+            if (opType) drawerOpType[id] = opType;
+            const isRollback = drawerOpType[id] === 'rollback';
+
+            toggleDrawer(id, true);
+            const logEl = document.getElementById('drawer-log-' + id);
+            const statusEl = document.getElementById('drawer-status-' + id);
+            const barEl = document.getElementById('drawer-bar-' + id);
+            const metaEl = document.getElementById('drawer-meta-' + id);
+            if (logEl) logEl.textContent = '';
+            if (metaEl) metaEl.style.display = 'none';
+            if (barEl) {
+                barEl.classList.remove('is-determinate');
+                barEl.removeAttribute('aria-valuenow');
+                barEl.querySelector('.deploy-progress-bar-fill').style.width = '';
+            }
+            if (statusEl) {
+                statusEl.textContent = TEI18n.t('js.deploy.progress.running');
+                statusEl.style.color = 'var(--text-muted)';
+            }
+            if (barEl) barEl.style.display = 'block';
+
+            if (activeEventSources[id]) activeEventSources[id].close();
+            const es = new EventSource('/deploy/' + id + '/progress');
+            activeEventSources[id] = es;
+
+            es.addEventListener('progress', (e) => {
+                if (!logEl) return;
+                logEl.textContent += TEI18n.stored(e.data) + '\n';
+                logEl.scrollTop = logEl.scrollHeight;
+            });
+
+            // Format vom Server: "prozent|geschwindigkeit|pfad/anzahl", z.B. "42|12.34MB/s|2/3"
+            es.addEventListener('percent', (e) => {
+                if (!barEl) return;
+                const [pct, speed, step] = e.data.split('|');
+                barEl.classList.add('is-determinate');
+                barEl.setAttribute('aria-valuenow', pct);
+                barEl.querySelector('.deploy-progress-bar-fill').style.width = pct + '%';
+                if (metaEl) {
+                    metaEl.style.display = 'flex';
+                    metaEl.querySelector('[data-percent]').textContent = pct + ' %';
+                    const [cur, total] = (step || '').split('/');
+                    const parts = [];
+                    if (speed) parts.push(speed);
+                    if (total && total !== '1') parts.push(TEI18n.t('js.deploy.progress.path', cur, total));
+                    metaEl.querySelector('[data-detail]').textContent = parts.join(' · ');
+                }
+                if (statusEl) statusEl.textContent = TEI18n.t('js.deploy.progress.running-percent', pct);
+            });
+
+            es.addEventListener('done', (e) => {
+                // STALE: the run was already over when the connection stood — the page shows the real state after reloading
+                if (e.data === 'STALE') {
+                    es.close();
+                    delete activeEventSources[id];
+                    location.reload();
+                    return;
+                }
+                if (statusEl) {
+                    if (e.data === 'SUCCESS') {
+                        statusEl.textContent = isRollback ? TEI18n.t('js.deploy.progress.rollback-done') : TEI18n.t('js.deploy.progress.transfer-done');
+                        statusEl.style.color = 'var(--accent-green)';
+                    } else {
+                        statusEl.textContent = isRollback ? TEI18n.t('js.deploy.progress.rollback-failed') : TEI18n.t('js.deploy.progress.transfer-failed');
+                        statusEl.style.color = 'var(--te-bad-text)';
+                    }
+                }
+                if (barEl) barEl.style.display = 'none';
+                if (metaEl) metaEl.style.display = 'none';
+                es.close();
+                delete activeEventSources[id];
+                delete drawerOpType[id];
+                setTimeout(() => location.reload(), 2000);
+            });
+        }
+
+        async function startTransfer(btn) {
+            const { id, paths, mode, route } = btn.dataset;
+            const source = btn.dataset.source || '?';
+            const target = btn.dataset.target || '?';
+            let title, body, level;
+            if (mode === 'DELETE_ONLY') {
+                title = TEI18n.t('js.deploy.transfer.delete-only.title', target);
+                body  = [TEI18n.t('js.deploy.transfer.delete-only.text', target), paths,
+                         BACKUP_KEPT_TEXT];
+                level = 'destructive';
+            } else if (mode === 'DELETE_AND_REUPLOAD') {
+                title = TEI18n.t('js.deploy.transfer.reupload.title');
+                body  = [TEI18n.t('js.deploy.transfer.reupload.text', target), paths,
+                         TEI18n.t('js.deploy.transfer.reupload.after', source)];
+                level = 'destructive';
+            } else {
+                title = TEI18n.t('js.deploy.transfer.copy.title', target);
+                body  = [TEI18n.t('js.deploy.transfer.copy.text', source, target), paths];
+                level = 'normal';
+            }
+            if (!await teConfirm({ title, body, confirmLabel: TEI18n.t('js.deploy.transfer.confirm'), level })) return;
+
+            // Send the confirmed paths, mode and server: the server only starts if the database still holds exactly that.
+            // redirect 'manual': following the redirect here would use up the flash message of a refused start; the
+            // progress drawer then gets done:STALE and the reload shows the reason.
+            await fetch('/deploy/' + id + '/execute', {
+                method: 'POST',
+                redirect: 'manual',
+                headers: { [CSRF_HEADER]: CSRF_TOKEN },
+                body: new URLSearchParams({ confirmedPaths: paths, confirmedMode: mode, confirmedRoute: route })
+            });
+            openProgressDrawer(id, 'transfer');
+        }
+
+        async function startRollback(id, paths, mode, expiry) {
+            const body = mode === 'DELETE_AND_REUPLOAD'
+                ? [TEI18n.t('js.deploy.rollback.reupload'), paths, TEI18n.t('js.deploy.rollback.valid-until', expiry)]
+                : [TEI18n.t('js.deploy.rollback.copy'), paths, TEI18n.t('js.deploy.rollback.valid-until', expiry)];
+            if (!await teConfirm({ title: TEI18n.t('js.deploy.rollback.title'), body, confirmLabel: TEI18n.t('js.deploy.rollback.confirm'), level: 'destructive' })) return;
+
+            await fetch('/deploy/' + id + '/rollback', {
+                method: 'POST',
+                headers: { [CSRF_HEADER]: CSRF_TOKEN }
+            });
+            openProgressDrawer(id, 'rollback');
+        }
+
+        document.querySelectorAll('.transfer-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                startTransfer(btn);
+            });
+        });
+
+        document.querySelectorAll('.rollback-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                startRollback(btn.dataset.id, btn.dataset.paths, btn.dataset.mode, btn.dataset.expiry);
+            });
+        });
+
+        document.querySelectorAll('.show-progress-btn').forEach(btn => {
+            btn.addEventListener('click', () => openProgressDrawer(btn.dataset.id));
+        });
+
+        // Show transfers/rollbacks that are already running again (e.g. after a reload)
+        document.querySelectorAll('#deployTable tbody tr[data-status="TRANSFERRING"]').forEach(row => {
+            openProgressDrawer(row.dataset.id, 'transfer');
+        });
+        document.querySelectorAll('#deployTable tbody tr[data-status="ROLLING_BACK"]').forEach(row => {
+            openProgressDrawer(row.dataset.id, 'rollback');
+        });
+
+        // Markup actions (data-action, actions.js) — wrappers, so no element slips through as an argument
+        TEActions.register({
+            openChangelogOverlay() { openChangelogOverlay(); },
+            closeChangelogOverlay() { closeChangelogOverlay(); },
+            publishChangelog() { publishChangelog(); },
+            clCreateEntry() { clCreateEntry(); },
+            clAddTextBlock() { clAddTextBlock(); },
+            clAddSeparatorBlock() { clAddSeparatorBlock(); },
+            clAddSectionBlock() { clAddSectionBlock(); },
+            clRemoveBlock(el) { clRemoveBlock(el.dataset.cid); },
+            clUpdatePreview() { clUpdatePreview(); },
+            clDimImage(el) { el.style.opacity = '0.3'; },
+            toggleFilePaths(el) { el.style.maxHeight = el.style.maxHeight === '60px' ? 'none' : '60px'; },
+        });
+    </script>
+</body>
+</html>

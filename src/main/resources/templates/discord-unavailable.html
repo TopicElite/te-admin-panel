@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+    <!-- Response of DiscordUnavailableHandler: a page needs Discord but the bot is not connected
+         (DiscordGateway). No navbar on purpose, the handler has no user model. -->
+    <th:block th:replace="~{fragments/layout :: head-common(#{discord-unavailable.title})}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/no-access.css}">
+</head>
+<body>
+    <main class="no-access-container" id="content">
+        <div class="icon">&#129302;</div>
+        <h1 class="title" th:text="#{discord-unavailable.title}">Discord-Bot nicht eingerichtet</h1>
+        <p class="message">
+            <span th:text="#{discord-unavailable.message}">Diese Seite braucht den Discord-Bot. Zustand:</span>
+            <strong th:text="${status != null} ? #{${status.labelKey}} : #{discord.status.not-connected}">nicht eingerichtet</strong>.<br>
+            <span th:text="#{discord-unavailable.where}">Token und Server-ID trägt ein Admin unter Einstellungen → Discord ein.</span>
+        </p>
+        <a href="/settings/discord" class="btn-back-login" th:text="#{discord-unavailable.settings-link}">Einstellungen → Discord</a>
+        <div class="info-section">
+            <p><a href="/dashboard" th:text="#{common.back-to-dashboard}">Zurück zum Dashboard</a></p>
+        </div>
+    </main>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

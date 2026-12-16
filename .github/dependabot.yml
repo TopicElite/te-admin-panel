@@ -1,0 +1,65 @@
+# Dependency updates. Dependabot opens pull requests; the CI checks them, a maintainer merges.
+# Dependabot reads this file from the default branch only.
+version: 2
+
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: build
+    groups:
+      spring-boot:
+        patterns: ["org.springframework*", "io.spring*"]
+      kotlin:
+        patterns: ["org.jetbrains.kotlin*", "org.jetbrains.kotlinx*"]
+      testcontainers:
+        patterns: ["org.testcontainers*"]
+
+  # Base images of the Dockerfile (JDK build stage, JRE runtime).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: build
+    ignore:
+      # The Java major version follows java.toolchain in build.gradle.kts; raise both together.
+      - dependency-name: eclipse-temurin
+        update-types: ["version-update:semver-major"]
+
+  # Images in the Compose files (production and development).
+  - package-ecosystem: docker-compose
+    directories: ["/deploy", "/docker/dev"]
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: build
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Packages of the documentation website (MkDocs Material, mkdocs-static-i18n).
+  - package-ecosystem: pip
+    directory: /docs
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: docs
+    groups:
+      mkdocs:
+        patterns: ["*"]

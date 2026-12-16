@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{deploy.edit.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{deploy.edit.title}">Deploy-Anfrage bearbeiten</h1>
+                <p class="page-desc"
+                   th:text="${request.createdBy.id == webUser.id and !pathsLocked} ? #{deploy.edit.own} : #{deploy.edit.other(${request.id.toString()}, ${request.createdBy.user.username})}">
+                    Änderungen an deiner noch ausstehenden Anfrage.
+                </p>
+            </div>
+            <a href="/deploy" class="btn" th:text="#{deploy.form.back}">Zurück zur Liste</a>
+        </div>
+
+        <div class="panel-card dform">
+            <form th:action="@{'/deploy/' + ${request.id} + '/edit'}" method="post">
+                <th:block th:replace="~{deploy/form-fields :: fields}"></th:block>
+                <div class="dform-actions">
+                    <a href="/deploy" class="btn" th:text="#{deploy.form.cancel}">Abbrechen</a>
+                    <button type="submit" class="btn btn-primary" th:text="#{deploy.edit.submit}">Änderungen speichern</button>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:nonce="${cspNonce}" th:inline="javascript">
+        // Only the dynamic values — the form logic lives in /js/deploy-form.js
+        window.DEPLOY_FORM_CONFIG = {
+            csrfToken: /*[[${_csrf.token}]]*/ '',
+            csrfHeader: /*[[${_csrf.headerName}]]*/ 'X-CSRF-TOKEN',
+            initialPaths: /*[[${existingPaths}]]*/ [],
+            initialTickets: /*[[${existingTickets}]]*/ [],
+            planeEnabled: /*[[${planeEnabled}]]*/ false,
+            pathsLocked: /*[[${pathsLocked}]]*/ false,
+        };
+    </script>
+    <script th:src="@{/js/deploy-form.js}"></script>
+    <script th:src="@{/js/deploy-plane-tickets.js}"></script>
+    <script th:src="@{/js/changelog-points.js}"></script>
+</body>
+</html>

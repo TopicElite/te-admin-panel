@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head-users(#{import.title})}"></head>
+<body>
+
+<th:block th:replace="~{fragments/layout :: navbar-user(${webUser})}"></th:block>
+
+<main class="container" id="content">
+    <style th:replace="~{import/fragments :: style}"></style>
+
+    <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+    <div class="page-header">
+        <div>
+            <h1 th:text="#{import.title}">Import</h1>
+            <p class="page-desc">
+                <span th:text="#{import.intro}"></span>
+                <strong th:text="#{import.intro.only-panel}"></strong>
+                <span th:text="#{import.intro.identifiers}"></span>
+            </p>
+        </div>
+    </div>
+
+    <div class="im-grid">
+        <!-- txAdmin -->
+        <section class="panel-card panel-card--padded">
+            <h2 class="t-h3" style="margin: 0 0 var(--te-s2);" th:text="#{import.txadmin.title}">txAdmin</h2>
+            <p class="t-body t-sub" style="margin: 0 0 var(--te-s4);">
+                <span th:text="#{import.txadmin.intro('playersDB.json')}"></span>
+                <span th:text="#{import.txadmin.intro-admins('admins.json')}"></span></p>
+            <form method="post" th:action="@{/import/txadmin/upload}" enctype="multipart/form-data" class="im-form">
+                <div>
+                    <label for="im-players" class="t-meta t-sub im-label" th:text="#{import.txadmin.players-label}">playersDB.json</label>
+                    <th:block th:replace="~{fragments/file-input :: picker(id='im-players', name='playersDb', accept='.json,application/json', required=true)}"></th:block>
+                </div>
+                <div>
+                    <label for="im-admins" class="t-meta t-sub im-label" th:text="#{import.txadmin.admins-label}">admins.json</label>
+                    <th:block th:replace="~{fragments/file-input :: picker(id='im-admins', name='admins', accept='.json,application/json', required=false)}"></th:block>
+                </div>
+                <span class="t-meta t-muted" th:text="#{import.txadmin.max-size(${maxUploadMb})}">Höchstens 64 MB je Datei.</span>
+                <button type="submit" class="btn btn-primary" th:text="#{import.txadmin.upload}">Hochladen und Vorschau</button>
+            </form>
+            <form th:if="${!#lists.isEmpty(profiles)}" method="post" th:action="@{/import/txadmin/server}" class="im-form" style="margin-top: var(--te-s5);">
+                <label for="im-server" class="t-meta t-sub im-label" th:text="#{import.txadmin.server-label}">… oder direkt vom Server lesen</label>
+                <select id="im-server" name="server" class="form-input">
+                    <option th:each="p : ${profiles}" th:value="${p.key}" th:disabled="${p.profileLocation == null}"
+                            th:text="${p.name} + ' — ' + (${p.profileLocation} ?: #{import.txadmin.no-profile})"></option>
+                </select>
+                <button type="submit" class="btn" th:text="#{import.txadmin.read-server}">Vom Server lesen und Vorschau</button>
+            </form>
+            <p th:if="${#lists.isEmpty(profiles)}" class="t-meta t-muted" style="margin: var(--te-s4) 0 0;" th:text="#{import.txadmin.no-servers}"></p>
+        </section>
+
+        <!-- Discord -->
+        <section class="panel-card panel-card--padded">
+            <h2 class="t-h3" style="margin: 0 0 var(--te-s2);" th:text="#{import.discord.title}">Discord</h2>
+            <p class="t-body t-sub" style="margin: 0 0 var(--te-s4);">
+                <span th:text="#{import.discord.intro}"></span>
+                <span th:text="#{import.discord.intro-audit}"></span></p>
+            <form method="post" th:action="@{/import/discord}" class="im-form">
+                <button type="submit" class="btn btn-primary" th:disabled="${!discordReady}" th:text="#{import.discord.read}">Banns und Timeouts lesen</button>
+                <span th:if="${!discordReady}" class="t-meta t-muted" th:text="#{import.discord.not-ready}"></span>
+            </form>
+        </section>
+
+        <!-- Datei -->
+        <section class="panel-card panel-card--padded">
+            <h2 class="t-h3" style="margin: 0 0 var(--te-s2);" th:text="#{import.file.title}">Datei (CSV oder JSON)</h2>
+            <p class="t-body t-sub" style="margin: 0 0 var(--te-s4);" th:text="#{import.file.intro}"></p>
+            <form method="post" th:action="@{/import/file/upload}" enctype="multipart/form-data" class="im-form">
+                <div>
+                    <label for="im-file" class="t-meta t-sub im-label" th:text="#{import.file.label}">Datei</label>
+                    <div class="te-upload">
+                        <th:block th:replace="~{fragments/file-input :: picker(id='im-file', name='file', accept='.csv,.json,.txt,text/csv,application/json', required=true)}"></th:block>
+                        <button type="submit" class="btn btn-primary" th:text="#{import.file.upload}">Hochladen und zuordnen</button>
+                    </div>
+                </div>
+            </form>
+        </section>
+    </div>
+
+    <!-- Gespeicherte Zuordnungen -->
+    <section class="panel-card panel-card--padded" style="margin-top: var(--te-s5);">
+        <h2 class="t-h3" style="margin: 0 0 var(--te-s4);" th:text="#{import.mappings.title}">Gespeicherte Zuordnungen</h2>
+        <p th:if="${#lists.isEmpty(mappings)}" class="t-body t-muted" th:text="#{import.mappings.empty}"></p>
+        <div th:if="${!#lists.isEmpty(mappings)}" class="user-table-container">
+            <table class="user-table">
+                <thead><tr>
+                    <th scope="col" th:text="#{import.mappings.col.name}">Name</th>
+                    <th scope="col" th:text="#{import.mappings.col.kind}">Art</th>
+                    <th scope="col" th:text="#{import.mappings.col.source}">Quelle</th>
+                    <th scope="col" th:text="#{import.mappings.col.changed}">Geändert</th>
+                    <th scope="col"></th>
+                </tr></thead>
+                <tbody>
+                    <tr th:each="m : ${mappings}">
+                        <td th:text="${m.name}"></td>
+                        <td class="t-body" th:text="${m.kind != null} ? #{${m.kind.labelKey}} : '—'"></td>
+                        <td class="t-body mono" th:text="${m.sourceName ?: '—'}"></td>
+                        <td class="t-body" th:text="${#times.format(m.updatedAt, #messages.msg('format.date-time'))} + ' · ' + ${m.updatedBy ?: '—'}"></td>
+                        <td>
+                            <div style="display: flex; gap: var(--te-s2); justify-content: flex-end;">
+                                <a class="btn btn-sm" th:href="@{/import/mappings/{id}/export(id=${m.id})}" th:text="#{import.mappings.export}">Als JSON</a>
+                                <form method="post" th:action="@{/import/mappings/{id}/delete(id=${m.id})}"
+                                      th:data-te-confirm-title="#{import.mappings.delete.title(${m.name})}" th:data-te-confirm="#{import.mappings.delete.confirm}" th:data-te-confirm-label="#{import.mappings.delete}">
+                                    <button type="submit" class="btn btn-sm btn-danger" th:text="#{import.mappings.delete}">Löschen</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <details style="margin-top: var(--te-s4);">
+            <summary class="t-ui" th:text="#{import.mappings.import}">Zuordnung aus JSON übernehmen</summary>
+            <form method="post" th:action="@{/import/mappings}" enctype="multipart/form-data" class="im-form" style="margin-top: var(--te-s3);">
+                <div>
+                    <label for="im-map-file" class="t-meta t-sub im-label" th:text="#{import.mappings.file}">Datei</label>
+                    <th:block th:replace="~{fragments/file-input :: picker(id='im-map-file', name='file', accept='.json,application/json', required=false)}"></th:block>
+                </div>
+                <div>
+                    <label for="im-map-name" class="t-meta t-sub im-label" th:text="#{import.mappings.name}">Name</label>
+                    <input id="im-map-name" name="name" class="form-input" maxlength="60">
+                </div>
+                <div>
+                    <label for="im-map-json" class="t-meta t-sub im-label" th:text="#{import.mappings.json}">JSON</label>
+                    <textarea id="im-map-json" name="definition" class="form-input mono" rows="5"></textarea>
+                </div>
+                <button type="submit" class="btn" th:text="#{import.mappings.save}">Speichern</button>
+            </form>
+        </details>
+    </section>
+
+    <!-- Bisherige Importe -->
+    <section class="panel-card panel-card--padded">
+        <h2 class="t-h3" style="margin: 0 0 var(--te-s4);" th:text="#{import.recent.title}">Bisherige Importe</h2>
+        <p th:if="${#lists.isEmpty(recent)}" class="t-body t-muted" th:text="#{import.recent.empty}"></p>
+        <div th:if="${!#lists.isEmpty(recent)}" class="user-table-container">
+            <table class="user-table im-table">
+                <thead><tr>
+                    <th scope="col">#</th>
+                    <th scope="col" th:text="#{import.recent.col.source}">Quelle</th>
+                    <th scope="col" th:text="#{import.recent.col.started}">Gestartet</th>
+                    <th scope="col" th:text="#{import.recent.col.status}">Status</th>
+                    <th scope="col" th:text="#{import.recent.col.new}">Neu</th>
+                    <th scope="col" th:text="#{import.recent.col.existing}">Vorhanden</th>
+                    <th scope="col" th:text="#{import.recent.col.unmatched}">Nicht zuordenbar</th>
+                    <th scope="col" th:text="#{import.recent.col.failed}">Fehler</th>
+                </tr></thead>
+                <tbody>
+                    <tr th:each="b : ${recent}">
+                        <td><a th:href="@{/import/batch/{id}(id=${b.id})}" th:text="'#' + ${b.id}">#1</a></td>
+                        <td class="t-body"><span th:text="#{${b.source.labelKey}}"></span> <span class="t-meta t-muted" th:text="${b.label}"></span></td>
+                        <td class="t-body" th:text="${#times.format(b.createdAt, #messages.msg('format.date-time'))} + ' · ' + ${b.createdBy?.username ?: '—'}"></td>
+                        <td class="t-body" th:text="#{${b.status.labelKey}}"></td>
+                        <td class="t-body" th:text="${b.createdCount}"></td>
+                        <td class="t-body" th:text="${b.duplicateCount}"></td>
+                        <td class="t-body" th:text="${b.unmatchedCount}"></td>
+                        <td class="t-body" th:text="${b.failedCount}"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<th:block th:replace="~{fragments/layout :: footer}"></th:block>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

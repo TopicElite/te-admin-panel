@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head-users(#{import.title})}"></head>
+<body>
+
+<th:block th:replace="~{fragments/layout :: navbar-user(${webUser})}"></th:block>
+
+<main class="container" id="content" th:data-import-running="${!batch.status.finished}">
+    <style th:replace="~{import/fragments :: style}"></style>
+
+    <th:block th:replace="~{fragments/flash :: success}"></th:block>
+    <div th:if="${info}" class="info-banner"><span class="icon">&#8505;</span><span th:text="${info}"></span></div>
+    <th:block th:replace="~{fragments/flash :: error}"></th:block>
+
+    <div class="page-header">
+        <div>
+            <a href="/import" class="back-link t-meta" th:text="#{import.back}">&larr; Import</a>
+            <h1 th:text="#{import.batch.title(${batch.id.toString()})}">Import #1</h1>
+            <p class="t-muted t-ui" style="margin-top: 6px;"><span th:text="#{${batch.source.labelKey}}"></span> · <span th:text="${batch.label}"></span></p>
+        </div>
+        <span class="status-badge" th:text="#{${batch.status.labelKey}}"
+              th:classappend="${batch.status.name() == 'DONE'} ? 'active' : (${batch.status.name() == 'FAILED' or batch.status.name() == 'UNDONE'} ? 'danger' : 'warning')">läuft</span>
+    </div>
+
+    <div th:if="${batch.status.name() == 'RUNNING'}" class="info-banner">
+        <span class="icon">&#8635;</span>
+        <span th:text="#{import.batch.running}"></span>
+    </div>
+
+    <div class="panel-card panel-card--padded">
+        <div class="im-sum">
+            <div class="im-stat" th:classappend="${batch.createdCount > 0} ? 'is-ok'"><b th:text="${batch.createdCount}">0</b><span th:text="#{import.batch.stat.new}">neu</span></div>
+            <div class="im-stat"><b th:text="${batch.duplicateCount}">0</b><span th:text="#{import.batch.stat.existing}">schon vorhanden</span></div>
+            <div class="im-stat" th:classappend="${batch.unmatchedCount > 0} ? 'is-warn'"><b th:text="${batch.unmatchedCount}">0</b><span th:text="#{import.batch.stat.unmatched}">nicht zuordenbar</span></div>
+            <div class="im-stat"><b th:text="${batch.filteredCount}">0</b><span th:text="#{import.batch.stat.filtered}">ausgelassen</span></div>
+            <div class="im-stat" th:classappend="${batch.failedCount > 0} ? 'is-bad'"><b th:text="${batch.failedCount}">0</b><span th:text="#{import.batch.stat.failed}">Fehler</span></div>
+            <div class="im-stat"><b th:text="${batch.processed} + ' / ' + ${batch.total}">0 / 0</b><span th:text="#{import.batch.stat.processed}">verarbeitet</span></div>
+        </div>
+        <div th:if="${batch.status.name() == 'RUNNING'}" class="im-progress" role="progressbar" th:aria-label="#{import.batch.progress}"
+             th:aria-valuenow="${batch.percent}" aria-valuemin="0" aria-valuemax="100">
+            <span th:style="'transform: scaleX(' + ${batch.percent / 100.0} + ')'"></span>
+        </div>
+
+        <div class="t-body" style="display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--te-s2) var(--te-s4); margin-top: var(--te-s4);">
+            <span class="t-sub" th:text="#{import.batch.started}">Gestartet</span>
+            <span th:text="#{import.batch.started-by(${#times.format(batch.createdAt, #messages.msg('format.date-time'))}, ${batch.createdBy?.username ?: '—'})}"></span>
+            <span class="t-sub" th:text="#{import.batch.options}">Optionen</span>
+            <span th:text="${@panelMessages.stored(batch.options) ?: '—'}"></span>
+            <th:block th:if="${batch.finishedAt != null}">
+                <span class="t-sub" th:text="#{import.batch.finished}">Beendet</span>
+                <span th:text="${#times.format(batch.finishedAt, #messages.msg('format.date-time'))}"></span>
+            </th:block>
+            <th:block th:if="${batch.undoneAt != null}">
+                <span class="t-sub" th:text="#{import.batch.undone}">Rückgängig</span>
+                <span th:text="#{import.batch.started-by(${#times.format(batch.undoneAt, #messages.msg('format.date-time'))}, ${batch.undoneBy?.username ?: '—'})}"></span>
+            </th:block>
+            <span class="t-sub" th:text="#{import.batch.created}">Angelegt</span>
+            <span>
+                <span th:if="${#maps.isEmpty(entryCounts)}" th:text="#{import.batch.created.none}">nichts</span>
+                <span th:each="e, st : ${entryCounts}" th:with="kindLabel=#{${e.key.countKey}(${e.value})}" th:text="${kindLabel} + ${st.last ? '' : ', '}"></span>
+            </span>
+        </div>
+
+        <div class="im-actions">
+            <form th:if="${batch.status.finished and batch.status.name() != 'UNDONE'}" method="post" th:action="@{/import/batch/{id}/undo(id=${batch.id})}">
+                <button type="submit" class="btn btn-danger"
+                        th:data-te-confirm-title="#{import.batch.undo.title}"
+                        th:data-te-confirm="#{import.batch.undo.confirm}"
+                        th:data-te-confirm-label="#{import.batch.undo}"
+                        data-te-expect-field="confirmCount"
+                        th:data-te-expect="${entryTotal}" th:text="#{import.batch.undo}">Rückgängig machen</button>
+            </form>
+        </div>
+    </div>
+
+    <section class="panel-card panel-card--padded" th:if="${batch.log != null and !#strings.isEmpty(batch.log)}">
+        <h2 class="t-h3" style="margin: 0 0 var(--te-s4);" th:text="#{import.batch.log}">Protokoll</h2>
+        <pre class="im-log t-body mono" th:text="${@panelMessages.stored(batch.log)}"></pre>
+    </section>
+</main>
+
+<th:block th:replace="~{fragments/layout :: footer}"></th:block>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script th:src="@{/js/import.js}"></script>
+</body>
+</html>

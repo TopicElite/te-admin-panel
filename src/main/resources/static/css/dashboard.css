@@ -1,0 +1,363 @@
+﻿/* =============================================
+   TE Admin Panel - Dashboard Page Styles
+   Pure Black Minimal Design
+   ============================================= */
+
+/* =============================================
+   Welcome Section
+   ============================================= */
+.welcome-section {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 24px 28px;
+    margin-bottom: 28px;
+}
+
+.welcome-section h1 {
+    font-size: var(--te-t-h1);
+    line-height: var(--te-lh-h1);
+    letter-spacing: var(--te-ls-h1);
+    font-weight: 700;
+    margin-bottom: 6px;
+    color: var(--text);
+}
+
+.welcome-section p {
+    color: var(--text-dim);
+    font-size: var(--te-t-lead);
+    line-height: var(--te-lh-lead);
+    letter-spacing: var(--te-ls-lead);
+}
+
+/* =============================================
+   No Guilds
+   ============================================= */
+.no-guilds {
+    text-align: center;
+    padding: 48px;
+    color: var(--text-dim);
+    font-size: var(--te-t-ui);
+}
+
+/* =============================================
+   Dashboard Alerts — ID Issues
+   ============================================= */
+.dashboard-alerts {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-bottom: 28px;
+}
+
+.alert-section {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+}
+
+.alert-section.alert-warning {
+    border-color: color-mix(in srgb, var(--accent-yellow) 20%, transparent);
+}
+
+.alert-section.alert-danger {
+    border-color: color-mix(in srgb, var(--danger) 20%, transparent);
+}
+
+.alert-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+}
+
+.alert-warning .alert-header { border-bottom-color: color-mix(in srgb, var(--accent-yellow) 12%, transparent); }
+.alert-danger  .alert-header { border-bottom-color: color-mix(in srgb, var(--danger) 12%, transparent); }
+
+.alert-icon {
+    font-size: var(--te-t-h2);
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+}
+
+.alert-warning .alert-icon {
+    background: color-mix(in srgb, var(--accent-yellow) 8%, transparent);
+    color: var(--accent-yellow);
+    border-color: color-mix(in srgb, var(--accent-yellow) 18%, transparent);
+}
+
+.alert-danger .alert-icon {
+    background: color-mix(in srgb, var(--danger) 8%, transparent);
+    color: var(--accent-red);
+    border-color: color-mix(in srgb, var(--danger) 18%, transparent);
+}
+
+.alert-title { flex: 1; }
+
+.alert-title h3 {
+    margin: 0 0 2px 0;
+    font-size: var(--te-t-h3);
+    line-height: var(--te-lh-h3);
+    letter-spacing: var(--te-ls-h3);
+    font-weight: 600;
+    color: var(--text);
+}
+
+.alert-title p {
+    margin: 0;
+    font-size: var(--te-t-body);
+    color: var(--text-dim);
+}
+
+.alert-badge {
+    background: color-mix(in srgb, var(--accent-yellow) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent-yellow) 22%, transparent);
+    color: var(--accent-yellow);
+    padding: 4px 12px;
+    border-radius: var(--radius-sm);
+    font-size: var(--te-t-meta);
+    font-weight: 600;
+}
+
+.alert-badge.danger {
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
+    border-color: color-mix(in srgb, var(--danger) 22%, transparent);
+    color: var(--accent-red);
+}
+
+.alert-content {
+    padding: 12px 20px;
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+/* Alert Table */
+.alert-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.alert-table thead th {
+    text-align: left;
+    padding: 8px 12px;
+    font-size: var(--te-t-caps);
+    line-height: var(--te-lh-caps);
+    letter-spacing: var(--te-ls-caps);
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    border-bottom: 1px solid var(--border);
+}
+
+.alert-table tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.12s ease;
+}
+
+.alert-table tbody tr:hover { background: var(--bg-card-hover); }
+.alert-table tbody tr:last-child { border-bottom: none; }
+
+.alert-table tbody td {
+    padding: 10px 12px;
+    vertical-align: middle;
+}
+
+/* =============================================
+   Dashboard Cards
+   ============================================= */
+.dashboard-cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 20px;
+}
+
+.dashboard-card {
+    flex: 1 1 200px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    text-decoration: none;
+    color: inherit;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.dashboard-card:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-mid);
+    text-decoration: none;
+    color: inherit;
+}
+
+/* Color variants */
+.dashboard-card.warning  { border-color: color-mix(in srgb, var(--accent-yellow) 18%, transparent); }
+.dashboard-card.danger   { border-color: color-mix(in srgb, var(--danger) 18%, transparent); }
+.dashboard-card.success  { border-color: color-mix(in srgb, var(--accent-green) 18%, transparent); cursor: default; }
+.dashboard-card.info     { border-color: color-mix(in srgb, var(--accent) 18%, transparent); }
+.dashboard-card.observation         { border-color: color-mix(in srgb, var(--accent-orange) 18%, transparent); }
+.dashboard-card.observation-analyse { border-color: color-mix(in srgb, var(--accent-purple) 18%, transparent); }
+
+.dashboard-card.warning:hover  { border-color: color-mix(in srgb, var(--accent-yellow) 32%, transparent); }
+.dashboard-card.danger:hover   { border-color: color-mix(in srgb, var(--danger) 32%, transparent); }
+.dashboard-card.info:hover     { border-color: color-mix(in srgb, var(--accent) 32%, transparent); }
+.dashboard-card.observation:hover         { border-color: color-mix(in srgb, var(--accent-orange) 32%, transparent); }
+.dashboard-card.observation-analyse:hover { border-color: color-mix(in srgb, var(--accent-purple) 32%, transparent); }
+
+/* Card Icon */
+.dashboard-card .card-icon {
+    font-size: var(--te-t-h1);
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+}
+
+.dashboard-card.warning  .card-icon { background: color-mix(in srgb, var(--accent-yellow) 8%, transparent); color: var(--accent-yellow); border-color: color-mix(in srgb, var(--accent-yellow) 15%, transparent); }
+.dashboard-card.danger   .card-icon { background: color-mix(in srgb, var(--danger) 8%, transparent); color: var(--accent-red);    border-color: color-mix(in srgb, var(--danger) 15%, transparent); }
+.dashboard-card.success  .card-icon { background: color-mix(in srgb, var(--accent-green) 8%, transparent);  color: var(--accent-green);  border-color: color-mix(in srgb, var(--accent-green) 15%, transparent); }
+.dashboard-card.info     .card-icon { background: color-mix(in srgb, var(--accent) 8%, transparent);  color: var(--accent);   border-color: color-mix(in srgb, var(--accent) 15%, transparent); }
+.dashboard-card.observation         .card-icon { background: color-mix(in srgb, var(--accent-orange) 8%, transparent);  color: var(--accent-orange);  border-color: color-mix(in srgb, var(--accent-orange) 15%, transparent); }
+.dashboard-card.observation-analyse .card-icon { background: color-mix(in srgb, var(--accent-purple) 8%, transparent); color: var(--accent-purple); border-color: color-mix(in srgb, var(--accent-purple) 15%, transparent); }
+
+/* Card Content */
+.dashboard-card .card-content { flex: 1; }
+
+/* Heading of a card that carries a LIVE badge. As a class, not an inline style from dashboard.js:
+   an inline `display` beats every rule here. */
+.dashboard-card .card-content .has-live-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.dashboard-card .card-content h2,
+.dashboard-card .card-content h3 {
+    margin: 0 0 4px 0;
+    font-size: var(--te-t-h3);
+    line-height: var(--te-lh-h3);
+    letter-spacing: var(--te-ls-h3);
+    font-weight: 600;
+    color: var(--text);
+}
+
+.dashboard-card .card-content p {
+    margin: 0;
+    font-size: var(--te-t-body);
+    color: var(--text-dim);
+}
+
+/* Card Count */
+.dashboard-card .card-count {
+    font-size: var(--te-t-h1);
+    line-height: var(--te-lh-h1);
+    letter-spacing: var(--te-ls-h1);
+    font-weight: 700;
+    padding: 6px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+}
+
+.dashboard-card.warning  .card-count { background: color-mix(in srgb, var(--accent-yellow) 8%, transparent); color: var(--accent-yellow); border-color: color-mix(in srgb, var(--accent-yellow) 15%, transparent); }
+.dashboard-card.danger   .card-count { background: color-mix(in srgb, var(--danger) 8%, transparent); color: var(--accent-red);   border-color: color-mix(in srgb, var(--danger) 15%, transparent); }
+.dashboard-card.success  .card-count { background: color-mix(in srgb, var(--accent-green) 8%, transparent);  color: var(--accent-green); border-color: color-mix(in srgb, var(--accent-green) 15%, transparent); }
+.dashboard-card.info     .card-count { background: color-mix(in srgb, var(--accent) 8%, transparent);  color: var(--te-accent-text);  border-color: color-mix(in srgb, var(--accent) 15%, transparent); }
+.dashboard-card.observation         .card-count { background: color-mix(in srgb, var(--accent-orange) 8%, transparent);  color: var(--accent-orange); border-color: color-mix(in srgb, var(--accent-orange) 15%, transparent); }
+.dashboard-card.observation-analyse .card-count { background: color-mix(in srgb, var(--accent-purple) 8%, transparent); color: var(--accent-purple); border-color: color-mix(in srgb, var(--accent-purple) 15%, transparent); }
+
+/* Loading state */
+.dashboard-card.loading { opacity: 0.55; cursor: wait; }
+
+.dashboard-card.loading .card-count {
+    animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.35; }
+}
+
+/* =============================================
+   Mobile Responsive
+   ============================================= */
+@media (max-width: 768px) {
+    .dashboard-cards {
+        gap: 10px;
+    }
+
+    .dashboard-card {
+        flex: 1 1 100%;
+    }
+
+    .dashboard-card { padding: 16px; }
+
+    .dashboard-card .card-icon {
+        font-size: var(--te-t-h2);
+        width: 40px;
+        height: 40px;
+    }
+
+    .dashboard-card .card-count {
+        font-size: var(--te-t-h2); line-height: var(--te-lh-h2); letter-spacing: var(--te-ls-h2);
+        padding: 5px 10px;
+    }
+
+    .alert-header {
+        padding: 12px 16px;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .alert-content { padding: 10px 16px; }
+
+    .alert-table { display: block; }
+    .alert-table thead { display: none; }
+
+    .alert-table tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .alert-table tbody tr {
+        display: flex;
+        flex-direction: column;
+        background: var(--bg-card-hover);
+        border-radius: var(--radius-sm);
+        padding: 12px;
+        border-bottom: none;
+    }
+
+    .alert-table tbody td {
+        padding: 4px 0;
+        border: none;
+    }
+
+    .alert-table tbody td::before {
+        content: attr(data-label);
+        display: block;
+        font-size: var(--te-t-caps);
+        color: var(--text-dim);
+        text-transform: uppercase;
+        letter-spacing: var(--te-ls-caps);
+        margin-bottom: 2px;
+    }
+
+    .welcome-section { padding: 18px 20px; }
+    .welcome-section h1 { font-size: var(--te-t-h2); line-height: var(--te-lh-h2); letter-spacing: var(--te-ls-h2); }
+}

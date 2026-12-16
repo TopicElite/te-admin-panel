@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head-users(#{user.char.title})}"></head>
+<body>
+
+<th:block th:replace="~{fragments/layout :: navbar-user(${webUser})}"></th:block>
+
+<main class="container" id="content">
+
+    <a th:href="@{/user/{id}/fivem-chars(id=${user.discordIdLong})}" class="back-link" th:text="'&#8592; ' + #{user.char.back}">&#8592; Charakterübersicht</a>
+
+    <!-- Page Header -->
+    <div class="page-header page-header--top">
+        <div>
+            <div class="page-header__title">
+                <span class="header-nr" th:text="'#' + ${char.charNumber}">#1</span>
+                <h1 th:text="${char.firstName} + ' ' + ${char.lastName}">Name</h1>
+            </div>
+            <div class="page-header__meta">
+                <span class="status-badge identifier" th:text="${char.identifier}">license1:...</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detail Layout: Links Inventar | Mitte Char-Daten | Rechts Fahrzeuge -->
+    <div class="detail-columns">
+
+        <!-- Links: Inventar -->
+        <div style="min-width:0;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                <span class="storage-label" style="margin-bottom:0;" th:text="#{user.char.inventory}">Inventar</span>
+                <span class="t-body t-muted" id="invMeta"
+                      th:text="#{js.user.char.items(${#lists.size(char.inventory)})}">0 Items</span>
+            </div>
+            <div style="margin-bottom:6px;">
+                <input aria-label="Items durchsuchen" th:aria-label="#{user.char.inventory.search.label}" class="search-input" style="width:100%;" placeholder="🔍 Item suchen…" th:placeholder="'🔍 ' + #{user.char.inventory.search.placeholder}"
+                       data-action-input="filterInv">
+            </div>
+            <div class="inv-grid" id="invGrid">
+                <div th:each="item : ${char.inventory}"
+                     class="inv-slot"
+                     th:data-slot="${item.slot}"
+                     th:data-name="${item.name}"
+                     th:data-label="${item.label}"
+                     th:data-count="${item.count}">
+                </div>
+            </div>
+        </div>
+
+        <div style="min-width:0;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                <span class="storage-label" style="margin-bottom:0;" th:text="#{user.char.data}">Charakter-Daten</span>
+            </div>
+
+            <div class="panel-card">
+                <div class="info-fields">
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{user.char.first-name}">Vorname</span>
+                        <span class="f-val" th:text="${char.firstName}">—</span>
+                        <button aria-label="Bald verfügbar" th:aria-label="#{user.chars.soon}" class="edit-btn" disabled title="Bald verfügbar" th:title="#{user.chars.soon}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M11.5 2.5a1.414 1.414 0 0 1 2 2L4.5 13.5l-3 .5.5-3L11.5 2.5z"/></svg></button>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{user.char.last-name}">Nachname</span>
+                        <span class="f-val" th:text="${char.lastName}">—</span>
+                        <button aria-label="Bald verfügbar" th:aria-label="#{user.chars.soon}" class="edit-btn" disabled title="Bald verfügbar" th:title="#{user.chars.soon}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M11.5 2.5a1.414 1.414 0 0 1 2 2L4.5 13.5l-3 .5.5-3L11.5 2.5z"/></svg></button>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{user.chars.col.birthday}">Geburtstag</span>
+                        <span class="f-val mono" th:text="${#times.format(char.dateOfBirth, #messages.msg('format.date'))}">—</span>
+                        <button aria-label="Bald verfügbar" th:aria-label="#{user.chars.soon}" class="edit-btn" disabled title="Bald verfügbar" th:title="#{user.chars.soon}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M11.5 2.5a1.414 1.414 0 0 1 2 2L4.5 13.5l-3 .5.5-3L11.5 2.5z"/></svg></button>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{user.char.phone}">Telefon</span>
+                        <span class="f-val mono" th:text="${char.phoneNumber != null ? char.phoneNumber : '—'}"
+                              th:classappend="${char.phoneNumber == null ? 'muted' : ''}">—</span>
+                        <span class="no-edit"></span>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label">Job</span>
+                        <span class="f-val">
+                            <span th:text="${char.job != null ? char.job : '—'}">—</span>
+                            <span class="t-sub t-body" th:if="${char.jobGrade != null}"
+
+                                  th:text="' / ' + #{user.chars.grade(${char.jobGrade})}"> / Rang 0</span>
+                        </span>
+                        <span class="no-edit"></span>
+                    </div>
+                    <div class="info-field" th:if="${char.gang != null}">
+                        <span class="f-label" th:text="#{fivem.common.gang}">Gang</span>
+                        <span th:if="${char.gang != null}" class="f-val">
+                            <span th:text="${char.gang}">—</span>
+                            <span class="t-sub t-body" th:if="${char.gangRank != null}"
+
+                                  th:text="' / ' + ${char.gangRank}"> / Rang</span>
+                        </span>
+                        <span th:if="${char.gang == null}" class="f-val muted" th:text="#{user.char.no-gang}">Keine</span>
+                        <span class="no-edit"></span>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{user.char.cash}">Bargeld</span>
+                        <span class="f-val mono"
+                              th:text="'$ ' + ${#numbers.formatInteger(char.account.money, 1, 'DEFAULT')}">€ 0</span>
+                        <button aria-label="Bald verfügbar" th:aria-label="#{user.chars.soon}" class="edit-btn" disabled title="Bald verfügbar" th:title="#{user.chars.soon}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M11.5 2.5a1.414 1.414 0 0 1 2 2L4.5 13.5l-3 .5.5-3L11.5 2.5z"/></svg></button>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{user.char.bank}">Bankkonto</span>
+                        <span class="f-val mono"
+                              th:text="'$ ' + ${#numbers.formatInteger(char.account.bank, 1, 'DEFAULT')}">€ 0</span>
+                        <button aria-label="Bald verfügbar" th:aria-label="#{user.chars.soon}" class="edit-btn" disabled title="Bald verfügbar" th:title="#{user.chars.soon}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M11.5 2.5a1.414 1.414 0 0 1 2 2L4.5 13.5l-3 .5.5-3L11.5 2.5z"/></svg></button>
+                    </div>
+                    <div class="info-field" th:if="${char.account.blackMoney != null}">
+                        <span class="f-label" th:text="#{user.char.black-money}">Schwarzgeld</span>
+                        <span class="f-val mono"
+                              th:classappend="${char.account.blackMoney > 0 ? '' : 'muted'}"
+                              th:text="'$ ' + ${#numbers.formatInteger(char.account.blackMoney, 1, 'DEFAULT')}">€ 0</span>
+                        <span class="no-edit"></span>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{user.char.last-login}">Zuletzt</span>
+                        <span class="f-val mono muted"
+                              th:text="${char.lastLogin != null ? #times.format(char.lastLogin, #messages.msg('format.date-time')) : '—'}"
+                              th:if="${char.lastLogin != null}">—</span>
+                        <span class="f-val muted" th:if="${char.lastLogin == null}">—</span>
+                        <span class="no-edit"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Metadata Cards -->
+            <div class="meta-grid" style="margin-top:14px;">
+                <div class="meta-card">
+                    <div class="meta-lbl" th:text="#{user.char.health}">Gesundheit</div>
+                    <div class="meta-val"
+                         th:classappend="${char.metadata.health > 100 ? 'success' : (char.metadata.health > 50 ? 'warn' : 'danger')}"
+                         th:text="${char.metadata.health}">0<sub>/200</sub></div>
+                    <div class="meta-bar">
+                        <div class="meta-bar-fill fill-hp"
+                             th:style="'width:' + ${char.metadata.health / 2.0} + '%'"></div>
+                    </div>
+                </div>
+                <div class="meta-card">
+                    <div class="meta-lbl" th:text="#{user.char.armor}">Rüstung</div>
+                    <div class="meta-val accent" th:text="${char.metadata.armor}">0<sub>/100</sub></div>
+                    <div class="meta-bar">
+                        <div class="meta-bar-fill fill-armor"
+                             th:style="'width:' + ${char.metadata.armor} + '%'"></div>
+                    </div>
+                </div>
+                <div class="meta-card">
+                    <div class="meta-lbl" th:text="#{user.chars.col.playtime}">Spielzeit</div>
+                    <div class="meta-val warn" th:text="${char.metadata.lastPlaytime}">0<sub>h</sub></div>
+                </div>
+                <div class="meta-card">
+                    <div class="meta-lbl" th:text="#{user.char.on-duty}">Im Dienst</div>
+                    <div class="meta-val"
+                         th:classappend="${char.metadata.onDuty ? 'success' : 'muted'}"
+                         th:text="${char.metadata.onDuty ? #messages.msg('user.char.on-duty.yes') : #messages.msg('user.common.no')}">Nein</div>
+                </div>
+            </div>
+
+        </div><!-- /mitte -->
+
+        <!-- Rechts: Fahrzeuge -->
+        <div style="min-width:0;overflow:hidden;">
+                <div class="storage-label" style="margin-bottom:10px;">
+                    <th:block th:text="#{user.char.vehicles}">Fahrzeuge</th:block>
+                    <span style="font-weight:400;text-transform:none;letter-spacing:0;"
+                          th:text="'(' + ${#lists.size(char.vehicles)} + ')'"></span>
+                </div>
+                <th:block th:with="modelHint=${@gameFeatures.vehicleModelHint(char.vehicles.?[spawnname == null].![modelHash])}">
+                    <th:block th:replace="~{fragments/vehicle-model :: hint(${modelHint}, ${webUser != null and webUser.administrator})}"></th:block>
+                </th:block>
+                <div class="user-table-container" th:if="${!#lists.isEmpty(char.vehicles)}">
+                    <table class="user-table char-veh-table" style="width:100%;">
+                        <thead>
+                            <tr>
+                                <th scope="col" style="width:20px"></th>
+                                <th scope="col" th:text="#{user.char.plate}">Kennzeichen</th>
+                                <th scope="col" th:text="#{user.char.vehicle}">Fahrzeug</th>
+                                <th scope="col">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <th:block th:each="veh, vStat : ${char.vehicles}">
+                                <!-- Expanding is triggered by the button in the first cell: a <tr> is not focusable and must not
+                                     contain a row-wide <button>. data-veh-row keeps the click on the whole row
+                                     for the mouse; both are handled by delegation (script at the end of the page). -->
+                                <tr class="veh-row-main" th:attr="data-veh-row=${vStat.index}">
+                                    <td>
+                                        <button type="button" aria-expanded="false"
+                                                th:attr="data-veh-toggle=${vStat.index},aria-controls='veh-' + ${vStat.index}" th:aria-label="#{user.char.vehicle.toggle(${veh.plate})}"
+                                                style="padding:0;border:0;background:none;color:inherit;font:inherit;line-height:1;cursor:pointer;">
+                                            <i class="expand-arrow" th:id="'a-' + ${vStat.index}">›</i>
+                                        </button>
+                                    </td>
+                                    <td><span class="plate" th:text="${veh.plate}">—</span></td>
+                                    <td class="char-veh-model"><th:block th:replace="~{fragments/vehicle-model :: name(${veh.spawnname}, ${veh.modelHash})}"></th:block></td>
+                                    <td>
+                                        <span th:if="${veh.isImpounded}" class="status-badge towed" th:text="#{user.char.vehicle.impounded}">Beschlagnahmt</span>
+                                        <span th:if="${!veh.isImpounded and !veh.stored}" class="status-badge out" th:text="#{user.char.vehicle.out}">Ausgeparkt</span>
+                                        <span th:if="${!veh.isImpounded and veh.stored}" class="status-badge stored" th:text="#{user.char.vehicle.stored}">Eingeparkt</span>
+                                    </td>
+                                </tr>
+                                <!-- Expand row: Trunk + Glovebox -->
+                                <tr class="veh-expand-row" th:id="'veh-' + ${vStat.index}">
+                                    <td colspan="4" class="veh-expand-td">
+                                        <div class="veh-expand-inner">
+                                            <div class="storage-split">
+                                                <div>
+                                                    <div class="storage-label"
+                                                         th:text="#{user.char.trunk(${#lists.size(veh.trunk)})}">
+                                                        Kofferraum (0)
+                                                    </div>
+                                                    <div class="storage-grid-mini"
+                                                         th:id="'trunk-' + ${vStat.index}">
+                                                        <div th:each="item : ${veh.trunk}"
+                                                             class="storage-item"
+                                                             th:data-slot="${item.slot}"
+                                                             th:data-name="${item.name}"
+                                                             th:data-label="${item.label}"
+                                                             th:data-count="${item.count}">
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <div class="storage-label"
+                                                         th:text="#{user.char.glovebox(${#lists.size(veh.glovebox)})}">
+                                                        Handschuhfach (0)
+                                                    </div>
+                                                    <div class="storage-grid-mini"
+                                                         th:id="'glovebox-' + ${vStat.index}">
+                                                        <div th:each="item : ${veh.glovebox}"
+                                                             class="storage-item"
+                                                             th:data-slot="${item.slot}"
+                                                             th:data-name="${item.name}"
+                                                             th:data-label="${item.label}"
+                                                             th:data-count="${item.count}">
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </th:block>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="t-sub t-center" th:if="${#lists.isEmpty(char.vehicles)}"
+                     style="padding:40px 32px;">
+                    <strong th:text="#{user.char.no-vehicles}">Keine Fahrzeuge</strong>
+                    <p class="t-muted" style="margin-top:6px;" th:text="#{user.char.no-vehicles.hint}">Dieser Charakter besitzt keine Fahrzeuge.</p>
+                </div>
+        </div><!-- /rechts Fahrzeuge -->
+
+    </div><!-- /detail-layout -->
+</main>
+
+<th:block th:replace="~{fragments/layout :: footer}"></th:block>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<!-- Item images: address from the settings (ItemImages) and version number (ItemImageVersionService) -->
+<script th:nonce="${cspNonce}" th:inline="javascript">window.ITEM_IMAGE_BASE = /*[[${itemImageBase}]]*/ "/item-images/"; window.ITEM_IMAGE_VERSION = /*[[${itemImageVersion}]]*/ 0;</script>
+<script th:src="@{/js/fivem-char-shared.js}"></script>
+<script th:src="@{/js/user-fivem-char-detail.js}"></script>
+</body>
+</html>

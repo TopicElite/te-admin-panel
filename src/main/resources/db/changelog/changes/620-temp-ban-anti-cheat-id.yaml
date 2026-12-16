@@ -1,0 +1,20 @@
+# user_temp_ban gets the anti-cheat ban id like user_ban: the file import maps it for temporary bans too, and lifting
+# such a ban sends the unban to the anti-cheat (result in anti_cheat_unban_status/_error, as at user_ban).
+# Existing rows stay empty. 620–629 = import, second pass.
+databaseChangeLog:
+  - changeSet:
+      id: 620-user-temp-ban-anti-cheat-id
+      author: te-admin-panel
+      changes:
+        - addColumn:
+            tableName: user_temp_ban
+            columns:
+              - column:
+                  name: anti_cheat_id
+                  type: VARCHAR(255)
+              - column:
+                  name: anti_cheat_unban_status
+                  type: VARCHAR(255)
+              - column:
+                  name: anti_cheat_unban_error
+                  type: ${type.text}

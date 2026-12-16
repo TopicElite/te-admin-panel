@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{jobs.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+    <main class="container" id="content">
+        <div th:if="${success}" class="success-banner"><span class="icon">&#10003;</span><span th:text="${success}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+        <div th:if="${info}" class="info-banner"><span class="icon">&#9432;</span><span th:text="${info}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+        <div th:if="${error}" class="error-banner"><span class="icon">&#9888;</span><span th:text="${error}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+
+        <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;">
+            <div>
+                <h1 th:text="#{jobs.title}">Jobs</h1>
+                <p class="page-desc"><th:block th:text="#{jobs.intro.before}">Ränge, Typ und Standorte (Lager, Umkleiden) aller Jobs, über die Resource</th:block> <code>te_jobs</code>.
+                    <th:block th:text="#{jobs.intro.after}">Fraktionen verweisen über ihren FiveM-Job hierher.</th:block></p>
+            </div>
+            <button type="button" class="btn btn-primary" data-open-modal="createModal" th:if="${canManage and installed}" th:text="#{jobs.create.open}">+ Job anlegen</button>
+        </div>
+
+        <!-- Wie die Flotte: keine Entwürfe. Das muss oben stehen, nicht im Kleingedruckten. -->
+        <div class="error-banner" style="align-items:flex-start;" th:if="${canManage and installed}">
+            <span class="icon">&#9888;</span>
+            <span><b th:text="#{jobs.live.title}">Änderungen wirken sofort.</b> <th:block th:text="#{jobs.live.text}">Jede Änderung geht direkt an den FiveM-Server, mit dem dieses Panel
+                verbunden ist — ohne Entwurf und ohne Deploy-Anfrage. Ist der Server nicht erreichbar, wird nichts gespeichert.</th:block></span>
+        </div>
+
+        <!-- Resource-Erkennung (ScriptResources): ohne laufendes te_jobs eine Hinweis-Karte statt Daten. -->
+        <div class="panel-card" th:if="${resourceState != 'RUNNING'}" role="status">
+            <div class="panel-card__head panel-card__head--block"><h2 class="t-h3" th:text="#{jobs.resource.title}">te_jobs läuft auf dem Hauptserver nicht</h2></div>
+            <div class="panel-card__body">
+            <p th:if="${resourceState == 'NOT_RUNNING'}" style="margin:0 0 8px;" th:text="#{jobs.resource.not-running}">te_bridge meldet die Resource te_jobs als nicht gestartet.
+                Ohne sie gibt es keinen Jobscreator; Job-Listen an anderen Stellen kommen weiter aus der Game-DB.</p>
+            <p th:if="${resourceState == 'UNKNOWN'}" style="margin:0 0 8px;" th:text="#{jobs.resource.unknown}">te_bridge hat den Zustand von te_jobs noch nicht gemeldet
+                (kein Hauptserver, ältere Bridge oder der Server war noch nicht erreichbar). „Verbindung testen“ unter Einstellungen → Server holt die Meldung.</p>
+            <p class="text-hint" style="margin:0;"><th:block th:text="#{jobs.resource.setup.before}">Einrichten:</th:block> <code>ensure te_jobs</code> <th:block th:text="#{jobs.resource.setup.after}">direkt nach te_bridge in der server.cfg, siehe Handbuch.</th:block></p>
+            </div>
+        </div>
+
+        <div th:unless="${dbReachable}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{jobs.db-unreachable}">FiveM-Datenbank nicht erreichbar — die Liste ist deshalb leer, das heißt nicht, dass es keine Jobs gibt.</span>
+        </div>
+        <div th:if="${resourceState == 'RUNNING' and dbReachable and !installed}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{jobs.tables-missing}">Die Tabellen von te_jobs fehlen in der Game-DB — die Resource legt sie beim ersten Start selbst an.</span>
+        </div>
+
+        <!-- Members: online players count live through te_bridge (/v1/jobs/online); without the server only the database. -->
+        <div th:if="${installed and !#lists.isEmpty(jobs) and !jobs[0].membersLive}" class="info-banner">
+            <span class="icon">&#9432;</span>
+            <span th:text="#{jobs.members-not-live}">Spielserver nicht erreichbar: Mitglieder nur aus der Datenbank gezählt.</span>
+        </div>
+
+        <div class="panel-card" th:if="${installed}">
+            <div class="panel-card__head panel-card__head--block">
+                <label for="jobSearch" class="form-label" th:text="#{jobs.search}">Suchen</label>
+                <input type="text" id="jobSearch" class="form-input" th:placeholder="#{jobs.search.placeholder}" style="max-width:320px;"/>
+            </div>
+            <!-- Spaltenkoepfe sortierbar (table-sort.js). data-sort ist der <td>-Index. -->
+            <table id="jobTable" class="user-table" style="width:100%;">
+                <thead>
+                    <tr>
+                        <th scope="col" class="sortable" data-sort="0"><th:block th:text="#{jobs.col.job}">Job</th:block> <span class="sort-icon">↕</span></th>
+                        <th scope="col" class="sortable" data-sort="1"><th:block th:text="#{jobs.col.label}">Anzeigename</th:block> <span class="sort-icon">↕</span></th>
+                        <th scope="col" class="sortable" data-sort="2"><th:block th:text="#{jobs.col.type}">Typ</th:block> <span class="sort-icon">↕</span></th>
+                        <th scope="col" class="sortable" data-sort="3" data-sort-type="num"><th:block th:text="#{jobs.col.grades}">Ränge</th:block> <span class="sort-icon">↕</span></th>
+                        <th scope="col" class="sortable" data-sort="4" data-sort-type="num"><th:block th:text="#{jobs.col.members}">Mitglieder</th:block> <span class="sort-icon">↕</span></th>
+                        <th scope="col" class="sortable" data-sort="5" data-sort-type="num"><th:block th:text="#{jobs.col.points}">Standorte</th:block> <span class="sort-icon">↕</span></th>
+                        <th scope="col" class="sortable" data-sort="6"><th:block th:text="#{jobs.col.source}">Quelle</th:block> <span class="sort-icon">↕</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="j : ${jobs}" th:attr="data-search=${j.name + ' ' + j.label}">
+                        <td style="font-family:monospace;"><a th:href="@{/fivem/jobs/{n}(n=${j.name})}" th:text="${j.name}"></a>
+                            <span th:unless="${j.validName}" class="status-badge warning"
+                                  th:title="#{jobs.invalid-name.hint}" th:text="#{jobs.invalid-name}">Name ungültig</span></td>
+                        <td th:text="${j.label}"></td>
+                        <td>
+                            <span class="status-badge badge--state" th:text="#{${j.type.labelKey}}"
+                                  th:style="'--state-color:' + ${j.type.color}"></span>
+                        </td>
+                        <td th:text="${j.grades}"></td>
+                        <td th:text="${j.members}"></td>
+                        <td th:text="${j.points}"></td>
+                        <td>
+                            <span th:if="${j.managed}" class="status-badge active">te_jobs</span>
+                            <span th:unless="${j.managed}" class="t-muted" th:title="#{jobs.source.framework.hint}">Framework</span>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(jobs)}">
+                        <td colspan="7" class="empty-state" th:text="#{jobs.empty}">Keine Jobs gefunden.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Game rules of te_jobs (te_jobs_settings, JobRulesService): read with canViewJobs, changed by owners/admins
+             only. Without a value from the panel the value from config.lua of te_jobs counts. -->
+        <section class="panel-card" id="rules" th:if="${installed and rules != null}" aria-labelledby="rules-title">
+            <div class="panel-card__head panel-card__head--block">
+                <h2 id="rules-title" class="t-h3" style="margin:0;" th:text="#{jobs.rules.title}">Spielregeln</h2>
+                <p class="text-hint" style="margin:4px 0 0;" th:text="#{jobs.rules.intro}">Gelten auf dem Server, sobald te_jobs sie liest (binnen 10 Sekunden).</p>
+            </div>
+            <div class="panel-card__body">
+            <div th:if="${factionBanHitsNoJob}" class="warn-banner" role="status" style="margin-bottom:12px;">
+                <span class="icon">&#9888;</span>
+                <span th:text="#{jobs.rules.no-faction-job(${factionBanTypesText})}">Fraktionssperren sind an, aber kein Job hat einen der Typen …</span>
+            </div>
+            <p th:unless="${rules.available}" class="text-hint" th:text="#{jobs.rules.unavailable}">te_jobs hat seine Einstellungen noch nicht gemeldet.</p>
+            <form th:if="${rules.available}" th:action="@{/fivem/jobs/rules}" method="post">
+              <fieldset th:disabled="${!canEditRules}" style="border:0;padding:0;margin:0;">
+                <legend class="sr-only" th:text="#{jobs.rules.title}">Spielregeln</legend>
+                <label class="permission-item">
+                    <input type="checkbox" name="factionBanEnabled" value="true" th:checked="${rules.factionBanEnabled}"/>
+                    <span class="permission-label"><th:block th:text="#{jobs.rules.enabled}">Fraktionssperren</th:block>
+                        <span th:if="${rules.changed('factionBan.enabled')}" class="status-badge" th:text="#{jobs.rules.from-panel}">im Panel geändert</span></span>
+                </label>
+                <p class="text-hint" style="margin:2px 0 10px;" th:text="#{jobs.rules.enabled.hint}">Aus: nichts wird durchgesetzt, kein /factionban, das Panel und te_staff blenden die Sperre aus. Gespeicherte Sperren bleiben.</p>
+                <div class="form-group">
+                    <span class="form-label"><th:block th:text="#{jobs.rules.types}">Job-Typen mit Fraktionssperre</th:block>
+                        <span th:if="${rules.changed('factionBanTypes')}" class="status-badge" th:text="#{jobs.rules.from-panel}">im Panel geändert</span></span>
+                    <label class="permission-item" th:each="t : ${jobTypes}">
+                        <input type="checkbox" name="factionBanTypes" th:value="${t.name()}" th:checked="${rules.factionBanTypes.contains(t)}"/>
+                        <span class="permission-label" th:text="#{${t.labelKey}}"></span>
+                    </label>
+                </div>
+                <div style="display:flex;gap:16px;flex-wrap:wrap;">
+                    <div class="form-group">
+                        <label for="rules-max" class="form-label"><th:block th:text="#{jobs.rules.max-days}">Höchstdauer (Tage)</th:block>
+                            <span th:if="${rules.changed('factionBan.maxDays')}" class="status-badge" th:text="#{jobs.rules.from-panel}">im Panel geändert</span></label>
+                        <input id="rules-max" type="number" name="maxDays" min="1" max="3650" required class="form-input" style="width:120px;" th:value="${rules.maxDays}"/>
+                    </div>
+                    <div class="form-group">
+                        <label for="rules-default" class="form-label"><th:block th:text="#{jobs.rules.default-days}">Vorschlag (Tage)</th:block>
+                            <span th:if="${rules.changed('factionBan.defaultDays')}" class="status-badge" th:text="#{jobs.rules.from-panel}">im Panel geändert</span></label>
+                        <input id="rules-default" type="number" name="defaultDays" min="1" max="3650" required class="form-input" style="width:120px;" th:value="${rules.defaultDays}"/>
+                    </div>
+                    <div class="form-group">
+                        <label for="rules-job" class="form-label"><th:block th:text="#{jobs.rules.default-job}">Standard-Job</th:block>
+                            <span th:if="${rules.changed('defaultJob')}" class="status-badge" th:text="#{jobs.rules.from-panel}">im Panel geändert</span></label>
+                        <select id="rules-job" name="defaultJob" class="form-input" aria-describedby="rules-job-hint">
+                            <option th:unless="${#lists.contains(jobs.![name], rules.defaultJob)}" th:value="${rules.defaultJob}" th:text="${rules.defaultJob}" selected></option>
+                            <option th:each="j : ${jobs}" th:value="${j.name}" th:text="${j.label + ' (' + j.name + ')'}" th:selected="${j.name == rules.defaultJob}"></option>
+                        </select>
+                        <p id="rules-job-hint" class="text-hint" style="margin:4px 0 0;" th:text="#{jobs.rules.default-job.hint}">Auf diesen Job fällt ein Charakter zurück; er lässt sich nicht löschen.</p>
+                    </div>
+                </div>
+                <label class="permission-item">
+                    <input type="checkbox" name="dismissOnSet" value="true" th:checked="${rules.dismissOnSet}"/>
+                    <span class="permission-label"><th:block th:text="#{jobs.rules.dismiss}">Beim Setzen sofort entlassen</th:block>
+                        <span th:if="${rules.changed('factionBan.dismissOnSet')}" class="status-badge" th:text="#{jobs.rules.from-panel}">im Panel geändert</span></span>
+                </label>
+                <p class="text-hint" style="margin:2px 0 10px;" th:text="#{jobs.rules.dismiss.hint}">Nimmt einen Fraktionsjob, den der Charakter gerade hat: online sofort, sonst beim nächsten Login.</p>
+                <span class="form-label" th:text="#{jobs.rules.stash}">Neue Lager</span>
+                <div style="display:flex;gap:16px;flex-wrap:wrap;">
+                    <div class="form-group">
+                        <label for="rules-stash-slots" class="form-label"><th:block th:text="#{jobs.rules.stash-slots}">Plätze</th:block>
+                            <span th:if="${rules.changed('stash.slots')}" class="status-badge" th:text="#{jobs.rules.from-panel}">im Panel geändert</span></label>
+                        <input id="rules-stash-slots" type="number" name="stashSlots" min="1" max="500" required class="form-input" style="width:120px;" th:value="${rules.stashSlots}"/>
+                    </div>
+                    <div class="form-group">
+                        <label for="rules-stash-weight" class="form-label"><th:block th:text="#{jobs.rules.stash-weight}">Gewicht (g)</th:block>
+                            <span th:if="${rules.changed('stash.maxWeight')}" class="status-badge" th:text="#{jobs.rules.from-panel}">im Panel geändert</span></label>
+                        <input id="rules-stash-weight" type="number" name="stashMaxWeight" min="1000" max="1000000000" required class="form-input" style="width:160px;" th:value="${rules.stashMaxWeight}"/>
+                    </div>
+                </div>
+                <p class="text-hint" style="margin:2px 0 10px;" th:text="#{jobs.rules.stash.hint}">Größe, mit der ein neues Lager im Panel und in te_staff beginnt.</p>
+              </fieldset>
+              <div th:if="${canEditRules}" style="display:flex;gap:8px;">
+                  <button type="submit" class="btn btn-primary" th:text="#{jobs.rules.save}">Spielregeln speichern</button>
+              </div>
+            </form>
+            <form th:if="${canEditRules and !#sets.isEmpty(rules.changedInPanel)}" th:action="@{/fivem/jobs/rules/reset}" method="post" style="margin-top:8px;"
+                  th:data-te-confirm-title="#{jobs.rules.reset}"
+                  th:data-te-confirm-label="#{jobs.rules.reset.confirm-label}"
+                  th:data-te-confirm="#{jobs.rules.reset.confirm}">
+                <button type="submit" class="btn btn-sm" th:text="#{jobs.rules.reset}">Werte aus config.lua übernehmen</button>
+            </form>
+            <p th:if="${rules.available and !canEditRules}" class="text-hint" style="margin:8px 0 0;" th:text="#{jobs.rules.admin-only}">Nur Owner und Admins ändern die Spielregeln.</p>
+            </div>
+        </section>
+    </main>
+
+    <div id="createModal" class="modal-overlay" th:if="${canManage and installed}">
+        <div class="modal">
+            <div class="modal-header"><h2 class="modal-title" th:text="#{jobs.create.title}">Job anlegen</h2><button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="createModal">&times;</button></div>
+            <form th:action="@{/fivem/jobs}" method="post">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="create-name" th:text="#{jobs.create.name}">Job-Name (technisch)</label>
+                        <input id="create-name" type="text" name="name" class="form-input" required pattern="[a-z0-9_]{2,50}" maxlength="50" th:placeholder="#{jobs.create.name.placeholder}" autocomplete="off" spellcheck="false" aria-describedby="create-name-hint"/>
+                        <p id="create-name-hint" class="text-hint" style="margin:4px 0 0;" th:text="#{jobs.create.name.hint}">Wird beim Tippen klein geschrieben, nur a–z, 0–9 und _. Steht an jedem Charakter und lässt sich danach nicht mehr ändern — nur der Anzeigename.</p>
+                        <dl id="create-name-preview" class="job-name-preview" hidden>
+                            <dt th:text="#{jobs.create.preview.stash}">Lager</dt><dd data-preview="stash"></dd>
+                        </dl>
+                    </div>
+                    <div class="form-group">
+                        <label for="create-label" th:text="#{jobs.col.label}">Anzeigename</label>
+                        <input id="create-label" type="text" name="label" class="form-input" required maxlength="50" th:placeholder="#{jobs.create.label.placeholder}"/>
+                    </div>
+                    <label class="permission-item" style="margin-top:6px;">
+                        <input type="checkbox" name="whitelisted" value="true"/>
+                        <span class="permission-label" th:text="#{jobs.create.whitelisted}">Whitelisted (nur per Einstellung, nicht im Jobcenter)</span>
+                    </label>
+                    <p class="text-hint" style="margin:10px 0 0;" th:with="firstGrade=#{jobs.create.first-grade}" th:text="#{jobs.create.hint(${firstGrade})}">Der Job startet mit einem Rang „Mitarbeiter“ (Gehalt 0). Ränge, Typ und Standorte pflegst du danach auf der Detailseite.</p>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn-cancel" data-close-modal="createModal" th:text="#{common.cancel}">Abbrechen</button><button type="submit" class="btn-submit" th:text="#{jobs.create.submit}">Anlegen (sofort live)</button></div>
+            </form>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/table-sort.js}"></script>
+    <script th:src="@{/js/jobs.js}"></script>
+</body>
+</html>

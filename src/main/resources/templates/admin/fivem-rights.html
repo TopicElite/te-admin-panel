@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{team.fivem-rights.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <div class="page-header">
+            <h1 th:text="#{team.fivem-rights.title}">FiveM Rechte Übersicht</h1>
+            <div class="page-actions">
+                <span class="status-badge" th:text="#{team.fivem-rights.group-count(${#lists.size(allGroups)})}"></span>
+                <span class="status-badge" th:text="#{team.fivem-rights.ace-count(${#lists.size(allAces)})}"></span>
+            </div>
+        </div>
+
+        <!-- Tab-Switcher -->
+        <div class="filter-buttons">
+            <button aria-pressed="true" class="filter-btn active" data-tab="groups" data-action="switchTab" th:text="#{team.group.groups}">Gruppen</button>
+            <button aria-pressed="false" class="filter-btn" data-tab="aces" data-action="switchTab" th:text="#{team.user.fivem.aces}">Individuelle ACEs</button>
+        </div>
+
+        <div id="tab-groups">
+            <div class="search-container">
+                <input th:aria-label="#{team.fivem-rights.search-groups.label}" type="text" id="groupsSearch" class="search-input"
+                       th:placeholder="#{team.fivem-rights.search-groups}"
+                       data-table="groups-table" data-action-input="filterRows">
+            </div>
+
+            <div class="filter-buttons" style="margin-top: 0; margin-bottom: 16px;">
+                <button aria-pressed="true" class="filter-btn active" data-group="" data-action="filterGroup" th:text="#{team.activity.all}">Alle</button>
+                <th:block th:each="g : ${allGroupTypes}">
+                    <button aria-pressed="false" class="filter-btn" th:data-group="${g.name}"
+                            th:text="${g.displayName}"
+                            data-action="filterGroup"></button>
+                </th:block>
+            </div>
+
+            <div class="t-muted" th:if="${allGroups.empty}" style="padding: 20px 0;" th:text="#{team.fivem-rights.no-groups}">
+                Keine Gruppen-Zuweisungen vorhanden.
+            </div>
+            <div th:if="${!allGroups.empty}" class="user-table-container">
+                <table class="user-table" id="groups-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{team.fivem-rights.col.group}">Gruppe</th>
+                            <th scope="col" th:text="#{team.fivem-rights.col.code}">Code</th>
+                            <th scope="col" th:text="#{team.fivem-rights.col.user}">User</th>
+                            <th scope="col" th:text="#{team.fivem-rights.col.assigned-by}">Vergeben von</th>
+                            <th scope="col" th:text="#{team.fivem-rights.col.assigned-at}">Vergeben am</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="ug : ${allGroups}"
+                            th:data-group="${ug.fivemGroup.name}">
+                            <td th:text="${ug.fivemGroup.displayName}"></td>
+                            <td><code class="t-meta t-muted" th:text="'group.' + ${ug.fivemGroup.name}"></code></td>
+                            <td>
+                                <a th:href="@{'/user/' + ${ug.user.discordIdLong} + '/view'}"
+                                   class="user-link"
+                                   th:text="${ug.user.username}"></a>
+                            </td>
+                            <td class="text-hint"
+                                th:text="${ug.assignedBy != null ? ug.assignedBy.user.username : '-'}"></td>
+                            <td class="text-hint"
+                                th:text="#{team.time.oclock(${#times.format(ug.assignedAt, #messages.msg('format.date-time'))})}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Tab: Individuelle ACEs -->
+        <div id="tab-aces" style="display: none;">
+            <div class="search-container">
+                <input th:aria-label="#{team.fivem-rights.search-aces.label}" type="text" id="aceSearch" class="search-input"
+                       th:placeholder="#{team.fivem-rights.search-aces}"
+                       data-table="ace-table" data-action-input="filterRows">
+            </div>
+
+            <div class="filter-buttons" style="margin-top: 0; margin-bottom: 16px;">
+                <button aria-pressed="true" class="filter-btn active" data-value="" data-action="filterAceValue" th:text="#{team.activity.all}">Alle</button>
+                <button aria-pressed="false" class="filter-btn" data-value="allow" style="--filter-color: var(--accent-green)" data-action="filterAceValue">allow</button>
+                <button aria-pressed="false" class="filter-btn" data-value="deny" style="--filter-color: var(--danger)" data-action="filterAceValue">deny</button>
+            </div>
+
+            <div class="t-muted" th:if="${allAces.empty}" style="padding: 20px 0;" th:text="#{team.fivem-rights.no-aces}">
+                Keine ACE-Zuweisungen vorhanden.
+            </div>
+            <div th:if="${!allAces.empty}" class="user-table-container">
+                <table class="user-table" id="ace-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">ACE</th>
+                            <th scope="col" th:text="#{team.user.fivem.value}">Wert</th>
+                            <th scope="col" th:text="#{team.user.fivem.comment}">Kommentar</th>
+                            <th scope="col" th:text="#{team.fivem-rights.col.user}">User</th>
+                            <th scope="col" th:text="#{team.fivem-rights.col.created-by}">Erstellt von</th>
+                            <th scope="col" th:text="#{team.fivem-rights.col.created-at}">Erstellt am</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="ace : ${allAces}"
+                            th:data-value="${ace.value}">
+                            <td><code class="t-meta" th:text="${ace.ace}"></code></td>
+                            <td>
+                                <span th:if="${ace.value == 'allow'}" class="status-badge status-active">allow</span>
+                                <span th:unless="${ace.value == 'allow'}" class="status-badge status-banned">deny</span>
+                            </td>
+                            <td class="text-hint" th:text="${ace.comment ?: '-'}"></td>
+                            <td>
+                                <a th:href="@{'/user/' + ${ace.user.discordIdLong} + '/view'}"
+                                   class="user-link"
+                                   th:text="${ace.user.username}"></a>
+                            </td>
+                            <td class="text-hint"
+                                th:text="${ace.createdBy != null ? ace.createdBy.user.username : '-'}"></td>
+                            <td class="text-hint"
+                                th:text="#{team.time.oclock(${#times.format(ace.createdAt, #messages.msg('format.date-time'))})}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <script th:replace="~{fragments/layout :: scripts}"></script>
+    <script th:nonce="${cspNonce}">
+    let activeGroup = '';
+    let activeValue = '';
+
+    function switchTab(name, btn) {
+        document.querySelectorAll('.filter-buttons .filter-btn').forEach(t => {
+            if (t.dataset.tab) t.classList.remove('active');
+        });
+        btn.classList.add('active');
+        ['groups', 'aces'].forEach(n => {
+            const el = document.getElementById('tab-' + n);
+            if (el) el.style.display = 'none';
+        });
+        document.getElementById('tab-' + name).style.display = 'block';
+        try { localStorage.setItem('TE.fivemRightsTab', name); } catch (_) {}
+    }
+
+    function filterTable(tableId, query) {
+        const q = query.toLowerCase();
+        document.querySelectorAll('#' + tableId + ' tbody tr').forEach(row => {
+            const text = row.innerText.toLowerCase();
+            const matchesText = text.includes(q);
+            const matchesGroup = !activeGroup || row.dataset.group === activeGroup;
+            const matchesValue = !activeValue || row.dataset.value === activeValue;
+            row.style.display = (matchesText && matchesGroup && matchesValue) ? '' : 'none';
+        });
+    }
+
+    function filterGroup(btn) {
+        document.querySelectorAll('#tab-groups .filter-buttons .filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeGroup = btn.dataset.group;
+        filterTable('groups-table', document.getElementById('groupsSearch')?.value || '');
+    }
+
+    function filterAceValue(btn) {
+        document.querySelectorAll('#tab-aces .filter-buttons .filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeValue = btn.dataset.value;
+        filterTable('ace-table', document.getElementById('aceSearch')?.value || '');
+    }
+
+    TEActions.register({
+        switchTab(btn) { switchTab(btn.dataset.tab, btn); },
+        filterRows(input) { filterTable(input.dataset.table, input.value); },
+        filterGroup,
+        filterAceValue,
+    });
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const saved = localStorage.getItem('TE.fivemRightsTab');
+        if (saved) {
+            const btn = document.querySelector('.filter-buttons .filter-btn[data-tab="' + saved + '"]');
+            if (btn) switchTab(saved, btn);
+        }
+    });
+    </script>
+</body>
+</html>

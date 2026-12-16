@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{twitch.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <h1 th:text="#{twitch.title}">Twitch</h1>
+        </div>
+
+        <div th:unless="${twitchAvailable}" class="error-banner" style="margin-bottom: 20px;">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{twitch.not-active}">Die Twitch-Anbindung ist nicht aktiv: Client-ID und Secret fehlen (Einstellungen → Integrationen → Twitch).
+                  Streamer lassen sich erst anlegen, wenn sie steht.</span>
+        </div>
+
+        <!-- Streamer -->
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h2 class="t-h3" style="margin: 0;" th:text="#{twitch.watched}">Überwachte Streamer</h2>
+            <div style="display: flex; gap: 8px;">
+                <th:block th:each="slot : ${@pageSlots.of('twitch.overview.actions', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
+                <button th:if="${canManageStreamers}" class="btn btn-primary" data-open-modal="addStreamerModal" th:text="#{twitch.add-button}">+ Streamer</button>
+            </div>
+        </div>
+
+        <div class="user-table-container" style="margin-bottom: 32px;">
+            <table class="user-table" id="streamerTable">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{twitch.col.streamer}">Streamer</th>
+                        <th scope="col" th:text="#{twitch.col.tier}">Stufe</th>
+                        <th scope="col" th:each="c : ${extraColumns}" th:text="#{${c.headerKey}}">Modul</th>
+                        <th scope="col" th:text="#{twitch.col.status}">Status</th>
+                        <th scope="col" th:text="#{twitch.col.title}">Titel</th>
+                        <th scope="col" th:text="#{twitch.col.category}">Kategorie</th>
+                        <th class="t-center" scope="col" th:text="#{twitch.col.viewers}">Zuschauer</th>
+                        <th scope="col" th:text="#{twitch.col.discord}">Discord</th>
+                        <th class="t-center" scope="col" th:text="#{twitch.col.actions}">Aktionen</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="s : ${streamers}" th:data-streamer-id="${s.id}">
+                        <td>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <img th:if="${!#strings.isEmpty(s.profileImageUrl)}" th:src="${s.profileImageUrl}"
+                                     alt="" style="width: 28px; height: 28px; border-radius: 50%;">
+                                <div>
+                                    <a class="t-strong" th:href="@{'/twitch/streamer/' + ${s.id} + '/view'}" th:text="${s.displayName}"
+                                       style="color: inherit; text-decoration: none;"></a>
+                                    <a class="t-meta t-muted" th:href="'https://twitch.tv/' + ${s.loginName}" target="_blank" rel="noopener"
+                                       th:text="'@' + ${s.loginName}"
+                                       style="display: block; text-decoration: none;"></a>
+                                </div>
+                                <span th:unless="${s.enabled}" class="global-origin-badge" th:title="#{twitch.paused}" th:text="#{twitch.off}">Aus</span>
+                            </div>
+                        </td>
+                        <!-- No cell-* class: the 15 s refresh overwrites those, but the tier only changes through a mapping. -->
+                        <td>
+                            <span th:if="${s.tierLabel != null}" class="status-badge badge--state" th:text="${s.tierLabel}"
+                                  th:style="'--state-color:' + ${s.tierColor}"></span>
+                            <span class="t-muted" th:if="${s.tierLabel == null}">&#8212;</span>
+                        </td>
+                        <td th:each="c : ${extraColumns}" th:with="cell=${s.discordId != null ? c.cells[s.discordId] : null}">
+                            <span th:if="${cell != null}">
+                                <span class="mono" th:text="${cell.text}"></span>
+                                <span class="t-meta t-muted" th:if="${cell.hint != null}" th:text="${cell.hint}"></span>
+                            </span>
+                            <span class="t-muted" th:if="${cell == null}">&#8212;</span>
+                        </td>
+                        <td class="cell-status" th:text="${s.statusLabel}"
+                            th:classappend="${s.status.name() == 'LIVE_POSTED'} ? 't-ok t-strong' : (${s.status.name() == 'LIVE_SUPPRESSED'} ? 't-warn t-strong' : 't-muted')"></td>
+                        <td class="cell-title" th:text="${s.currentTitle}" style="max-width: 320px;"></td>
+                        <td class="cell-game" th:text="${s.currentGame}"></td>
+                        <td class="cell-viewers t-center" th:text="${s.viewerCount}"></td>
+                        <td>
+                            <span th:if="${s.discordName != null}" th:text="${s.discordName}"></span>
+                            <span class="t-muted" th:if="${s.discordName == null}">—</span>
+                        </td>
+                        <!-- Only "Show" on purpose: pausing and deleting are on the detail page, where one sees what one touches. -->
+                        <td class="t-center" style="white-space: nowrap;">
+                            <a th:href="@{'/twitch/streamer/' + ${s.id} + '/view'}" class="btn" th:text="#{twitch.show}">Anzeigen</a>
+                        </td>
+                    </tr>
+                    <tr th:if="${streamers.empty}">
+                        <td colspan="9" class="empty-state" th:text="#{twitch.empty}">
+                            Noch keine Streamer eingetragen.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Configuration (only with canManageTwitchConfig; data comes from the backend) -->
+        <div th:if="${canManageConfig and config != null}" class="panel-card">
+            <div class="panel-card__head">
+                <h2 class="t-h3" th:text="#{twitch.config}">Konfiguration</h2>
+            </div>
+            <div class="panel-card__body">
+                <form th:action="@{/twitch/config}" method="post">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+                        <div class="form-group">
+                            <label for="notify-channel-id-long" class="form-label" th:text="#{twitch.config.channel}">Benachrichtigungs-Channel</label>
+                            <select id="notify-channel-id-long" name="notifyChannelIdLong" class="form-input">
+                                <option value="0" th:selected="${config.notifyChannelIdLong == 0}" th:text="#{twitch.config.channel.none}">— Channel wählen —</option>
+                                <option th:each="ch : ${discordTextChannels}"
+                                        th:value="${ch.id}" th:text="${ch.label}"
+                                        th:selected="${config.notifyChannelIdLong == ch.id}"></option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="ping-role-id-long" class="form-label" th:text="#{twitch.config.ping-role}">Ping-Rolle</label>
+                            <select id="ping-role-id-long" name="pingRoleIdLong" class="form-input">
+                                <option value="0" th:selected="${config.pingRoleIdLong == 0}" th:text="#{twitch.config.ping-role.none}">— kein Ping —</option>
+                                <option th:each="r : ${discordRoles}"
+                                        th:value="${r.id}" th:text="${r.label}"
+                                        th:selected="${config.pingRoleIdLong == r.id}"></option>
+                            </select>
+                            <small class="t-muted" th:text="#{twitch.config.ping-role.hint}">Wird nur beim ersten Post pro Stream gepingt.</small>
+                        </div>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 16px;">
+                        <label for="message-template" class="form-label" th:text="#{twitch.config.message}">Nachrichtentext</label>
+                        <input id="message-template" type="text" name="messageTemplate" class="form-input" th:value="${config.messageTemplate}">
+                        <small class="t-muted">
+                            <th:block th:text="#{twitch.config.placeholders}">Platzhalter:</th:block> <code>{displayName}</code> <code>{loginName}</code> <code>{title}</code>
+                            <code>{game}</code> <code>{url}</code> <code>{viewers}</code>
+                        </small>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 16px;">
+                        <label for="title-whitelist" class="form-label" th:text="#{twitch.config.whitelist}">Titel-Whitelist</label>
+                        <input id="title-whitelist" type="text" name="titleWhitelist" class="form-input"
+                               th:value="${#strings.listJoin(config.titleWhitelist, ', ')}"
+                               placeholder="Example RP, ERP">
+                        <small class="t-muted" th:text="#{twitch.config.whitelist.hint}">
+                            Kommagetrennt, Gross-/Kleinschreibung egal. Ein Treffer reicht. Passt der Titel nicht,
+                            wird die Nachricht gelöscht bzw. gar nicht erst gepostet.
+                        </small>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;">
+                        <div class="form-group">
+                            <p class="form-label" th:text="#{twitch.config.look}">Aussehen des Posts</p>
+                            <small class="t-muted"><th:block th:text="#{twitch.config.look.before}">Farbe, Titel und Felder des Embeds stehen in der Vorlage</th:block>
+                                <a th:href="@{/settings/discord/templates/twitch-live}" th:text="#{twitch.config.look.template}">„Twitch: live“</a> <th:block th:text="#{twitch.config.look.after}">(Einstellungen → Discord → Vorlagen, nur Admins).</th:block></small>
+                        </div>
+                        <div class="form-group" style="display: flex; flex-direction: column; gap: 8px; justify-content: flex-end;">
+                            <label style="display: flex; align-items: center; gap: 8px;">
+                                <input type="checkbox" name="titleWhitelistEnabled" value="true" th:checked="${config.titleWhitelistEnabled}">
+                                <span th:text="#{twitch.config.whitelist.enabled}">Titel-Whitelist aktiv</span>
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px;">
+                                <input type="checkbox" name="enabled" value="true" th:checked="${config.enabled}">
+                                <span th:text="#{twitch.config.enabled}">Twitch-Benachrichtigungen aktiv</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="t-right">
+                        <button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <div th:if="${canManageStreamers}" id="addStreamerModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{twitch.add.title}">Streamer hinzufügen</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="addStreamerModal">&times;</button>
+            </div>
+            <form th:action="@{/twitch/streamer}" method="post">
+                <div class="modal-body" style="display: flex; flex-direction: column; gap: 16px;">
+                    <div class="form-group">
+                        <label for="login-name" class="form-label" th:text="#{twitch.add.account}">Twitch Account</label>
+                        <input id="login-name" type="text" name="loginName" class="form-input" required th:placeholder="#{twitch.add.account.placeholder}">
+                        <small class="t-muted" th:text="#{twitch.add.account.hint}">Wird gegen Twitch geprüft, bevor gespeichert wird.</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="userSearchInput" class="form-label" th:text="#{twitch.add.user}">Discord-User (optional)</label>
+                        <input type="text" id="userSearchInput" class="form-input" autocomplete="off"
+                               th:placeholder="#{twitch.user-search.placeholder}">
+                        <input type="hidden" name="userId" id="userIdField">
+                        <div id="userSearchResults" style="display: none; max-height: 180px; overflow-y: auto;
+                             border: 1px solid var(--border); border-radius: var(--radius-sm); margin-top: 4px;"></div>
+                        <small class="t-muted" id="userSearchHint" th:text="#{twitch.add.user.hint}">Leer lassen, wenn keine Verknüpfung gewünscht ist.</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="tier" class="form-label" th:text="#{twitch.add.tier}">Creator-Stufe (optional)</label>
+                        <select id="tier" name="tier" class="form-input">
+                            <option value="" selected th:text="#{twitch.tier.none}">— keine Stufe —</option>
+                            <option th:each="t : ${tiers}" th:value="${t.name()}" th:text="${t.displayName}"></option>
+                        </select>
+                        <small class="t-muted" th:text="#{twitch.add.tier.hint}">Lässt sich jederzeit auf der Streamer-Seite ändern.</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="twitch-note" class="form-label" th:text="#{twitch.add.note}">Notiz (optional)</label>
+                        <input id="twitch-note" type="text" name="note" class="form-input">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="addStreamerModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn-primary" th:text="#{twitch.add.submit}">Hinzufügen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:nonce="${cspNonce}">
+        // openModal/closeModal/closeBanner come from modal.js and utils.js.
+
+        // Plain polling instead of SSE — almost nothing changes per minute here.
+        setInterval(async () => {
+            try {
+                const rows = await (await fetch('/twitch/api/status')).json();
+                rows.forEach(row => {
+                    const tr = document.querySelector(`tr[data-streamer-id="${row.id}"]`);
+                    if (!tr) return;
+                    tr.querySelector('.cell-status').textContent = row.statusLabel;
+                    tr.querySelector('.cell-title').textContent = row.currentTitle;
+                    tr.querySelector('.cell-game').textContent = row.currentGame;
+                    tr.querySelector('.cell-viewers').textContent = row.viewerCount;
+                });
+            } catch (e) { /* ignore network errors, the next tick tries again */ }
+        }, 15000);
+
+        // User search for the link: searches name, Discord tag and Discord ID.
+        (function () {
+            const input = document.getElementById('userSearchInput');
+            if (!input) return;
+            const results = document.getElementById('userSearchResults');
+            const hidden = document.getElementById('userIdField');
+            const hint = document.getElementById('userSearchHint');
+            const defaultHint = hint.textContent;
+            let timer = null;
+
+            function clearSelection() {
+                hidden.value = '';
+                hint.textContent = defaultHint;
+                hint.style.color = 'var(--text-muted)';
+            }
+
+            function select(option) {
+                hidden.value = option.id;
+                input.value = option.label;
+                results.style.display = 'none';
+                hint.textContent = TEI18n.t('js.twitch.linked-with', option.label, option.discordId);
+                hint.style.color = 'var(--accent-green)';
+            }
+
+            input.addEventListener('input', () => {
+                clearSelection();
+                clearTimeout(timer);
+                const q = input.value.trim();
+                if (q.length < 2) { results.style.display = 'none'; return; }
+                // Debounce: otherwise one query per key press.
+                timer = setTimeout(async () => {
+                    try {
+                        const options = await (await fetch('/twitch/api/users?q=' + encodeURIComponent(q))).json();
+                        results.innerHTML = '';
+                        if (!options.length) { results.style.display = 'none'; return; }
+                        options.forEach(option => {
+                            const row = document.createElement('div');
+                            row.textContent = option.label;
+                            row.style.cssText = 'padding: 8px 10px; cursor: pointer;';
+                            row.addEventListener('mouseenter', () => row.style.background = 'color-mix(in srgb, var(--overlay-base) 6%, transparent)');
+                            row.addEventListener('mouseleave', () => row.style.background = '');
+                            row.addEventListener('click', () => select(option));
+                            results.appendChild(row);
+                        });
+                        results.style.display = 'block';
+                    } catch (e) { results.style.display = 'none'; }
+                }, 250);
+            });
+        })();
+    </script>
+</body>
+</html>

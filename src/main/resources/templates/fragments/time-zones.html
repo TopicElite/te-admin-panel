@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<body>
+<!--/* Suggestions for time zone fields (<input list="te-time-zones">): setting general.time-zone, /setup,
+       game database time zone of a server. Include once per page. docs/configuration.md#time-zone */-->
+<datalist id="te-time-zones" th:fragment="datalist">
+    <option th:each="z : ${#times.zoneIds()}" th:value="${z}"></option>
+</datalist>
+</body>
+</html>

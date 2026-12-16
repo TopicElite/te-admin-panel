@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-users(#{activity.tickets.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{activity.tickets.title}">Ticket-Übersicht</h1>
+                <p class="page-desc"
+                   th:text="#{activity.tickets.found(${totalElements})}"></p>
+            </div>
+        </div>
+
+        <form method="get" action="/activity/tickets"
+              class="filter-bar">
+            <div class="form-group" style="flex: 1; min-width: 200px; margin: 0;">
+                <label for="tickets-search" class="form-label" style="margin-bottom: 6px; display: block;" th:text="#{activity.tickets.search}">Suche (Name, Discord-Tag, #Nummer)</label>
+                <input id="tickets-search" type="text" name="search" class="form-input"
+                       th:value="${search}" th:placeholder="#{activity.tickets.search.placeholder}" />
+            </div>
+            <div class="form-group" style="min-width: 160px; margin: 0;">
+                <label for="tickets-status" class="form-label" style="margin-bottom: 6px; display: block;" th:text="#{activity.tickets.status}">Status</label>
+                <select id="tickets-status" name="status" class="form-input">
+                    <option value="" th:selected="${selectedStatus == ''}" th:text="#{activity.tickets.status.all}">Alle Status</option>
+                    <option th:each="s : ${statuses}"
+                            th:value="${s.name()}"
+                            th:text="#{${s.labelKey}}"
+                            th:selected="${selectedStatus == s.name()}"></option>
+                </select>
+            </div>
+            <div class="form-group" style="min-width: 180px; margin: 0;">
+                <label for="category-id" class="form-label" style="margin-bottom: 6px; display: block;" th:text="#{activity.tickets.category}">Kategorie</label>
+                <select id="category-id" name="categoryId" class="form-input">
+                    <option value="" th:selected="${selectedCategoryId == null}" th:text="#{activity.tickets.category.all}">Alle Kategorien</option>
+                    <option th:each="cat : ${categories}"
+                            th:value="${cat.id}"
+                            th:text="${cat.emoji != '' ? cat.emoji + ' ' + cat.label : cat.label}"
+                            th:selected="${selectedCategoryId != null and selectedCategoryId == cat.id}"></option>
+                </select>
+            </div>
+            <div class="filter-bar__actions">
+                <button type="submit" class="btn btn-primary" th:text="#{activity.tickets.search.submit}">Suchen</button>
+                <a href="/activity/tickets" class="btn" th:text="#{activity.filter.reset}">Zurücksetzen</a>
+            </div>
+        </form>
+
+        <div class="user-table-container">
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th scope="col">#</th>
+                        <th scope="col" th:text="#{activity.tickets.col.user}">User</th>
+                        <th scope="col" th:text="#{activity.tickets.col.category}">Kategorie</th>
+                        <th scope="col" th:text="#{activity.tickets.col.status}">Status</th>
+                        <th scope="col" th:text="#{activity.tickets.col.claimed}">Geclaimed von</th>
+                        <th scope="col" th:text="#{activity.tickets.col.opened}">Geöffnet am</th>
+                        <th scope="col" th:text="#{activity.tickets.col.closed}">Geschlossen am</th>
+                        <th scope="col" th:text="#{activity.tickets.col.transcript}">Transcript</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="ticket : ${tickets}">
+                        <td class="t-body" style="font-family: var(--font-mono); white-space: nowrap;">
+                            <a th:if="${webUser.administrator or webUser.permissions.canViewTickets}" class="t-fg"
+                               th:href="@{/tickets/{n}(n=${ticket.number})}"
+                               th:text="${'#' + #numbers.formatInteger(ticket.number, 4)}"></a>
+                            <span th:unless="${webUser.administrator or webUser.permissions.canViewTickets}"
+                                  th:text="${'#' + #numbers.formatInteger(ticket.number, 4)}"></span>
+                        </td>
+                        <td>
+                            <a class="t-fg" th:href="@{/user/{id}/view(id=${ticket.openedBy.discordIdLong})}"
+                               style="text-decoration: none; font-weight: 500;"
+                               th:text="${ticket.openedBy.username}"></a>
+                            <div class="t-meta t-muted"
+                                 th:text="${ticket.openedBy.discordTag}"></div>
+                        </td>
+                        <td>
+                            <span class="t-body" th:text="${ticket.category.emoji != '' ? ticket.category.emoji + ' ' + ticket.category.label : ticket.category.label}"></span>
+                        </td>
+                        <td>
+                            <span th:text="#{${ticket.status.labelKey}}"
+                                  class="t-meta t-strong" th:classappend="${ticket.status.name() == 'OPENED'} ? 't-ok' : (${ticket.status.name() == 'DELETED' or ticket.status.name() == 'CLOSED'} ? 't-bad' : 't-warn')"></span>
+                        </td>
+                        <td>
+                            <span class="t-body" th:if="${ticket.claimedBy != null}"
+                                  th:text="${ticket.claimedBy.username}"></span>
+                            <span class="t-muted" th:if="${ticket.claimedBy == null}">—</span>
+                        </td>
+                        <td class="t-body" style="white-space: nowrap;"
+                            th:text="${#times.format(ticket.openedAt, #messages.msg('format.date-time'))}"></td>
+                        <td class="t-body" style="white-space: nowrap;"
+                            th:text="${ticket.closedAt != null ? #times.format(ticket.closedAt, #messages.msg('format.date-time')) : '—'}"></td>
+                        <td>
+                            <a th:if="${ticket.status.name() == 'DELETED' and ticket.transcriptPath != null and (webUser.administrator or webUser.permissions.canViewTicketTranscripts)}"
+                               th:href="@{/user/{id}/ticket/{tid}/transcript(id=${ticket.openedBy.discordIdLong},tid=${ticket.id})}"
+                               target="_blank"
+                               class="btn btn-sm"
+                               style="text-decoration: none;" th:text="#{activity.tickets.transcript}">
+                                Transcript
+                            </a>
+                            <span class="t-muted" th:unless="${ticket.status.name() == 'DELETED' and ticket.transcriptPath != null and (webUser.administrator or webUser.permissions.canViewTicketTranscripts)}">—</span>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(tickets)}">
+                        <td class="t-muted t-center" colspan="8" style="padding: 40px;" th:text="#{activity.tickets.empty}">
+                            Keine Tickets gefunden.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        <div th:if="${totalPages > 1}"
+             style="display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 20px; flex-wrap: wrap;">
+            <a th:if="${currentPage > 0}"
+               th:href="@{/activity/tickets(search=${search},status=${selectedStatus},categoryId=${selectedCategoryId},page=${currentPage - 1})}"
+               class="btn btn-sm" th:text="#{activity.page.back}">← Zurück</a>
+            <span class="t-body t-muted" th:text="#{activity.page.of(${currentPage + 1}, ${totalPages})}">Seite 1 von 1</span>
+            <a th:if="${currentPage < totalPages - 1}"
+               th:href="@{/activity/tickets(search=${search},status=${selectedStatus},categoryId=${selectedCategoryId},page=${currentPage + 1})}"
+               class="btn btn-sm" th:text="#{activity.page.next}">Weiter →</a>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

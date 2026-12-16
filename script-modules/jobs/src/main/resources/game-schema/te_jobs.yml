@@ -1,0 +1,20 @@
+# te_jobs: every job of the server (managed ones and the mirror of the framework) in te_jobs/te_jobs_grades.
+# On QBCore and Qbox the jobs live in Lua files; with te_jobs they are in the database as well, so job lists in
+# dropdowns work there too. On ESX te_jobs mirrors jobs/job_grades, the lists stay the same.
+key: te_jobs
+label: te_jobs
+kind: script
+resources: [te_jobs]
+detect: [te_jobs.managed, te_jobs_grades.job_name]
+entities:
+  job:
+    table: te_jobs
+    fields:
+      name: name
+      label: label
+  jobGrade:
+    table: te_jobs_grades
+    fields:
+      job: job_name
+      grade: grade
+      label: label

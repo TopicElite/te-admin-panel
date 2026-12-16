@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head-users(#{fivem.char.title})}"></head>
+<body>
+
+<th:block th:replace="~{fragments/layout :: navbar-user(${webUser})}"></th:block>
+
+<main class="container" id="content">
+    <!--/* Bean calls are forbidden inside fragment parameters (restricted mode): compute the value with th:with first. */-->
+    <th:block th:with="backToPage=${@gameDataServers.currentPage()} ?: '/fivem/characters'">
+        <div th:replace="~{fragments/game-feature :: other-server(${backToPage})}"></div>
+    </th:block>
+
+    <a href="/fivem/characters" class="back-link" th:text="#{fivem.char.back}">&#8592; Charaktersuche</a>
+
+    <!-- Banners -->
+    <div th:if="${param.successChangeCharacterName}" class="success-banner" style="margin-bottom:16px;">
+        <span class="icon">✓</span>
+        <span th:text="#{fivem.char.name.changed}">Name erfolgreich geändert.</span>
+        <span th:if="${param.message}" th:text="' — ' + ${param.message[0]}"></span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+    <div th:if="${param.errorChangeCharacterName}" class="error-banner" style="margin-bottom:16px;">
+        <span class="icon">✕</span>
+        <span th:text="#{fivem.char.name.error}">Fehler beim Ändern des Namens.</span>
+        <span th:if="${param.message}" th:text="' — ' + ${param.message[0]}"></span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+    <div th:if="${param.successChangeCharacterBirthdate}" class="success-banner" style="margin-bottom:16px;">
+        <span class="icon">✓</span>
+        <span th:text="#{fivem.char.birthdate.changed}">Geburtsdatum erfolgreich geändert.</span>
+        <span th:if="${param.message}" th:text="' — ' + ${param.message[0]}"></span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+    <th:block th:if="${webUser.permissions.canChangeBirthdateForFiveMCharacter}">
+        <th:block th:replace="~{fragments/game-feature :: gap(${birthdateGap}, ${webUser.administrator})}"></th:block>
+    </th:block>
+    <div th:if="${param.errorChangeCharacterBirthdate}" class="error-banner" style="margin-bottom:16px;">
+        <span class="icon">✕</span>
+        <span th:text="#{fivem.char.birthdate.error}">Fehler beim Ändern des Geburtsdatums.</span>
+        <span th:if="${param.message}" th:text="' — ' + ${param.message[0]}"></span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+    <div th:if="${param.noPermission}" class="error-banner" style="margin-bottom:16px;">
+        <span class="icon">✕</span>
+        <span th:text="#{fivem.common.no-permission}">Keine Berechtigung.</span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+    <div th:if="${param.charOnline}" class="error-banner" style="margin-bottom:16px;">
+        <span class="icon">✕</span>
+        <span th:text="#{fivem.common.char-online}">Aktion nicht möglich — Charakter ist gerade online.</span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+    <!--
+        Job messages arrive as a flash attribute, not as ?successSetJob parameter: the results span several
+        lines (e.g. the hint that the change reaches the game only after a restart of the multijob
+        resource) and do not fit into a query parameter.
+    -->
+    <div th:if="${jobMessage != null}"
+         th:classappend="${jobMessageOk} ? 'success-banner' : 'error-banner'"
+         style="margin-bottom:16px;">
+        <span class="icon" th:text="${jobMessageOk} ? '✓' : '✕'"></span>
+        <span th:text="${jobMessage}"></span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+    <!-- Phone messages as flash attribute too: they name numbers, table count and backup file -->
+    <div th:if="${phoneMessage != null}"
+         th:classappend="${phoneMessageOk} ? 'success-banner' : 'error-banner'"
+         style="margin-bottom:16px;">
+        <span class="icon" th:text="${phoneMessageOk} ? '✓' : '✕'"></span>
+        <span th:text="${phoneMessage}"></span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+    <!-- Bundle messages as flash attribute: they name the path (online/offline), slot and content -->
+    <div th:if="${bundleMessage != null}"
+         th:classappend="${bundleMessageOk} ? 'success-banner' : 'error-banner'"
+         style="margin-bottom:16px;">
+        <span class="icon" th:text="${bundleMessageOk} ? '✓' : '✕'"></span>
+        <span th:text="${bundleMessage}"></span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+    <div th:if="${param.successRemoveItem}" class="success-banner" style="margin-bottom:16px;">
+        <span class="icon">✓</span> <span th:text="#{fivem.common.item-removed}">Item erfolgreich entfernt.</span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+    <div th:if="${param.errorDeleteChar}" class="error-banner" style="margin-bottom:16px;">
+        <span class="icon">✕</span>
+        <span th:text="#{fivem.char.delete.error}">Fehler beim Löschen des Charakters.</span>
+        <span th:if="${param.message}" th:text="' — ' + ${param.message[0]}"></span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+    <div th:if="${param.successAssignVehicle}" class="success-banner" style="margin-bottom:16px;">
+        <span class="icon">✓</span> <span th:text="#{fivem.char.assign.ok}">Gestashtes Fahrzeug erfolgreich zugewiesen.</span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+    <div th:if="${param.assignError}" class="error-banner" style="margin-bottom:16px;">
+        <span class="icon">✕</span> <span th:text="#{fivem.char.assign.error}">Fahrzeug konnte nicht zugewiesen werden (bereits vergeben oder nicht mehr im Stash?).</span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+
+    <!-- Page Header -->
+    <div class="page-header page-header--top">
+        <div>
+            <div class="page-header__title">
+                <span class="header-nr" th:if="${char.charNum != null}" th:text="'#' + ${char.charNum}">#1</span>
+                <h1 th:text="${char.firstName} + ' ' + ${char.lastName}">Name</h1>
+            </div>
+            <div class="page-header__meta">
+                <span class="status-badge identifier" th:text="${char.identifier}">license1:...</span>
+            </div>
+            <div th:replace="~{fragments/game-feature :: source(null)}"></div>
+        </div>
+        <div class="page-actions">
+            <a th:if="${discordIdLong != null and webUser.permissions.canViewUser}"
+               th:href="@{'/user/' + ${discordIdLong} + '/view'}"
+               class="btn" th:title="#{fivem.char.to-user.title}" th:text="#{fivem.char.to-user}">&#128100; Zum User</a>
+            <a th:if="${webUser.permissions.canViewFiveMPhoneApps and char.phoneNumber != null and lbPhone}"
+               th:href="@{${char.path} + '/phone'}"
+               class="btn" th:title="#{fivem.char.phone.title}" th:text="#{fivem.char.phone}">&#128241; Handy</a>
+            <!-- Buttons of the script modules (page slot "character.actions", docs/modules.md); variable char -->
+            <th:block th:each="slot : ${@pageSlots.of('character.actions', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
+            <!-- No onclick: the button is served by delegation via data-open-bundle (fivem-char-detail.js) -->
+            <button th:if="${webUser.permissions.canGiveBundleToFiveMCharacter}"
+                    type="button" class="btn btn-primary" data-open-bundle
+                    th:title="#{fivem.char.bundle.button.title}" th:text="#{fivem.char.bundle.give}">Bundle vergeben</button>
+            <button th:if="${webUser.permissions.canDeleteFiveMCharacter}"
+                    type="button" class="btn btn-danger"
+                    th:disabled="${char.isOnline}"
+                    th:title="${char.isOnline} ? #{fivem.common.char-is-online} : #{fivem.char.delete.button.title}"
+                    data-action="openDeleteCharModal" th:text="#{fivem.char.delete}">Charakter löschen</button>
+        </div>
+    </div>
+
+    <div id="charConfig" style="display:none;"
+         th:data-online="${char.isOnline}"
+         th:data-csrf="${_csrf.token}"
+         th:data-can-change-job="${webUser.permissions.canChangeJobForFiveMCharacter}"
+         th:data-can-remove-item="${webUser.permissions.canRemoveItemForFiveMCharacter}"
+         th:data-can-delete-char="${webUser.permissions.canDeleteFiveMCharacter}"
+         th:data-keep-plate-pattern="${keepPlatePattern}"
+         th:data-fullname="${char.firstName + ' ' + char.lastName}">
+    </div>
+
+    <!-- Detail Layout: Links Inventar | Mitte Char-Daten | Rechts Fahrzeuge -->
+    <div class="detail-columns">
+
+        <!-- Links: Inventar -->
+        <div style="min-width:0;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                <span class="storage-label" style="margin-bottom:0;" th:text="#{fivem.char.inventory}">Inventar</span>
+                <span class="t-body t-muted" id="invMeta"
+                      th:text="#{fivem.common.items(${#lists.size(char.inventory)})}">0 Items</span>
+            </div>
+            <div style="margin-bottom:6px;">
+                <input th:aria-label="#{fivem.common.search-items}" th:placeholder="#{fivem.common.search-items.placeholder}" class="search-input" style="width:100%;" data-action-input="filterInv">
+            </div>
+            <div class="inv-grid" id="invGrid">
+                <div th:each="item : ${char.inventory}"
+                     class="inv-slot"
+                     th:data-slot="${item.slot}"
+                     th:data-name="${item.name}"
+                     th:data-label="${item.label}"
+                     th:data-count="${item.count}"
+                     th:data-removable="${webUser.permissions.canRemoveItemForFiveMCharacter and !char.isOnline}">
+                </div>
+            </div>
+        </div>
+
+        <div style="min-width:0;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                <span class="storage-label" style="margin-bottom:0;" th:text="#{fivem.char.data}">Charakter-Daten</span>
+            </div>
+            <div class="panel-card">
+                <div class="info-fields">
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{fivem.common.status}">Status</span>
+                        <span th:if="${char.isOnline}" class="status-badge online" th:text="#{fivem.common.online}">Online</span>
+                        <span th:if="${!char.isOnline}" class="status-badge offline" th:text="#{fivem.common.offline}">Offline</span>
+                        <span class="no-edit"></span>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{fivem.common.first-name}">Vorname</span>
+                        <span class="f-val" th:text="${char.firstName}">—</span>
+                        <button th:aria-label="#{fivem.common.edit}" th:if="${webUser.permissions.canChangeNameForFiveMCharacter}"
+                                class="edit-field-btn"
+                                th:data-firstname="${char.firstName}"
+                                th:data-lastname="${char.lastName}"
+                                data-action="openCharNameModalFromBtn">✎</button>
+                        <span th:if="${!webUser.permissions.canChangeNameForFiveMCharacter}" class="no-edit"></span>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{fivem.common.last-name}">Nachname</span>
+                        <span class="f-val" th:text="${char.lastName}">—</span>
+                        <button th:aria-label="#{fivem.common.edit}" th:if="${webUser.permissions.canChangeNameForFiveMCharacter}"
+                                class="edit-field-btn"
+                                th:data-firstname="${char.firstName}"
+                                th:data-lastname="${char.lastName}"
+                                data-action="openCharNameModalFromBtn">✎</button>
+                        <span th:if="${!webUser.permissions.canChangeNameForFiveMCharacter}" class="no-edit"></span>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{fivem.char.birthday}">Geburtstag</span>
+                        <span class="f-val mono"
+                              th:text="${#times.format(char.dateOfBirth, #messages.msg('format.date'))}">—</span>
+                        <button th:aria-label="#{fivem.common.edit}" th:if="${webUser.permissions.canChangeBirthdateForFiveMCharacter}"
+                                class="edit-field-btn"
+                                th:data-date="${#times.format(char.dateOfBirth, 'yyyy-MM-dd')}"
+                                data-action="openCharBirthdateModalFromBtn">✎</button>
+                        <span th:if="${!webUser.permissions.canChangeBirthdateForFiveMCharacter}" class="no-edit"></span>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{fivem.char.phone-number}">Telefon</span>
+                        <span class="f-val mono"
+                              th:classappend="${char.phoneNumber == null ? ' muted' : ''}"
+                              th:text="${char.phoneNumber != null ? char.phoneNumber : '—'}">—</span>
+                        <span th:if="${webUser.permissions.canChangePhoneNumberForFiveMCharacter and char.phoneNumber != null and lbPhone}"
+                              style="display:flex;gap:4px;align-items:center;">
+                            <button th:aria-label="#{fivem.common.edit}" class="edit-field-btn"
+                                    th:disabled="${char.isOnline}"
+                                    th:title="${char.online} ? #{fivem.common.char-is-online} : #{fivem.char.phone-change.title}"
+                                    th:data-phone="${char.phoneNumber}"
+                                    data-action="openPhoneModal">✎</button>
+                            <button th:aria-label="#{fivem.char.phone-remove.title}" class="edit-field-btn" style="color: var(--te-bad-text);"
+                                    th:disabled="${char.isOnline}"
+                                    th:title="${char.online} ? #{fivem.common.char-is-online} : #{fivem.char.phone-remove.title}"
+                                   
+                                    th:data-phone="${char.phoneNumber}"
+                                    data-action="openPhoneRemoveModal">✕</button>
+                        </span>
+                        <span th:if="${!webUser.permissions.canChangePhoneNumberForFiveMCharacter or char.phoneNumber == null or !lbPhone}"
+                              class="no-edit"></span>
+                    </div>
+                    <!--
+                        Shows only the ACTIVE job. Editing happens in the jobs block below — the full
+                        list of employments is there, and a second edit path for the same thing would drift.
+                    -->
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{fivem.char.active-job}">Aktiver Job</span>
+                        <span class="f-val">
+                            <span th:text="${char.jobLabel != null ? char.jobLabel : char.job}">—</span>
+                            <span class="t-body t-sub"
+                                  th:text="${char.jobGradeLabel != null} ? ' / ' + ${char.jobGradeLabel} : ' / ' + #{fivem.char.grade(${char.jobGrade})}"> / Rang 0</span>
+                        </span>
+                        <span class="no-edit"></span>
+                    </div>
+                    <div class="info-field" th:if="${char.gang != null}">
+                        <span class="f-label" th:text="#{fivem.common.gang}">Gang</span>
+                        <span th:if="${char.gang != null}" class="f-val">
+                            <span th:text="${char.gang}">—</span>
+                            <span th:if="${char.gangRank != null}"
+                                  class="t-body t-sub"
+                                  th:text="' / ' + ${char.gangRank}"> / Rang</span>
+                        </span>
+                        <span th:if="${char.gang == null}" class="f-val muted" th:text="#{fivem.char.gang.none}">Keine</span>
+                        <span class="no-edit"></span>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{fivem.char.cash}">Bargeld</span>
+                        <span class="f-val mono"
+                              th:text="'$ ' + ${#numbers.formatInteger(char.account.money, 1, 'DEFAULT')}">€ 0</span>
+                        <span class="no-edit"></span>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{fivem.char.bank}">Bankkonto</span>
+                        <span class="f-val mono"
+                              th:text="'$ ' + ${#numbers.formatInteger(char.account.bank, 1, 'DEFAULT')}">€ 0</span>
+                        <span class="no-edit"></span>
+                    </div>
+                    <div class="info-field" th:if="${char.account.blackMoney != null}">
+                        <span class="f-label" th:text="#{fivem.char.black-money}">Schwarzgeld</span>
+                        <span class="f-val mono"
+                              th:classappend="${char.account.blackMoney > 0 ? '' : ' muted'}"
+                              th:text="'$ ' + ${#numbers.formatInteger(char.account.blackMoney, 1, 'DEFAULT')}">€ 0</span>
+                        <span class="no-edit"></span>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{fivem.char.last}">Zuletzt</span>
+                        <span class="f-val mono muted"
+                              th:if="${char.lastSeen != null}"
+                              th:text="${#times.format(char.lastSeen, #messages.msg('format.date-time'))}">—</span>
+                        <span class="f-val muted" th:if="${char.lastSeen == null}">—</span>
+                        <span class="no-edit"></span>
+                    </div>
+                </div>
+            </div>
+        </div><!-- /mitte -->
+
+        <!-- Rechts: Fahrzeuge -->
+        <div style="min-width:0;overflow:hidden;">
+                <div class="storage-label" style="margin-bottom:10px;">
+                    <th:block th:text="#{fivem.char.vehicles}">Fahrzeuge</th:block>
+                    <span style="font-weight:400;text-transform:none;letter-spacing:0;"
+                          th:text="'(' + ${#lists.size(char.vehicles)} + ')'"></span>
+                </div>
+                <th:block th:with="modelHint=${@gameFeatures.vehicleModelHint(char.vehicles.?[spawnname == null].![modelHash])}">
+                    <th:block th:replace="~{fragments/vehicle-model :: hint(${modelHint}, ${webUser != null and webUser.administrator})}"></th:block>
+                </th:block>
+                <div class="user-table-container" th:if="${!#lists.isEmpty(char.vehicles)}">
+                    <table class="user-table char-veh-table" style="width:100%;">
+                        <thead>
+                            <tr>
+                                <th scope="col" style="width:20px"></th>
+                                <th scope="col" th:text="#{fivem.common.plate}">Kennzeichen</th>
+                                <th scope="col" th:text="#{fivem.common.vehicle}">Fahrzeug</th>
+                                <th scope="col" th:text="#{fivem.common.status}">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <th:block th:each="veh, vStat : ${char.vehicles}">
+                                <!-- Expanding is triggered by the button in the first cell: a <tr> is not focusable and must not
+                                     contain a row-wide <button>. data-veh-row keeps the click on the whole row
+                                     for the mouse; both are handled by delegation (script at the end of the page). -->
+                                <tr class="veh-row-main" th:attr="data-veh-row=${vStat.index}">
+                                    <td>
+                                        <button type="button" aria-expanded="false"
+                                                th:attr="data-veh-toggle=${vStat.index},aria-controls='veh-' + ${vStat.index},aria-label=#{fivem.char.vehicle.toggle(${veh.plate})}"
+                                                style="padding:0;border:0;background:none;color:inherit;font:inherit;line-height:1;cursor:pointer;">
+                                            <i class="expand-arrow" th:id="'a-' + ${vStat.index}">›</i>
+                                        </button>
+                                    </td>
+                                    <td>
+                                        <a th:href="@{'/fivem/vehicle/' + ${veh.plate} + '/view'}"
+                                           class="plate" th:text="${veh.plate}">—</a>
+                                    </td>
+                                    <td class="char-veh-model"><th:block th:replace="~{fragments/vehicle-model :: name(${veh.spawnname}, ${veh.modelHash})}"></th:block></td>
+                                    <!-- "Einparken" sits under the badge instead of in a column of its own: in one of the three
+                                         page columns (about 340 px at 1440 px) a fifth column made the table scroll sideways. -->
+                                    <td>
+                                        <div class="char-veh-status">
+                                            <span th:if="${veh.isImpounded}" class="status-badge towed" th:text="#{fivem.vehicle.status.impounded}">Beschlagnahmt</span>
+                                            <span th:if="${!veh.isImpounded and !veh.stored}" class="status-badge out" th:text="#{fivem.vehicle.status.out}">Ausgeparkt</span>
+                                            <span th:if="${!veh.isImpounded and veh.stored}" class="status-badge stored" th:text="#{fivem.vehicle.status.stored}">Eingeparkt</span>
+                                            <form th:if="${webUser.permissions.canStoreFiveMVehicle and !veh.stored and !veh.isImpounded}"
+                                                  th:action="@{'/fivem/vehicle/' + ${veh.plate} + '/store'}"
+                                                  method="post" style="display:inline;">
+                                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                                <button type="submit" class="btn btn-sm" th:text="#{fivem.vehicle.store}">Einparken</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr class="veh-expand-row" th:id="'veh-' + ${vStat.index}">
+                                    <td colspan="4" class="veh-expand-td">
+                                        <div class="veh-expand-inner">
+                                            <div class="storage-split">
+                                                <div>
+                                                    <div class="storage-label" th:text="#{fivem.char.vehicle.trunk(${#lists.size(veh.trunk)})}">Kofferraum (0)</div>
+                                                    <div class="storage-grid-mini" th:id="'trunk-' + ${vStat.index}">
+                                                        <div th:each="item : ${veh.trunk}" class="storage-item"
+                                                             th:data-slot="${item.slot}"
+                                                             th:data-name="${item.name}"
+                                                             th:data-label="${item.label}"
+                                                             th:data-count="${item.count}">
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <div class="storage-label" th:text="#{fivem.char.vehicle.glovebox(${#lists.size(veh.glovebox)})}">Handschuhfach (0)</div>
+                                                    <div class="storage-grid-mini" th:id="'glovebox-' + ${vStat.index}">
+                                                        <div th:each="item : ${veh.glovebox}" class="storage-item"
+                                                             th:data-slot="${item.slot}"
+                                                             th:data-name="${item.name}"
+                                                             th:data-label="${item.label}"
+                                                             th:data-count="${item.count}">
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </th:block>
+                        </tbody>
+                    </table>
+                </div>
+                <div th:if="${#lists.isEmpty(char.vehicles)}"
+                     class="t-sub t-center" style="padding:40px 32px;">
+                    <strong th:text="#{fivem.char.vehicles.none}">Keine Fahrzeuge</strong>
+                    <p class="t-muted" style="margin-top:6px;" th:text="#{fivem.char.vehicles.none.hint}">Dieser Charakter besitzt keine Fahrzeuge.</p>
+                </div>
+
+                <!-- Stashed vehicles (from earlier character deletions of the same license) -->
+                <div th:if="${webUser.permissions.canDeleteFiveMCharacter and !#lists.isEmpty(stashedVehicles)}"
+                     style="margin-top:20px;">
+                    <div class="storage-label" style="margin-bottom:10px;">
+                        <th:block th:text="#{fivem.char.stashed}">Gestashte Fahrzeuge</th:block>
+                        <span style="font-weight:400;text-transform:none;letter-spacing:0;"
+                              th:text="'(' + ${#lists.size(stashedVehicles)} + ')'"></span>
+                    </div>
+                    <div class="user-table-container">
+                        <table class="user-table char-veh-table" style="width:100%;">
+                            <thead>
+                                <tr>
+                                    <th scope="col" th:text="#{fivem.common.plate}">Kennzeichen</th>
+                                    <th scope="col" th:text="#{fivem.common.vehicle}">Fahrzeug</th>
+                                    <th scope="col"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="sveh : ${stashedVehicles}">
+                                    <td><span class="plate" th:text="${sveh.plate}">—</span></td>
+                                    <td class="char-veh-model"><th:block th:replace="~{fragments/vehicle-model :: name(${sveh.spawnname}, ${sveh.modelHash})}"></th:block></td>
+                                    <td class="t-right" style="padding-right:8px;">
+                                        <form th:action="@{${char.path} + '/assign-stashed'}"
+                                              method="post" style="display:inline;"
+                                              th:data-te-confirm-title="#{fivem.char.assign.confirm-title}"
+                                              th:data-te-confirm="#{fivem.char.assign.confirm}"
+                                              th:data-te-confirm-label="#{fivem.char.assign}"
+                                              data-te-confirm-level="normal">
+                                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                            <input type="hidden" name="plate" th:value="${sveh.plate}"/>
+                                            <button type="submit" class="btn btn-sm" th:title="#{fivem.char.assign.title}" th:text="#{fivem.char.assign}">Zuweisen</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+        </div><!-- /rechts Fahrzeuge -->
+
+    </div><!-- /detail-layout -->
+
+    <!--
+        Jobs (multijob).
+
+        The employments (entity `employment` of the game database mapping) are the list of jobs, the character's
+        job in the framework only marks which one is active. Hence a table and not a single value — a character can
+        hold several jobs (limit from the multijob script through te_bridge, none when it does not say). Without a
+        mapping the note of the game database mapping replaces the list; columns the mapping lacks stay out.
+    -->
+    <div class="storage-container" style="margin-top:20px;" th:if="${multijobEnabled}">
+        <div class="flex-between" style="margin-bottom:12px;">
+            <span class="storage-label" style="margin-bottom:0;" th:text="#{fivem.char.jobs}">Jobs</span>
+            <button th:if="${webUser.permissions.canChangeJobForFiveMCharacter and charJobs.dbReachable}"
+                    class="btn btn-primary btn-sm"
+                    th:disabled="${!charJobs.canAddMore}"
+                    th:title="${charJobs.canAddMore} ? '' : #{fivem.char.jobs.max(${charJobs.maxJobs})}"
+                    data-action="openJobAddModal" th:text="#{fivem.char.jobs.add-button}">+ Job hinzufügen</button>
+        </div>
+
+        <th:block th:replace="~{fragments/game-feature :: gap(${charJobs.gap}, ${webUser.administrator})}"></th:block>
+        <div th:if="${!charJobs.dbReachable and charJobs.problemKey != null}" class="error-banner" style="margin-bottom:12px;">
+            <span class="icon">✕</span> <span th:text="#{${charJobs.problemKey}}">FiveM-Datenbank nicht erreichbar — Jobs können nicht angezeigt werden.</span>
+        </div>
+
+        <!-- Contributions of script modules to the job area (page slot "character.jobs", e.g. the faction lock); variable char -->
+        <th:block th:each="slot : ${@pageSlots.of('character.jobs', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
+
+        <table th:if="${charJobs.dbReachable and !#lists.isEmpty(charJobs.rows)}" class="user-table">
+            <thead>
+            <tr>
+                <th scope="col" th:text="#{fivem.common.job}">Job</th>
+                <th scope="col" th:text="#{fivem.char.jobs.grade}">Rang</th>
+                <th scope="col" th:if="${charJobs.showHired}" th:text="#{fivem.char.jobs.hired}">Eingestellt</th>
+                <th scope="col" th:if="${charJobs.showDutyTime}" th:text="#{fivem.char.jobs.duty-time}">Dienstzeit</th>
+                <th scope="col" th:if="${charJobs.showLastSeen}" th:text="#{fivem.char.last}">Zuletzt</th>
+                <th scope="col" th:if="${webUser.permissions.canChangeJobForFiveMCharacter}" th:text="#{fivem.char.jobs.actions}">Aktionen</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="mj : ${charJobs.rows}" th:style="${mj.suspended} ? 'opacity:0.55;' : ''">
+                <td>
+                    <span th:text="${mj.jobLabel}" style="font-weight:500;"></span>
+                    <span th:if="${mj.isActive}" class="status-badge"
+                          style="background:color-mix(in srgb, var(--accent-green) 15%, transparent); color:var(--accent-green); margin-left:6px;"
+                          th:title="#{fivem.char.jobs.active.title}" th:text="#{fivem.char.jobs.active}">aktiv</span>
+                    <span th:if="${mj.suspended}" class="status-badge"
+                          style="background:color-mix(in srgb, var(--accent-orange) 15%, transparent); color:var(--accent-orange); margin-left:6px;"
+                          th:title="#{fivem.char.jobs.suspended.title}" th:text="#{fivem.char.jobs.suspended}">suspendiert</span>
+                    <div class="text-muted t-meta" th:text="${mj.jobName}"></div>
+                </td>
+                <td>
+                    <span th:text="${mj.gradeLabel != null} ? ${mj.gradeLabel} : #{fivem.char.grade(${mj.jobGrade})}"></span>
+                    <!-- Drift between the framework's grade and the employment: show it, do not repair silently. -->
+                    <span th:if="${mj.activeGradeMismatch}" class="status-badge t-bad"
+                          style="background:color-mix(in srgb, var(--danger) 15%, transparent); margin-left:6px;"
+                          th:title="#{fivem.char.jobs.mismatch.title}" th:text="#{fivem.char.jobs.mismatch}">⚠ abweichend</span>
+                </td>
+                <td th:if="${charJobs.showHired}" th:text="${mj.createdAt != null ? #times.format(mj.createdAt, #messages.msg('format.date')) : '—'}"></td>
+                <td th:if="${charJobs.showDutyTime}">
+                    <span th:text="${mj.totalHours != null} ? #{fivem.char.jobs.hours(${mj.totalHours})} : '—'"></span>
+                    <span th:if="${mj.sessionCount != null}" class="text-muted t-meta" th:text="' / ' + #{fivem.char.jobs.sessions(${mj.sessionCount})}"></span>
+                </td>
+                <td th:if="${charJobs.showLastSeen}" th:text="${mj.lastSeen != null ? #times.format(mj.lastSeen, #messages.msg('format.date')) : '—'}"></td>
+                <td th:if="${webUser.permissions.canChangeJobForFiveMCharacter}" style="white-space:nowrap;">
+                    <button class="btn btn-sm"
+                            th:data-job="${mj.jobName}" th:data-grade="${mj.jobGrade}"
+                            data-action="openJobGradeModal" th:text="#{fivem.char.jobs.grade}">Rang</button>
+
+                    <form th:unless="${mj.isActive}" method="post" style="display:inline;"
+                          th:action="@{${char.path} + '/jobs/active'}">
+                        <input type="hidden" name="jobName" th:value="${mj.jobName}"/>
+                        <input type="hidden" name="grade" th:value="${mj.jobGrade}"/>
+                        <button type="submit" class="btn btn-sm" th:text="#{fivem.char.jobs.set-active}">Aktiv setzen</button>
+                    </form>
+
+                    <!--
+                        No job label in the running text on purpose: labels are free text from the game
+                        database. The job is in the same table row anyway.
+                    -->
+                    <form method="post" style="display:inline;"
+                          th:action="@{${char.path} + '/jobs/remove'}"
+                          th:data-te-confirm-title="#{fivem.char.jobs.remove.confirm-title}"
+                          th:data-te-confirm="#{fivem.char.jobs.remove.confirm}"
+                          th:data-te-confirm-label="#{fivem.common.remove}">
+                        <input type="hidden" name="jobName" th:value="${mj.jobName}"/>
+                        <button type="submit" class="btn btn-danger btn-sm" th:text="#{fivem.common.remove}">Entfernen</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+
+        <div th:if="${charJobs.dbReachable and #lists.isEmpty(charJobs.rows)}" class="empty-state">
+            <strong th:text="#{fivem.char.jobs.none}">Keine Anstellung</strong>
+            <p class="t-muted" style="margin-top:6px;" th:text="#{fivem.char.jobs.none.hint}">
+                Dieser Charakter ist im Multijob-System bei keiner Fraktion angestellt.
+            </p>
+        </div>
+    </div>
+
+    <!--/*
+        Without the module multijob there is no job table, but the contributions of script modules to the job area
+        (the faction ban of te_jobs) do not depend on it. Each contribution brings its own frame and renders
+        nothing when it has nothing to show, so no frame of its own here.
+    */-->
+    <div style="margin-top:20px;" th:unless="${multijobEnabled}">
+        <th:block th:each="slot : ${@pageSlots.of('character.jobs', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
+    </div>
+
+    <!--
+        Stashes of the character (ox_inventory stashes with owner = identifier). Own right
+        canViewFiveMStashes — without it the controller delivers an empty list.
+    -->
+    <div class="storage-container" style="margin-top:20px;" th:if="${webUser.permissions.canViewFiveMStashes}">
+        <div class="flex-between" style="margin-bottom:12px;">
+            <span class="storage-label" style="margin-bottom:0;" th:text="#{fivem.stash.stashes}">Lager</span>
+        </div>
+        <table th:if="${!#lists.isEmpty(charStashes)}" class="user-table">
+            <thead>
+            <tr>
+                <th scope="col" th:text="#{fivem.stash.stash}">Lager</th>
+                <th scope="col" th:text="#{fivem.stash.used-slots}">Belegte Slots</th>
+                <th scope="col" th:text="#{fivem.stash.last-saved}">Zuletzt gespeichert</th>
+                <th scope="col"></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="st : ${charStashes}">
+                <td th:text="${st.name}" style="font-weight:500;"></td>
+                <td th:text="${st.itemCount ?: 0}"></td>
+                <td th:text="${st.lastUpdated != null ? #times.format(st.lastUpdated, #messages.msg('format.date-time')) : '—'}"></td>
+                <td class="t-right">
+                    <a th:href="@{/fivem/stash/view(name=${st.name}, owner=${st.owner})}"
+                       class="btn btn-sm" th:text="#{fivem.common.open}">Öffnen ›</a>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        <div th:if="${#lists.isEmpty(charStashes)}" class="empty-state">
+            <strong th:text="#{fivem.char.stashes.none}">Keine Lager</strong>
+            <p class="t-muted" style="margin-top:6px;" th:text="#{fivem.char.stashes.none.hint}">
+                Mit diesem Charakter ist kein Lager verknüpft.
+            </p>
+        </div>
+    </div>
+
+    <!--
+        Granted bundles (from the panel, table char_bundle_grant). Visible with the page's read right: the
+        list is the proof against double refunds — also for team members who may not grant themselves.
+    -->
+    <div class="storage-container" style="margin-top:20px;">
+        <div class="flex-between" style="margin-bottom:12px;">
+            <span class="storage-label" style="margin-bottom:0;" th:text="#{fivem.char.bundles}">Vergebene Bundles</span>
+        </div>
+        <table th:if="${!#lists.isEmpty(bundleGrants)}" class="user-table">
+            <thead>
+            <tr>
+                <th scope="col" th:text="#{fivem.char.bundles.date}">Datum</th>
+                <th scope="col" th:text="#{fivem.stash.contents}">Inhalt</th>
+                <th scope="col" th:text="#{fivem.char.bundles.reason}">Grund</th>
+                <th scope="col" th:text="#{fivem.char.bundles.delivery}">Weg</th>
+                <th scope="col" th:text="#{fivem.char.bundles.by}">Von</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="g : ${bundleGrants}">
+                <td style="white-space:nowrap;" th:text="${#times.format(g.createdAt, #messages.msg('format.date-time'))}"></td>
+                <td>
+                    <span th:text="${g.itemsSummary}"></span>
+                    <div class="text-muted t-meta" th:text="#{fivem.char.bundles.id(${g.bundleId})}"></div>
+                </td>
+                <td style="white-space:pre-wrap;" th:text="${g.reason}"></td>
+                <td style="white-space:nowrap;">
+                    <span th:text="#{${g.delivery.labelKey}}"></span>
+                    <span th:if="${g.slot != null}" class="text-muted t-meta" th:text="' · ' + #{fivem.char.bundles.slot(${g.slot})}"></span>
+                </td>
+                <td th:text="${g.createdBy != null ? g.createdBy.username : '—'}"></td>
+            </tr>
+            </tbody>
+        </table>
+        <div th:if="${#lists.isEmpty(bundleGrants)}" class="empty-state">
+            <strong th:text="#{fivem.char.bundles.none}">Keine Bundles</strong>
+            <p class="t-muted" style="margin-top:6px;" th:text="#{fivem.char.bundles.none.hint}">
+                An diesen Charakter wurde noch kein Bundle aus dem Panel vergeben.
+            </p>
+        </div>
+    </div>
+</main>
+
+<!-- Birthdate Change Modal -->
+<div th:if="${webUser.permissions.canChangeBirthdateForFiveMCharacter}" id="birthdateModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title"><span class="icon" style="color:var(--accent-blue);">&#128197;</span> <span th:text="#{fivem.char.birthdate.title}">Geburtsdatum ändern</span></h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="birthdateModal">&times;</button>
+        </div>
+        <form id="birthdateForm"
+              th:action="@{${char.path} + '/change/birthdate'}"
+              method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <div class="modal-body">
+                <div th:if="${char.isOnline}"
+                     class="t-body" style="margin-bottom:14px;padding:10px 12px;background:color-mix(in srgb, var(--accent-yellow) 10%, transparent);border:1px solid color-mix(in srgb, var(--accent-yellow) 30%, transparent);border-radius: var(--radius-sm);color:var(--accent-yellow);">
+                    <span th:text="#{fivem.char.online-relog}">Spieler ist online — der Charakter wird nach dem Speichern automatisch reloggt.</span>
+                </div>
+                <div th:if="${!char.isOnline}"
+                     class="t-body t-sub" style="margin-bottom:14px;padding:10px 12px;background:rgba(100,116,139,0.08);border:1px solid rgba(100,116,139,0.25);border-radius: var(--radius-sm);">
+                    <span th:text="#{fivem.char.offline-next-login}">Spieler ist offline — Änderung wird beim nächsten Einloggen übernommen, kein Relog möglich.</span>
+                </div>
+                <div class="form-group">
+                    <label for="newBirthDate" th:text="#{fivem.char.birthdate.new}">Neues Geburtsdatum *</label>
+                    <input type="date" id="newBirthDate" name="newBirthDate" class="form-input" required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="birthdateModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" class="btn btn-danger btn-lg" th:text="#{fivem.common.save}">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Name Change Modal -->
+<div th:if="${webUser.permissions.canChangeNameForFiveMCharacter}" id="nameModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title"><span class="icon" style="color:var(--accent-blue);">&#128100;</span> <span th:text="#{fivem.char.name.title}">Charaktername ändern</span></h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="nameModal">&times;</button>
+        </div>
+        <form th:action="@{${char.path} + '/change/name'}"
+              method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <div class="modal-body">
+                <div th:if="${char.isOnline}"
+                     class="t-body" style="margin-bottom:14px;padding:10px 12px;background:color-mix(in srgb, var(--accent-yellow) 10%, transparent);border:1px solid color-mix(in srgb, var(--accent-yellow) 30%, transparent);border-radius: var(--radius-sm);color:var(--accent-yellow);">
+                    <span th:text="#{fivem.char.online-relog}">Spieler ist online — der Charakter wird nach dem Speichern automatisch reloggt.</span>
+                </div>
+                <div th:if="${!char.isOnline}"
+                     class="t-body t-sub" style="margin-bottom:14px;padding:10px 12px;background:rgba(100,116,139,0.08);border:1px solid rgba(100,116,139,0.25);border-radius: var(--radius-sm);">
+                    <span th:text="#{fivem.char.offline-next-login}">Spieler ist offline — Änderung wird beim nächsten Einloggen übernommen, kein Relog möglich.</span>
+                </div>
+                <div class="form-group">
+                    <label for="firstName" th:text="#{fivem.char.name.first-required}">Vorname *</label>
+                    <input type="text" id="firstName" name="firstName" class="form-input" th:placeholder="#{fivem.common.first-name}" required>
+                </div>
+                <div class="form-group">
+                    <label for="lastName" th:text="#{fivem.char.name.last-required}">Nachname *</label>
+                    <input type="text" id="lastName" name="lastName" class="form-input" th:placeholder="#{fivem.common.last-name}" required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="nameModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" class="btn btn-danger btn-lg" th:text="#{fivem.common.save}">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div th:if="${webUser.permissions.canChangeJobForFiveMCharacter}" id="jobModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title" th:text="#{fivem.char.jobs.add}">Job hinzufügen</h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="jobModal">&times;</button>
+        </div>
+        <form id="jobForm" method="post"
+              th:action="@{${char.path} + '/jobs/add'}">
+            <div class="modal-body">
+                <p class="text-hint" th:text="#{fivem.char.jobs.add.hint}">
+                    Legt eine <strong>Anstellung</strong> an. Der aktive Job des Charakters ändert
+                    sich dadurch nicht — dafür gibt es „Aktiv setzen“ in der Job-Liste.
+                </p>
+                <div class="form-group">
+                    <label for="jobSelect" th:text="#{fivem.char.jobs.job-required}">Job *</label>
+                    <select id="jobSelect" name="jobName" class="form-input" required data-action-change="onJobSelectChange">
+                        <option value="" th:text="#{fivem.char.jobs.choose-job}">— Job wählen —</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="gradeSelect" th:text="#{fivem.char.jobs.grade-required}">Rang *</label>
+                    <select id="gradeSelect" name="grade" class="form-input" required>
+                        <option value="" th:text="#{fivem.char.jobs.choose-job-first}">— zuerst Job wählen —</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="jobModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" class="btn btn-primary btn-lg" th:text="#{fivem.char.jobs.add-submit}">Hinzufügen</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div th:if="${webUser.permissions.canChangeJobForFiveMCharacter}" id="jobGradeModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title" th:text="#{fivem.char.jobs.grade.title}">Rang ändern</h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="jobGradeModal">&times;</button>
+        </div>
+        <form method="post"
+              th:action="@{${char.path} + '/jobs/grade'}">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="jobGradeJobLabel" th:text="#{fivem.common.job}">Job</label>
+                    <input type="text" id="jobGradeJobLabel" class="form-input" disabled/>
+                    <input type="hidden" id="jobGradeJobName" name="jobName"/>
+                </div>
+                <div class="form-group">
+                    <label for="jobGradeSelect" th:text="#{fivem.char.jobs.grade.new}">Neuer Rang *</label>
+                    <select id="jobGradeSelect" name="grade" class="form-input" required>
+                        <option value="" th:text="#{fivem.char.jobs.loading}">— lädt … —</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="jobGradeModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" class="btn btn-primary btn-lg" th:text="#{fivem.common.save}">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Item Remove Modal -->
+<div th:if="${webUser.permissions.canRemoveItemForFiveMCharacter}" id="removeItemModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title" th:text="#{fivem.common.remove-item}">Item entfernen</h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="removeItemModal">&times;</button>
+        </div>
+        <form id="removeItemForm"
+              th:action="@{${char.path} + '/remove-item'}"
+              method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <input type="hidden" id="removeItemSlot" name="slot" value="0"/>
+            <div class="modal-body">
+                <p id="removeItemLabel" class="t-sub" style="margin-bottom:12px;"></p>
+                <div class="form-group">
+                    <label for="removeItemCount" th:text="#{fivem.common.amount-required}">Anzahl *</label>
+                    <input type="number" id="removeItemCount" name="count" class="form-input" min="1" value="1" required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="removeItemModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" class="btn btn-danger btn-lg" th:text="#{fivem.common.remove}">Entfernen</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div th:if="${webUser.permissions.canDeleteFiveMCharacter}" id="deleteCharModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title"><span class="icon t-bad">&#9888;</span> <span th:text="#{fivem.char.delete.title}">Charakter unwiderruflich löschen</span></h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="deleteCharModal">&times;</button>
+        </div>
+        <form th:action="@{${char.path} + '/delete'}"
+              method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <div class="modal-body">
+                <div class="t-body t-bad" style="margin-bottom:14px;padding:10px 12px;background:color-mix(in srgb, var(--danger) 10%, transparent);border:1px solid color-mix(in srgb, var(--danger) 30%, transparent);border-radius: var(--radius-sm);" th:text="#{fivem.char.delete.warning}">
+                    Alle Daten dieses Charakters werden aus der FiveM-Datenbank gelöscht — inkl. Telefon,
+                    Kontakten und Social-Media-Accounts. Vor dem Löschen wird automatisch ein SQL-Backup
+                    auf dem Server gespeichert.
+                </div>
+                <div th:if="${!#lists.isEmpty(char.vehicles)}" class="form-group">
+                    <label th:text="#{character.delete.keep-vehicles}">Fahrzeuge aufbewahren</label>
+                    <div class="t-meta t-sub" style="margin-bottom:8px;">
+                        <span th:text="#{character.delete.keep-vehicles.hint}"></span>
+                        <span th:if="${!#strings.isEmpty(keepPlatePattern)}" th:text="#{character.delete.keep-vehicles.preselected}"></span>
+                    </div>
+                    <div style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">
+                        <label th:each="veh : ${char.vehicles}"
+                               style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+                            <input type="checkbox" name="keepPlates" class="keep-plate-cb"
+                                   th:value="${veh.plate}" th:data-plate="${veh.plate}">
+                            <span class="plate" th:text="${veh.plate}">—</span>
+                            <span class="t-sub"><th:block th:replace="~{fragments/vehicle-model :: name(${veh.spawnname}, ${veh.modelHash})}"></th:block></span>
+                        </label>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="deleteCharConfirmName" th:text="#{fivem.char.delete.confirm-label}">Zur Bestätigung Vor- und Nachname eintippen *</label>
+                    <!-- The target name stands ABOVE the field, not as placeholder: a placeholder disappears with the
+                         first character — exactly when one wants to compare. -->
+                    <div class="te-expect">
+                        <span class="te-expect__hint" th:text="#{fivem.char.expected}">Erwartet:</span>
+                        <code class="te-expect__value" th:text="${char.firstName + ' ' + char.lastName}">—</code>
+                    </div>
+                    <input type="text" id="deleteCharConfirmName" name="confirmName" class="form-input"
+                           autocomplete="off" required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="deleteCharModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" id="deleteCharSubmit" class="btn btn-danger btn-lg" disabled th:text="#{fivem.char.delete.submit}">Unwiderruflich löschen</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div th:if="${webUser.permissions.canChangePhoneNumberForFiveMCharacter and lbPhone}" id="phoneModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title" th:text="#{fivem.char.phone-change.title}">Telefonnummer ändern</h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="phoneModal">&times;</button>
+        </div>
+        <form th:action="@{${char.path} + '/phone/change'}"
+              method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label th:text="#{fivem.char.phone-change.current}">Bisherige Nummer</label>
+                    <div class="f-val mono" id="phoneCurrentNumber">—</div>
+                </div>
+                <div class="form-group">
+                    <label for="phoneNewNumber" th:text="#{fivem.char.phone-change.new}">Neue Nummer</label>
+                    <input type="text" id="phoneNewNumber" name="newNumber" class="form-input"
+                           inputmode="numeric" autocomplete="off"
+                           pattern="[0-9]+"
+                           th:title="#{fivem.char.phone-change.digits-only}"
+                           th:placeholder="#{fivem.char.phone-change.placeholder}">
+                    <div class="text-hint" th:text="#{fivem.char.phone-change.hint}">
+                        Nur Ziffern, keine Leer- oder Sonderzeichen. Eine Mindestlänge gibt es
+                        nicht — auch kurze Nummern wie <code>111</code> sind möglich.
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+                        <input type="checkbox" name="keepData" value="true" checked>
+                        <span th:text="#{fivem.char.phone-change.keep-data}">Zugehörige Datensätze mitnehmen</span>
+                    </label>
+                    <div class="text-hint" th:text="#{fivem.char.phone-change.keep-data.hint}">
+                        Angehakt wandern Kontakte, Chats, Anrufe, Fotos, Wallet und Social-Media-Konten auf
+                        die neue Nummer. Abgehakt startet das Handy leer — alles Bisherige wird gelöscht.
+                    </div>
+                </div>
+                <div class="t-body t-bad" style="margin-bottom:4px;padding:10px 12px;background:color-mix(in srgb, var(--danger) 10%, transparent);border:1px solid color-mix(in srgb, var(--danger) 30%, transparent);border-radius: var(--radius-sm);" th:text="#{fivem.char.phone-change.warning}">
+                    Der Charakter muss offline sein. Vor der Änderung wird automatisch ein SQL-Backup auf dem
+                    Server gespeichert. Kontakt- und Blockiereinträge <em>anderer</em> Spieler behalten bewusst
+                    die alte Nummer.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="phoneModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" class="btn btn-danger btn-lg" th:text="#{fivem.char.phone-change.submit}">Nummer ändern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Handy entfernen Modal -->
+<div th:if="${webUser.permissions.canChangePhoneNumberForFiveMCharacter and lbPhone}" id="phoneRemoveModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title"><span class="icon t-bad">&#9888;</span> <span th:text="#{fivem.char.phone-remove.title}">Handy komplett entfernen</span></h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="phoneRemoveModal">&times;</button>
+        </div>
+        <form th:action="@{${char.path} + '/phone/remove'}"
+              method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <div class="modal-body">
+                <div class="t-body t-bad" style="margin-bottom:14px;padding:10px 12px;background:color-mix(in srgb, var(--danger) 10%, transparent);border:1px solid color-mix(in srgb, var(--danger) 30%, transparent);border-radius: var(--radius-sm);" th:text="#{fivem.char.phone-remove.warning}">
+                    Das registrierte Handy wird samt allen Inhalten gelöscht — Kontakte, Chats, Anrufe,
+                    Fotos, Wallet, Mail und Social-Media-Konten. Der Charakter hat danach kein Handy mehr
+                    und bekommt im Spiel ein neues. Vorher wird automatisch ein SQL-Backup gespeichert.
+                </div>
+                <div class="form-group">
+                    <label for="phoneRemoveConfirm" th:text="#{fivem.char.phone-remove.confirm-label}">Zur Bestätigung die aktuelle Nummer eintippen *</label>
+                    <input type="text" id="phoneRemoveConfirm" name="confirmNumber" class="form-input"
+                           inputmode="numeric" autocomplete="off" required
+                           data-action-input="updatePhoneRemoveSubmit">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="phoneRemoveModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" id="phoneRemoveSubmit" class="btn btn-danger btn-lg" disabled th:text="#{fivem.char.phone-remove.submit}">Handy entfernen</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!--
+    Grant a bundle (refund). Normal th:action form — CSRF comes automatically. The JS only keeps the
+    selection, writes it as JSON into the hidden field `items` and sets the confirmation text
+    (data-te-confirm) that te-dialog.js reads on submit. CharBundleService checks every limit again;
+    the disabled button is only convenience.
+-->
+<style th:if="${webUser.permissions.canGiveBundleToFiveMCharacter}">
+    .bundle-modal { width: 100%; max-width: 760px; }
+    .bundle-picker {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px;
+        max-height: 280px; overflow-y: auto; padding: 6px;
+        border: 1px solid var(--border); border-radius: var(--radius-sm);
+    }
+    .bundle-picker:empty { display: none; }
+    .bundle-tile {
+        display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px;
+        background: none; border: 1px solid var(--border); border-radius: var(--radius-sm);
+        color: inherit; font: inherit; text-align: center; cursor: pointer;
+    }
+    .bundle-tile:hover { border-color: var(--accent); }
+    .bundle-tile[aria-pressed="true"] { border-color: var(--accent); background: var(--bg-card); }
+    .bundle-tile img, .bundle-tile .bundle-img-fallback { width: 40px; height: 40px; object-fit: contain; }
+    .bundle-img-fallback {
+        display: flex; align-items: center; justify-content: center; flex: none;
+        border: 1px dashed var(--border); border-radius: var(--radius-sm); color: var(--text-muted);
+    }
+    .bundle-img-fallback[hidden], .bundle-tile img[hidden], .bundle-row img[hidden] { display: none; }
+    .bundle-tile-label { font-size: var(--te-t-meta); line-height: 1.2; overflow-wrap: anywhere; }
+    .bundle-tile-name { font-size: var(--te-t-caps); color: var(--text-muted); overflow-wrap: anywhere; }
+    .bundle-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+    .bundle-row img, .bundle-row .bundle-img-fallback { width: 28px; height: 28px; object-fit: contain; flex: none; }
+    .bundle-row-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .bundle-row input[type="number"] { width: 110px; }
+    .bundle-summary { margin-top: 10px; }
+</style>
+<div th:if="${webUser.permissions.canGiveBundleToFiveMCharacter}" id="bundleModal" class="modal-overlay">
+    <div class="modal bundle-modal">
+        <div class="modal-header">
+            <h2 class="modal-title" th:text="#{fivem.char.bundle.give}">Bundle vergeben</h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="bundleModal">&times;</button>
+        </div>
+        <form id="bundleForm" method="post"
+              th:action="@{${char.path} + '/bundle/grant'}"
+              th:data-te-confirm-title="#{fivem.char.bundle.give}"
+              th:data-te-confirm="#{fivem.char.bundle.confirm}"
+              th:data-te-confirm-label="#{fivem.char.bundle.confirm-label}"
+              data-te-confirm-level="normal"
+              th:data-char-name="${char.firstName + ' ' + char.lastName}"
+              th:data-max-items="${bundleMaxItems}"
+              th:data-max-count="${bundleMaxCount}"
+              th:data-reason-min="${bundleReasonMin}">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <input type="hidden" id="bundleItemsField" name="items" value="[]"/>
+            <div class="modal-body">
+                <p class="text-hint" th:text="#{fivem.char.bundle.hint}">
+                    Der Charakter bekommt <strong>ein</strong> Bundle-Item mit den gewählten Items. Ist er im
+                    Spiel, landet es sofort im Inventar; sonst legt das Panel es ins gespeicherte Inventar,
+                    und es liegt beim nächsten Login bereit.
+                </p>
+                <div class="form-group">
+                    <label for="bundleSearch" th:text="#{fivem.char.bundle.search}">Item suchen</label>
+                    <input type="search" id="bundleSearch" class="form-input" autocomplete="off"
+                           th:placeholder="#{fivem.char.bundle.search.placeholder}">
+                </div>
+                <div id="bundlePickerState" class="t-body t-sub" role="status" style="margin-bottom:6px;"></div>
+                <div id="bundlePicker" class="bundle-picker"></div>
+
+                <div class="flex-between" style="margin:14px 0 6px;">
+                    <span class="storage-label" style="margin-bottom:0;" th:text="#{fivem.char.bundle.selected}">Im Bundle</span>
+                    <span id="bundleCount" class="t-meta t-muted"></span>
+                </div>
+                <div id="bundleSelection"></div>
+
+                <div class="form-group" style="margin-top:14px;">
+                    <label for="bundleReason" th:text="#{fivem.char.bundle.reason-required}">Grund *</label>
+                    <textarea id="bundleReason" name="reason" class="form-input" rows="3" required
+                              th:attr="minlength=${bundleReasonMin},maxlength=${bundleReasonMax}"
+                              th:placeholder="#{fivem.char.bundle.reason.placeholder}"></textarea>
+                    <div class="text-hint"
+                         th:text="#{fivem.char.bundle.reason.hint(${bundleReasonMin})}"></div>
+                </div>
+                <div id="bundleSummary" class="bundle-summary t-body" aria-live="polite"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="bundleModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" id="bundleSubmit" class="btn btn-primary btn-lg" disabled th:text="#{fivem.char.bundle.give}">Bundle vergeben</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<th:block th:replace="~{fragments/layout :: footer}"></th:block>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<!-- Item images: address from the settings (ItemImages) and version number (ItemImageVersionService) -->
+<script th:nonce="${cspNonce}" th:inline="javascript">window.ITEM_IMAGE_BASE = /*[[${itemImageBase}]]*/ "/item-images/"; window.ITEM_IMAGE_VERSION = /*[[${itemImageVersion}]]*/ 0;</script>
+<script th:src="@{/js/fivem-char-shared.js}"></script>
+<script th:src="@{/js/fivem-char-detail.js}"></script>
+<script th:nonce="${cspNonce}">
+function openCharNameModalFromBtn(btn) {
+    document.getElementById('firstName').value = btn.dataset.firstname || '';
+    document.getElementById('lastName').value  = btn.dataset.lastname  || '';
+    openModal('nameModal');
+}
+function openCharBirthdateModalFromBtn(btn) {
+    document.getElementById('newBirthDate').value = btn.dataset.date || '';
+    openModal('birthdateModal');
+}
+
+TEActions.register({
+    openCharNameModalFromBtn(el) { openCharNameModalFromBtn(el); },
+    openCharBirthdateModalFromBtn(el) { openCharBirthdateModalFromBtn(el); },
+});
+</script>
+</body>
+</html>

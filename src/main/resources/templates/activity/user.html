@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-users(#{user.activity.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <!-- Page Header -->
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{user.activity.heading}">Benutzer-Aktivitäten</h1>
+                <p class="page-desc" th:text="#{user.activity.intro}">Alle Benutzer-Aktivitäten im Überblick</p>
+            </div>
+        </div>
+
+        <div class="filter-section" style="margin-bottom: 24px;">
+            <div class="filter-buttons">
+                <button aria-pressed="true" class="filter-btn active" data-type="" th:text="#{user.list.filter.all}">Alle</button>
+                <button aria-pressed="false" class="filter-btn" data-type="warns" th:text="#{user.activity.filter.warns}">Verwarnungen</button>
+                <button aria-pressed="false" class="filter-btn" data-type="tempbans" th:text="#{user.activity.filter.temp-bans}">Temp. Banns</button>
+                <button aria-pressed="false" class="filter-btn" data-type="bans" th:text="#{user.activity.filter.bans}">Perm. Banns</button>
+                <button aria-pressed="false" class="filter-btn" data-type="observations" th:text="#{user.list.filter.observation}">Beobachtung</button>
+                <button aria-pressed="false" class="filter-btn" data-type="notes" th:text="#{user.activity.filter.notes}">Notizen</button>
+                <button aria-pressed="false" class="filter-btn" data-type="immigration" th:text="#{user.activity.filter.immigration}">Einreise</button>
+                <button aria-pressed="false" class="filter-btn" data-type="discord">Discord</button>
+            </div>
+        </div>
+
+        <!-- Sanctions Table -->
+        <div class="user-table-container">
+            <!-- Skeleton instead of a spinner: it shows WHAT is coming (rows in the shape of the table), not only
+                 THAT something is loading. aria-hidden, the bars mean nothing; the announcement is in .sr-only next to it. -->
+            <div id="loadingIndicator" class="te-skeleton-list" aria-busy="true">
+                <span class="sr-only" th:text="#{user.activity.loading}">Benutzer-Aktivitäten werden geladen …</span>
+                <div class="te-skeleton-row" aria-hidden="true" th:each="i : ${#numbers.sequence(1, 6)}">
+                    <span class="te-skeleton te-skeleton--w1"></span>
+                    <span class="te-skeleton te-skeleton--w2"></span>
+                    <span class="te-skeleton te-skeleton--w2"></span>
+                    <span class="te-skeleton te-skeleton--w3"></span>
+                    <span class="te-skeleton te-skeleton--w2"></span>
+                    <span class="te-skeleton te-skeleton--w2"></span>
+                </div>
+            </div>
+
+            <table id="sanctionsTable" class="user-table" style="display: none;">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{js.user.activity.col.type}">Typ</th>
+                        <th scope="col" th:text="#{js.user.activity.col.action}">Aktion</th>
+                        <th scope="col" th:text="#{js.user.activity.col.affected}">Betroffener</th>
+                        <th scope="col" th:text="#{js.user.activity.col.reason}">Grund</th>
+                        <th scope="col" th:text="#{js.user.activity.col.from}">Von</th>
+                        <th scope="col" th:text="#{js.user.activity.col.date}">Datum</th>
+                    </tr>
+                </thead>
+                <tbody id="sanctionsTableBody">
+                </tbody>
+            </table>
+
+            <div id="noResults" class="no-results" style="display: none;">
+                <div class="icon t-figure" style="margin-bottom: 16px">&#9878;</div>
+                <p th:text="#{user.activity.empty}">Keine Benutzer-Aktionen gefunden</p>
+            </div>
+
+            <div id="pagination" class="pagination" style="display: none;">
+                <button id="prevPage" class="pagination-btn" disabled th:text="#{user.list.page.previous}">Zurück</button>
+                <span id="pageInfo" th:text="#{js.user.list.page-info(1, 1)}">Seite 1 von 1</span>
+                <button id="nextPage" class="pagination-btn" th:text="#{user.list.page.next}">Weiter</button>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/paged-list.js}"></script>
+    <script th:src="@{/js/user-activity.js}"></script>
+
+    <style>
+        .reason-cell {
+            max-width: 180px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .user-link {
+            color: var(--accent-purple);
+            text-decoration: none;
+        }
+        .user-link:hover {
+            color: var(--accent-purple);
+            text-decoration: underline;
+        }
+        /* Mobile Responsive */
+        @media (max-width: 768px) {
+            .reason-cell {
+                max-width: none;
+                white-space: normal;
+            }
+        }
+    </style>
+</body>
+</html>

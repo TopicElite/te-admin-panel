@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<!--
+  Display building blocks of the CheaterStats cards — deliberately in a file of their OWN.
+
+  ⚠️ A template rendered as a fragment must not reference itself: when `endpointCard` is rendered
+  as an AJAX response (`POST /user/{id}/cs/check/{endpoint}`), a self-reference pulls `serverPane`
+  into evaluation, whose `csCheckUserSnapshot` is not set in that context and fails the render.
+  So the shared blocks live here.
+
+  All three are PARAMETERISED (`card`) and only called internally, never directly as an AJAX
+  response. `card` is a `CheaterStatsCardView` and may be null.
+-->
+<body>
+
+<!-- ============================================================
+     Verdict: what this result triggers under the current settings
+     ============================================================ -->
+<th:block th:fragment="verdict(card)">
+    <div th:if="${card != null and card.snapshot != null and card.policy != null}"
+         class="cs-verdict" style="margin: 10px 0;">
+
+        <div th:if="${card.signal != null and card.signal.matched}"
+             style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span class="status-badge"
+                  th:classappend="${card.stage != null and card.stage.name() == 'BAN'} ? 'ban-type'
+                                  : (${card.stage != null and card.stage.name() == 'BLOCK_CONNECT'} ? 'warn-type' : '')"
+                  th:text="${card.stage != null} ? #{${card.stage.labelKey}} : ''">Folge</span>
+            <span class="text-hint" th:text="${card.signal.label}">Begründung</span>
+        </div>
+
+        <p th:if="${card.signal == null or !card.signal.matched}" class="text-hint" th:text="#{user.cs.verdict.below}">
+            Unter allen eingestellten Schwellen — dieses Ergebnis löst nichts aus.
+        </p>
+
+        <!-- What the stricter stages saw even when a milder one won — shows whether someone is just below the
+             ban threshold. -->
+        <p th:if="${card.signal != null and #maps.size(card.signal.reasonsByStage) > 1}" class="text-hint">
+            <span th:each="e : ${card.signal.reasonsByStage}" style="display: block;"
+                  th:text="#{${e.key.labelKey}} + ': ' + ${e.value}"></span>
+        </p>
+
+        <p class="text-hint" style="opacity: .7;" th:text="#{user.cs.verdict.today}">Bewertung nach heutiger Einstellung.</p>
+    </div>
+</th:block>
+
+<!-- ============================================================
+     Figure badges of a card
+     ============================================================ -->
+<th:block th:fragment="metrics(card)">
+    <div th:if="${card != null and !#lists.isEmpty(card.metrics)}"
+         style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+        <span th:each="m : ${card.metrics}" class="status-badge"
+              th:classappend="${m.tone == 'danger'} ? 'ban-type' : (${m.tone == 'warn'} ? 'warn-type' : '')"
+              th:text="#{${m.labelKey}} + ': ' + ${m.value}">Kennzahl</span>
+    </div>
+</th:block>
+
+<!-- ============================================================
+     Single findings — bans, messages, linked accounts
+     The ban reason and the video evidence are exactly what is needed to judge an unban request —
+     nobody should have to read JSON for that.
+     ============================================================ -->
+<th:block th:fragment="details(card)">
+    <div th:if="${card != null and !#lists.isEmpty(card.details)}" style="margin-top: 10px;">
+        <div th:each="d : ${card.details}" class="timeline-card"
+             style="margin-bottom: 8px; border-left: 3px solid var(--accent-orange); padding: 8px 10px;">
+            <div class="timeline-card-title" th:text="${d.title != null} ? ${d.title} : #{${d.titleFallbackKey}}">Titel</div>
+            <div th:if="${!#lists.isEmpty(d.subtitleParts)}" class="text-hint"><th:block th:each="part, st : ${d.subtitleParts}"><th:block th:text="${@panelMessages.get(part)}">Teil</th:block><th:block th:unless="${st.last}"> · </th:block></th:block></div>
+            <pre th:if="${d.body != null and !#strings.isEmpty(d.body)}" class="cs-raw"
+                 style="margin-top: 6px;" th:text="${d.body}"></pre>
+            <!-- Evidence videos live with the reporting server. Link only, never embed: the record would otherwise
+                 load content from foreign hosts. The link comes from foreign server operators: th:href
+                 escapes HTML but does not block `javascript:` — so only http(s) is clickable, everything
+                 else is shown as text. -->
+            <th:block th:if="${d.link != null and !#strings.isEmpty(d.link)}"
+                      th:with="linkOk=${#strings.startsWith(#strings.toLowerCase(d.link), 'https://') or #strings.startsWith(#strings.toLowerCase(d.link), 'http://')}">
+                <a th:if="${linkOk}" th:href="${d.link}"
+                   target="_blank" rel="noopener noreferrer" class="text-hint" th:text="#{user.cs.video.open} + ' &#8599;'">Videobeleg öffnen &#8599;</a>
+                <span th:unless="${linkOk}" class="text-hint" th:text="#{user.cs.video(${d.link})}">Videobeleg</span>
+            </th:block>
+        </div>
+    </div>
+</th:block>
+
+</body>
+</html>

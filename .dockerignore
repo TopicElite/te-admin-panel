@@ -1,0 +1,17 @@
+# Allow-list: only what the image build needs goes into the build context.
+*
+!gradlew
+!gradle/
+!build.gradle.kts
+!settings.gradle.kts
+!gradle.properties
+!src/
+!script-modules/
+!docs/handbook/
+!docker/entrypoint.sh
+
+# Never, even inside allowed folders.
+**/build/
+**/.gradle/
+**/.kotlin/
+**/.env

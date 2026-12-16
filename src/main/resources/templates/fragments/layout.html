@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+
+<!-- =============================================
+     Head fragment — base of every page
+     Title, icons, fonts, main.css, the panel's accent colours and the remembered design.
+     Values from Settings → Appearance (bean "branding"). Order matters: theme.css overrides the
+     default colours of main.css.
+     "te-i18n" carries the texts for scripts (keys js.*), read by i18n.js (docs/development.md#texts-and-languages).
+     "te-time-zone" carries the system time zone for times in scripts (docs/development.md#times).
+     ============================================= -->
+<th:block th:fragment="head-common(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!--/* Bean references are not allowed in free attributes (Thymeleaf 3.1.7): th:with first */-->
+    <th:block th:with="scriptTexts=${@panelMessages.scriptJson(#locale)}"><meta name="te-i18n" th:content="${scriptTexts}"></th:block>
+    <meta name="te-time-zone" th:content="${#times.zone()}">
+    <script th:src="@{/js/i18n.js}"></script>
+    <title th:text="${@branding.pageTitle(title)}">Admin Panel</title>
+    <link rel="icon" type="image/png" th:with="brandingUrl=${@branding.faviconUrl}" th:href="@{${brandingUrl}}">
+    <link rel="apple-touch-icon" th:with="brandingUrl=${@branding.touchIconUrl}" th:href="@{${brandingUrl}}">
+    <link rel="stylesheet" th:href="@{/vendor/fonts/fonts.css}">
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <link rel="stylesheet" th:with="brandingUrl=${@branding.themeUrl}" th:href="@{${brandingUrl}}">
+    <script th:nonce="${cspNonce}">(function(){var d=document.documentElement;if(window.self!==window.top){d.classList.add('iframe-mode');d.style.background='#000';}else{var t=localStorage.getItem('te-theme'),c=localStorage.getItem('te-corners'),a=localStorage.getItem('te-accent'),de=localStorage.getItem('te-density');if(t)d.dataset.theme=t;if(c)d.dataset.corners=c;if(a)d.dataset.accent=a;if(de)d.dataset.density=de;}})();</script>
+</th:block>
+
+<!-- Apply the collapsed sidebar before the first paint -->
+<script th:nonce="${cspNonce}" th:fragment="sidebar-state">if(localStorage.getItem('te-sidebar-collapsed')==='1'){document.documentElement.classList.add('sidebar-pre-collapsed');}</script>
+
+<!-- Panel logo, one per design; main.css decides which is visible -->
+<th:block th:fragment="brand-logo">
+    <img th:with="brandingUrl=${@branding.darkLogoUrl}" th:src="@{${brandingUrl}}" alt="" class="navbar-logo brand-logo--dark">
+    <img th:with="brandingUrl=${@branding.lightLogoUrl}" th:src="@{${brandingUrl}}" alt="" class="navbar-logo brand-logo--light">
+</th:block>
+
+<!-- =============================================
+     Head Fragment — Dashboard
+     main.css + components.css + dashboard.css
+     ============================================= -->
+<head th:fragment="head-dashboard(title)">
+    <th:block th:replace="~{fragments/layout :: head-common(${title})}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/components.css}">
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+    <th:block th:replace="~{fragments/layout :: sidebar-state}"></th:block>
+</head>
+
+<!-- =============================================
+     Head Fragment — User / WebUser / FiveM / Support
+     main.css + components.css + users.css
+     ============================================= -->
+<head th:fragment="head-users(title)">
+    <th:block th:replace="~{fragments/layout :: head-common(${title})}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/components.css}">
+    <link rel="stylesheet" th:href="@{/css/users.css}">
+    <th:block th:replace="~{fragments/layout :: sidebar-state}"></th:block>
+</head>
+
+<!-- =============================================
+     Head Fragment — Handbuch / Docs
+     main.css + components.css + users.css + admin.css + docs.css
+     ============================================= -->
+<head th:fragment="head-docs(title)">
+    <th:block th:replace="~{fragments/layout :: head-common(${title})}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/components.css}">
+    <link rel="stylesheet" th:href="@{/css/users.css}">
+    <link rel="stylesheet" th:href="@{/css/admin.css}">
+    <link rel="stylesheet" th:href="@{/css/docs.css}">
+</head>
+
+<!-- =============================================
+     Head Fragment — Admin-Seiten
+     main.css + components.css + users.css + admin.css
+     ============================================= -->
+<head th:fragment="head-admin(title)">
+    <th:block th:replace="~{fragments/layout :: head-common(${title})}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/components.css}">
+    <link rel="stylesheet" th:href="@{/css/users.css}">
+    <link rel="stylesheet" th:href="@{/css/admin.css}">
+</head>
+
+<!-- =============================================
+     Head fragment — pages of a script module (script-modules/<module>/)
+     like head-admin, plus the module's own stylesheet
+     ============================================= -->
+<head th:fragment="head-module(title, stylesheet)">
+    <th:block th:replace="~{fragments/layout :: head-common(${title})}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/components.css}">
+    <link rel="stylesheet" th:href="@{/css/users.css}">
+    <link rel="stylesheet" th:href="@{/css/admin.css}">
+    <link rel="stylesheet" th:href="@{${stylesheet}}">
+</head>
+
+<!-- =============================================
+     Navbar fragment (with Discord user info)
+     Usage: th:replace="~{fragments/layout :: navbar-user(${discordUser})}"
+     ============================================= -->
+<th:block th:fragment="navbar-user(discordUser)">
+<!-- Skip link for keyboard and screen reader users: skips the sidebar and lands on <main id="content">
+     of the page. Visually hidden, visible on :focus. -->
+<a class="skip-link" href="#content" th:text="#{layout.skip-to-content}">Zum Inhalt springen</a>
+<!-- Authoritative design source: discordUser is the logged-in web user on EVERY page (the model
+     attribute is sometimes 'webUser', sometimes 'user' — so not reliable in the head). Sets the data
+     attributes and caches them in localStorage so the head script of the next page applies them without
+     a flicker. Does nothing in the IC iframe (no <html data-theme>). -->
+<script th:nonce="${cspNonce}" th:inline="javascript" th:if="${discordUser != null}">
+    (function () {
+        if (window.self !== window.top) return;
+        var d = document.documentElement;
+        var t = /*[[${discordUser.designTheme.name().toLowerCase()}]]*/ 'pure_black';
+        var c = /*[[${discordUser.designCorners.name().toLowerCase()}]]*/ 'sharp';
+        var a = /*[[${discordUser.designAccent.name().toLowerCase()}]]*/ 'panel';
+        var de = /*[[${discordUser.designDensity != null ? discordUser.designDensity.name().toLowerCase() : 'comfortable'}]]*/ 'comfortable';
+        d.dataset.theme = t; d.dataset.corners = c; d.dataset.accent = a; d.dataset.density = de;
+        localStorage.setItem('te-theme', t);
+        localStorage.setItem('te-corners', c);
+        localStorage.setItem('te-accent', a);
+        localStorage.setItem('te-density', de);
+    })();
+</script>
+<button class="mobile-nav-toggle" id="mobileNavToggle" th:aria-label="#{js.nav.open}">
+    <span></span><span></span><span></span>
+</button>
+<div class="mobile-overlay" id="mobileOverlay"></div>
+<nav class="navbar" id="sidebarNav" th:aria-label="#{layout.main-navigation}">
+
+    <!-- ─── Brand ─── -->
+    <div class="sidebar-brand">
+        <a href="/dashboard" class="navbar-brand" th:with="panelName=${@branding.panelName}" th:aria-label="${panelName}" th:title="${panelName}">
+            <th:block th:replace="~{fragments/layout :: brand-logo}"></th:block>
+            <div class="sidebar-brand-text">
+                <span class="brand-name"><th:block th:text="${@branding.panelName}">Admin Panel</th:block>
+                    <span th:if="${@environment.getProperty('panel.base-url', '').contains('-dev')}" class="dev-brand-tag">Dev</span>
+                </span>
+            </div>
+        </a>
+        <div th:if="${@environment.getProperty('panel.base-url', '').contains('-dev')}" class="dev-env-banner"
+             th:text="#{layout.dev-environment}">Entwicklungsumgebung</div>
+        <button class="sidebar-toggle" id="sidebarToggle" th:aria-label="#{layout.sidebar-toggle}" th:title="#{layout.sidebar-toggle}">&#8250;</button>
+    </div>
+
+    <!-- ─── Navigation ─── -->
+    <!-- Submenu items carry "nav-link" in addition to "nav-dropdown-item" and a data-path: main.js finds the
+         active page via ".navbar-menu .nav-link[data-path]" and sets aria-current="page" and the class
+         "active" on it. The match is a prefix comparison (startsWith), so e.g. "/fivem/charact" also
+         covers the character detail page. -->
+    <div class="navbar-menu" id="navbarMenu">
+
+        <!-- Built from the module register (modules/PanelModules.kt, NavigationService): only active modules,
+             only entries the user may see. A menu with a single visible item shows as a plain link. A new
+             item = NavItem in the register plus text nav.<path> in messages*.properties, not here. Docs: docs/modules.md -->
+        <th:block th:each="node : ${@navigationService.forUser(discordUser)}" th:with="label=#{${node.labelKey}}">
+            <div th:if="${node.dropdown}" class="nav-dropdown">
+                <button class="nav-link nav-dropdown-toggle" th:attr="data-path=${node.dataPath},data-label=${label}">
+                    <th:block th:replace="~{fragments/nav-icons :: icon(${node.icon})}"></th:block>
+                    <span class="nav-label" th:text="${label}">Menü</span>
+                    <svg class="dropdown-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div class="nav-dropdown-menu">
+                    <a th:each="child : ${node.children}" th:href="${child.href}" class="nav-link nav-dropdown-item"
+                       th:attr="data-path=${child.dataPath}" th:text="#{${child.labelKey}}">Punkt</a>
+                </div>
+            </div>
+            <a th:unless="${node.dropdown}" th:href="${node.href}" class="nav-link"
+               th:attr="data-path=${node.dataPath},data-label=${label}">
+                <th:block th:replace="~{fragments/nav-icons :: icon(${node.icon})}"></th:block>
+                <span class="nav-label" th:text="${label}">Link</span>
+            </a>
+        </th:block>
+
+    </div>
+
+    <div class="sidebar-docs">
+        <a href="/docs" class="nav-link" data-path="/docs" th:data-label="#{nav.docs}">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+            </svg>
+            <span class="nav-label" th:text="#{nav.docs}">Handbuch</span>
+        </a>
+        <a href="/changelog" class="nav-link" data-path="/changelog" th:data-label="#{nav.changelog}">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/>
+            </svg>
+            <span class="nav-label" th:text="#{nav.changelog}">Changelog</span>
+        </a>
+    </div>
+
+    <!-- ─── Command palette: visible hint for the shortcut ───
+         collectPages() in command-palette.js ignores a <button> without href, so it does not show up
+         in the palette as a target of its own. -->
+    <button type="button" class="nav-palette-hint" data-open-palette
+            th:aria-label="#{layout.search.aria}">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+        </svg>
+        <span class="nav-label" th:text="#{layout.search}">Suchen</span>
+        <span class="nav-palette-keys" aria-hidden="true"><kbd data-key-mod th:text="#{layout.search.ctrl}">Strg</kbd><kbd>K</kbd></span>
+    </button>
+
+    <div class="nav-dropdown sidebar-user-dropdown">
+        <div class="sidebar-user nav-dropdown-toggle" style="cursor: pointer;">
+            <img th:src="${discordUser.discordAvatarUrl}" th:alt="#{layout.avatar}" class="user-avatar">
+            <span class="user-name" th:text="${discordUser.user.username}">Username</span>
+        </div>
+        <div class="nav-dropdown-menu sidebar-user-menu">
+            <a href="/profile/absence" class="nav-dropdown-item" data-path="/profile/absence" th:text="#{nav.profile.absence}">Abwesenheit</a>
+            <a href="/profile/design" class="nav-dropdown-item" data-path="/profile/design" th:text="#{nav.profile.design}">Design und Sprache</a>
+            <a th:if="${discordUser.permissions.canUseApiTokens}" href="/profile/api-tokens" class="nav-dropdown-item" data-path="/profile/api-tokens" th:text="#{nav.profile.api-tokens}">API-Tokens</a>
+            <form th:action="@{/logout}" method="post" style="margin:0;">
+                <button type="submit" class="nav-dropdown-item nav-dropdown-logout" th:text="#{layout.logout}">Abmelden</button>
+            </form>
+        </div>
+    </div>
+
+</nav>
+
+<!-- "New changes" popup: fetches unseen changelogs via AJAX (independent of the model, so available on
+     every page). "Got it" marks them as seen for good (database). Never in the IC iframe. -->
+<div th:if="${discordUser != null}" id="changelogModal" class="modal-overlay"
+     th:data-csrf="${_csrf.token}" th:data-csrf-header="${_csrf.headerName}">
+    <div class="modal" style="max-width:560px;">
+        <div class="modal-header">
+            <h2 class="modal-title" th:text="#{layout.changelog.title}">Neue Änderungen</h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" type="button" data-changelog-dismiss>&times;</button>
+        </div>
+        <div class="modal-body" id="changelogModalBody" style="max-height:60vh; overflow-y:auto;"></div>
+        <div class="modal-footer">
+            <a href="/changelog" class="btn" data-changelog-seen-and-go th:text="#{layout.changelog.see-all}">Alle ansehen</a>
+            <button type="button" class="btn btn-primary" data-changelog-dismiss th:text="#{layout.changelog.got-it}">Verstanden</button>
+        </div>
+    </div>
+</div>
+<script th:nonce="${cspNonce}" th:if="${discordUser != null}">
+    (function () {
+        if (document.documentElement.classList.contains('iframe-mode')) return;
+        // No popup on the changelog page itself — all entries are visible there anyway.
+        if (location.pathname === '/changelog') return;
+        // No session flag: check on every page view. The fetch is tiny and returns
+        // [] most of the time. The popup appears as long as something is unseen and disappears for good
+        // once confirmed (POST /changelog/seen marks it on the server).
+        fetch('/changelog/unseen', { headers: { 'X-Requested-With': 'fetch' } })
+            .then(function (r) { return r.ok ? r.json() : []; })
+            .then(function (list) {
+                if (!list || list.length === 0) return;
+                var body = document.getElementById('changelogModalBody');
+                body.innerHTML = '';
+                list.forEach(function (cl) {
+                    var card = document.createElement('div');
+                    card.style.cssText = 'border-left:3px solid var(' + cl.accentVar + ');'
+                        + 'background:var(--bg-card);border:1px solid var(--border);'
+                        + 'border-radius:var(--radius-sm);padding:12px 14px;margin-bottom:10px;';
+                    var head = document.createElement('div');
+                    head.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;';
+                    var title = document.createElement('span');
+                    title.style.cssText = 'font-weight:700;';
+                    title.textContent = cl.title;
+                    var badge = document.createElement('span');
+                    badge.className = 'status-badge badge--state';
+                    badge.style.setProperty('--state-color', 'var(' + cl.accentVar + ')');
+                    badge.textContent = cl.category;
+                    head.appendChild(title); head.appendChild(badge);
+                    if (cl.version) {
+                        var ver = document.createElement('span');
+                        ver.style.cssText = 'font-size:0.72rem;color:var(--text-muted);font-family:"DM Mono",monospace;';
+                        ver.textContent = 'v' + cl.version;
+                        head.appendChild(ver);
+                    }
+                    var bodyEl = document.createElement('div');
+                    bodyEl.style.cssText = 'font-size:0.85rem;color:var(--text-sub);line-height:1.5;white-space:pre-line;';
+                    // innerHTML with bodyHtml, not textContent with body: the server already
+                    // runs the text through ChangelogMarkdown.toHtml(), otherwise
+                    // `**bold**` would show literally in the popup.
+                    // richtig anzeigt.
+                    //
+                    // Allowed BECAUSE toHtml() escapes the text completely first and only
+                    // then inserts the allowed markup — the same promise
+                    // the page's th:utext relies on. Never pass cl.body here.
+                    // The fallback to textContent only applies if an older server
+                    // sends no bodyHtml.
+                    if (cl.bodyHtml) {
+                        bodyEl.innerHTML = cl.bodyHtml;
+                    } else {
+                        bodyEl.textContent = cl.body;
+                    }
+                    card.appendChild(head); card.appendChild(bodyEl);
+                    body.appendChild(card);
+                });
+                document.getElementById('changelogModal').classList.add('active');
+            })
+            .catch(function () {});
+    })();
+    function dismissChangelog() {
+        var m = document.getElementById('changelogModal');
+        m.classList.remove('active');
+        // CSRF directly from the modal — independent of #csrf-holder (not present on every page)
+        var headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
+        headers[m.dataset.csrfHeader] = m.dataset.csrf;
+        fetch('/changelog/seen', { method: 'POST', headers: headers }).catch(function () {});
+    }
+    // "See all": mark as read, then go to the changelog page. keepalive so the
+    // POST survives the navigation; navigates in any case (also on error).
+    function changelogSeenAndGo(e) {
+        e.preventDefault();
+        var m = document.getElementById('changelogModal');
+        var headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
+        headers[m.dataset.csrfHeader] = m.dataset.csrf;
+        fetch('/changelog/seen', { method: 'POST', headers: headers, keepalive: true })
+            .finally(function () { window.location.href = '/changelog'; });
+    }
+    // Listener instead of onclick= (CSP, docs/security.md)
+    document.querySelectorAll('#changelogModal [data-changelog-dismiss]').forEach(function (b) {
+        b.addEventListener('click', dismissChangelog);
+    });
+    document.querySelectorAll('#changelogModal [data-changelog-seen-and-go]').forEach(function (a) {
+        a.addEventListener('click', changelogSeenAndGo);
+    });
+</script>
+</th:block>
+
+<!-- =============================================
+     Footer Fragment
+     ============================================= -->
+<footer th:fragment="footer" class="site-footer">
+    <span class="footer-version" th:text="'v' + ${@environment.getProperty('spring.application.version')}">v0.0.0</span>
+    <span class="footer-legal" th:if="${@branding.imprintUrl != null or @branding.privacyUrl != null}"
+          th:with="imprint=${@branding.imprintUrl}, privacy=${@branding.privacyUrl}">
+        <a th:if="${imprint != null}" th:href="${imprint}" target="_blank" rel="noopener noreferrer" th:text="#{layout.footer.imprint}">Impressum</a>
+        <a th:if="${privacy != null}" th:href="${privacy}" target="_blank" rel="noopener noreferrer" th:text="#{layout.footer.privacy}">Datenschutz</a>
+    </span>
+    <span class="footer-credit">Made with &#10084; by TopicElite</span>
+</footer>
+
+<!-- =============================================
+     Scripts Fragment
+     ============================================= -->
+<th:block th:fragment="scripts">
+    <!-- The order matters: command-palette.js MUST come after main.js. On DOMContentLoaded main.js clones
+         the flyout entries of the collapsed sidebar into document.body; the palette reads its targets from
+         #sidebarNav and would otherwise see duplicates. te-dialog.js requires utils.js. -->
+    <script th:src="@{/js/utils.js}"></script>
+    <script th:src="@{/js/actions.js}"></script>
+    <script th:src="@{/js/file-input.js}"></script>
+    <script th:src="@{/js/table-labels.js}"></script>
+    <script th:src="@{/js/modal.js}"></script>
+    <script th:src="@{/js/main.js}"></script>
+    <script th:src="@{/js/te-dialog.js}"></script>
+    <script th:src="@{/js/command-palette.js}"></script>
+</th:block>
+
+</html>

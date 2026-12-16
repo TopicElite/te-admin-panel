@@ -1,0 +1,46 @@
+# Tables of Spring Session JDBC (configs/SpringSessionConfig.kt), same layout as the schema files
+# shipped with spring-session-jdbc. ATTRIBUTE_BYTES: LONGBLOB on MySQL/MariaDB, BYTEA on PostgreSQL.
+databaseChangeLog:
+  - changeSet:
+      id: 002-spring-session
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: ${session.table}
+            columns:
+              - column: { name: PRIMARY_ID, type: CHAR(36), constraints: { primaryKey: true, primaryKeyName: spring_session_pk, nullable: false } }
+              - column: { name: SESSION_ID, type: CHAR(36), constraints: { nullable: false } }
+              - column: { name: CREATION_TIME, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: LAST_ACCESS_TIME, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: MAX_INACTIVE_INTERVAL, type: INT, constraints: { nullable: false } }
+              - column: { name: EXPIRY_TIME, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: PRINCIPAL_NAME, type: VARCHAR(100) }
+        - createIndex:
+            tableName: ${session.table}
+            indexName: spring_session_ix1
+            unique: true
+            columns:
+              - column: { name: SESSION_ID }
+        - createIndex:
+            tableName: ${session.table}
+            indexName: spring_session_ix2
+            columns:
+              - column: { name: EXPIRY_TIME }
+        - createIndex:
+            tableName: ${session.table}
+            indexName: spring_session_ix3
+            columns:
+              - column: { name: PRINCIPAL_NAME }
+        - createTable:
+            tableName: ${session.attributes}
+            columns:
+              - column: { name: SESSION_PRIMARY_ID, type: CHAR(36), constraints: { primaryKey: true, primaryKeyName: spring_session_attributes_pk, nullable: false } }
+              - column: { name: ATTRIBUTE_NAME, type: VARCHAR(200), constraints: { primaryKey: true, primaryKeyName: spring_session_attributes_pk, nullable: false } }
+              - column: { name: ATTRIBUTE_BYTES, type: "${type.blob}", constraints: { nullable: false } }
+        - addForeignKeyConstraint:
+            baseTableName: ${session.attributes}
+            baseColumnNames: SESSION_PRIMARY_ID
+            referencedTableName: ${session.table}
+            referencedColumnNames: PRIMARY_ID
+            constraintName: spring_session_attributes_fk
+            onDelete: CASCADE

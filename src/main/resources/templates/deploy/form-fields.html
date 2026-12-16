@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<body>
+<!-- Fields of the deploy form, shared by create.html (request = null) and edit.html. -->
+<th:block th:fragment="fields">
+    <div class="dform-body">
+
+        <fieldset class="dform-field">
+            <legend class="dform-label" th:text="#{deploy.form.category}">Kategorie</legend>
+            <div class="dform-choices">
+                <label th:each="cat : ${categories}" class="dform-choice">
+                    <input type="radio" name="category" th:value="${cat.name()}" required
+                           th:id="${'cat-' + cat.name()}" th:checked="${request != null and cat == request.category}">
+                    <span th:text="${cat.emoji} + ' ' + #{${cat.labelKey}}"></span>
+                </label>
+            </div>
+        </fieldset>
+
+        <fieldset class="dform-field">
+            <legend class="dform-label" th:text="#{deploy.form.change-type}">Änderungstyp</legend>
+            <div class="dform-choices">
+                <label th:each="type : ${changeTypes}" class="dform-choice">
+                    <input type="radio" name="changeType" th:value="${type.name()}" required
+                           th:id="${'type-' + type.name()}" th:data-emoji="${type.emoji}" th:checked="${request != null and type == request.changeType}">
+                    <span th:text="${type.emoji} + ' ' + #{${type.labelKey}}"></span>
+                </label>
+            </div>
+        </fieldset>
+
+        <div class="dform-field">
+            <label for="changelogMessage" class="dform-label">
+                <span th:text="#{deploy.form.changelog}">Changelog-Text</span> <span id="changelogHint" class="dform-label-note" th:text="#{deploy.form.changelog.visible}">(für Spieler sichtbar)</span>
+            </label>
+            <textarea id="changelogMessage" name="changelogMessage" class="form-input" rows="3"
+                      th:text="${request != null ? request.changelogMessage : ''}"
+                      th:placeholder="#{deploy.form.changelog.placeholder}"
+                      required maxlength="2100" data-changelog-points data-type-radios="changeType"></textarea>
+            <label class="form-checkbox dform-toggle">
+                <input type="checkbox" id="changelogInternal" name="changelogInternal" value="true"
+                       th:checked="${request != null and request.changelogVisibility != null and request.changelogVisibility.name() == 'INTERNAL'}">
+                <span class="checkbox-toggle" aria-hidden="true"></span>
+                <span class="checkbox-label">
+                    <span th:text="#{deploy.form.internal}">🔒 Nur intern</span>
+                    <span th:text="#{deploy.form.internal.hint}">Erscheint nicht im Changelog für Spieler, wird beim Senden nur mit abgehakt.</span>
+                </span>
+            </label>
+        </div>
+
+        <div class="dform-field">
+            <label for="planeTicketSearch" class="dform-label">
+                <span th:text="#{deploy.form.plane}">Plane-Tickets</span> <span class="dform-label-note" th:text="#{deploy.form.plane.note}">(optional, Kürzel oder Titel)</span>
+            </label>
+            <div id="planeTicketTags" class="dform-chips"></div>
+            <input type="hidden" id="planeTickets" name="planeTickets"
+                   th:value="${existingTickets != null ? #strings.listJoin(existingTickets, ',') : ''}">
+            <div th:if="${planeEnabled}" style="position: relative;">
+                <input type="text" id="planeTicketSearch" class="form-input" autocomplete="off"
+                       th:placeholder="#{deploy.form.plane.placeholder}" maxlength="100">
+                <div id="planeTicketResults" class="dform-results" role="listbox" th:aria-label="#{deploy.form.plane.results}" hidden></div>
+            </div>
+            <div th:if="${planeEnabled}" id="planeTicketSuggest" class="dform-suggest" hidden></div>
+            <div th:unless="${planeEnabled}" class="dform-hint" th:text="#{deploy.form.plane.off}">Plane ist auf diesem Server nicht angebunden.</div>
+            <div class="dform-hint" th:text="#{deploy.form.plane.hint}">Mit Ticket setzt das Panel den Status in Plane: Deploy offen → Deployed → Live.</div>
+        </div>
+
+        <fieldset class="dform-field">
+            <legend class="dform-label" th:text="#{deploy.form.mode}">Transfer-Modus</legend>
+            <div class="dform-choices dform-choices--wide">
+                <label class="dform-choice">
+                    <input type="radio" name="transferMode" value="COPY" id="mode-COPY" th:disabled="${pathsLocked}"
+                           th:checked="${request == null or request.transferMode == null or request.transferMode.name() == 'COPY'}">
+                    <span th:text="#{deploy.form.mode.copy}">📤 Kopieren / Aktualisieren</span>
+                </label>
+                <label class="dform-choice dform-choice--danger">
+                    <input type="radio" name="transferMode" value="DELETE_AND_REUPLOAD" id="mode-DELETE_AND_REUPLOAD" th:disabled="${pathsLocked}"
+                           th:checked="${request != null and request.transferMode != null and request.transferMode.name() == 'DELETE_AND_REUPLOAD'}">
+                    <span th:text="#{deploy.form.mode.delete-and-reupload}">🔁 Löschen + Neu-Upload</span>
+                </label>
+                <label class="dform-choice dform-choice--danger">
+                    <input type="radio" name="transferMode" value="DELETE_ONLY" id="mode-DELETE_ONLY" th:disabled="${pathsLocked}"
+                           th:checked="${request != null and request.transferMode != null and request.transferMode.name() == 'DELETE_ONLY'}">
+                    <span th:text="#{deploy.form.mode.delete-only}">🗑️ Nur löschen (kein Upload)</span>
+                </label>
+            </div>
+            <div id="modeWarning" class="dform-warning" style="display:none;"></div>
+        </fieldset>
+
+        <fieldset class="dform-field">
+            <legend class="dform-label" th:text="#{deploy.form.server}">Server</legend>
+            <div th:if="${#lists.isEmpty(deployServers)}" class="dform-hint" th:text="#{deploy.form.server.none}">
+                Kein Server mit Dateizugriff eingerichtet (Einstellungen → Server).
+            </div>
+            <div th:unless="${#lists.isEmpty(deployServers)}" style="display:flex; gap:12px; flex-wrap:wrap;">
+                <label id="sourceServerField" class="dform-select-label">
+                    <span class="t-meta t-muted" th:text="#{deploy.form.server.source}">Quelle</span>
+                    <select id="sourceServer" name="sourceServer" class="form-input" th:disabled="${pathsLocked}">
+                        <option th:each="s : ${deployServers}" th:value="${s.key}" th:text="${s.name + ' (' + #messages.msg(s.kind.labelKey) + ')'}"
+                                th:selected="${s.key == selectedSource}"></option>
+                    </select>
+                </label>
+                <label class="dform-select-label">
+                    <span class="t-meta t-muted" th:text="#{deploy.form.server.target}">Ziel</span>
+                    <select id="targetServer" name="targetServer" class="form-input" th:disabled="${pathsLocked}">
+                        <option th:each="s : ${deployServers}" th:value="${s.key}" th:text="${s.name + ' (' + #messages.msg(s.kind.labelKey) + ')'}"
+                                th:selected="${s.key == selectedTarget}"></option>
+                    </select>
+                </label>
+            </div>
+        </fieldset>
+
+        <div class="dform-field">
+            <div id="pathsLabel" class="dform-label">
+                <span th:text="#{deploy.form.paths}">Pfade</span> <span class="dform-label-note" th:text="#{deploy.form.paths.note}">(von der Quelle auswählen, relativ zu resources/)</span>
+            </div>
+            <div id="fileTagsContainer" class="dform-paths" aria-labelledby="pathsLabel">
+                <span id="fileTagsEmpty" class="text-hint" th:text="#{deploy.form.paths.empty}">Noch keine Pfade ausgewählt.</span>
+            </div>
+            <input type="hidden" id="filePaths" name="filePaths">
+            <div th:if="${pathsLocked}" class="dform-hint" th:text="#{deploy.form.paths.locked}">Schon übertragen: Pfade und Transfer-Modus bleiben, damit Rollback und Backup passen.</div>
+
+            <div th:unless="${pathsLocked}" class="dform-paths-actions">
+                <button type="button" id="toggleBrowserBtn" class="btn" th:text="#{deploy.form.paths.add}">📁 Datei/Ordner hinzufügen ▼</button>
+            </div>
+
+            <div th:unless="${pathsLocked}" id="browserPanel" class="dform-browser" style="display:none;">
+                <div id="breadcrumb" class="dform-breadcrumb"></div>
+                <div id="browserEntries" class="dform-entries"></div>
+            </div>
+        </div>
+
+        <div class="dform-field">
+            <label for="devNote" class="dform-label">
+                <span th:text="#{deploy.form.note}">Interne Notiz</span> <span class="dform-label-note" th:text="#{deploy.form.note.note}">(optional, nur für Team sichtbar)</span>
+            </label>
+            <textarea id="devNote" name="devNote" class="form-input" rows="3"
+                      th:placeholder="#{deploy.form.note.placeholder}"
+                      th:text="${request != null ? request.devNote : ''}"></textarea>
+        </div>
+    </div>
+</th:block>
+</body>
+</html>

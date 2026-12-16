@@ -1,0 +1,15 @@
+-- Your own providers. Every .lua file here is loaded on server and client after the built-in areas
+-- (integrations/areas/), registers with Integrations.provide and is chosen in config/config.lua.
+-- Updates only ship this file, so your providers stay. See "Your own provider" in docs/bridge-api.md.
+--
+--   -- custom/my_garage.lua
+--   Integrations.provide("garage", {
+--       id = "my_garage",
+--       resources = { "my_garage" },
+--       priority = 1,
+--       removeWorldVehicle = function(plate)
+--           return exports.my_garage:Despawn(plate)
+--       end,
+--   })
+--
+-- This file does nothing; it keeps the custom/*.lua line of fxmanifest.lua from warning at the start.

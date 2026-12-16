@@ -1,0 +1,12 @@
+# The seeded dashboard link to the built-in handbook had a German label. Only the untouched seed row is renamed;
+# a link the owner has edited keeps its label. 660–669 = texts, third pass.
+databaseChangeLog:
+  - changeSet:
+      id: 661-quick-link-handbook
+      author: te-admin-panel
+      changes:
+        - update:
+            tableName: quick_link
+            columns:
+              - column: { name: label, value: Handbook }
+            where: "label = 'Admin Panel Anleitung' AND url = '/docs'"

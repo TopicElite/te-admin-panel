@@ -1,0 +1,17 @@
+# The default accent is the one of the panel (settings, tab "Erscheinungsbild") instead of crimson.
+# Members who saved their design (design_chosen) keep their color.
+databaseChangeLog:
+  - changeSet:
+      id: 020-web_user-design_accent-default
+      author: te-admin-panel
+      changes:
+        - addDefaultValue:
+            tableName: web_user
+            columnName: design_accent
+            columnDataType: VARCHAR(20)
+            defaultValue: PANEL
+        - update:
+            tableName: web_user
+            columns:
+              - column: { name: design_accent, value: PANEL }
+            where: design_accent = 'CRIMSON' AND design_chosen = false

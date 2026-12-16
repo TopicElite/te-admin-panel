@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{jobs.detail.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+    <main class="container" id="content">
+        <div th:if="${success}" class="success-banner"><span class="icon">&#10003;</span><span th:text="${success}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+        <div th:if="${error}" class="error-banner"><span class="icon">&#9888;</span><span th:text="${error}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+        <div th:if="${info}" class="info-banner"><span class="icon">&#9432;</span><span th:text="${info}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+        <div th:if="${!job.membersLive}" class="info-banner"><span class="icon">&#9432;</span><span th:text="#{jobs.members-not-live}">Spielserver nicht erreichbar: Mitglieder nur aus der Datenbank gezählt.</span></div>
+        <!-- Name aus dem Framework mit Großbuchstaben o. Ä. (JobDetail.validName): te_jobs speichert ihn nicht. -->
+        <div th:if="${!job.validName}" class="warn-banner" role="alert">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{jobs.detail.invalid-name(${job.name})}">Der interne Name passt nicht zur Regel (nur a–z, 0–9, _).
+                te_jobs speichert diesen Job deshalb nicht; er bleibt so, wie das Framework ihn kennt.</span>
+        </div>
+
+        <!-- .page-header legt seine Kinder nebeneinander (flex): Text in EINEN Block, Knöpfe daneben. -->
+        <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;">
+          <div>
+            <p class="t-body" style="margin:0 0 6px;"><a href="/fivem/jobs">&larr; <th:block th:text="#{jobs.detail.back}">Alle Jobs</th:block></a></p>
+            <h1 style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                <span th:text="${job.label}"></span>
+                <code class="t-body t-muted" th:text="${job.name}"></code>
+                <span class="status-badge badge--state" th:text="#{${job.settings.type.labelKey}}"
+                      th:style="'--state-color:' + ${job.settings.type.color}"></span>
+            </h1>
+            <p class="page-desc">
+                <span th:if="${!#lists.isEmpty(factions)}"><th:block th:text="#{jobs.detail.faction}">Fraktion:</th:block>
+                    <a th:each="f, st : ${factions}" th:href="@{/factions/{id}/view(id=${f.id})}" th:text="${f.name} + (${st.last} ? '' : ', ')"></a>
+                </span>
+                <span th:if="${#lists.isEmpty(factions)}" class="t-muted" th:text="#{jobs.detail.no-faction}">Keine Fraktion trägt diesen Job.</span>
+                <span th:if="${canManage}"> · <th:block th:text="#{jobs.detail.live}">Änderungen wirken sofort im Spiel.</th:block></span>
+            </p>
+          </div>
+            <!-- Stufe 3: Job-Name tippen (te-dialog.js), geprüft wird im Controller. -->
+            <button th:if="${canManage}" type="button" class="btn btn-danger"
+                    data-te-form="deleteJobForm"
+                    th:data-te-confirm-title="#{jobs.delete.confirm-title}"
+                    th:data-te-confirm="#{jobs.delete.confirm}"
+                    th:data-te-confirm-label="#{jobs.delete.confirm-label}"
+                    th:data-te-expect="${job.name}" th:text="#{jobs.delete}">Job löschen</button>
+        </div>
+        <form id="deleteJobForm" th:if="${canManage}" th:action="@{/fivem/jobs/{n}/delete(n=${job.name})}" method="post" style="display:none;"></form>
+
+        <nav class="fivem-tabs" th:aria-label="#{jobs.detail.tabs}">
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/jobs/{n}(n=${job.name},tab='grades')}"
+               th:classappend="${tab == 'grades'} ? 'active'" th:attr="aria-current=${tab == 'grades'} ? 'page' : null" th:text="#{jobs.tab.grades}">Ränge</a>
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/jobs/{n}(n=${job.name},tab='settings')}"
+               th:classappend="${tab == 'settings'} ? 'active'" th:attr="aria-current=${tab == 'settings'} ? 'page' : null" th:text="#{jobs.tab.settings}">Einstellungen</a>
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/jobs/{n}(n=${job.name},tab='points')}"
+               th:classappend="${tab == 'points'} ? 'active'" th:attr="aria-current=${tab == 'points'} ? 'page' : null"
+               th:text="#{jobs.tab.points(${#lists.size(job.points)})}"></a>
+            <!-- Reiter der Skript-Module (PageSlot „job.tabs“, docs/modules.md) -->
+            <th:block th:each="slot : ${@pageSlots.of('job.tabs', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
+        </nav>
+
+        <!-- ══════════════ Ränge ══════════════ -->
+        <!-- Eine Tabelle: bestehende Ränge vom Server, neue hängt jobs.js an. Beim Absenden
+             serialisiert jobs.js alle Zeilen nach gradesText (name|label|gehalt|boss). Boss-Rechte
+             speichert te_jobs (SaveJob, bossGrades) in die Einstellungen mit. -->
+        <div th:if="${tab == 'grades'}">
+            <form id="gradesForm" th:action="@{/fivem/jobs/{n}/grades(n=${job.name})}" method="post">
+              <fieldset th:disabled="${!canManage}" style="border:0;padding:0;margin:0;">
+                <legend class="sr-only" th:text="#{jobs.grades.legend}">Stammdaten und Ränge</legend>
+                <div class="job-settings-grid">
+                    <!-- Überblick: links Kennzahlen (nur lesen), rechts die zwei editierbaren Stammdaten. -->
+                    <section class="panel-card job-card job-card--wide" aria-labelledby="h-base">
+                        <h2 id="h-base" class="t-h3" th:text="#{jobs.overview}">Überblick</h2>
+                        <div class="job-overview">
+                            <dl class="job-stats">
+                                <div><dt th:text="#{jobs.overview.name}">Interner Name</dt><dd class="te-num" th:text="${job.name}"></dd></div>
+                                <div><dt th:text="#{jobs.col.members}">Mitglieder</dt><dd class="te-num" th:text="${memberTotal}"></dd></div>
+                                <div><dt th:text="#{jobs.col.grades}">Ränge</dt><dd class="te-num" th:text="${#lists.size(job.grades)}"></dd></div>
+                                <div><dt th:text="#{jobs.overview.boss-grades}">Boss-Ränge</dt><dd class="te-num" th:text="${#lists.size(settings.bossGrades)}"></dd></div>
+                                <div><dt th:text="#{jobs.col.points}">Standorte</dt><dd class="te-num" th:text="${#lists.size(job.points)}"></dd></div>
+                                <th:block th:each="slot : ${@pageSlots.of('job.stats', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
+                                <div><dt th:text="#{jobs.overview.faction}">Fraktion</dt><dd>
+                                    <a th:each="f, st : ${factions}" th:href="@{/factions/{id}/view(id=${f.id})}" th:text="${f.name} + (${st.last} ? '' : ', ')"></a>
+                                    <span th:if="${#lists.isEmpty(factions)}" class="t-muted">—</span></dd></div>
+                                <div><dt th:text="#{jobs.col.source}">Quelle</dt><dd>
+                                    <span th:if="${job.managed}" class="status-badge active">te_jobs</span>
+                                    <span th:unless="${job.managed}" class="t-muted" th:title="#{jobs.source.framework.hint}">Framework</span></dd></div>
+                                <div><dt th:text="#{jobs.col.type}">Typ</dt><dd th:text="#{${settings.type.labelKey}}"></dd></div>
+                            </dl>
+                            <div class="job-overview-edit">
+                                <div><label for="job-label" class="form-label" th:text="#{jobs.col.label}">Anzeigename</label>
+                                    <input id="job-label" type="text" name="label" class="form-input" th:value="${job.label}" required maxlength="50"/></div>
+                                <label class="permission-item"><input type="checkbox" name="whitelisted" value="true" th:checked="${job.whitelisted}"/><span class="permission-label" th:text="#{jobs.whitelisted}">Whitelisted</span></label>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="panel-card job-card job-card--wide" aria-labelledby="h-grades">
+                        <h2 id="h-grades" class="t-h3" style="padding:16px 20px 0;" th:text="#{jobs.tab.grades}">Ränge</h2>
+                        <details class="job-grade-help">
+                            <summary class="text-hint"><th:block th:text="#{jobs.grades.help.summary}">Oben der niedrigste Rang (Nr. 0) · Ziehen am Griff ⠿ oder ↑/↓ · Boss = Chef-Rechte im Framework —</th:block> <b th:text="#{jobs.grades.help.more}">Mehr dazu</b></summary>
+                            <p class="text-hint" th:text="#{jobs.grades.help.text}">Beim Speichern bekommen alle Spieler ihre neue Rangnummer, online sofort und offline in der Datenbank.
+                                Mindestränge der Standorte ziehen mit. Belegte Ränge lassen sich nicht
+                                entfernen — erst die Mitglieder umsetzen. ⚠ Nicht angepasst: Mindestränge in Configs anderer Skripte (etwa Garagen).</p>
+                        </details>
+                        <!-- Scrolls sideways on narrow screens instead of squeezing the fields (users.css → .job-grade-scroll). -->
+                        <div class="job-grade-scroll">
+                        <table class="user-table job-grade-table">
+                            <thead><tr>
+                                <th scope="col" class="job-grade-col-nr" th:text="#{jobs.grade.nr}">Nr.</th>
+                                <th scope="col" class="job-grade-col-move"><span class="sr-only" th:text="#{jobs.grade.order}">Reihenfolge</span></th>
+                                <th scope="col" class="job-grade-col-name" th:text="#{jobs.grade.name}">Name (technisch)</th>
+                                <th scope="col" th:text="#{jobs.grade.label}">Label</th>
+                                <th scope="col" class="job-grade-col-salary" th:text="#{jobs.grade.salary-dollar}">Gehalt ($)</th>
+                                <th scope="col" class="job-grade-col-small" th:text="#{jobs.grade.used}">Belegt</th>
+                                <th scope="col" class="job-grade-col-small" th:text="#{jobs.grade.boss}">Boss</th>
+                                <th scope="col" class="job-grade-col-small"><span class="sr-only" th:text="#{jobs.grade.remove-col}">Entfernen</span></th>
+                            </tr></thead>
+                            <tbody id="gradeBody">
+                                <tr th:each="g : ${job.grades}" class="job-grade-row" th:with="used=${job.membersByGrade.getOrDefault(g.grade, 0)}"
+                                    th:attr="data-from=${g.grade}">
+                                    <td class="te-num job-grade-nr" th:text="${g.grade}"></td>
+                                    <td class="job-grade-move">
+                                        <span class="job-grade-handle" data-grade-handle th:title="#{jobs.grade.drag}" aria-hidden="true">⠿</span>
+                                        <button type="button" class="btn btn-sm" data-grade-up th:aria-label="#{jobs.grade.up(${g.label})}">↑</button>
+                                        <button type="button" class="btn btn-sm" data-grade-down th:aria-label="#{jobs.grade.down(${g.label})}">↓</button>
+                                    </td>
+                                    <!-- Kein pattern: bestehende Rangnamen mit Umlaut o. Ä. ("geschäftsführung") müssen
+                                         unverändert speicherbar bleiben. Neue/umbenannte prüft te_jobs (a–z, 0–9, _). -->
+                                    <td><input type="text" class="form-input te-num" data-col="name" th:value="${g.name}" maxlength="50" required
+                                               th:title="#{jobs.grade.name.hint}"
+                                               th:aria-label="#{jobs.grade.aria.name(${g.grade.toString()})}"/></td>
+                                    <td><input type="text" class="form-input" data-col="label" th:value="${g.label}" maxlength="50" required
+                                               th:aria-label="#{jobs.grade.aria.label(${g.grade.toString()})}"/></td>
+                                    <td><input type="number" class="form-input te-num" data-col="salary" th:value="${g.salary}" min="0" max="1000000" required
+                                               th:aria-label="#{jobs.grade.aria.salary(${g.grade.toString()})}"/></td>
+                                    <td class="te-num" th:text="${used}"></td>
+                                    <td><input type="checkbox" data-col="boss" th:checked="${#lists.contains(settings.bossGrades, g.name)}"
+                                               th:aria-label="#{jobs.grade.aria.boss(${g.grade.toString()})}"/></td>
+                                    <td><button type="button" class="btn btn-sm" data-grade-remove
+                                                th:disabled="${used > 0}" th:title="${used > 0} ? #{jobs.grade.remove.used} : #{jobs.grade.remove}"
+                                                th:aria-label="#{jobs.grade.aria.remove(${g.grade.toString()})}">✕</button></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        </div>
+                        <div style="padding:12px 20px 16px;" th:if="${canManage}">
+                            <button type="button" id="gradeAdd" class="btn btn-sm" th:text="#{jobs.grade.add}">+ Rang anfügen</button>
+                        </div>
+                        <textarea name="gradesText" id="gradeText" style="display:none;"></textarea>
+                    </section>
+                </div>
+
+                <div th:if="${canManage}" class="job-save-bar">
+                    <span class="text-hint" th:text="#{jobs.grades.live}">Wirkt sofort im Spiel — Ränge, Gehälter und Boss-Rechte.</span>
+                    <button type="submit" class="btn btn-primary" th:text="#{jobs.grades.save}">Ränge speichern</button>
+                </div>
+              </fieldset>
+            </form>
+        </div>
+
+        <!-- ══════════════ Einstellungen ══════════════ -->
+        <!-- Typ des Jobs (te_jobs.data) und die Felder anderer Module (Seiten-Stelle job.settings). Ohne canManage
+             ist alles per <fieldset disabled> gesperrt, die Route prüft das Recht ohnehin. -->
+        <div th:if="${tab == 'settings'}">
+            <form th:action="@{/fivem/jobs/{n}/settings(n=${job.name})}" method="post">
+              <fieldset th:disabled="${!canManage}" style="border:0;padding:0;margin:0;">
+                <legend class="sr-only" th:text="#{jobs.tab.settings}">Einstellungen</legend>
+                <div class="job-settings-rows">
+                    <section class="panel-card job-card" aria-labelledby="h-general">
+                        <h2 id="h-general" class="t-h3" th:text="#{jobs.settings.general}">Allgemein</h2>
+                        <div><label for="s-type" class="form-label" th:text="#{jobs.col.type}">Typ</label>
+                            <select id="s-type" name="type" class="form-input">
+                                <option th:each="t : ${jobTypes}" th:value="${t.name()}" th:text="#{${t.labelKey}}" th:selected="${t == settings.type}"></option>
+                            </select></div>
+                        <!-- Types with faction ban from the game rules of te_jobs (factionBanHint in the controller) -->
+                        <p class="text-hint" style="margin:0;"><th:block th:text="${factionBanHint}">Als Fraktion zählen: …</th:block>
+                            <th:block th:text="#{jobs.settings.type.hint}">QBCore/Qbox bekommen „Staatlich“ als Typ leo.</th:block></p>
+                    </section>
+                    <!-- Karten der Skript-Module (PageSlot „job.settings“): ihre Felder gehen mit diesem Formular ab,
+                         gespeichert über SlotFormSavedEvent (docs/modules.md); Variable job -->
+                    <th:block th:each="slot : ${@pageSlots.of('job.settings', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
+                </div>
+                <div th:if="${canManage}" class="job-save-bar">
+                    <span class="text-hint" th:text="#{jobs.settings.live}">Wirkt sofort im Spiel.</span>
+                    <button type="submit" class="btn btn-primary" th:text="#{jobs.settings.save}">Einstellungen speichern</button>
+                </div>
+              </fieldset>
+            </form>
+        </div>
+
+        <!-- Reiter der Skript-Module (PageSlot „job.tab“: das Fragment zeigt sich nur bei seinem tab) -->
+        <th:block th:each="slot : ${@pageSlots.of('job.tab', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
+
+        <!-- ══════════════ Standorte ══════════════ -->
+        <div th:if="${tab == 'points'}">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <p class="text-hint" style="margin:0;" th:text="#{jobs.points.hint}">Lager (ox_inventory) und Umkleiden. Am einfachsten ingame über te_staff → Jobs setzen („Hier setzen“); hier geht es per Koordinaten.</p>
+                <button type="button" class="btn btn-primary" th:if="${canManage}" data-action="openNewPoint" th:text="#{jobs.points.add}">+ Standort</button>
+            </div>
+            <div class="panel-card">
+                <table class="user-table" style="width:100%;">
+                    <thead><tr>
+                        <th scope="col" th:text="#{jobs.point.kind}">Art</th><th scope="col" th:text="#{jobs.point.label}">Bezeichnung</th><th scope="col" th:text="#{jobs.point.coords}">Koordinaten</th>
+                        <th scope="col" th:text="#{jobs.point.min-grade}">ab Rang</th><th scope="col" th:text="#{jobs.point.details}">Details</th><th scope="col" th:if="${canManage}" style="width:190px;" th:text="#{jobs.point.actions}">Aktionen</th>
+                    </tr></thead>
+                    <tbody>
+                        <tr th:each="p : ${job.points}">
+                            <td th:text="#{${p.kind.labelKey}}"></td>
+                            <td th:text="${p.label != '' ? p.label : '—'}"></td>
+                            <td style="font-family:monospace;" class="t-body" th:text="${p.coordsText}"></td>
+                            <td th:text="${p.minGrade}"></td>
+                            <td class="t-body">
+                                <th:block th:if="${p.kind.name() == 'STASH'}">
+                                    <span th:if="${stashesAvailable == false}" class="status-badge warning" style="margin-right:4px;"
+                                          th:title="#{jobs.point.stash-unavailable.hint}" th:text="#{jobs.point.stash-unavailable}">nicht verfügbar</span>
+                                    <span th:text="#{jobs.point.capacity(${p.slots}, ${p.maxWeight != null ? p.maxWeight / 1000 : 0})}"></span>
+                                    <span th:if="${!p.shared}" class="status-badge" style="margin-left:4px;" th:text="#{jobs.point.private}">privat</span>
+                                    <span th:if="${p.global}" class="status-badge" style="margin-left:4px;" th:text="#{jobs.point.global}">für alle</span>
+                                    <span th:if="${p.cooled}" class="status-badge" style="margin-left:4px;" th:text="#{jobs.point.cooled}">Kühlschrank</span>
+                                    <div class="t-meta t-muted" style="font-family:monospace;" th:text="${p.stashName}" th:title="#{jobs.point.stash-name.hint}"></div>
+                                    <!-- Link in die Lager-Ansicht (docs/handbook/characters.md#stashes): geteilt → Detailseite,
+                                         je Spieler → Suche genau auf diesen Namen, noch nie gespeichert → Hinweis. -->
+                                    <div th:if="${canStashes and p.stashName != null and stashDbReachable != null}" class="t-meta" style="margin-top:4px;"
+                                         th:with="sp=${stashPresence[p.stashName]}">
+                                        <th:block th:if="${!stashDbReachable}"><span class="t-muted" th:text="#{jobs.point.stash-unreachable}">Lager-Daten nicht erreichbar</span></th:block>
+                                        <th:block th:if="${stashDbReachable}">
+                                            <a th:if="${sp != null and p.shared and sp.sharedRow}"
+                                               th:href="@{/fivem/stash/view(name=${p.stashName}, owner='')}" th:text="#{jobs.point.stash-open}">Lager öffnen ›</a>
+                                            <a th:if="${sp != null and !(p.shared and sp.sharedRow)}"
+                                               th:href="@{/fivem/stash(name=${p.stashName})}"
+                                               th:text="#{jobs.point.stash-view(${sp.total})}"
+                                               th:title="${p.shared} ? #{jobs.point.stash-view.shared-hint} : #{jobs.point.stash-view.private-hint}">Lager ansehen ›</a>
+                                            <span th:if="${sp == null}" class="t-muted"
+                                                  th:title="#{jobs.point.stash-missing.hint}" th:text="#{jobs.point.stash-missing}">Noch nicht angelegt — entsteht beim ersten Öffnen im Spiel</span>
+                                        </th:block>
+                                    </div>
+                                </th:block>
+                            </td>
+                            <td th:if="${canManage}">
+                                <div style="display:flex;gap:6px;">
+                                    <button type="button" class="btn btn-sm" data-action="openEditPoint"
+                                            th:data-id="${p.id}" th:data-kind="${p.kind.name()}" th:data-label="${p.label}"
+                                            th:data-coords="${p.coordsText}" th:data-radius="${p.radius}" th:data-min-grade="${p.minGrade}"
+                                            th:data-slots="${p.slots}" th:data-max-weight="${p.maxWeight}" th:data-private="${!p.shared}"
+                                            th:data-global="${p.global}" th:data-cooled="${p.cooled}" th:text="#{jobs.point.edit}">Bearbeiten</button>
+                                    <!-- Stufe 2: geht nur der Standort verloren, der Lagerinhalt bleibt (gleicher Name stellt ihn wieder her). -->
+                                    <form th:action="@{/fivem/jobs/{n}/points/{id}/delete(n=${job.name},id=${p.id})}" method="post" style="display:inline;"
+                                          th:data-te-confirm-title="#{jobs.point.delete.confirm-title}"
+                                          th:data-te-confirm-label="#{jobs.point.delete}"
+                                          th:data-te-confirm="#{jobs.point.delete.confirm}">
+                                        <button type="submit" class="btn btn-danger btn-sm" th:text="#{jobs.point.delete}">Löschen</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(job.points)}"><td colspan="6" class="empty-state" th:text="#{jobs.points.empty}">Noch keine Standorte.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <th:block th:each="slot : ${@pageSlots.of('job.points', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
+        </div>
+    </main>
+
+
+    <div id="pointModal" class="modal-overlay" th:if="${canManage}">
+        <div class="modal">
+            <div class="modal-header"><h2 class="modal-title" id="pointModalTitle" th:text="#{jobs.point.modal-title}">Standort</h2><button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="pointModal">&times;</button></div>
+            <form th:action="@{/fivem/jobs/{n}/points(n=${job.name})}" method="post">
+                <div class="modal-body">
+                    <input type="hidden" name="id" id="pt-id"/>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                        <div class="form-group"><label for="pt-kind" th:text="#{jobs.point.kind}">Art</label>
+                            <select id="pt-kind" name="kind" class="form-input">
+                                <option th:each="k : ${pointKinds}" th:value="${k.name()}" th:text="#{${k.labelKey}}"></option>
+                            </select>
+                            <p class="text-hint" style="margin:4px 0 0;" th:text="#{jobs.point.kind.hint}">Lässt sich nach dem Anlegen nicht mehr ändern.</p></div>
+                        <div class="form-group"><label for="pt-label" th:text="#{jobs.point.label}">Bezeichnung</label>
+                            <input id="pt-label" type="text" name="label" class="form-input" maxlength="100" th:placeholder="#{jobs.point.label.placeholder}"/></div>
+                    </div>
+                    <div class="form-group"><label for="pt-coords" th:text="#{jobs.point.coords.label}">Koordinaten (X, Y, Z, Heading)</label>
+                        <input id="pt-coords" type="text" name="coords" class="form-input" required th:placeholder="#{jobs.point.coords.placeholder}"/></div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                        <div class="form-group"><label for="pt-radius" th:text="#{jobs.point.radius}">Radius (m)</label>
+                            <input id="pt-radius" type="number" step="any" min="0.5" max="10" name="radius" class="form-input" value="1.5"/></div>
+                        <div class="form-group"><label for="pt-grade" th:text="#{jobs.point.min-grade.label}">Ab Rang</label>
+                            <select id="pt-grade" name="minGrade" class="form-input">
+                                <option th:each="g : ${job.grades}" th:value="${g.grade}" th:text="${g.label} + ' (' + ${g.grade} + ')'"></option>
+                            </select></div>
+                    </div>
+                    <div data-kind-only="STASH">
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                            <div class="form-group"><label for="pt-slots" th:text="#{jobs.point.slots}">Slots</label>
+                                <input id="pt-slots" type="number" min="1" max="500" name="slots" class="form-input" value="50"
+                                       th:value="${stashDefaults.stashSlots}" th:attr="data-default=${stashDefaults.stashSlots}"/></div>
+                            <div class="form-group"><label for="pt-weight" th:text="#{jobs.point.max-weight}">Max. Gewicht (g)</label>
+                                <input id="pt-weight" type="number" min="1000" name="maxWeight" class="form-input" value="100000"
+                                       th:value="${stashDefaults.stashMaxWeight}" th:attr="data-default=${stashDefaults.stashMaxWeight}"/></div>
+                        </div>
+                        <label class="permission-item"><input type="checkbox" id="pt-private" name="privateStash" value="true"/><span class="permission-label" th:text="#{jobs.point.private.label}">Privat — jeder Charakter hat sein eigenes Fach</span></label>
+                        <label class="permission-item"><input type="checkbox" id="pt-global" name="global" value="true"/><span class="permission-label" th:text="#{jobs.point.global.label}">Für alle Spieler offen (nicht nur der Job)</span></label>
+                        <label class="permission-item"><input type="checkbox" id="pt-cooled" name="cooled" value="true"/><span class="permission-label" th:text="#{jobs.point.cooled.label}">Kühlschrank (Haltbarkeit steht still)</span></label>
+                        <p class="text-hint" style="margin:6px 0 0;" th:text="#{jobs.point.stash-name.fixed}">Der Lagername in ox_inventory wird beim Anlegen vergeben und ändert sich danach nie.</p>
+                    </div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn-cancel" data-close-modal="pointModal" th:text="#{common.cancel}">Abbrechen</button><button type="submit" class="btn-submit" th:text="#{jobs.point.submit}">Speichern (sofort live)</button></div>
+            </form>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/inventory-rows.js}"></script>
+    <script th:src="@{/js/jobs.js}"></script>
+    <!-- Dialoge und Skripte der Skript-Module (PageSlot „job.end“) -->
+    <th:block th:each="slot : ${@pageSlots.of('job.end', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
+</body>
+</html>

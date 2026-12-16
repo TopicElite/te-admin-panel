@@ -1,0 +1,13 @@
+# esx_vehicleshop (ESX Legacy): the vehicles on sale in the table vehicles, one spawn name per row. ESX keeps the
+# model of an owned vehicle only as a hash in owned_vehicles.vehicle; the panel hashes these names to show the name.
+key: esx_vehicleshop
+label: esx_vehicleshop
+kind: script
+resources: [esx_vehicleshop]
+description: Vehicle list of esx_vehicleshop (vehicles.model) to name the model hashes of owned vehicles.
+detect: [vehicles.model, vehicles.price]
+entities:
+  vehicleModel:
+    table: vehicles
+    fields:
+      model: model

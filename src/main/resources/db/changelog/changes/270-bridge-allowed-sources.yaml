@@ -1,0 +1,14 @@
+# Allowed senders of a server's bridge (docs/bridge.md#panel-in-docker-behind-nat-or-a-proxy, docs/servers.md):
+# addresses or networks the bridge's requests may come from besides the host of bridge_url, for a panel in
+# Docker, behind NAT or a proxy. Empty = only the bridge host. 270–279 = bridge in operation.
+databaseChangeLog:
+  - changeSet:
+      id: 270-game_server-bridge_allowed_sources
+      author: te-admin-panel
+      changes:
+        - addColumn:
+            tableName: game_server
+            columns:
+              - column:
+                  name: bridge_allowed_sources
+                  type: varchar(500)

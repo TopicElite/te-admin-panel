@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{inventory.items.database-link})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <h1 th:text="#{inventory.items.database-link}">Items in der Game-DB</h1>
+            <p class="page-desc">
+                <span th:text="#{inventory.db.intro('te_bridge', 'te_items')}"></span>
+                <span th:text="#{inventory.db.intro.ox('te_bridge/generated/ox_items.lua', 'data/items.lua', 'te_bridge/stubs/ox_inventory/data/items.lua')}"></span>
+                <a href="/fivem/items" th:text="#{inventory.db.back}">Zurück zu den Items</a>
+            </p>
+        </div>
+
+        <div class="panel-card panel-card--padded" style="margin-bottom: 20px;">
+            <form th:action="@{/fivem/items/database}" method="get" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;">
+                <div><label for="items-db-server" class="form-label" th:text="#{inventory.db.server}">Server</label>
+                    <select id="items-db-server" name="server" class="form-input" style="width:280px;" data-action-change="submitForm">
+                        <option th:each="s : ${servers}" th:value="${s.key}" th:selected="${selected != null and selected.key == s.key}"
+                                th:text="${s.name + ' (' + #messages.msg(s.kind.labelKey) + ')'}"></option>
+                    </select></div>
+                <noscript><button type="submit" class="btn" th:text="#{inventory.db.show}">Anzeigen</button></noscript>
+            </form>
+        </div>
+
+        <div th:if="${selected == null}" class="error-banner"><span class="icon">&#9888;</span>
+            <span th:text="#{inventory.db.no-server}">Noch kein Server eingerichtet (Einstellungen → Server).</span></div>
+
+        <th:block th:if="${selected != null}">
+            <!-- Path of the items: only admins change it; it applies to "Generate on dev" and "Publish" -->
+            <div class="panel-card panel-card--padded" style="margin-bottom: 20px;">
+                <h2 class="t-body t-muted" style="margin:0 0 8px;text-transform:uppercase;" th:text="#{inventory.db.route.heading}">Weg der Items auf diesem Server</h2>
+                <p class="t-body" style="margin:0 0 8px;"><b th:text="#{${route.labelKey}}"></b> — <span th:text="#{${route.descriptionKey}}"></span></p>
+                <form th:if="${isAdmin}" th:action="@{/fivem/items/database/{key}/route(key=${selected.key})}" method="post"
+                      style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <select name="route" class="form-input" style="width:240px;" th:aria-label="#{inventory.db.route.heading}">
+                        <option th:each="k : ${routeKinds}" th:value="${k.name()}" th:selected="${k == route}" th:text="#{${k.labelKey}}"></option>
+                    </select>
+                    <button type="submit" class="btn" th:text="#{inventory.db.route.save}">Weg speichern</button>
+                </form>
+            </div>
+
+            <div th:if="${view.problem != null}" class="error-banner"><span class="icon">&#9888;</span><span th:text="${@panelMessages.get(view.problem)}"></span></div>
+
+            <th:block th:if="${view.problem == null}">
+                <div class="panel-card panel-card--padded" style="margin-bottom: 20px;">
+                    <h2 class="t-body t-muted" style="margin:0 0 8px;text-transform:uppercase;" th:text="#{inventory.db.bridge.heading}">te_bridge auf diesem Server</h2>
+                    <div class="t-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 20px;">
+                        <div><span th:text="#{inventory.db.bridge.inventory}">Inventar:</span> <b th:text="${view.registry} ?: #{inventory.db.bridge.not-reported}"></b></div>
+                        <div th:if="${view.usesOx}"><span th:text="#{inventory.db.bridge.stub}">Stub in data/items.lua:</span>
+                            <b th:if="${view.stub == null}" th:text="#{inventory.db.bridge.stub.not-reported}"></b>
+                            <b th:if="${view.stub != null}" th:text="${view.stub == 'ok'} ? #{inventory.db.bridge.stub.ok} : (${view.stub == 'outdated'} ? #{inventory.db.bridge.stub.outdated} : #{inventory.db.bridge.stub.missing})"
+                               th:class="${view.stub == 'ok'} ? 't-ok' : 't-bad'"
+                               th:title="${view.stub == 'missing'} ? #{inventory.db.bridge.stub.missing.hint} : null"></b></div>
+                        <div><span th:text="#{inventory.db.bridge.published}">Veröffentlicht:</span> <b th:text="${view.publishedRevision ?: '—'}"></b></div>
+                        <div><span th:text="#{inventory.db.bridge.applied}">Übernommen von te_bridge:</span> <b th:text="${view.appliedRevision ?: '—'}"></b></div>
+                        <div th:if="${view.usesOx}"><span th:text="#{inventory.db.bridge.loaded}">Geladen von ox_inventory:</span> <b th:text="${view.loadedRevision ?: '—'}"></b></div>
+                        <div th:if="${view.usesOx}"><span th:text="#{inventory.db.bridge.packed}">Bei den Spielern (Start von te_bridge):</span> <b th:text="${view.packedRevision ?: '—'}"></b></div>
+                        <div><span th:text="#{inventory.db.bridge.reported}">Letzte Rückmeldung:</span> <b th:text="${view.reportedAt != null} ? ${#times.format(view.reportedAt, #messages.msg('format.date-time'))} : #{inventory.db.bridge.reported.none}"></b></div>
+                    </div>
+                    <div th:if="${view.bridgeError != null}" class="error-banner" style="margin-top:10px;"><span class="icon">&#9888;</span>
+                        <span th:text="#{inventory.db.bridge.error(${view.bridgeError})}"></span></div>
+                    <div th:if="${view.needsRestart and view.usesOx}" class="t-body" style="margin-top:10px;color:var(--accent-yellow);"
+                         th:text="#{inventory.db.bridge.waiting}">
+                        Items warten auf den nächsten Neustart des Servers (te_bridge vor ox_inventory starten).</div>
+                    <div th:if="${view.clientsDiffer}" class="error-banner" style="margin-top:10px;"><span class="icon">&#9888;</span>
+                        <span th:text="#{inventory.db.bridge.clients-differ(${view.loadedRevision.toString()}, ${view.packedRevision.toString()})}"></span></div>
+                    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+                        <form th:action="@{/fivem/items/database/{key}/request(key=${selected.key})}" method="post" style="margin:0;">
+                            <input type="hidden" name="action" value="reload"/>
+                            <button type="submit" class="btn" th:text="#{inventory.db.bridge.reload}">Erneut übergeben</button>
+                        </form>
+                        <form th:action="@{/fivem/items/database/{key}/request(key=${selected.key})}" method="post" style="margin:0;">
+                            <input type="hidden" name="action" value="report"/>
+                            <button type="submit" class="btn" th:text="#{inventory.db.bridge.report}">Bestand abfragen</button>
+                        </form>
+                        <a th:href="@{/fivem/items/database(server=${selected.key})}" class="btn" th:text="#{inventory.db.bridge.refresh}">Neu laden</a>
+                    </div>
+                </div>
+
+                <div class="panel-card panel-card--padded" style="margin-bottom: 20px;">
+                    <h2 class="t-body t-muted" style="margin:0 0 8px;text-transform:uppercase;" th:text="#{inventory.actions.publish}">Veröffentlichen</h2>
+                    <p class="t-body" style="margin:0 0 8px;" th:unless="${isLive}" th:text="#{inventory.db.publish.test}">
+                        Schreibt alle Items des Panels in die Game-DB dieses Testservers.</p>
+                    <p class="t-body" style="margin:0 0 8px;" th:if="${isLive}" th:text="#{inventory.db.publish.live}">
+                        Schreibt genau die Liste, die zuletzt auf den gewählten Testserver ging.</p>
+                    <form th:if="${mayPublish}" th:action="@{/fivem/items/database/{key}/publish(key=${selected.key})}" method="post"
+                          style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+                        <div th:if="${isLive}"><label for="items-db-source" class="form-label" th:text="#{inventory.db.publish.source}">Quelle (Testserver)</label>
+                            <select id="items-db-source" name="source" class="form-input" style="width:220px;">
+                                <option th:each="s : ${sources}" th:value="${s.key}"
+                                        th:selected="${defaultSource != null and defaultSource.key == s.key}" th:text="${s.name}"></option>
+                            </select></div>
+                        <div><label for="items-db-comment" class="form-label" th:text="#{inventory.db.publish.comment}">Kommentar (optional)</label>
+                            <input id="items-db-comment" type="text" name="comment" maxlength="500" class="form-input" style="width:320px;"/></div>
+                        <button type="submit" class="btn btn-primary"
+                                th:data-te-confirm="#{inventory.db.publish.confirm(${selected.name})}"
+                                th:data-te-confirm-label="#{inventory.db.publish.submit}" data-te-confirm-level="normal" th:text="#{inventory.db.publish.submit}">In die Game-DB schreiben</button>
+                    </form>
+                    <p th:unless="${mayPublish}" class="t-body t-muted" style="margin:0;" th:text="#{inventory.db.publish.no-right}">Dafür fehlt das Recht, Deploy-Anfragen auf diese Server-Art zu übertragen.</p>
+                </div>
+
+                <!-- Items -->
+                <div class="panel-card panel-card--padded" style="margin-bottom: 20px;">
+                    <h2 class="t-body t-muted" style="margin:0 0 8px;text-transform:uppercase;" th:text="#{inventory.db.items.heading}">Items auf diesem Server</h2>
+                    <div class="t-meta" style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;">
+                        <span th:each="st : ${statuses}" th:if="${view.countOf(st) > 0}" th:with="statusLabel=#{${st.labelKey}}"
+                              th:text="${statusLabel + ': ' + view.countOf(st)}"></span>
+                    </div>
+                    <form th:action="@{/fivem/items/database/{key}/import(key=${selected.key})}" method="post">
+                        <table class="data-table" th:unless="${#lists.isEmpty(view.rows)}">
+                            <thead><tr>
+                                <th scope="col" th:text="#{inventory.db.items.col.take}">Übernehmen</th>
+                                <th scope="col" th:text="#{inventory.db.items.col.name}">Name</th>
+                                <th scope="col" th:text="#{inventory.db.items.col.label}">Bezeichnung</th>
+                                <th scope="col" th:text="#{inventory.db.items.col.state}">Zustand</th>
+                                <th scope="col" th:text="#{inventory.db.items.col.revision}">Revision</th>
+                            </tr></thead>
+                            <tbody>
+                                <tr th:each="r : ${view.rows}">
+                                    <td><input th:if="${r.importable}" type="checkbox" name="names" th:value="${r.name}"
+                                               th:aria-label="#{inventory.db.items.take(${r.name})}"/></td>
+                                    <td><a th:if="${r.panelItemId != null}" th:href="@{/fivem/items(selectedId=${r.panelItemId})}" th:text="${r.name}"></a>
+                                        <code th:if="${r.panelItemId == null}" th:text="${r.name}"></code></td>
+                                    <td th:text="${r.label}"></td>
+                                    <td><span class="status-badge badge--state" th:style="'--state-color:' + ${r.status.color}" th:text="#{${r.status.labelKey}}"></span>
+                                        <span th:if="${r.hasCode}" class="t-meta t-muted" th:text="#{inventory.db.items.has-code}"> · mit Funktionen</span>
+                                        <div th:if="${r.codeError != null}" class="t-meta t-bad"
+                                             th:text="#{item.database.code-error(${r.codeError})}"></div></td>
+                                    <td th:text="${r.revision ?: ''}"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <p th:if="${#lists.isEmpty(view.rows)}" class="t-body t-muted" th:text="#{inventory.db.items.empty}">Noch keine Items und keine Rückmeldung von te_bridge.</p>
+                        <div th:unless="${#lists.isEmpty(view.importable)}" style="margin-top:12px;">
+                            <p class="t-body" style="margin:0 0 8px;" th:text="#{inventory.db.items.import.hint('data/items.lua', 'data/te_own_items.lua')}"></p>
+                            <button type="submit" class="btn" th:text="#{inventory.db.items.import}">Ausgewählte übernehmen</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="panel-card panel-card--padded" style="margin-bottom: 20px;" th:unless="${#lists.isEmpty(view.actions)}">
+                    <h2 class="t-body t-muted" style="margin:0 0 8px;text-transform:uppercase;" th:text="#{inventory.db.actions.heading}">Aufträge an te_bridge</h2>
+                    <table class="data-table">
+                        <thead><tr>
+                            <th scope="col">#</th>
+                            <th scope="col" th:text="#{inventory.db.actions.col.action}">Aktion</th>
+                            <th scope="col" th:text="#{inventory.db.actions.col.by}">Von</th>
+                            <th scope="col" th:text="#{inventory.db.actions.col.created}">Gestellt</th>
+                            <th scope="col" th:text="#{inventory.db.actions.col.state}">Zustand</th>
+                            <th scope="col" th:text="#{inventory.db.actions.col.result}">Ergebnis</th>
+                        </tr></thead>
+                        <tbody>
+                            <tr th:each="a : ${view.actions}">
+                                <td th:text="${a.id}"></td>
+                                <td th:text="${a.action}"></td>
+                                <td th:text="${a.actor}"></td>
+                                <td th:text="${a.createdAt != null} ? ${#times.format(a.createdAt, #messages.msg('format.date-time-seconds'))} : ''"></td>
+                                <td th:text="${a.pending} ? #{inventory.db.actions.pending} : (${a.status == 'done'} ? #{inventory.db.actions.done} : #{inventory.db.actions.failed})"></td>
+                                <td th:text="${a.result}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </th:block>
+
+            <div class="panel-card panel-card--padded" style="margin-bottom: 20px;" th:unless="${#lists.isEmpty(history)}">
+                <h2 class="t-body t-muted" style="margin:0 0 8px;text-transform:uppercase;" th:text="#{inventory.db.history.heading}">Verlauf</h2>
+                <table class="data-table">
+                    <thead><tr>
+                        <th scope="col" th:text="#{inventory.db.items.col.revision}">Revision</th>
+                        <th scope="col" th:text="#{inventory.db.history.col.time}">Zeit</th>
+                        <th scope="col" th:text="#{inventory.db.actions.col.by}">Von</th>
+                        <th scope="col" th:text="#{inventory.db.history.col.items}">Items</th>
+                        <th scope="col" th:text="#{inventory.db.history.col.comment}">Kommentar</th>
+                        <th scope="col" th:text="#{inventory.db.history.col.skipped}">Übersprungen</th>
+                        <th scope="col"><span class="sr-only" th:text="#{inventory.db.actions.col.action}">Aktion</span></th>
+                    </tr></thead>
+                    <tbody>
+                        <tr th:each="p : ${history}">
+                            <td th:text="${p.revision}"></td>
+                            <td th:text="${#times.format(p.createdAt, #messages.msg('format.date-time'))}"></td>
+                            <td th:text="${p.createdBy}"></td>
+                            <td th:text="#{inventory.db.history.items(${p.itemCount}, ${p.changedCount}, ${p.removedCount})}"></td>
+                            <td th:text="${p.comment}"></td>
+                            <td><div th:each="line : ${p.skippedLines}" class="t-meta" th:text="${line}"></div></td>
+                            <td><form th:if="${mayPublish and p != history[0]}" th:action="@{/fivem/items/database/{key}/rollback(key=${selected.key})}"
+                                      method="post" style="margin:0;">
+                                    <input type="hidden" name="revision" th:value="${p.revision}"/>
+                                    <button type="submit" class="btn btn-sm"
+                                            th:data-te-confirm="#{inventory.db.history.rollback.confirm(${p.revision.toString()}, ${selected.name})}"
+                                        th:data-te-confirm-label="#{inventory.db.history.rollback}" th:text="#{inventory.db.history.rollback}">Zurückrollen</button>
+                                </form></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </th:block>
+    </main>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

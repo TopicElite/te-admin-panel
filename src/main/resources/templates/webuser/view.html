@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-users(${selectedWebUser.user.username})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <!-- Back Link -->
+        <a href="/webusers" class="back-link" th:text="#{team.user.back}">
+            &#8592; Zurück zur Team-Liste
+        </a>
+
+        <!--/* Success messages arrive as flash attributes (Flash.success): shown once, not again on reload. */-->
+        <th:block th:replace="~{fragments/flash :: success}"></th:block>
+        <div th:if="${param.errorPermissionChange != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{team.user.flash.permissions-failed}">Fehler beim Speichern der Berechtigungen.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.NoPermission != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{team.user.flash.fivem-rights-denied}">Du hast keine Berechtigung, FiveM-Rechte zu ändern.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.errorFivemGroup != null or param.errorFivemAce != null or param.errorCharFivemGroup != null or param.errorCharFivemAce != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{team.user.flash.fivem-rights-failed}">Die FiveM-Rechte konnten nicht geändert werden.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.noPermissionForPermissionChange != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{team.user.flash.permissions-denied}">Du hast keine Berechtigung, Berechtigungen zu ändern.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.ownerFromProperties != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{team.user.flash.owner-protected}">Owner kommen aus den Properties (panel.owners) und lassen sich im Panel nicht sperren oder entrechten.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${adminError != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="${adminError}">Fehler</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${adminSuccess != null}" class="success-banner">
+            <span class="icon">&#10003;</span>
+            <span th:text="${adminSuccess}">Gespeichert</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.noPermissionForBlock != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{team.user.flash.block-denied}">Du hast keine Berechtigung, Benutzer zu blockieren.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.noPermissionForSupportRemark != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{team.user.flash.remark-denied}">Du hast keine Berechtigung, Bemerkungen zu bearbeiten.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.noPermissionForTeamJoinDate != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{team.user.flash.join-date-denied}">Du hast keine Berechtigung, das Team-Beitrittsdatum zu ändern.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.errorTeamJoinDate != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{team.user.flash.join-date-failed}">Fehler beim Speichern des Team-Beitrittsdatums.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.errorIcPermissions != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{team.user.flash.ic-failed}">Fehler beim Speichern der IC Rechte.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.noPermissionForIcPermissions != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{team.user.flash.ic-denied}">Du hast keine Berechtigung, IC Rechte zu ändern.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+
+        <!-- Two Column Layout -->
+        <div class="user-view-layout">
+            <!-- Left Column -->
+            <div class="user-view-left">
+        <!-- User Profile Card -->
+        <div class="user-profile-card">
+            <!-- Profile Header -->
+            <div class="user-profile-header">
+                <div class="user-avatar-large">
+                    <span th:if="${#strings.isEmpty(selectedWebUser.discordAvatarUrl)}" th:text="${#strings.substring(selectedWebUser.user.username, 0, 1).toUpperCase()}">U</span>
+                    <img th:if="${!#strings.isEmpty(selectedWebUser.discordAvatarUrl)}" th:src="${selectedWebUser.discordAvatarUrl}" th:alt="#{layout.avatar}">
+                </div>
+                <div class="user-profile-info">
+                    <h1 th:text="${selectedWebUser.user.username}">Username</h1>
+                    <p class="discord-tag" th:text="${selectedWebUser.user.discordTag}">User#0000</p>
+                    <div class="user-badges">
+                        <span th:if="${selectedWebUser.icOnly}" class="status-badge" style="background:var(--accent-blue)20;color:var(--accent-blue)">IC-Only</span>
+                        <span th:if="${selectedWebUser.panelOwner}" class="status-badge owner" th:title="#{team.user.owner-from-properties}">Owner</span>
+                        <span th:if="${selectedWebUser.administratorGranted}" class="status-badge admin">Admin</span>
+                        <span th:if="${selectedWebUser.blocked}" class="status-badge inactive" th:text="#{team.state.blocked}">Blockiert</span>
+                        <span th:if="${!selectedWebUser.blocked and selectedWebUser.webUserActive and !selectedWebUser.icOnly}" class="status-badge active" th:text="#{team.state.active}">Aktiv</span>
+                        <span th:each="role : ${@discordTeamRoles.of(selectedWebUser.discordRoles)}"
+                              class="role-badge badge--state"
+                              th:style="'--state-color:' + ${role.color}"
+                              th:text="${role.displayName}">Rolle</span>
+                    </div>
+                </div>
+                <div class="page-actions">
+                    <a th:if="${not #strings.isEmpty(grafanaIcUrl)}"
+                       th:href="${grafanaIcUrl}"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="btn btn-warning btn-lg" th:with="icLabel=#{team.user.ic-actions}">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                        <th:block th:text="${icLabel}">IC-Aktionen</th:block>
+                    </a>
+                    <!-- Benutzerprofil Button -->
+                    <a th:if="${webUser.permissions.canViewUser}"
+                       th:href="@{'/user/' + ${selectedWebUser.user.discordIdLong} + '/view'}"
+                       class="btn btn-lg" th:text="#{team.user.player-profile}">
+                        Benutzerprofil
+                    </a>
+                    <!-- Block/Unblock Button -->
+                    <button th:if="${webUser.permissions.canBlockWebUser and !selectedWebUser.blocked and selectedWebUser.panelOwner}"
+                            type="button" class="btn btn-danger btn-lg" disabled
+                            th:title="#{team.user.owner-not-blockable}">
+                        <span>&#128683;</span>
+                        <th:block th:text="#{team.user.block}">Blockieren</th:block>
+                    </button>
+                    <form th:if="${webUser.permissions.canBlockWebUser and !selectedWebUser.blocked and !selectedWebUser.panelOwner}"
+                          th:action="@{'/webuser/' + ${selectedWebUser.id} + '/edit/block'}"
+                          method="post" style="display: inline;"
+                          th:data-te-confirm-title="#{team.user.block.confirm-title(${selectedWebUser.user.username})}"
+                          th:data-te-confirm="#{team.user.block.confirm}"
+                          th:data-te-confirm-label="#{team.user.block}"
+                          data-te-confirm-level="destructive">
+                        <input type="hidden" name="block" value="true">
+                        <button type="submit" class="btn btn-danger btn-lg">
+                            <span>&#128683;</span>
+                            <th:block th:text="#{team.user.block}">Blockieren</th:block>
+                        </button>
+                    </form>
+                    <form th:if="${webUser.permissions.canBlockWebUser and selectedWebUser.blocked}"
+                          th:action="@{'/webuser/' + ${selectedWebUser.id} + '/edit/block'}"
+                          method="post" style="display: inline;">
+                        <input type="hidden" name="block" value="false">
+                        <button type="submit" class="btn btn-success btn-lg">
+                            <span>&#10004;</span>
+                            <th:block th:text="#{team.user.unblock}">Entsperren</th:block>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- User Details Grid (3-spaltig) -->
+            <div class="user-details-grid has-fivem">
+                <div class="detail-item">
+                    <div class="label" th:text="#{team.discord-id}">Discord ID</div>
+                    <div class="value discord-id" th:text="${selectedWebUser.user.discordIdLong}">000000000000000000</div>
+                </div>
+                <div class="detail-item">
+                    <div class="label" th:text="#{team.user.web-access}">Web-Zugang</div>
+                    <div class="value">
+                        <!-- A block wins over the team role: the member cannot sign in either way -->
+                        <span class="t-bad" th:if="${selectedWebUser.blocked}" th:text="#{team.user.access.blocked}">Gesperrt</span>
+                        <span th:if="${!selectedWebUser.blocked and selectedWebUser.webUserActive}" style="color: var(--accent-green);" th:text="#{team.user.enabled}">Aktiviert</span>
+                        <span class="t-bad" th:if="${!selectedWebUser.blocked and !selectedWebUser.webUserActive}" th:text="#{team.user.disabled}">Deaktiviert</span>
+                    </div>
+                </div>
+                <div class="detail-item" th:if="${!selectedWebUser.icOnly}">
+                    <div class="label" style="display: flex; align-items: center; gap: 6px;">
+                        <th:block th:text="#{team.user.join-date}">Team Beitritt</th:block>
+                        <button class="t-muted t-lead" th:aria-label="#{team.user.edit-date}" th:if="${webUser.permissions.canEditWebUserProfile}"
+                                data-open-modal="teamJoinDateModal"
+                                type="button"
+                                style="background: none; border: none; cursor: pointer; padding: 0; line-height: 1;"
+                                th:title="#{team.user.edit-date}">&#9998;</button>
+                    </div>
+                    <div class="value">
+                        <span th:if="${selectedWebUser.teamJoinDate != null}"
+                              th:text="${#times.format(selectedWebUser.teamJoinDate, #messages.msg('format.date'))}">01.01.2024</span>
+                        <span th:if="${selectedWebUser.teamJoinDate == null}" class="t-muted">–</span>
+                    </div>
+                </div>
+                <div class="detail-item">
+                    <div class="label" th:text="#{team.user.db-id}">Datenbank ID</div>
+                    <div class="value" th:text="${selectedWebUser.id.toString()}">0</div>
+                </div>
+                <div class="detail-item">
+                    <div class="label" th:text="#{team.user.administrator}">Administrator</div>
+                    <div class="value">
+                        <span th:if="${selectedWebUser.panelOwner}" style="color: var(--accent-orange);"
+                              th:title="#{team.user.owner-hint}" th:text="#{team.user.owner-label}">Owner (aus den Properties)</span>
+                        <th:block th:unless="${selectedWebUser.panelOwner}">
+                            <span th:if="${selectedWebUser.administratorGranted}" style="color: var(--accent-purple);" th:text="#{team.yes}">Ja</span>
+                            <span class="t-muted" th:if="${!selectedWebUser.administratorGranted}" th:text="#{team.no}">Nein</span>
+                            <!-- Only owners grant admin rights; admins see the switch disabled -->
+                            <form th:if="${webUser.administrator and !selectedWebUser.icOnly}"
+                                  th:action="@{'/webuser/' + ${selectedWebUser.id} + '/edit/administrator'}"
+                                  method="post" style="display: inline; margin-left: 8px;"
+                                  th:data-te-confirm-title="${selectedWebUser.administratorGranted} ? #{team.user.admin.revoke.confirm-title(${selectedWebUser.user.username})} : #{team.user.admin.grant.confirm-title(${selectedWebUser.user.username})}"
+                                  th:data-te-confirm="${selectedWebUser.administratorGranted} ? #{team.user.admin.revoke.confirm} : #{team.user.admin.grant.confirm}"
+                                  th:data-te-confirm-label="${selectedWebUser.administratorGranted} ? #{team.user.admin.revoke} : #{team.user.admin.grant}"
+                                  th:data-te-confirm-level="${selectedWebUser.administratorGranted} ? 'destructive' : 'normal'">
+                                <input type="hidden" name="granted" th:value="${!selectedWebUser.administratorGranted}">
+                                <button type="submit" class="btn btn-sm"
+                                        th:disabled="${!webUser.panelOwner}"
+                                        th:title="${webUser.panelOwner} ? '' : #{team.user.admin.owner-only}"
+                                        th:text="${selectedWebUser.administratorGranted} ? #{team.user.admin.revoke} : #{team.user.admin.grant}">Zum Admin machen</button>
+                            </form>
+                        </th:block>
+                    </div>
+                </div>
+                <div></div>
+            </div>
+
+            <div th:if="${webUser.permissions.canEditWebUserProfile}" id="teamJoinDateModal" class="modal-overlay">
+                <div class="modal">
+                    <div class="modal-header">
+                        <span class="icon">&#128197;</span>
+                        <h2 class="modal-title" th:text="#{team.user.join-date.edit}">Team Beitritt bearbeiten</h2>
+                        <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="teamJoinDateModal">&times;</button>
+                    </div>
+                    <form th:action="@{'/webuser/' + ${selectedWebUser.id} + '/edit/teamJoinDate'}" method="post">
+                        <div class="modal-body">
+                            <div class="form-group">
+                                <label for="team-join-date" class="form-label" th:text="#{team.user.join-date.label}">Beitrittsdatum</label>
+                                <input id="team-join-date" type="date"
+                                       name="teamJoinDate"
+                                       class="form-input"
+                                       th:value="${selectedWebUser.teamJoinDate != null ? #times.format(selectedWebUser.teamJoinDate, 'yyyy-MM-dd') : ''}">
+                                <p class="t-body t-muted" style="margin-top: 6px;" th:text="#{team.user.join-date.hint}">Leer lassen um das Datum zu entfernen.</p>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn" data-close-modal="teamJoinDateModal" th:text="#{common.cancel}">Abbrechen</button>
+                            <button type="submit" class="btn btn-danger btn-lg" th:text="#{common.save}">Speichern</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab Navigation -->
+        <div th:if="${webUser.administrator or webUser.permissions.canChangePermission or webUser.permissions.canManageIcRights or webUser.permissions.canManageFivemRights or webUser.permissions.canEditSupportActivity or webUser.permissions.canViewSupportRatings or webUser.permissions.canManageGrafana}"
+             class="fivem-tabs" style="margin-top: 16px;">
+            <button th:if="${!selectedWebUser.icOnly and (webUser.administrator or webUser.permissions.canChangePermission)}"
+                    class="fivem-tab active" data-action="switchViewTab" data-view-tab="permissions" th:text="#{team.user.tab.permissions}">Berechtigungen</button>
+            <button th:if="${(webUser.administrator or webUser.permissions.canManageIcRights) and @moduleService.isRightShown('canManageIcRights')}"
+                    th:class="${selectedWebUser.icOnly ? 'fivem-tab active' : 'fivem-tab'}" data-action="switchViewTab" data-view-tab="ic-permissions" th:text="#{team.user.tab.ic}">IC-Menü Rechte</button>
+            <button th:if="${(webUser.administrator or webUser.permissions.canManageFivemRights) and @moduleService.isRightShown('canManageFivemRights')}"
+                    class="fivem-tab" data-action="switchViewTab" data-view-tab="fivem-rights" th:text="#{team.user.tab.fivem}">FiveM Rechte</button>
+            <button th:if="${!selectedWebUser.icOnly and (webUser.administrator or webUser.permissions.canEditSupportActivity)}"
+                    class="fivem-tab" data-action="switchViewTab" data-view-tab="support" th:text="#{team.user.tab.support}">Support Aktivitäten</button>
+            <button th:if="${!selectedWebUser.icOnly and webUser.permissions.canViewSupportRatings}"
+                    class="fivem-tab" data-action="switchViewTab" data-view-tab="ratings" th:text="#{team.user.tab.ratings}">Bewertungen</button>
+            <button th:if="${grafanaAccess != null}"
+                    class="fivem-tab" data-action="switchViewTab" data-view-tab="grafana">Grafana</button>
+        </div>
+
+        <!-- Permissions Card -->
+        <div th:if="${!selectedWebUser.icOnly}"
+             th:id="${(webUser.administrator or webUser.permissions.canChangePermission or webUser.permissions.canManageIcRights or webUser.permissions.canManageFivemRights or webUser.permissions.canEditSupportActivity or webUser.permissions.canViewSupportRatings or webUser.permissions.canManageGrafana) ? 'view-tab-permissions' : ''}"
+             th:style="${(webUser.administrator or webUser.permissions.canChangePermission or webUser.permissions.canManageIcRights or webUser.permissions.canManageFivemRights or webUser.permissions.canEditSupportActivity or webUser.permissions.canViewSupportRatings or webUser.permissions.canManageGrafana) ? 'display: none;' : ''}">
+        <div class="user-profile-card">
+            <h2 style="margin-bottom: 16px;" th:text="#{team.user.tab.permissions}">Berechtigungen</h2>
+
+            <div th:if="${webUser.administrator or webUser.permissions.canChangePermission}" style="margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border);">
+                <div class="t-body t-muted" style="margin-bottom: 8px;" th:text="#{team.user.tool-group}">Tool-Gruppe</div>
+                <form th:action="@{'/webuser/' + ${selectedWebUser.id} + '/edit/tool-group'}" method="post"
+                      style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <select class="t-fg t-body" name="groupId" style="padding: 7px 10px; background: var(--bg-card); border: 1px solid var(--border-mid); border-radius: var(--radius-sm); min-width: 180px;">
+                        <option value="" th:text="#{team.user.no-group}">(keine Gruppe)</option>
+                        <option th:each="g : ${allToolGroups}"
+                                th:value="${g.id}"
+                                th:text="${g.name}"
+                                th:selected="${selectedWebUser.toolPermissionGroup != null and selectedWebUser.toolPermissionGroup.id == g.id}">
+                        </option>
+                    </select>
+                    <button type="submit" class="btn btn-primary btn-sm" th:text="#{team.user.set-group}">Gruppe setzen</button>
+                    <span class="t-meta t-muted" th:if="${selectedWebUser.toolPermissionGroup != null}" style="display: flex; align-items: center; gap: 6px;">
+                        <span class="dot" th:style="'--state-color:' + ${selectedWebUser.toolPermissionGroup.color}"></span>
+                        <th:block th:text="#{team.user.group-label}">Gruppe:</th:block> <strong class="text-state" th:style="'--state-color:' + ${selectedWebUser.toolPermissionGroup.color}" th:text="${selectedWebUser.toolPermissionGroup.name}"></strong>
+                    </span>
+                </form>
+            </div>
+
+            <form th:action="@{'/webuser/' + ${selectedWebUser.id} + '/edit/permission'}" method="post"
+                  th:with="toolGrp=${selectedWebUser.toolPermissionGroup}">
+
+                <div th:if="${selectedWebUser.panelOwner}" class="global-legend-banner" style="margin-bottom: 16px;">
+                    <span class="status-badge owner">Owner</span>
+                    <span th:text="#{team.user.owner-all-rights}">Owner haben alle Rechte. Sie kommen aus den Properties (panel.owners) und lassen sich im Panel nicht entrechten.</span>
+                </div>
+                <!-- Legend Banner -->
+                <div th:if="${toolGrp != null}" class="global-legend-banner" style="margin-bottom: 16px;">
+                    <span class="global-origin-badge">G</span>
+                    <span th:text="#{team.user.from-tool-group}">Rechte mit diesem Badge stammen aus der Tool-Gruppe und können hier nicht angepasst werden.</span>
+                </div>
+
+                <!-- Rights grouped by the pages of the panel: one block per page, small pages as a subgroup with a
+                     subheading. Search, filter, counters and the sticky footer are built by
+                     static/js/permission-filter.js around this markup (data-perm-root) — the save button
+                     too, only when at least one field is editable. Same grouping as admin/tool-groups.html. -->
+                <div data-perm-root th:data-perm-save-label="#{js.team.perm.save}"
+                     th:data-perm-all="${selectedWebUser.panelOwner} ? 'owner' : (${selectedWebUser.administrator} ? 'admin' : null)">
+                    <!-- Built from the permission register (modules/PanelPermissions.kt): only rights with at least one
+                         active module. Hidden rights are kept unchanged by the controller on save. Admin rights
+                         (adminOnly) are granted by an admin only. -->
+                    <div class="permission-section" th:each="sec : ${permissionSections}">
+                        <h3 th:text="${@panelMessages.get(sec.titleMessage)}">Bereich</h3>
+                        <div class="permission-body">
+                            <div class="permission-group" th:each="grp : ${sec.groups}">
+                                <h4 th:if="${grp.title != null}" class="permission-group__title" th:text="${@panelMessages.get(grp.titleMessage)}">Gruppe</h4>
+                                <div class="permission-grid">
+                                    <label class="permission-item" th:each="perm : ${grp.permissions}"
+                                           th:with="fg=${toolGrp != null and perm.getIn(toolGrp)},
+                                                    editable=${!selectedWebUser.panelOwner and (perm.adminOnly ? webUser.administrator : (webUser.permissions.canChangePermission and (perm.get(webUser.permissions) or webUser.administrator)))}"
+                                           th:classappend="${((perm.adminOnly ? !webUser.administrator : !webUser.permissions.canChangePermission) or fg or selectedWebUser.panelOwner) ? 'disabled' : ''}">
+                                        <input type="checkbox" th:name="${perm.key}" value="true"
+                                               th:checked="${fg or perm.get(selectedWebUser.permissions)}"
+                                               th:disabled="${!editable or fg}">
+                                        <span class="permission-label" th:text="${@panelMessages.get(perm.labelMessage)}">Recht</span>
+                                        <span th:if="${fg}" class="global-origin-badge">G</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+
+            <!-- Embed Builder – Erlaubte Channels -->
+            <div th:if="${(webUser.permissions.canChangePermission or webUser.administrator) and allGuildChannels != null}"
+                 style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border);">
+                <h3 class="t-ui t-strong" style="margin: 0 0 6px;" th:text="#{team.user.embed.title}">Embed Builder – Erlaubte Channels</h3>
+                <p class="t-meta t-muted" style="margin: 0 0 14px;" th:text="#{team.user.embed.hint}">In welchen Discord-Channels darf dieser User Embeds über den Embed Builder senden?</p>
+                <form th:action="@{'/webuser/' + ${selectedWebUser.id} + '/edit/embed-channels'}" method="post">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px; max-height: 300px; overflow-y: auto; padding: 12px; background: var(--surface-2); border-radius: var(--radius-md); border: 1px solid var(--border); margin-bottom: 12px;">
+                        <label th:each="ch : ${allGuildChannels}" class="permission-item" style="margin: 0; padding: 6px 8px;">
+                            <input type="checkbox" name="channelIds" th:value="${ch.id}"
+                                   th:checked="${selectedEmbedChannelIds != null and selectedEmbedChannelIds.contains(ch.id)}">
+                            <span class="permission-label t-meta" style="font-family: monospace;" th:text="${ch.name}"></span>
+                        </label>
+                    </div>
+                    <div class="t-right">
+                        <button type="submit" class="btn btn-primary t-body" th:text="#{team.user.embed.save}">Channels speichern</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        </div><!-- end view-tab-permissions wrapper -->
+
+        <!-- Grafana Tab -->
+        <div th:if="${grafanaAccess != null}" id="view-tab-grafana" style="display: none;"
+             th:data-open="${openGrafanaTab != null and openGrafanaTab}">
+        <div class="user-profile-card" th:with="ga=${grafanaAccess}">
+            <h2 style="margin-bottom: 6px;">Grafana</h2>
+            <p class="t-meta t-muted" style="margin: 0 0 16px;">
+                <th:block th:text="#{team.grafana.intro}">Zugang zu Grafana mit Anmeldung über Discord. Rechte laufen über Organisationen, je Organisation eine Rolle.</th:block>
+                <a th:if="${not #strings.isEmpty(ga.publicUrl)}" th:href="${ga.publicUrl}" target="_blank" rel="noopener noreferrer" th:text="#{team.grafana.open}">Grafana öffnen</a>
+            </p>
+
+            <div th:if="${grafanaSuccess != null}" class="success-banner">
+                <span class="icon">&#10003;</span>
+                <span th:text="${grafanaSuccess}"></span>
+                <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+            </div>
+            <div th:if="${grafanaError != null}" class="error-banner">
+                <span class="icon">&#9888;</span>
+                <span th:text="${grafanaError}"></span>
+                <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+            </div>
+
+            <p th:if="${!ga.configured}" class="t-body t-muted" th:text="#{team.grafana.not-configured}">Die Grafana-Anbindung ist auf diesem Server nicht eingerichtet.</p>
+            <p th:if="${ga.configured and ga.error != null}" class="t-body t-muted" th:text="${@panelMessages.get(ga.error)}"></p>
+
+            <th:block th:if="${ga.configured and ga.error == null}">
+                <form th:if="${ga.user == null}" th:action="@{'/webuser/' + ${selectedWebUser.id} + '/grafana/create'}" method="post"
+                      style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; align-items: end;">
+                    <div>
+                        <label class="t-meta t-muted" for="grafana-login" th:text="#{team.grafana.login}">Login</label>
+                        <input id="grafana-login" class="form-input" name="login" required maxlength="64" pattern="[A-Za-z0-9._\-]{2,64}"
+                               th:value="${grafanaLoginSuggestion}">
+                    </div>
+                    <div>
+                        <label class="t-meta t-muted" for="grafana-name" th:text="#{team.grafana.display-name}">Anzeigename</label>
+                        <input id="grafana-name" class="form-input" name="name" required maxlength="100" th:value="${selectedWebUser.user.username}">
+                    </div>
+                    <div>
+                        <label class="t-meta t-muted" for="grafana-org" th:text="#{team.grafana.org}">Organisation</label>
+                        <select id="grafana-org" class="form-input" name="orgId" required>
+                            <option th:each="o : ${ga.orgs}" th:value="${o.id}" th:text="${o.name}"></option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="t-meta t-muted" for="grafana-role" th:text="#{team.grafana.role}">Rolle</label>
+                        <select id="grafana-role" class="form-input" name="role">
+                            <option th:each="r : ${grafanaRoles}" th:value="${r}" th:text="${r}"></option>
+                        </select>
+                    </div>
+                    <div>
+                        <button type="submit" class="btn btn-primary" th:text="#{team.grafana.create}">Zugang anlegen</button>
+                    </div>
+                    <p class="t-meta t-muted" style="grid-column: 1 / -1; margin: 0;">
+                        <th:block th:text="#{team.grafana.link-hint(${selectedWebUser.user.discordIdLong.toString()})}">Discord-ID … wird mit dem Zugang verknüpft. Ein Passwort gibt es nicht, die Anmeldung läuft über Discord.</th:block>
+                    </p>
+                </form>
+
+                <th:block th:if="${ga.user != null}" th:with="gu=${ga.user}">
+                    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 16px;">
+                        <div>
+                            <div class="t-body"><strong th:text="${gu.name}"></strong> · <code th:text="${gu.login}"></code></div>
+                            <div class="t-meta t-muted">
+                                <th:block th:with="seen=${gu.lastSeenAge} ?: #{team.grafana.never}" th:text="#{team.grafana.id-line(${gu.id.toString()}, ${seen})}">Grafana-ID · zuletzt aktiv</th:block>
+                            </div>
+                        </div>
+                        <span th:if="${gu.disabled}" class="status-badge inactive" th:text="#{team.grafana.state.disabled}">Gesperrt</span>
+                        <span th:unless="${gu.disabled}" class="status-badge active" th:text="#{team.state.active}">Aktiv</span>
+                        <span th:if="${gu.serverAdmin}" class="status-badge admin" th:text="#{team.grafana.server-admin}">Server-Admin</span>
+                    </div>
+
+                    <p th:if="${gu.serverAdmin}" class="t-body t-muted" th:text="#{team.grafana.server-admin.hint}">Server-Admins verwaltet das Panel nicht. Änderungen nur direkt in Grafana.</p>
+
+                    <th:block th:unless="${gu.serverAdmin}">
+                        <div class="user-table-container" style="margin-bottom: 16px;">
+                            <table class="user-table">
+                                <thead>
+                                    <tr><th scope="col" th:text="#{team.grafana.org}">Organisation</th><th scope="col" th:text="#{team.grafana.role}">Rolle</th><th scope="col"><span class="sr-only" th:text="#{team.col.action}">Aktion</span></th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:if="${#lists.isEmpty(ga.memberships)}"><td colspan="3" class="text-hint" th:text="#{team.grafana.no-org}">Keiner Organisation zugeordnet.</td></tr>
+                                    <tr th:each="m : ${ga.memberships}">
+                                        <td th:text="${m.name}"></td>
+                                        <td>
+                                            <form th:action="@{'/webuser/' + ${selectedWebUser.id} + '/grafana/org/' + ${m.orgId} + '/role'}" method="post"
+                                                  style="display: flex; gap: 8px; align-items: center;">
+                                                <select class="form-input" name="role" th:aria-label="#{team.grafana.role-in(${m.name})}" style="max-width: 160px;">
+                                                    <option th:each="r : ${grafanaRoles}" th:if="${r != 'Admin' or !#lists.contains(ga.groupOrgIds, m.orgId)}" th:value="${r}" th:text="${r}" th:selected="${r == m.role}"></option>
+                                                </select>
+                                                <button type="submit" class="btn btn-sm" th:text="#{common.save}">Speichern</button>
+                                            </form>
+                                        </td>
+                                        <td class="t-right">
+                                            <form th:action="@{'/webuser/' + ${selectedWebUser.id} + '/grafana/org/' + ${m.orgId} + '/remove'}" method="post" style="display: inline;"
+                                                  th:data-te-confirm-title="#{team.grafana.org.remove.title}"
+                                                  th:data-te-confirm="#{team.grafana.org.remove.text(${m.name})}"
+                                                  th:data-te-confirm-label="#{team.remove}">
+                                                <button type="submit" class="btn btn-danger btn-sm" th:text="#{team.remove}">Entfernen</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <form th:if="${!#lists.isEmpty(ga.freeOrgs)}" th:action="@{'/webuser/' + ${selectedWebUser.id} + '/grafana/org/add'}" method="post"
+                              style="display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 20px;">
+                            <div>
+                                <label class="t-meta t-muted" for="grafana-add-org" th:text="#{team.grafana.add-org}">Weitere Organisation</label>
+                                <select id="grafana-add-org" class="form-input" name="orgId">
+                                    <option th:each="o : ${ga.freeOrgs}" th:value="${o.id}" th:text="${o.name}"></option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="t-meta t-muted" for="grafana-add-role" th:text="#{team.grafana.role}">Rolle</label>
+                                <select id="grafana-add-role" class="form-input" name="role">
+                                    <option th:each="r : ${grafanaRoles}" th:value="${r}" th:text="${r}"></option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-primary" th:text="#{team.grafana.assign}">Zuordnen</button>
+                        </form>
+
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                            <form th:action="@{'/webuser/' + ${selectedWebUser.id} + '/grafana/disable'}" method="post" style="display: inline;">
+                                <input type="hidden" name="disabled" th:value="${!gu.disabled}">
+                                <button type="submit" th:class="${gu.disabled ? 'btn btn-primary' : 'btn btn-warning'}"
+                                        th:text="${gu.disabled} ? #{team.user.unblock} : #{team.grafana.disable}">Sperren</button>
+                            </form>
+                            <form th:action="@{'/webuser/' + ${selectedWebUser.id} + '/grafana/delete'}" method="post" style="display: inline;"
+                                  th:data-te-confirm-title="#{team.grafana.delete.title}"
+                                  th:data-te-confirm="#{team.grafana.delete.text}"
+                                  th:data-te-confirm-label="#{team.delete}">
+                                <button type="submit" class="btn btn-danger" th:text="#{team.grafana.delete}">Zugang löschen</button>
+                            </form>
+                        </div>
+                    </th:block>
+                </th:block>
+            </th:block>
+
+            <div th:if="${!#lists.isEmpty(ga.log)}" style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border);">
+                <h3 class="t-ui t-strong" style="margin: 0 0 10px;" th:text="#{team.grafana.log}">Protokoll</h3>
+                <div class="user-table-container">
+                    <table class="user-table">
+                        <thead><tr><th scope="col" th:text="#{team.col.time}">Zeit</th><th scope="col" th:text="#{team.col.action}">Aktion</th><th scope="col" th:text="#{team.col.details}">Details</th><th scope="col" th:text="#{team.col.by}">Von</th></tr></thead>
+                        <tbody>
+                            <tr th:each="l : ${ga.log}">
+                                <td class="t-meta" th:text="${#times.format(l.createdAt, #messages.msg('format.date-time'))}"></td>
+                                <td>
+                                    <span th:text="${@panelMessages.get(l.actionLabel)}"></span>
+                                    <span th:if="${!l.success}" class="status-badge status-banned" th:text="#{common.state.error}">Fehler</span>
+                                </td>
+                                <td class="text-hint" th:text="${#strings.isEmpty(l.detail) ? '-' : l.detail}"></td>
+                                <td class="t-meta" th:text="${l.createdBy != null} ? ${l.createdBy.username} : #{team.automatic}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        </div><!-- end view-tab-grafana -->
+
+
+        <div th:if="${(webUser.administrator or webUser.permissions.canManageIcRights) and @moduleService.isRightShown('canManageIcRights')}" id="view-tab-ic-permissions" style="display: none;">
+        <div class="user-profile-card">
+            <h3 style="margin: 0 0 16px;" th:text="#{team.user.ic.title}">IC-Menü Rechte (FiveM Admin Panel)</h3>
+
+            <!-- Char-Switcher -->
+            <div th:if="${fiveMChars != null and !#lists.isEmpty(fiveMChars)}"
+                 style="margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--border);">
+                <div class="character-tabs">
+                    <button class="character-tab wu-char-ic-btn active" data-char-ic="global" data-action="switchWebuserIcView" th:text="#{team.user.global}">Global</button>
+                    <th:block th:each="char : ${fiveMChars}">
+                        <button class="character-tab wu-char-ic-btn"
+                                th:data-char-ic="${char.charNum}"
+                                data-action="switchWebuserIcView"
+                                th:text="${char.firstName} + ' ' + ${char.lastName}">
+                            Char N
+                        </button>
+                    </th:block>
+                </div>
+            </div>
+
+            <!-- View: Global -->
+            <div id="wu-char-ic-view-global" class="wu-char-ic-panel">
+
+            <!-- IC-Berechtigungsgruppe -->
+            <div class="permission-section" style="margin-bottom: 24px; padding: 16px; background: color-mix(in srgb, var(--overlay-base) 3%, transparent); border-radius: var(--radius-md); border: 1px solid color-mix(in srgb, var(--overlay-base) 7%, transparent);">
+                <h3 style="margin: 0 0 12px;" th:text="#{team.user.ic.group}">Berechtigungsgruppe</h3>
+                <form th:action="@{'/webuser/' + ${selectedWebUser.id} + '/edit/ic-group'}" method="post" style="display: flex; align-items: center; gap: 10px;">
+                    <select class="t-fg t-ui" name="groupId" style="flex: 1; padding: 8px 12px; background: color-mix(in srgb, var(--overlay-base) 5%, transparent); border: 1px solid color-mix(in srgb, var(--overlay-base) 10%, transparent); border-radius: var(--radius-sm);">
+                        <option value="" th:text="#{team.user.ic.no-group}">— Keine Gruppe —</option>
+                        <option th:each="g : ${allIcGroups}"
+                                th:value="${g.id}"
+                                th:text="${g.name}"
+                                th:selected="${selectedWebUser.icPermissionGroup != null and selectedWebUser.icPermissionGroup.id == g.id}">
+                        </option>
+                    </select>
+                    <button type="submit" class="btn btn-primary" style="flex-shrink: 0;" th:text="#{team.user.set-group}">Gruppe setzen</button>
+                </form>
+                <p class="t-body t-muted" th:if="${selectedWebUser.icPermissionGroup != null}" style="margin: 8px 0 0;">
+                    <th:block th:text="#{team.user.ic.current-group}">Aktuelle Gruppe:</th:block> <span class="text-state" th:style="'--state-color:' + ${selectedWebUser.icPermissionGroup.color}" th:text="${selectedWebUser.icPermissionGroup.name}"></span>
+                    <span class="t-meta" th:if="${selectedWebUser.icPermissionGroup.dutyRequired}" style="margin-left: 8px; background: rgba(255,180,0,0.15); color: var(--accent-yellow); padding: 2px 6px; border-radius: var(--radius-sm);" th:text="#{team.user.ic.duty-required}">Duty-Pflicht</span>
+                </p>
+                <p class="t-meta t-muted" style="margin: 6px 0 0;" th:text="#{team.user.ic.group-hint}">Gruppen-Rechte sind ausgegraut und werden automatisch übernommen. Individuelle Extras gelten zusätzlich zur Gruppe.</p>
+            </div>
+
+            <form th:action="@{'/webuser/' + ${selectedWebUser.id} + '/edit/ic-permissions'}" method="post" data-duty-gate="true">
+
+                <!-- IC rights from IcPermissionCatalog (same grouping as /admin/ic-groups and the per-character form).
+                     fg = right comes from the IC group → set, locked, badge "G". Save button and search/filter
+                     are built by permission-filter.js (data-perm-root). -->
+                <div data-perm-root th:data-perm-save-label="#{team.user.ic.save}">
+                    <div class="permission-section" th:each="sec : ${icPermCatalog}">
+                        <h3 th:text="#{${sec.titleKey}}">Bereich</h3>
+                        <div class="permission-body">
+                            <div class="permission-group" th:each="grp : ${sec.groups}">
+                                <h4 class="permission-group__title" th:if="${grp.titleKey != null}" th:text="#{${grp.titleKey}}">Gruppe</h4>
+                                <div class="permission-grid">
+                                    <label class="permission-item" th:each="p : ${grp.items}"
+                                           th:with="fg=${!p.userOnly and icGroup != null and icGroup.__${p.field}__}"
+                                           th:classappend="${fg} ? 'disabled'">
+                                        <input type="checkbox" th:name="${p.field}" value="true"
+                                               th:checked="${fg or (selectedWebUser.icPermissions != null and selectedWebUser.icPermissions.__${p.field}__)}"
+                                               th:disabled="${fg}">
+                                        <span class="permission-label" th:text="#{${p.labelKey}}">Recht</span>
+                                        <span th:if="${fg}" class="global-origin-badge">G</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <p data-duty-hint="true" class="text-hint" style="margin: 10px 0 0; display: none;" th:text="#{team.user.ic.duty-hint}">
+                    Ohne „Duty" kann dieser Nutzer nicht in den Dienst gehen — alle Rechte, die der
+                    Duty-Pflicht unterliegen, sind deshalb gesperrt und werden beim Speichern entfernt.
+                    Team-Chat und Privatnachrichten bleiben nutzbar.
+                </p>
+            </form>
+            </div><!-- end wu-char-ic-view-global -->
+
+            <!-- Views: Per Char -->
+            <th:block th:if="${fiveMChars != null}" th:each="char : ${fiveMChars}">
+                    <div th:id="'wu-char-ic-view-' + ${char.charNum}" class="wu-char-ic-panel" style="display: none;">
+                        <th:block th:with="charIcPerm=${charIcPermissionsByIdentifier[char.identifier]}, charIcGrp=${charIcPerm?.icPermissionGroup}, globalIcGrp=${selectedWebUser.icPermissionGroup}, globalPerms=${selectedWebUser.icPermissions}">
+
+                            <div class="permission-section" style="margin-bottom: 24px; padding: 16px; background: color-mix(in srgb, var(--overlay-base) 3%, transparent); border-radius: var(--radius-md); border: 1px solid color-mix(in srgb, var(--overlay-base) 7%, transparent);">
+                                <h3 style="margin: 0 0 12px;" th:text="#{team.user.ic.group}">Berechtigungsgruppe</h3>
+                                <form th:action="@{'/webuser/' + ${selectedWebUser.id} + '/char-ic/set-group'}" method="post" style="display: flex; align-items: center; gap: 10px;">
+                                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                    <input type="hidden" name="charId" th:value="${char.charNum}">
+                                    <input type="hidden" name="charIdentifier" th:value="${char.identifier}">
+                                    <select class="t-fg t-ui" name="groupId" th:disabled="${globalIcGrp != null}"
+                                            style="flex: 1; padding: 8px 12px; background: color-mix(in srgb, var(--overlay-base) 5%, transparent); border: 1px solid color-mix(in srgb, var(--overlay-base) 10%, transparent); border-radius: var(--radius-sm);">
+                                        <option value="" th:text="#{team.user.ic.no-group}">— Keine Gruppe —</option>
+                                        <option th:each="g : ${allIcGroups}"
+                                                th:value="${g.id}"
+                                                th:text="${g.name}"
+                                                th:selected="${(globalIcGrp != null and globalIcGrp.id == g.id) or (globalIcGrp == null and charIcGrp != null and charIcGrp.id == g.id)}">
+                                        </option>
+                                    </select>
+                                    <button type="submit" class="btn btn-primary" th:disabled="${globalIcGrp != null}" style="flex-shrink: 0;" th:text="#{team.user.set-group}">Gruppe setzen</button>
+                                </form>
+                                <p class="t-meta t-muted" th:if="${globalIcGrp != null}" style="margin: 8px 0 0; display: flex; align-items: center; gap: 5px;">
+                                    <span class="global-origin-badge">G</span>
+                                    <th:block th:text="#{team.user.ic.global-group}">Diese Gruppe stammt aus der globalen Konfiguration und kann hier nicht geändert werden.</th:block>
+                                </p>
+                                <p class="t-body t-muted" th:if="${globalIcGrp == null and charIcGrp != null}" style="margin: 8px 0 0;">
+                                    <th:block th:text="#{team.user.ic.current-group}">Aktuelle Gruppe:</th:block> <span class="text-state" th:style="'--state-color:' + ${charIcGrp.color}" th:text="${charIcGrp.name}"></span>
+                                    <span class="t-meta" th:if="${charIcGrp.dutyRequired}" style="margin-left: 8px; background: rgba(255,180,0,0.15); color: var(--accent-yellow); padding: 2px 6px; border-radius: var(--radius-sm);" th:text="#{team.user.ic.duty-required}">Duty-Pflicht</span>
+                                </p>
+                            </div>
+
+                            <!-- Individuelle IC-Permissions -->
+                            <form th:action="@{'/webuser/' + ${selectedWebUser.id} + '/char-ic/edit-perms'}" method="post" data-duty-gate="true">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                <input type="hidden" name="charId" th:value="${char.charNum}">
+                                <input type="hidden" name="charIdentifier" th:value="${char.identifier}">
+                                <p class="t-meta t-muted" style="margin: 0 0 10px;" th:text="#{team.user.ic.char-group-hint}">Gruppen-Rechte sind ausgegraut. Individuelle Extras gelten zusätzlich zur Gruppe.</p>
+                                <div th:if="${globalIcGrp != null or (globalPerms != null and globalPerms.hasAnyPermission())}" class="global-legend-banner" style="margin-bottom:16px;">
+                                    <span class="global-origin-badge">G</span>
+                                    <span th:text="#{team.user.ic.from-global}">Rechte mit diesem Badge sind durch die globale Gruppe aktiv.</span>
+                                </div>
+
+                                <!-- Same grouping as global (IcPermissionCatalog). fg = right comes from a global group, global single
+                                     rights or the character group; "G" only for the global ones. -->
+                                <div data-perm-root th:data-perm-save-label="#{team.user.ic.char-save}">
+                                    <div class="permission-section" th:each="sec : ${icPermCatalog}">
+                                        <h3 th:text="#{${sec.titleKey}}">Bereich</h3>
+                                        <div class="permission-body">
+                                            <div class="permission-group" th:each="grp : ${sec.groups}">
+                                                <h4 class="permission-group__title" th:if="${grp.titleKey != null}" th:text="#{${grp.titleKey}}">Gruppe</h4>
+                                                <div class="permission-grid">
+                                                    <label class="permission-item" th:each="p : ${grp.items}"
+                                                           th:with="g=${!p.userOnly and ((globalIcGrp != null and globalIcGrp.__${p.field}__) or (globalPerms != null and globalPerms.__${p.field}__))},
+                                                                    fg=${g or (!p.userOnly and charIcGrp != null and charIcGrp.__${p.field}__)}"
+                                                           th:classappend="${fg} ? 'disabled'">
+                                                        <input type="checkbox" th:name="${p.field}" value="true"
+                                                               th:checked="${fg or (charIcPerm?.icPermissions != null and charIcPerm.icPermissions.__${p.field}__)}"
+                                                               th:disabled="${fg}">
+                                                        <span class="permission-label" th:text="#{${p.labelKey}}">Recht</span>
+                                                        <span th:if="${g}" class="global-origin-badge">G</span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <p data-duty-hint="true" class="text-hint" style="margin: 10px 0 0; display: none;" th:text="#{team.user.ic.char-duty-hint}">
+                                    Ohne „Duty" kann dieser Charakter nicht in den Dienst gehen — alle Rechte, die der
+                                    Duty-Pflicht unterliegen, sind deshalb gesperrt und werden beim Speichern entfernt.
+                                    Team-Chat und Privatnachrichten bleiben nutzbar.
+                                </p>
+                            </form>
+                        </th:block>
+                    </div>
+                </th:block>
+            </div>
+        </div><!-- end view-tab-ic-permissions -->
+
+        <div th:if="${webUser.administrator or webUser.permissions.canEditSupportActivity}" id="view-tab-support" style="display: none;">
+            <div class="user-profile-card">
+
+                <!-- Wochenselektor -->
+                <div style="margin-bottom: 20px;">
+                    <form method="get" th:action="@{'/webuser/' + ${selectedWebUser.id} + '/view'}">
+                        <select class="t-fg t-ui" name="week" th:aria-label="#{team.support.week}" data-action-change="submitForm" style="width: 100%; padding: 8px 12px; background: var(--bg-card); border: 1px solid var(--border-mid); border-radius: var(--radius-sm); cursor: pointer;">
+                            <option th:each="rec : ${allSupportRecords}"
+                                    th:value="${rec.id}"
+                                    th:selected="${rec.id == selectedSupportRecord.id}"
+                                    th:text="${#times.format(rec.weekStart, #messages.msg('format.date'))} + ' – ' + ${#times.format(rec.weekEnd, #messages.msg('format.date'))}">
+                            </option>
+                        </select>
+                    </form>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px;">
+                    <div class="kpi-tile">
+                        <div class="kpi-tile__label" th:text="#{team.support.ic-hours}">IC-Stunden</div>
+                        <div class="t-fg t-h1 t-strong"
+                             th:text="${#numbers.formatDecimal(weeklyHours, 1, 'DEFAULT', 1, 'DEFAULT')} + 'h'">0.0h</div>
+                    </div>
+                    <div class="kpi-tile">
+                        <div class="kpi-tile__label" th:text="#{team.support.voice}">Voice Support</div>
+                        <div class="t-fg t-h1 t-strong"
+                             th:text="${voiceSupportCount}">0</div>
+                    </div>
+                    <div class="kpi-tile">
+                        <div class="kpi-tile__label" th:text="#{team.support.immigration-time}">Einreise Dienst Zeit</div>
+                        <div class="t-fg t-h1 t-strong">
+                            <span th:if="${immigrationDutySeconds >= 3600}"
+                                  th:text="${immigrationDutySeconds / 3600} + 'h ' + ${(immigrationDutySeconds % 3600) / 60} + 'm'">0h 0m</span>
+                            <span th:if="${immigrationDutySeconds >= 60 and immigrationDutySeconds < 3600}"
+                                  th:text="${immigrationDutySeconds / 60} + 'm ' + ${immigrationDutySeconds % 60} + 's'">0m 0s</span>
+                            <span th:if="${immigrationDutySeconds > 0 and immigrationDutySeconds < 60}"
+                                  th:text="${immigrationDutySeconds} + 's'">0s</span>
+                            <span th:if="${immigrationDutySeconds == 0}" class="t-muted">–</span>
+                        </div>
+                    </div>
+                    <div class="kpi-tile">
+                        <div class="kpi-tile__label" th:text="#{team.support.last-connection}">Letzte Verbindung</div>
+                        <div class="t-lead t-fg t-strong">
+                            <span th:if="${liveLastConnection != null}"
+                                  th:text="${#times.format(liveLastConnection, #messages.msg('format.day-time'))}">--</span>
+                            <span th:if="${liveLastConnection == null}" class="t-muted">–</span>
+                        </div>
+                    </div>
+                    <div class="kpi-tile">
+                        <div class="kpi-tile__label" th:text="#{team.support.ticket-messages}">Ticket Nachrichten</div>
+                        <div class="t-fg t-h1 t-strong">
+                            <span class="t-muted" th:if="${!ticketMessagesExact}"
+                                  th:title="#{team.support.approximate}"
+                                  style="cursor: help;">~</span>
+                            <span th:text="${ticketMessageCount}">0</span>
+                        </div>
+                    </div>
+                    <div class="kpi-tile">
+                        <div class="kpi-tile__label" th:text="#{team.support.immigration-count}">Einreise Dienst (Anzahl)</div>
+                        <div class="t-fg t-h1 t-strong"
+                             th:text="${immigrationDutyCount}">0</div>
+                    </div>
+                    <div class="kpi-tile"
+                         th:title="#{team.support.duty.hint}">
+                        <div class="kpi-tile__label" th:text="#{team.support.duty-time}">Duty-Modus Zeit</div>
+                        <div class="t-fg t-h1 t-strong">
+                            <span th:if="${staffDutySeconds >= 3600}"
+                                  th:text="${staffDutySeconds / 3600} + 'h ' + ${(staffDutySeconds % 3600) / 60} + 'm'">0h 0m</span>
+                            <span th:if="${staffDutySeconds >= 60 and staffDutySeconds < 3600}"
+                                  th:text="${staffDutySeconds / 60} + 'm ' + ${staffDutySeconds % 60} + 's'">0m 0s</span>
+                            <span th:if="${staffDutySeconds > 0 and staffDutySeconds < 60}"
+                                  th:text="${staffDutySeconds} + 's'">0s</span>
+                            <span th:if="${staffDutySeconds == 0}" class="t-muted">–</span>
+                        </div>
+                    </div>
+                    <div class="kpi-tile">
+                        <div class="kpi-tile__label" th:text="#{team.support.duty-count}">Duty-Modus (Anzahl)</div>
+                        <div class="t-fg t-h1 t-strong"
+                             th:text="${staffDutyCount}">0</div>
+                    </div>
+                    <div th:if="${webUser.permissions.canViewSupportRatings}"
+                         class="kpi-tile">
+                        <div class="kpi-tile__label" th:text="#{team.support.stars-week}">Ø Sterne (Voice + Tickets)</div>
+                        <div class="t-fg t-h1 t-strong">
+                            <span th:if="${weeklyRating != null}"
+                                  th:text="${#numbers.formatDecimal(weeklyRating.average, 1, 1)} + ' (' + ${weeklyRating.count} + ')'">4,5 (3)</span>
+                            <span th:if="${weeklyRating == null}" class="t-muted">–</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 20px;">
+                    <h3 class="t-ui t-sub" style="margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.05em;" th:text="#{team.support.availability}">Verfügbarkeit</h3>
+                    <div class="t-center" style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px;">
+                        <div th:each="i : ${#numbers.sequence(0, 6)}"
+                             th:with="day=${selectedSupportRecord.weekStart.toLocalDate().plusDays(i)}">
+                            <!-- Read-only: a red dot = absence (reason in the tooltip), otherwise availability. -->
+                            <div style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
+                                <span class="t-meta t-sub" th:text="#{${'team.weekday.' + i}}">So</span>
+                                <span th:if="${absenceMap != null and absenceMap[day.toString()] != null}"
+                                      th:title="${#strings.isEmpty(absenceMap[day.toString()])} ? #{team.support.absent} : #{team.support.absent-reason(${absenceMap[day.toString()]})}"
+                                      class="t-h2 t-bad" style="cursor: default; line-height: 1">&#9679;</span>
+                                <span th:if="${absenceMap == null or absenceMap[day.toString()] == null}"
+                                      class="avail-dot" th:classappend="${availabilityMap.containsKey(day) and !availabilityMap.get(day)} ? 't-bad' : 't-ok'"
+                                      th:title="${availabilityMap.containsKey(day) and !availabilityMap.get(day)} ? #{team.support.unavailable} : #{team.support.available}"
+                                      style="cursor: default;">&#9679;</span>
+                                <span class="t-meta t-muted"
+                                      th:text="${#times.format(day, #messages.msg('format.day'))}">01.01</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="t-ui t-sub" style="margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.05em;" th:text="#{team.support.remarks}">Bemerkungen</h3>
+                    <form th:action="@{'/webuser/' + ${selectedWebUser.id} + '/support/remark'}" method="post">
+                        <input type="hidden" name="recordId" th:value="${selectedSupportRecord.id}">
+                        <textarea class="t-fg t-ui" name="remark"
+                                  th:aria-label="#{team.support.remarks}"
+                                  th:text="${selectedSupportRecord.remark}"
+                                  style="width: 100%; min-height: 100px; padding: 10px; background: var(--bg-card); border: 1px solid var(--border-mid); border-radius: var(--radius-sm); resize: vertical; box-sizing: border-box;"
+                                  th:placeholder="#{team.support.remark-placeholder}"></textarea>
+                        <div class="t-right" style="margin-top: 8px;">
+                            <button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button>
+                        </div>
+                    </form>
+                </div>
+
+            </div>
+        </div><!-- end view-tab-support -->
+
+        <!-- Bewertungen Tab -->
+        <div th:if="${!selectedWebUser.icOnly and webUser.permissions.canViewSupportRatings}" id="view-tab-ratings" style="display: none;">
+            <div class="user-profile-card">
+                <!--/* Success shows once at the top of the page; only the error stays at the ratings. */-->
+                <th:block th:replace="~{fragments/flash :: error}"></th:block>
+
+                <div class="flex-between" style="margin-bottom: 16px; gap: 12px; flex-wrap: wrap;">
+                    <h2 class="t-h2" style="margin: 0;" th:text="#{team.ratings.title}">Support-Bewertungen</h2>
+                    <a class="btn btn-sm" style="text-decoration: none;"
+                       th:href="@{/activity/ratings(supporter=${selectedWebUser.id})}" th:text="#{team.ratings.show-all}">Alle anzeigen</a>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px;">
+                    <div class="kpi-tile">
+                        <div class="t-meta t-muted" style="margin-bottom: 4px;" th:text="#{team.ratings.average}">Ø Sterne</div>
+                        <div class="t-fg t-h1 t-strong">
+                            <span th:if="${ratingSummary.average != null}"
+                                  th:text="${#numbers.formatDecimal(ratingSummary.average, 1, 2)}">4,50</span>
+                            <span th:if="${ratingSummary.average == null}" class="t-muted">–</span>
+                        </div>
+                    </div>
+                    <div class="kpi-tile">
+                        <div class="t-meta t-muted" style="margin-bottom: 4px;" th:text="#{team.user.tab.ratings}">Bewertungen</div>
+                        <div class="t-fg t-h1 t-strong" th:text="${ratingSummary.count}">0</div>
+                    </div>
+                    <div style="background: var(--bg-card); border: 1px solid var(--border-mid); border-radius: var(--radius-md); padding: 12px;">
+                        <div class="t-meta t-muted t-center" style="margin-bottom: 6px;" th:text="#{team.ratings.distribution}">Verteilung</div>
+                        <div th:each="entry : ${ratingSummary.distribution}" class="t-body"
+                             style="display: flex; justify-content: space-between; gap: 12px;">
+                            <span th:text="${entry.key} + ' ★'">5 ★</span>
+                            <span class="te-num" th:text="${entry.value}">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <p class="t-meta t-muted" style="margin-bottom: 8px;" th:text="#{team.ratings.hint}">Die 20 jüngsten Bewertungen aus Voice-Support und Tickets. Waren beim Voice-Support mehrere Teamler im Kanal, zählt eine Bewertung für alle.</p>
+                <div class="user-table-container">
+                    <table class="user-table">
+                        <thead>
+                            <tr>
+                                <th scope="col" th:text="#{team.ratings.col.date}">Support am</th>
+                                <th scope="col" th:text="#{team.ratings.col.kind}">Art</th>
+                                <th scope="col" th:text="#{team.ratings.col.player}">Spieler</th>
+                                <th scope="col" th:text="#{team.ratings.col.staff}">Teamler</th>
+                                <th scope="col" th:text="#{team.ratings.col.stars}">Sterne</th>
+                                <th scope="col" th:text="#{team.ratings.col.details}">Details &amp; Rezension</th>
+                                <th scope="col" th:if="${webUser.permissions.canDeleteSupportRatings}" th:text="#{team.col.action}">Aktion</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="row : ${ratingRows}">
+                                <td class="t-body" style="white-space: nowrap;"
+                                    th:text="${#times.format(row.rating.createdAt, #messages.msg('format.date-time'))}"></td>
+                                <td class="t-body" style="white-space: nowrap;">
+                                    <span th:if="${row.rating.source.name() == 'VOICE'}">Voice</span>
+                                    <span th:if="${row.rating.source.name() == 'TICKET'}" th:text="#{team.ratings.ticket(${#numbers.formatInteger(row.rating.ticketNumber ?: 0, 4)})}">Ticket #0001</span>
+                                </td>
+                                <td>
+                                    <a th:if="${row.playerKnown}" class="t-fg" style="text-decoration: none; font-weight: 500;"
+                                       th:href="@{/user/{id}/view(id=${row.rating.playerDiscordIdLong})}"
+                                       th:text="${row.rating.playerName}"></a>
+                                    <span th:unless="${row.playerKnown}" th:text="${row.rating.playerName}"></span>
+                                </td>
+                                <td>
+                                    <th:block th:each="supporter, stat : ${row.supporters}">
+                                        <a th:if="${supporter.webUserId != null and supporter.webUserId != selectedWebUser.id}" class="t-fg"
+                                           th:href="@{/webuser/{id}/view(id=${supporter.webUserId},tab='ratings')}"
+                                           style="text-decoration: none;" th:text="${supporter.name}"></a>
+                                        <span th:unless="${supporter.webUserId != null and supporter.webUserId != selectedWebUser.id}" th:text="${supporter.name}"></span><span th:unless="${stat.last}">, </span>
+                                    </th:block>
+                                </td>
+                                <td style="white-space: nowrap;" th:aria-label="#{team.ratings.stars(${row.rating.stars})}">
+                                    <span style="color: var(--accent-yellow);" th:text="${#strings.repeat('★', row.rating.stars)}"></span><span class="t-muted" th:text="${#strings.repeat('★', 5 - row.rating.stars)}"></span>
+                                </td>
+                                <td class="t-body" style="max-width: 480px;">
+                                    <th:block th:replace="~{fragments/support-rating :: details(${row})}"></th:block>
+                                </td>
+                                <td th:if="${webUser.permissions.canDeleteSupportRatings}">
+                                    <form th:action="@{'/activity/ratings/' + ${row.rating.id} + '/delete'}" method="post" style="display: inline;"
+                                          th:data-te-confirm-title="#{team.ratings.delete.title}"
+                                          th:data-te-confirm="#{team.ratings.delete.text}"
+                                          th:data-te-confirm-label="#{team.delete}">
+                                        <input type="hidden" name="webUserId" th:value="${selectedWebUser.id}">
+                                        <button type="submit" class="btn btn-danger" th:text="#{team.delete}">Löschen</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(ratingRows)}">
+                                <td class="empty-state" th:colspan="${webUser.permissions.canDeleteSupportRatings ? 7 : 6}" th:text="#{team.ratings.none}">
+                                    Noch keine Bewertungen.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div><!-- end view-tab-ratings -->
+
+        <div th:if="${(webUser.administrator or webUser.permissions.canManageFivemRights) and @moduleService.isRightShown('canManageFivemRights')}" id="view-tab-fivem-rights" style="display: none;">
+        <div class="user-profile-card">
+            <h3 style="margin: 0 0 16px;" th:text="#{team.user.fivem.title}">FiveM-Rechte</h3>
+
+            <!-- Char-Switcher -->
+            <div th:if="${fiveMChars != null and !#lists.isEmpty(fiveMChars)}"
+                 style="margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--border);">
+                <div class="character-tabs">
+                    <button class="character-tab active wu-char-rights-btn" data-char-rights="global" data-action="switchWebuserPermissionsView" th:text="#{team.user.global}">Global</button>
+                    <th:block th:each="char : ${fiveMChars}">
+                        <button class="character-tab wu-char-rights-btn"
+                                th:data-char-rights="${char.charNum}"
+                                th:data-char-identifier="${char.identifier}"
+                                data-action="switchWebuserPermissionsView"
+                                th:text="${char.firstName} + ' ' + ${char.lastName}">
+                            Char N
+                        </button>
+                    </th:block>
+                </div>
+            </div>
+
+            <!-- View: Global -->
+            <div id="wu-char-rights-view-global" class="wu-char-rights-panel">
+                <div style="margin-bottom: 20px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+                        <div class="label" th:text="#{team.group.groups}">Gruppen</div>
+                        <button th:if="${canEditFivemPerms}" class="btn" data-open-modal="addFivemGroupModal" th:text="#{team.user.fivem.add-group}">+ Gruppe</button>
+                    </div>
+                    <div th:if="${!fivemGroups.empty}" class="fivem-group-list">
+                        <div th:each="ug : ${fivemGroups}" class="fivem-group-item">
+                            <div class="fivem-group-info">
+                                <span class="fivem-group-name" th:text="${ug.fivemGroup.displayName}"></span>
+                                <code class="fivem-group-code" th:text="'group.' + ${ug.fivemGroup.name}"></code>
+                            </div>
+                            <button th:if="${canEditFivemPerms}" type="button" class="btn btn-danger btn-sm"
+                                    th:data-form-action="@{/webuser/{id}/fivem/groups/{gid}/remove(id=${selectedWebUser.id}, gid=${ug.fivemGroup.id})}"
+                                    th:data-name="${ug.fivemGroup.displayName}"
+                                    data-action="removeFivemGroup" th:text="#{team.remove}">Entfernen</button>
+                        </div>
+                    </div>
+                    <div th:if="${fivemGroups.empty}" class="text-hint" th:text="#{team.user.fivem.no-groups}">Keine Gruppen zugewiesen</div>
+                </div>
+
+                <!-- Individuelle ACEs -->
+                <div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+                        <div class="label" th:text="#{team.user.fivem.aces}">Individuelle ACEs</div>
+                        <button th:if="${canEditFivemPerms}" class="btn" data-open-modal="addFivemAceModal">+ ACE</button>
+                    </div>
+                    <div th:if="${!fivemAces.empty}" class="user-table-container">
+                        <table class="user-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">ACE</th>
+                                    <th scope="col" th:text="#{team.user.fivem.value}">Wert</th>
+                                    <th scope="col" th:text="#{team.user.fivem.comment}">Kommentar</th>
+                                    <th scope="col" th:if="${canEditFivemPerms}"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="aceEntry : ${fivemAces}">
+                                    <td><code class="t-body" th:text="${aceEntry.ace}"></code></td>
+                                    <td>
+                                        <span th:if="${aceEntry.value == 'allow'}" class="status-badge status-active">allow</span>
+                                        <span th:unless="${aceEntry.value == 'allow'}" class="status-badge status-banned">deny</span>
+                                    </td>
+                                    <td class="text-hint" th:text="${aceEntry.comment ?: '-'}"></td>
+                                    <td class="t-right" th:if="${canEditFivemPerms}">
+                                        <button type="button" class="btn btn-danger btn-sm"
+                                                th:data-form-action="@{/webuser/{id}/fivem/aces/{aid}/remove(id=${selectedWebUser.id}, aid=${aceEntry.id})}"
+                                                th:data-ace="${aceEntry.ace}"
+                                                data-action="removeFivemAce" th:text="#{team.delete}">Löschen</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div th:if="${fivemAces.empty}" class="text-hint" th:text="#{team.user.fivem.no-aces}">Keine individuellen ACEs</div>
+                </div>
+            </div>
+
+            <!-- Views: Per Char -->
+            <th:block th:if="${fiveMChars != null}" th:each="char : ${fiveMChars}">
+                <div th:id="'wu-char-rights-view-' + ${char.charNum}" class="wu-char-rights-panel" style="display: none;">
+
+                    <div th:if="${!fivemGroups.empty or !fivemAces.empty}" class="global-legend-banner" style="margin-bottom:16px;">
+                        <span class="global-origin-badge">G</span>
+                        <span th:text="#{team.user.fivem.from-global}">Einträge mit diesem Badge stammen aus der globalen Konfiguration und können hier nicht bearbeitet werden.</span>
+                    </div>
+
+                    <div th:with="charGroups=${charFivemGroupsByIdentifier[char.identifier]}" style="margin-bottom: 20px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+                            <div class="label" th:text="#{team.group.groups}">Gruppen</div>
+                            <button th:if="${canEditFivemPerms}" class="btn"
+                                    th:data-char-id="${char.charNum}"
+                                    th:data-char-identifier="${char.identifier}"
+                                    data-action="openWuCharGroupModal" th:text="#{team.user.fivem.add-group}">+ Gruppe</button>
+                        </div>
+                        <div th:if="${!fivemGroups.empty or (charGroups != null and !charGroups.empty)}" class="fivem-group-list">
+                            <div th:each="ug : ${fivemGroups}" class="fivem-group-item">
+                                <div class="fivem-group-info">
+                                    <span class="fivem-group-name" th:text="${ug.fivemGroup.displayName}"></span>
+                                    <code class="fivem-group-code" th:text="'group.' + ${ug.fivemGroup.name}"></code>
+                                    <span class="global-origin-badge">G</span>
+                                </div>
+                            </div>
+                            <div th:each="cg : ${charGroups}" class="fivem-group-item">
+                                <div class="fivem-group-info">
+                                    <span class="fivem-group-name" th:text="${cg.fivemGroup.displayName}"></span>
+                                    <code class="fivem-group-code" th:text="'group.' + ${cg.fivemGroup.name}"></code>
+                                </div>
+                                <button th:if="${canEditFivemPerms}" type="button" class="btn btn-danger btn-sm"
+                                        th:data-form-action="@{/webuser/{id}/fivem/char-groups/{rid}/remove(id=${selectedWebUser.id},rid=${cg.id})}"
+                                        th:data-name="${cg.fivemGroup.displayName}"
+                                        data-action="removeFivemGroup" th:text="#{team.remove}">Entfernen</button>
+                            </div>
+                        </div>
+                        <div th:if="${fivemGroups.empty and (charGroups == null or charGroups.empty)}" class="text-hint" th:text="#{team.user.fivem.no-groups}">Keine Gruppen zugewiesen</div>
+                    </div>
+
+                    <!-- ACEs (global + char) -->
+                    <div th:with="charAces=${charAcePermissionsByIdentifier[char.identifier]}">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+                            <div class="label" th:text="#{team.user.fivem.aces}">Individuelle ACEs</div>
+                            <button th:if="${canEditFivemPerms}" class="btn"
+                                    th:data-char-id="${char.charNum}"
+                                    th:data-char-identifier="${char.identifier}"
+                                    data-action="openWuCharAceModal">+ ACE</button>
+                        </div>
+                        <div th:if="${!fivemAces.empty or (charAces != null and !charAces.empty)}" class="user-table-container">
+                            <table class="user-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">ACE</th>
+                                        <th scope="col" th:text="#{team.user.fivem.value}">Wert</th>
+                                        <th scope="col" th:text="#{team.user.fivem.comment}">Kommentar</th>
+                                        <th scope="col" th:if="${canEditFivemPerms or !fivemAces.empty}"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- Globale ACEs (read-only) -->
+                                    <tr th:each="ga : ${fivemAces}">
+                                        <td><code class="t-body" th:text="${ga.ace}"></code><span class="global-origin-badge">G</span></td>
+                                        <td>
+                                            <span th:if="${ga.value == 'allow'}" class="status-badge status-active">allow</span>
+                                            <span th:unless="${ga.value == 'allow'}" class="status-badge status-banned">deny</span>
+                                        </td>
+                                        <td class="text-hint">–</td>
+                                        <td th:if="${canEditFivemPerms or !fivemAces.empty}"></td>
+                                    </tr>
+                                    <!-- Char-spezifische ACEs -->
+                                    <tr th:each="ca : ${charAces}">
+                                        <td><code class="t-body" th:text="${ca.ace}"></code></td>
+                                        <td>
+                                            <span th:if="${ca.value == 'allow'}" class="status-badge status-active">allow</span>
+                                            <span th:unless="${ca.value == 'allow'}" class="status-badge status-banned">deny</span>
+                                        </td>
+                                        <td class="text-hint" th:text="${ca.comment ?: '-'}"></td>
+                                        <td class="t-right" th:if="${canEditFivemPerms or !fivemAces.empty}">
+                                            <button th:if="${canEditFivemPerms}" type="button" class="btn btn-danger btn-sm"
+                                                    th:data-form-action="@{/webuser/{id}/fivem/char-aces/{aid}/remove(id=${selectedWebUser.id},aid=${ca.id})}"
+                                                    th:data-ace="${ca.ace}"
+                                                    data-action="removeFivemAce" th:text="#{team.delete}">Löschen</button>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div th:if="${fivemAces.empty and (charAces == null or charAces.empty)}" class="text-hint" th:text="#{team.user.fivem.no-aces}">Keine individuellen ACEs</div>
+                    </div>
+                </div>
+            </th:block>
+        </div>
+        </div><!-- end view-tab-fivem-rights -->
+            </div><!-- end user-view-left -->
+
+            <div id="addFivemGroupModal" class="modal-overlay">
+                <div class="modal">
+                    <div class="modal-header">
+                        <h2 class="modal-title" th:text="#{team.user.fivem.assign-group}">Gruppe zuweisen</h2>
+                        <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="addFivemGroupModal">&times;</button>
+                    </div>
+                    <form th:action="@{/webuser/{id}/fivem/groups/add(id=${selectedWebUser.id})}" method="post">
+                        <div class="modal-body">
+                            <div class="form-group">
+                                <label for="group-id" class="form-label" th:text="#{team.user.fivem.group}">FiveM-Gruppe</label>
+                                <select id="group-id" name="groupId" class="form-input">
+                                    <option th:each="g : ${allFivemGroups}" th:value="${g.id}" th:text="${g.displayName} + ' (group.' + ${g.name} + ')'"></option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn" data-close-modal="addFivemGroupModal" th:text="#{common.cancel}">Abbrechen</button>
+                            <button type="submit" class="btn btn-danger btn-lg" th:text="#{team.user.fivem.assign}">Zuweisen</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div id="addFivemAceModal" class="modal-overlay">
+                <div class="modal">
+                    <div class="modal-header">
+                        <h2 class="modal-title" th:text="#{team.user.fivem.add-ace}">ACE hinzufügen</h2>
+                        <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="addFivemAceModal">&times;</button>
+                    </div>
+                    <form th:action="@{/webuser/{id}/fivem/aces/add(id=${selectedWebUser.id})}" method="post">
+                        <div class="modal-body">
+                            <div class="form-group" th:if="${allAceTemplates != null and !allAceTemplates.empty}">
+                                <label for="webuserAceTemplateSelect" class="form-label" th:text="#{team.user.fivem.template}">Vorlage (optional)</label>
+                                <select class="form-input" id="webuserAceTemplateSelect" data-action-change="applyWebuserAceTemplate">
+                                    <option value="" th:text="#{team.user.fivem.choose-template}">— Vorlage wählen —</option>
+                                    <option th:each="tpl : ${allAceTemplates}"
+                                            th:value="${tpl.id}"
+                                            th:text="${tpl.name} + ' (' + ${tpl.ace} + ')'"
+                                            th:data-ace="${tpl.ace}"
+                                            th:data-value="${tpl.value}"></option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="webuserAceInput" class="form-label">ACE</label>
+                                <input type="text" name="ace" id="webuserAceInput" class="form-input" placeholder="command.changejob" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="webuserAceValueSelect" class="form-label" th:text="#{team.user.fivem.value}">Wert</label>
+                                <select name="value" id="webuserAceValueSelect" class="form-input">
+                                    <option value="allow">allow</option>
+                                    <option value="deny">deny</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="webuser-comment" class="form-label" th:text="#{team.user.fivem.comment-optional}">Kommentar (optional)</label>
+                                <input id="webuser-comment" type="text" name="comment" class="form-input" th:placeholder="#{team.user.fivem.reason}">
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn" data-close-modal="addFivemAceModal" th:text="#{common.cancel}">Abbrechen</button>
+                            <button type="submit" class="btn btn-danger btn-lg" th:text="#{team.add}">Hinzufügen</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div id="wuAddCharFivemGroupModal" class="modal-overlay">
+                <div class="modal">
+                    <div class="modal-header">
+                        <h2 class="modal-title" th:text="#{team.user.fivem.assign-group-char}">Gruppe zuweisen (Charakter)</h2>
+                        <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="wuAddCharFivemGroupModal">&times;</button>
+                    </div>
+                    <form th:action="@{/webuser/{id}/fivem/char-groups/add(id=${selectedWebUser.id})}" method="post">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                        <input type="hidden" name="charId" id="wuCharGroupModalCharId">
+                        <input type="hidden" name="charIdentifier" id="wuCharGroupModalCharIdentifier">
+                        <div class="modal-body">
+                            <div class="form-group">
+                                <label for="group-id-2" class="form-label" th:text="#{team.user.fivem.group}">FiveM-Gruppe</label>
+                                <select id="group-id-2" name="groupId" class="form-input">
+                                    <option th:each="g : ${allFivemGroups}" th:value="${g.id}" th:text="${g.displayName} + ' (group.' + ${g.name} + ')'"></option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn" data-close-modal="wuAddCharFivemGroupModal" th:text="#{common.cancel}">Abbrechen</button>
+                            <button type="submit" class="btn btn-danger btn-lg" th:text="#{team.user.fivem.assign}">Zuweisen</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div id="wuAddCharFivemAceModal" class="modal-overlay">
+                <div class="modal">
+                    <div class="modal-header">
+                        <h2 class="modal-title" th:text="#{team.user.fivem.add-ace-char}">ACE hinzufügen (Charakter)</h2>
+                        <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="wuAddCharFivemAceModal">&times;</button>
+                    </div>
+                    <form th:action="@{/webuser/{id}/fivem/char-aces/add(id=${selectedWebUser.id})}" method="post">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                        <input type="hidden" name="charId" id="wuCharAceModalCharId">
+                        <input type="hidden" name="charIdentifier" id="wuCharAceModalCharIdentifier">
+                        <div class="modal-body">
+                            <div class="form-group" th:if="${allAceTemplates != null and !allAceTemplates.empty}">
+                                <label for="wuCharAceTemplateSelect" class="form-label" th:text="#{team.user.fivem.template}">Vorlage (optional)</label>
+                                <select class="form-input" id="wuCharAceTemplateSelect" data-action-change="applyWuCharAceTemplate">
+                                    <option value="" th:text="#{team.user.fivem.choose-template}">— Vorlage wählen —</option>
+                                    <option th:each="tpl : ${allAceTemplates}"
+                                            th:value="${tpl.id}"
+                                            th:text="${tpl.name} + ' (' + ${tpl.ace} + ')'"
+                                            th:data-ace="${tpl.ace}"
+                                            th:data-value="${tpl.value}"></option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="wuCharAceInput" class="form-label">ACE</label>
+                                <input type="text" name="ace" id="wuCharAceInput" class="form-input" placeholder="command.changejob" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="wuCharAceValueSelect" class="form-label" th:text="#{team.user.fivem.value}">Wert</label>
+                                <select name="value" id="wuCharAceValueSelect" class="form-input">
+                                    <option value="allow">allow</option>
+                                    <option value="deny">deny</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="webuser-comment-2" class="form-label" th:text="#{team.user.fivem.comment-optional}">Kommentar (optional)</label>
+                                <input id="webuser-comment-2" type="text" name="comment" class="form-input" th:placeholder="#{team.user.fivem.reason}">
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn" data-close-modal="wuAddCharFivemAceModal" th:text="#{common.cancel}">Abbrechen</button>
+                            <button type="submit" class="btn btn-danger btn-lg" th:text="#{team.add}">Hinzufügen</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div id="confirmFivemDeleteModal" class="modal-overlay">
+                <div class="modal">
+                    <div class="modal-header">
+                        <h2 class="modal-title" id="confirmFivemDeleteTitle" th:text="#{team.remove}">Entfernen</h2>
+                        <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="confirmFivemDeleteModal">&times;</button>
+                    </div>
+                    <form id="confirmFivemDeleteForm" method="post">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                        <div class="modal-body">
+                            <p class="t-fg" id="confirmFivemDeleteMessage" style="margin: 0;"></p>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn" data-close-modal="confirmFivemDeleteModal" th:text="#{common.cancel}">Abbrechen</button>
+                            <button type="submit" class="btn btn-danger btn-lg" th:text="#{team.remove}">Entfernen</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Right Column: Activity Stream -->
+            <div class="activity-stream">
+                <div class="activity-header">
+                    <h2 th:text="#{team.activity.title}">Durchgeführte Aktionen</h2>
+                    <div class="activity-tabs">
+                        <button class="activity-tab active" data-tab="all" data-action="switchActivityTab">
+                            <th:block th:text="#{team.activity.all}">Alle</th:block>
+                            <span class="count" th:text="${#lists.size(activities)}">0</span>
+                        </button>
+                        <button class="activity-tab" data-tab="warns" data-action="switchActivityTab">
+                            <th:block th:text="#{team.activity.warns}">Verwarnungen</th:block>
+                            <span class="count" th:text="${#lists.size(userWarns)}">0</span>
+                        </button>
+                        <button class="activity-tab" data-tab="tempbans" data-action="switchActivityTab">
+                            <th:block th:text="#{team.activity.tempbans}">Temp. Banns</th:block>
+                            <span class="count" th:text="${#lists.size(userTempBans)}">0</span>
+                        </button>
+                        <button class="activity-tab" data-tab="bans" data-action="switchActivityTab">
+                            <th:block th:text="#{team.activity.bans}">Banns</th:block>
+                            <span class="count" th:text="${#lists.size(userBans)}">0</span>
+                        </button>
+                        <button class="activity-tab" data-tab="notes" data-action="switchActivityTab">
+                            <th:block th:text="#{team.activity.notes}">Notizen</th:block>
+                            <span class="count" th:text="${userNotes != null ? #lists.size(userNotes) : 0}">0</span>
+                        </button>
+                        <button th:if="${webUser != null and webUser.permissions.canViewAndCreateAnalyzeNotes}" class="activity-tab" data-tab="analyzeNotes" data-action="switchActivityTab">
+                            <th:block th:text="#{team.activity.analysis}">Analyse</th:block>
+                            <span class="count" th:text="${userAnalyzeNotes != null ? #lists.size(userAnalyzeNotes) : 0}">0</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="activity-content">
+                    <!-- All Activities -->
+                    <div id="tab-all" class="activity-list active">
+                        <!-- Empty State -->
+                        <div th:if="${#lists.isEmpty(activities)}" class="activity-empty">
+                            <div class="icon">&#128203;</div>
+                            <p th:text="#{team.activity.none}">Keine Aktivitäten vorhanden</p>
+                        </div>
+
+                        <!-- Timeline -->
+                        <div th:if="${!#lists.isEmpty(activities)}" class="timeline">
+                            <div th:each="activity : ${activities}" class="timeline-item">
+                                <!-- Icons -->
+                                <div th:if="${activity.type.name() == 'WARN'}" class="timeline-icon warn">&#9888;</div>
+                                <div th:if="${activity.type.name() == 'VERBAL_WARN'}" class="timeline-icon verbal">&#9888;</div>
+                                <div th:if="${activity.type.name() == 'WARN_REVOKED'}" class="timeline-icon revoked">&#8635;</div>
+                                <div th:if="${activity.type.name() == 'TEMP_BAN'}" class="timeline-icon tempban">&#128683;</div>
+                                <div th:if="${activity.type.name() == 'TEMP_BAN_REVOKED'}" class="timeline-icon revoked">&#8635;</div>
+                                <div th:if="${activity.type.name() == 'BAN'}" class="timeline-icon ban">&#128721;</div>
+                                <div th:if="${activity.type.name() == 'BAN_REVOKED'}" class="timeline-icon revoked">&#8635;</div>
+                                <div th:if="${activity.type.name() == 'USER_NOTE'}" class="timeline-icon user-note">&#128221;</div>
+                                <div th:if="${activity.type.name() == 'USER_ANALYSE_NOTE'}" class="timeline-icon user-analyze-note">&#128270;</div>
+                                <div th:if="${activity.type.name() == 'IMMIGRATION'}" class="timeline-icon" style="background: color-mix(in srgb, var(--accent-green) 15%, transparent); color: var(--accent-green);">&#10003;</div>
+
+                                <div class="timeline-card"
+                                     th:classappend="${
+                                         activity.type.name() == 'WARN' ? ' warn' :
+                                         activity.type.name() == 'VERBAL_WARN' ? ' verbal' :
+                                         activity.type.name() == 'WARN_REVOKED' ? ' revoked' :
+                                         activity.type.name() == 'TEMP_BAN' ? ' tempban' :
+                                         activity.type.name() == 'TEMP_BAN_REVOKED' ? ' revoked' :
+                                         activity.type.name() == 'BAN' ? ' ban' :
+                                         activity.type.name() == 'BAN_REVOKED' ? ' revoked' :
+                                         activity.type.name() == 'USER_NOTE' ? ' user-note-card' :
+                                         activity.type.name() == 'USER_ANALYSE_NOTE' ? ' analyze-note-card' :
+                                         activity.type.name() == 'IMMIGRATION' ? ' immigration-card' :
+                                         null
+                                     }
+                                ">
+                                    <div class="timeline-card-header">
+                                        <span th:if="${activity.type.name() == 'WARN'}" class="timeline-card-title warn" th:text="#{team.activity.warn}">Verwarnung</span>
+                                        <span th:if="${activity.type.name() == 'VERBAL_WARN'}" class="timeline-card-title verbal" th:text="#{team.activity.verbal-warn}">Verbale Verwarnung</span>
+                                        <span th:if="${activity.type.name() == 'WARN_REVOKED'}" class="timeline-card-title revoked" th:text="#{team.activity.warn-revoked}">Verwarnung widerrufen</span>
+                                        <span th:if="${activity.type.name() == 'TEMP_BAN'}" class="timeline-card-title tempban" th:text="#{team.activity.tempban}">Temporärer Bann</span>
+                                        <span th:if="${activity.type.name() == 'TEMP_BAN_REVOKED'}" class="timeline-card-title revoked" th:text="#{team.activity.tempban-revoked}">Temp. Bann aufgehoben</span>
+                                        <span th:if="${activity.type.name() == 'BAN'}" class="timeline-card-title ban" th:text="#{team.activity.ban}">Permanenter Bann</span>
+                                        <span th:if="${activity.type.name() == 'BAN_REVOKED'}" class="timeline-card-title revoked" th:text="#{team.activity.ban-revoked}">Perm. Bann aufgehoben</span>
+                                        <span th:if="${activity.type.name() == 'USER_NOTE'}" class="timeline-card-title user-note" th:text="#{team.activity.note}">Notiz</span>
+                                        <span th:if="${activity.type.name() == 'USER_ANALYSE_NOTE'}" class="timeline-card-title user-analyze-note" th:text="#{team.activity.analysis-note}">Analyse-Notiz</span>
+                                        <span th:if="${activity.type.name() == 'IMMIGRATION'}" class="timeline-card-title" style="color: var(--accent-green);" th:text="#{team.activity.immigration}">Einreise</span>
+                                        <span class="timeline-card-time" th:text="${#times.format(activity.timeStamp, #messages.msg('format.date-time'))}">01.01.2024 00:00</span>
+                                    </div>
+                                    <div class="timeline-card-body" th:if="${activity.type.name() != 'IMMIGRATION'}" th:text="${activity.reason}">
+                                        Grund
+                                    </div>
+                                    <th:block th:replace="~{fragments/sanction-ids :: ids(${activity.txAdminId}, ${activity.antiCheatId})}"></th:block>
+                                    <!-- Einreise Details (Admin-Perspektive: wer wurde eingeist) -->
+                                    <div th:if="${activity.type.name() == 'IMMIGRATION'}">
+                                        <div th:if="${activity.charName != null}" class="timeline-card-body" th:text="${activity.charName}"></div>
+                                        <div class="t-meta t-muted" th:if="${activity.charIdentifier != null}" style="font-family: monospace; margin: 4px 0 0 0;" th:text="${activity.charIdentifier}"></div>
+                                        <div th:if="${activity.affectedUser != null}" class="timeline-card-meta" style="margin-top: 6px;">
+                                            <span th:text="#{team.activity.player}">Spieler: </span>
+                                            <a th:href="@{'/user/' + ${activity.affectedUser.discordIdLong} + '/view'}"
+                                              
+                                               th:text="${activity.affectedUser.username}"></a>
+                                        </div>
+                                        <div th:if="${activity.reason != null and !#strings.isEmpty(activity.reason)}" class="timeline-card-meta">
+                                            <span th:text="#{team.activity.note-label}">Notiz: </span><span th:text="${activity.reason}"></span>
+                                        </div>
+                                        <div class="timeline-card-meta" style="margin-top: 4px;">
+                                            <span class="t-meta badge--state t-strong" th:if="${activity.immigrationSource == 'ingame'}" style="display: inline-block; padding: 1px 6px; border-radius: var(--radius-sm); --state-color: var(--accent-green);" th:text="#{team.activity.ingame}">Ingame</span>
+                                            <span class="t-meta badge--state t-strong" th:if="${activity.immigrationSource == 'panel'}" style="display: inline-block; padding: 1px 6px; border-radius: var(--radius-sm); --state-color: var(--accent-purple);">Panel</span>
+                                        </div>
+                                    </div>
+                                    <!-- End time for TempBan -->
+                                    <div th:if="${(activity.type.name() == 'TEMP_BAN' or activity.type.name() == 'TEMP_BAN_REVOKED') and activity.endTimeStamp != null}" class="timeline-card-meta">
+                                        <span th:text="#{team.activity.until}">Bis: </span>
+                                        <span th:text="#{team.time.oclock(${#times.format(activity.endTimeStamp, #messages.msg('format.date-time'))})}">01.01.2024 00:00 Uhr</span>
+                                    </div>
+                                    <!-- Revoke details -->
+                                    <div th:if="${(activity.type.name() == 'WARN_REVOKED' or activity.type.name() == 'TEMP_BAN_REVOKED' or activity.type.name() == 'BAN_REVOKED') and activity.revokeReason != null and !#strings.isEmpty(activity.revokeReason)}" class="timeline-card-meta revoke-reason">
+                                        <span th:text="#{team.activity.revoke-reason}">Widerrufsgrund: </span>
+                                        <span th:text="${activity.revokeReason}">Grund</span>
+                                    </div>
+                                    <div th:if="${(activity.type.name() == 'WARN_REVOKED' or activity.type.name() == 'TEMP_BAN_REVOKED' or activity.type.name() == 'BAN_REVOKED') and activity.revokeTimeStamp != null}" class="timeline-card-meta">
+                                        <span th:text="#{team.activity.revoked-at}">Widerrufen am: </span>
+                                        <span th:text="#{team.time.oclock(${#times.format(activity.revokeTimeStamp, #messages.msg('format.date-time'))})}">01.01.2024 00:00 Uhr</span>
+                                    </div>
+                                    <!-- Affected User -->
+                                    <div th:if="${activity.affectedUser != null}" class="timeline-card-footer">
+                                        <span th:text="#{team.activity.affected}">Betroffener:</span>
+                                        <div class="from-user">
+                                            <div class="from-avatar">
+                                                <span th:if="${activity.affectedUser.webUser?.discordAvatarUrl == null or activity.affectedUser.webUser?.discordAvatarUrl == ''}" th:text="${#strings.substring(activity.affectedUser.username, 0, 1).toUpperCase()}">U</span>
+                                                <img th:if="${activity.affectedUser.webUser?.discordAvatarUrl != null and activity.affectedUser.webUser?.discordAvatarUrl != ''}" th:src="${activity.affectedUser.webUser.discordAvatarUrl}" th:alt="#{layout.avatar}">
+                                            </div>
+                                            <a th:href="@{'/user/' + ${activity.affectedUser.discordIdLong} + '/view'}" th:text="${activity.affectedUser.username}">User</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Warns Only -->
+                    <div id="tab-warns" class="activity-list">
+                        <div th:if="${#lists.isEmpty(userWarns)}" class="activity-empty">
+                            <div class="icon">&#9888;</div>
+                            <p th:text="#{team.activity.no-warns}">Keine Verwarnungen ausgestellt</p>
+                        </div>
+                        <div th:if="${!#lists.isEmpty(userWarns)}" class="timeline">
+                            <div th:each="warn : ${userWarns}" class="timeline-item">
+                                <div th:class="${warn.verbal} ? 'timeline-icon verbal' : 'timeline-icon warn'">&#9888;</div>
+                                <div class="timeline-card">
+                                    <div class="timeline-card-header">
+                                        <span th:class="${warn.verbal} ? 'timeline-card-title verbal' : 'timeline-card-title warn'"
+                                              th:text="${warn.verbal} ? #{team.activity.verbal-warn} : #{team.activity.warn}">Verwarnung</span>
+                                        <span class="timeline-card-time" th:text="${#times.format(warn.timeStamp, #messages.msg('format.date-time'))}">01.01.2024 00:00</span>
+                                    </div>
+                                    <div class="timeline-card-body" th:text="${warn.reason}">Grund</div>
+                                    <div class="timeline-card-footer">
+                                        <span th:text="#{team.activity.affected}">Betroffener:</span>
+                                        <div class="from-user">
+                                            <div class="from-avatar">
+                                                <span th:if="${warn.affectedUser.webUser == null or #strings.isEmpty(warn.affectedUser.webUser.discordAvatarUrl)}" th:text="${#strings.substring(warn.affectedUser.username, 0, 1).toUpperCase()}">U</span>
+                                                <img th:if="${warn.affectedUser.webUser != null and !#strings.isEmpty(warn.affectedUser.webUser.discordAvatarUrl)}" th:src="${warn.affectedUser.webUser.discordAvatarUrl}" th:alt="#{layout.avatar}">
+                                            </div>
+                                            <a th:href="@{'/user/' + ${warn.affectedUser.discordIdLong} + '/view'}" th:text="${warn.affectedUser.username}">User</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- TempBans Only -->
+                    <div id="tab-tempbans" class="activity-list">
+                        <div th:if="${#lists.isEmpty(userTempBans)}" class="activity-empty">
+                            <div class="icon">&#128683;</div>
+                            <p th:text="#{team.activity.no-tempbans}">Keine temporären Banns ausgestellt</p>
+                        </div>
+                        <div th:if="${!#lists.isEmpty(userTempBans)}" class="timeline">
+                            <div th:each="ban : ${userTempBans}" class="timeline-item">
+                                <div class="timeline-icon tempban">&#128683;</div>
+                                <div class="timeline-card">
+                                    <div class="timeline-card-header">
+                                        <span class="timeline-card-title tempban" th:text="#{team.activity.tempban}">Temporärer Bann</span>
+                                        <span class="timeline-card-time" th:text="${#times.format(ban.timeStamp, #messages.msg('format.date-time'))}">01.01.2024 00:00</span>
+                                    </div>
+                                    <div class="timeline-card-body" th:text="${ban.reason}">Grund</div>
+                                    <div class="timeline-card-meta">
+                                        <span th:text="#{team.activity.until}">Bis: </span>
+                                        <span th:text="#{team.time.oclock(${#times.format(ban.endTimeStamp, #messages.msg('format.date-time'))})}">01.01.2024 00:00 Uhr</span>
+                                    </div>
+                                    <div class="timeline-card-footer">
+                                        <span th:text="#{team.activity.affected}">Betroffener:</span>
+                                        <div class="from-user">
+                                            <div class="from-avatar">
+                                                <span th:if="${ban.affectedUser.webUser == null or #strings.isEmpty(ban.affectedUser.webUser.discordAvatarUrl)}" th:text="${#strings.substring(ban.affectedUser.username, 0, 1).toUpperCase()}">U</span>
+                                                <img th:if="${ban.affectedUser.webUser != null and !#strings.isEmpty(ban.affectedUser.webUser.discordAvatarUrl)}" th:src="${ban.affectedUser.webUser.discordAvatarUrl}" th:alt="#{layout.avatar}">
+                                            </div>
+                                            <a th:href="@{'/user/' + ${ban.affectedUser.discordIdLong} + '/view'}" th:text="${ban.affectedUser.username}">User</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bans Only -->
+                    <div id="tab-bans" class="activity-list">
+                        <div th:if="${#lists.isEmpty(userBans)}" class="activity-empty">
+                            <div class="icon">&#128721;</div>
+                            <p th:text="#{team.activity.no-bans}">Keine permanenten Banns ausgestellt</p>
+                        </div>
+                        <div th:if="${!#lists.isEmpty(userBans)}" class="timeline">
+                            <div th:each="ban : ${userBans}" class="timeline-item">
+                                <div class="timeline-icon ban">&#128721;</div>
+                                <div class="timeline-card">
+                                    <div class="timeline-card-header">
+                                        <span class="timeline-card-title ban" th:text="#{team.activity.ban}">Permanenter Bann</span>
+                                        <span class="timeline-card-time" th:text="${#times.format(ban.timeStamp, #messages.msg('format.date-time'))}">01.01.2024 00:00</span>
+                                    </div>
+                                    <div class="timeline-card-body" th:text="${ban.reason}">Grund</div>
+                                    <div class="timeline-card-footer">
+                                        <span th:text="#{team.activity.affected}">Betroffener:</span>
+                                        <div class="from-user">
+                                            <div class="from-avatar">
+                                                <span th:if="${ban.affectedUser.webUser == null or #strings.isEmpty(ban.affectedUser.webUser.discordAvatarUrl)}" th:text="${#strings.substring(ban.affectedUser.username, 0, 1).toUpperCase()}">U</span>
+                                                <img th:if="${ban.affectedUser.webUser != null and !#strings.isEmpty(ban.affectedUser.webUser.discordAvatarUrl)}" th:src="${ban.affectedUser.webUser.discordAvatarUrl}" th:alt="#{layout.avatar}">
+                                            </div>
+                                            <a th:href="@{'/user/' + ${ban.affectedUser.discordIdLong} + '/view'}" th:text="${ban.affectedUser.username}">User</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Notes Only -->
+                    <div id="tab-notes" class="activity-list">
+                        <div th:if="${userNotes == null or #lists.isEmpty(userNotes)}" class="activity-empty">
+                            <div class="icon">&#128221;</div>
+                            <p th:text="#{team.activity.no-notes}">Keine Notizen erstellt</p>
+                        </div>
+                        <div th:if="${userNotes != null and !#lists.isEmpty(userNotes)}" class="timeline">
+                            <div th:each="note : ${userNotes}" class="timeline-item">
+                                <div class="timeline-icon user-note">&#128221;</div>
+                                <div class="timeline-card">
+                                    <div class="timeline-card-header">
+                                        <span class="timeline-card-title user-note" th:text="#{team.activity.note}">Notiz</span>
+                                        <span class="timeline-card-time" th:text="${#times.format(note.timeStamp, #messages.msg('format.date-time'))}">01.01.2024 00:00</span>
+                                    </div>
+                                    <div class="timeline-card-body" th:text="${note.note}">
+                                        Notiz Inhalt
+                                    </div>
+                                    <div class="timeline-card-footer">
+                                        <span th:text="#{team.activity.affected}">Betroffener:</span>
+                                        <div class="from-user">
+                                            <div class="from-avatar">
+                                                <span th:if="${note.affectedUser.webUser == null or #strings.isEmpty(note.affectedUser.webUser.discordAvatarUrl)}" th:text="${#strings.substring(note.affectedUser.username, 0, 1).toUpperCase()}">U</span>
+                                                <img th:if="${note.affectedUser.webUser != null and !#strings.isEmpty(note.affectedUser.webUser.discordAvatarUrl)}" th:src="${note.affectedUser.webUser.discordAvatarUrl}" th:alt="#{layout.avatar}">
+                                            </div>
+                                            <a th:href="@{'/user/' + ${note.affectedUser.discordIdLong} + '/view'}" th:text="${note.affectedUser.username}">User</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Analyze Notes Only -->
+                    <div th:if="${webUser != null and webUser.permissions.canViewAndCreateAnalyzeNotes}" id="tab-analyzeNotes" class="activity-list">
+                        <div th:if="${userAnalyzeNotes == null or #lists.isEmpty(userAnalyzeNotes)}" class="activity-empty">
+                            <div class="icon">&#128270;</div>
+                            <p th:text="#{team.activity.no-analysis-notes}">Keine Analyse-Notizen erstellt</p>
+                        </div>
+                        <div th:if="${userAnalyzeNotes != null and !#lists.isEmpty(userAnalyzeNotes)}" class="timeline">
+                            <div th:each="note : ${userAnalyzeNotes}" class="timeline-item">
+                                <div class="timeline-icon user-analyze-note">&#128270;</div>
+                                <div class="timeline-card">
+                                    <div class="timeline-card-header">
+                                        <span class="timeline-card-title user-analyze-note" th:text="#{team.activity.analysis-note}">Analyse-Notiz</span>
+                                        <span class="timeline-card-time" th:text="${#times.format(note.timeStamp, #messages.msg('format.date-time'))}">01.01.2024 00:00</span>
+                                    </div>
+                                    <div class="timeline-card-body" th:text="${note.note}">
+                                        Notiz Inhalt
+                                    </div>
+                                    <div class="timeline-card-footer">
+                                        <span th:text="#{team.activity.affected}">Betroffener:</span>
+                                        <div class="from-user">
+                                            <div class="from-avatar">
+                                                <span th:if="${note.affectedUser.webUser == null or #strings.isEmpty(note.affectedUser.webUser.discordAvatarUrl)}" th:text="${#strings.substring(note.affectedUser.username, 0, 1).toUpperCase()}">U</span>
+                                                <img th:if="${note.affectedUser.webUser != null and !#strings.isEmpty(note.affectedUser.webUser.discordAvatarUrl)}" th:src="${note.affectedUser.webUser.discordAvatarUrl}" th:alt="#{layout.avatar}">
+                                            </div>
+                                            <a th:href="@{'/user/' + ${note.affectedUser.discordIdLong} + '/view'}" th:text="${note.affectedUser.username}">User</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <div id="webuserConfig" style="display:none;"
+         th:data-csrf-token="${_csrf.token}"
+         th:data-csrf-header="${_csrf.headerName}"
+         th:data-web-user-id="${selectedWebUser.id}"></div>
+
+    <script th:src="@{/js/paged-list.js}"></script>
+    <script th:src="@{/js/users.js}"></script>
+    <script th:src="@{/js/webuser-view.js}"></script>
+    <script th:src="@{/js/permission-filter.js}"></script>
+    <script th:src="@{/js/ic-duty-gate.js}"></script>
+    <script th:nonce="${cspNonce}">
+    function switchViewTab(tabName, btn) {
+        document.querySelectorAll('.fivem-tab').forEach(t => t.classList.remove('active'));
+        btn.classList.add('active');
+        ['permissions', 'ic-permissions', 'fivem-rights', 'support', 'ratings', 'grafana'].forEach(function(name) {
+            const el = document.getElementById('view-tab-' + name);
+            if (el) el.style.display = 'none';
+        });
+        const target = document.getElementById('view-tab-' + tabName);
+        if (target) target.style.display = 'block';
+        try {
+            const wuid = document.getElementById('webuserConfig')?.dataset.webUserId || 0;
+            localStorage.setItem('TE.webuserTab.' + wuid, tabName);
+        } catch (_) {}
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const wuid    = document.getElementById('webuserConfig')?.dataset.webUserId || 0;
+        const saved   = localStorage.getItem('TE.webuserTab.' + wuid);
+        const openGrafana = document.getElementById('view-tab-grafana')?.dataset.open === 'true';
+        const tabName = openGrafana ? 'grafana' : (saved || 'permissions');
+        const btn     = document.querySelector('.fivem-tabs .fivem-tab[data-view-tab="' + tabName + '"]');
+        if (btn) switchViewTab(tabName, btn);
+        // Whoever may not see the remembered (or default) tab lands on the first allowed one —
+        // otherwise the page below the tab bar would stay empty.
+        else document.querySelector('.fivem-tabs .fivem-tab[data-view-tab]')?.click();
+    });
+
+    // Page actions — data-action instead of onclick= (CSP, docs/security.md)
+    TEActions.register({
+        switchViewTab: function (el) { switchViewTab(el.dataset.viewTab, el); },
+        switchWebuserIcView: function (el) { switchWebuserIcView(el.dataset.charIc, el); },
+        switchWebuserPermissionsView: function (el) { switchWebuserPermissionsView(el.dataset.charRights, el); },
+        switchActivityTab: function (el) { switchTab(el.dataset.tab); },
+        removeFivemGroup: function (el) { confirmFivemDelete(TEI18n.t('js.team.fivem.remove-group'), el.dataset.name, el.dataset.formAction); },
+        removeFivemAce: function (el) { confirmFivemDelete(TEI18n.t('js.team.fivem.remove-ace'), el.dataset.ace, el.dataset.formAction); },
+        openWuCharGroupModal: function (el) { openWuCharGroupModal(el.dataset.charId, el.dataset.charIdentifier); },
+        openWuCharAceModal: function (el) { openWuCharAceModal(el.dataset.charId, el.dataset.charIdentifier); },
+        applyWebuserAceTemplate: function () { applyWebuserAceTemplate(); },
+        applyWuCharAceTemplate: function () { applyWuCharAceTemplate(); },
+    });
+
+    function confirmFivemDelete(title, name, action) {
+        document.getElementById('confirmFivemDeleteTitle').textContent = title;
+        document.getElementById('confirmFivemDeleteMessage').textContent = TEI18n.t('js.team.fivem.remove-confirm', name);
+        document.getElementById('confirmFivemDeleteForm').action = action;
+        openModal('confirmFivemDeleteModal');
+    }
+    function applyWebuserAceTemplate() {
+        const select = document.getElementById('webuserAceTemplateSelect');
+        const option = select.selectedOptions[0];
+        if (!option.value) return;
+        const aceInput = document.getElementById('webuserAceInput');
+        const valueSelect = document.getElementById('webuserAceValueSelect');
+        if (aceInput) aceInput.value = option.dataset.ace || '';
+        if (valueSelect && option.dataset.value) {
+            for (const opt of valueSelect.options) opt.selected = opt.value === option.dataset.value;
+        }
+    }
+    function switchWebuserPermissionsView(charNum, btn) {
+        document.querySelectorAll('.wu-char-rights-panel').forEach(p => p.style.display = 'none');
+        document.querySelectorAll('.wu-char-rights-btn').forEach(b => b.classList.remove('active'));
+        const target = document.getElementById('wu-char-rights-view-' + charNum);
+        if (target) target.style.display = '';
+        btn.classList.add('active');
+    }
+
+    function switchWebuserIcView(charNum, btn) {
+        document.querySelectorAll('.wu-char-ic-panel').forEach(p => p.style.display = 'none');
+        document.querySelectorAll('.wu-char-ic-btn').forEach(b => b.classList.remove('active'));
+        const target = document.getElementById('wu-char-ic-view-' + charNum);
+        if (target) target.style.display = '';
+        btn.classList.add('active');
+    }
+
+    function openWuCharGroupModal(charId, charIdentifier) {
+        document.getElementById('wuCharGroupModalCharId').value = charId;
+        document.getElementById('wuCharGroupModalCharIdentifier').value = charIdentifier;
+        openModal('wuAddCharFivemGroupModal');
+    }
+
+    function openWuCharAceModal(charId, charIdentifier) {
+        document.getElementById('wuCharAceModalCharId').value = charId;
+        document.getElementById('wuCharAceModalCharIdentifier').value = charIdentifier;
+        openModal('wuAddCharFivemAceModal');
+    }
+
+    function applyWuCharAceTemplate() {
+        const select = document.getElementById('wuCharAceTemplateSelect');
+        const option = select.selectedOptions[0];
+        if (!option.value) return;
+        const aceInput = document.getElementById('wuCharAceInput');
+        const valueSelect = document.getElementById('wuCharAceValueSelect');
+        if (aceInput) aceInput.value = option.dataset.ace || '';
+        if (valueSelect && option.dataset.value) {
+            for (const opt of valueSelect.options) opt.selected = opt.value === option.dataset.value;
+        }
+    }
+    </script>
+</body>
+</html>

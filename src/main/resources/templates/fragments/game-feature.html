@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<body>
+<!--
+  Switched-off feature: a required field is missing in the game database mapping (GameFeatures,
+  docs/game-database.md). gap = GameFeatureGap or null, admin = show the link to the database page.
+  gap.message is already in the language of the request (GameFeatures.gap).
+-->
+<div th:fragment="gap(gap, admin)" th:if="${gap != null}" class="error-banner" role="alert" style="margin-bottom:16px;">
+    <span class="icon">&#9888;</span>
+    <span>
+        <span th:text="${gap.message}"></span>
+        <a th:if="${admin}" th:href="@{${gap.databasePath}}" th:text="#{game-schema.gap.check-link}">Zuordnung auf der Datenbank-Seite prüfen</a>
+        <span th:unless="${admin}" th:text="#{game-schema.gap.ask-admin}">Ein Administrator richtet das unter Einstellungen → Server → Datenbank ein.</span>
+    </span>
+</div>
+
+<!--
+  Which server the game data on the page comes from: the main server, or the server the user picked here
+  (GameDataServers; PrimaryServer.get() follows the pick on game data pages). back = list page the picker returns
+  to, null = no picker (detail pages). Without any server nothing is shown (the gap banner explains that case).
+-->
+<div th:fragment="source(back)" th:if="${@primaryServer.get() != null}" class="game-data-source t-ui"
+     th:with="choices=${@gameDataServers.choices()}">
+    <p th:if="${back == null or choices.size() < 2}" class="t-muted" th:text="${@gameDataServers.viewingOther()} ? (#{fivem.data-server.label} + ': ' + ${@primaryServer.get().name}) : #{fivem.common.data-from(${@primaryServer.get().name})}">Data from: Live</p>
+    <form th:if="${back != null and choices.size() > 1}" method="post" th:action="@{/fivem/data-server}" class="game-data-source__form">
+        <input type="hidden" name="back" th:value="${back}">
+        <label class="t-muted" for="game-data-server" th:text="#{fivem.data-server.label}">Spieldaten von</label>
+        <select id="game-data-server" name="server">
+            <option th:each="c : ${choices}" th:value="${c.key}" th:selected="${c.selected}"
+                    th:text="${c.primary} ? ${c.name} + ' ' + #{fivem.data-server.main} : ${c.name}">Live</option>
+        </select>
+        <button type="submit" class="btn btn-sm" th:title="#{fivem.data-server.switch.title}" th:text="#{fivem.data-server.switch}">Wechseln</button>
+    </form>
+</div>
+
+<!--
+  Warning above every game data page while it reads from another server than the main server, with the way back.
+  back = page to return to after switching back.
+-->
+<div th:fragment="other-server(back)" th:if="${@gameDataServers.viewingOther()}" class="warn-banner" role="status">
+    <span class="icon">&#9888;</span>
+    <span th:text="#{fivem.data-server.other(${@primaryServer.get().name}, ${@primaryServer.main()?.name})}">Du siehst gerade die Spieldaten von Test …</span>
+    <form method="post" th:action="@{/fivem/data-server}" class="game-data-source__back">
+        <input type="hidden" name="back" th:value="${back}">
+        <input type="hidden" name="server" th:value="${@primaryServer.main()?.key}">
+        <button type="submit" class="btn btn-sm" th:text="#{fivem.data-server.back-to-main}">Zurück zum Hauptserver</button>
+    </form>
+</div>
+</body>
+</html>

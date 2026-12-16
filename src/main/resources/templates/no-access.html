@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+    <th:block th:replace="~{fragments/layout :: head-common(#{no-access.title})}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/no-access.css}">
+</head>
+<body>
+    <main class="no-access-container" id="content" th:with="sessionLost=${param.reason != null and param.reason[0] == 'session'}">
+        <!-- reason=session: the session is gone (SecurityAccessDeniedHandler), not the right -->
+        <th:block th:if="${sessionLost}">
+            <div class="icon">&#128274;</div>
+            <h1 class="title" th:text="#{no-access.session.title}">Abgemeldet</h1>
+            <p class="message">
+                <span th:text="#{no-access.session.message}">Deine Sitzung ist abgelaufen oder wurde ersetzt.</span><br>
+                <span th:text="#{no-access.session.second-panel}">Zweites Panel unter derselben Adresse?</span>
+            </p>
+            <a href="/login" class="btn-back-login" th:text="#{no-access.session.back}">Neu anmelden</a>
+        </th:block>
+        <th:block th:unless="${sessionLost}">
+            <div class="icon">&#128683;</div>
+            <h1 class="title" th:text="#{no-access.title}">Kein Zugriff</h1>
+            <p class="message">
+                <span th:text="#{no-access.message}">Du hast keinen Zugriff auf diese Website.</span><br>
+                <span th:text="#{no-access.team-only}">Um Zugang zu erhalten, musst du Mitglied des Teams sein.</span>
+            </p>
+
+            <a href="/login" class="btn-back-login" th:text="#{no-access.back}">Zurück zum Login</a>
+
+            <div class="info-section">
+                <p th:text="#{no-access.questions}">Bei Fragen wende dich bitte an einen Administrator.</p>
+            </div>
+        </th:block>
+    </main>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

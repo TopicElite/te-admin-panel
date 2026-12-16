@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{settings.tab.integrations})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: success}"></th:block>
+        <div th:if="${errors != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span><th:block th:each="e, st : ${errors}"><span th:text="${e}"></span><br th:unless="${st.last}"></th:block></span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+
+        <div class="page-header"><h1 th:text="#{settings.title}">Einstellungen</h1></div>
+
+        <nav class="ct-tabs dc-tabs" th:aria-label="#{settings.tabs}">
+            <a th:each="t : ${tabs}" class="ct-tab" th:href="@{'/settings/' + ${t.slug}}" th:text="#{${t.labelKey}}"
+               th:classappend="${t.slug == activeTab} ? 'active'"
+               th:aria-current="${t.slug == activeTab} ? 'page' : null"></a>
+        </nav>
+
+        <div class="panel-card panel-card--padded" th:with="moduleName=#{${integration.module.labelKey}}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+                <div>
+                    <a class="t-meta" th:href="@{/settings/integrations}" th:text="'&larr; ' + #{settings.tab.integrations}">&larr; Integrationen</a>
+                    <h2 class="t-h3" style="margin:4px 0;" th:text="#{${integration.category.labelKey}}"></h2>
+                    <span class="status-badge" th:classappend="${integration.enabled} ? 'active' : 'inactive'"
+                          th:text="${integration.enabled} ? #{settings.integration.module-on(${moduleName})} : #{settings.integration.module-off(${moduleName})}"></span>
+                </div>
+                <form th:action="@{'/settings/integrations/' + ${integration.category.slug} + '/module'}" method="post" style="margin:0;">
+                    <input type="hidden" name="enabled" th:value="${!integration.enabled}">
+                    <button type="submit" class="btn btn-sm" th:classappend="${integration.enabled} ? 'btn-danger' : 'btn-primary'"
+                            th:disabled="${blockReason != null}" th:title="${blockReason}"
+                            th:data-te-confirm="${integration.enabled} ? #{settings.integration.off-confirm(${moduleName})} : null"
+                            th:data-te-confirm-label="#{settings.modules.switch-off}"
+                            th:text="${integration.enabled} ? #{settings.modules.switch-off} : #{settings.modules.switch-on}"></button>
+                </form>
+            </div>
+            <p th:if="${blockReason != null}" class="hint" th:text="${blockReason}"></p>
+            <p th:unless="${integration.enabled}" class="t-body t-muted" th:text="#{settings.integration.switch-on-first}"></p>
+        </div>
+
+        <div th:if="${checks != null}" class="panel-card panel-card--padded">
+            <h2 class="t-h3" th:text="#{settings.integration.test.heading}">Verbindungstest</h2>
+            <p th:each="c : ${checks}" class="t-body" style="margin:6px 0;">
+                <span class="status-badge" th:classappend="${c.success} ? 'active' : 'inactive'" th:text="${c.success} ? #{common.state.ok} : #{common.state.error}"></span>
+                <strong th:text="${@panelMessages.get(c.label)}"></strong> <span th:text="${@panelMessages.get(c.message)}"></span>
+            </p>
+        </div>
+
+        <div th:if="${integration.enabled}" class="panel-card">
+            <form th:action="@{'/settings/' + ${integration.category.slug}}" method="post">
+                <div th:replace="~{settings/settings :: settingFields}"></div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-danger btn-lg" th:text="#{common.save}">Speichern</button>
+                </div>
+            </form>
+            <form th:if="${testable}" th:action="@{'/settings/integrations/' + ${integration.category.slug} + '/test'}" method="post">
+                <button type="submit" class="btn" th:text="#{settings.integration.test}">Verbindung testen</button>
+            </form>
+            <th:block th:with="activeTab=${integration.category.slug}">
+                <th:block th:replace="~{settings/settings :: clearForms}"></th:block>
+            </th:block>
+        </div>
+
+        <th:block th:if="${planeMapping != null}">
+            <div th:replace="~{settings/plane-mapping :: panel}"></div>
+        </th:block>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

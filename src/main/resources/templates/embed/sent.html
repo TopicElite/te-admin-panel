@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{embed.sent.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content"
+          th:data-csrf-token="${_csrf.token}"
+          th:data-csrf-header="${_csrf.headerName}"
+          th:data-source-filter="${sourceFilter}">
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{embed.sent.title}">Gesendete Embeds</h1>
+                <p class="page-desc" th:text="#{embed.sent.intro}">
+                    Nachrichten aus dem Embed Builder und dem Discord-Changelog nachträglich bearbeiten.
+                </p>
+            </div>
+            <div class="page-actions">
+                <button type="button" class="btn" data-open-modal="importModal" th:text="#{embed.sent.import}">Bestehende Nachricht aufnehmen</button>
+                <a href="/embed" class="btn" th:text="#{embed.templates.to-builder}">→ Zum Builder</a>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 16px;">
+            <div class="form-group" style="margin: 0;">
+                <label for="filterChannel" class="t-ui t-strong" style="margin-bottom: 6px; display: block;" th:text="#{embed.sent.filter.channel}">Kanal</label>
+                <select id="filterChannel" class="form-input" style="min-width: 220px;">
+                    <option value="" th:text="#{embed.sent.filter.channel.all}">Alle Kanäle</option>
+                </select>
+            </div>
+            <div class="form-group" style="margin: 0;">
+                <label for="filterSource" class="t-ui t-strong" style="margin-bottom: 6px; display: block;" th:text="#{embed.sent.filter.source}">Quelle</label>
+                <select id="filterSource" class="form-input" style="min-width: 180px;">
+                    <option value="" th:text="#{embed.sent.filter.source.all}">Alle Quellen</option>
+                    <option value="BUILDER" th:text="#{embed.sent.source.builder}">Embed Builder</option>
+                    <option value="DEPLOY_CHANGELOG" th:text="#{embed.sent.source.changelog}">Changelog</option>
+                    <option value="IMPORTED" th:text="#{embed.sent.source.imported}">Importiert</option>
+                    <option value="TEMPLATE_POST">/template-post</option>
+                </select>
+            </div>
+            <span id="filterCount" class="t-meta t-muted" role="status" style="padding-bottom: 10px;"></span>
+        </div>
+
+        <div class="user-table-container">
+            <table class="user-table" id="sentTable">
+                <thead>
+                    <tr>
+                        <th scope="col" style="width: 40px;" th:text="#{embed.templates.col.color}">Farbe</th>
+                        <th scope="col" th:text="#{embed.sent.col.title}">Titel</th>
+                        <th scope="col" th:text="#{embed.sent.col.channel}">Kanal</th>
+                        <th scope="col" th:text="#{embed.sent.col.source}">Quelle</th>
+                        <th scope="col" th:text="#{embed.sent.col.sent}">Gesendet</th>
+                        <th scope="col" th:text="#{embed.sent.col.edited}">Zuletzt bearbeitet</th>
+                        <th class="t-right" scope="col" th:text="#{embed.templates.col.actions}">Aktionen</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="e : ${sentEmbeds}" class="sent-row"
+                        th:data-channel-id="${e.channelId}"
+                        th:data-channel-name="${e.channelName}"
+                        th:data-source="${e.source}">
+                        <td>
+                            <div class="dot dot--xl" th:style="'--state-color:' + ${e.accentColor}" th:title="${e.accentColor}"></div>
+                        </td>
+                        <td>
+                            <span class="t-strong" th:text="${e.title != null and !#strings.isEmpty(e.title)} ? ${e.title} : #{embed.sent.untitled}"></span>
+                            <span th:if="${e.deletedInDiscord}" class="status-badge danger" style="margin-left: 6px;"
+                                  th:title="#{embed.sent.deleted.hint}" th:text="#{embed.sent.deleted}">in Discord gelöscht</span>
+                        </td>
+                        <td class="t-meta t-muted" th:text="${e.channelName}"></td>
+                        <td>
+                            <!-- All variants without size/float extras (NOT .count — that is the counter badge) -->
+                            <span th:switch="${'' + e.source}">
+                                <span th:case="'BUILDER'" class="status-badge active" th:text="#{embed.sent.source.builder}">Embed Builder</span>
+                                <span th:case="'DEPLOY_CHANGELOG'" class="status-badge team" th:text="#{embed.sent.source.changelog}">Changelog</span>
+                                <span th:case="'IMPORTED'" class="status-badge admin" th:text="#{embed.sent.source.imported}">Importiert</span>
+                                <span th:case="'TEMPLATE_POST'" class="status-badge notes-type">/template-post</span>
+                                <span th:case="*" class="status-badge" th:text="${e.source}"></span>
+                            </span>
+                        </td>
+                        <td class="t-body">
+                            <div th:if="${e.createdByName != null}" th:text="${e.createdByName}"></div>
+                            <div class="t-meta t-muted"><span class="js-dt" th:text="${e.createdAt}"></span></div>
+                        </td>
+                        <td class="t-body">
+                            <th:block th:if="${e.editedAt != null}">
+                                <div th:text="${e.editedByName != null ? e.editedByName : '—'}"></div>
+                                <div class="t-meta t-muted"><span class="js-dt" th:text="${e.editedAt}"></span></div>
+                            </th:block>
+                            <span th:if="${e.editedAt == null}" class="t-muted">—</span>
+                        </td>
+                        <td class="t-right">
+                            <div style="display: flex; gap: 6px; justify-content: flex-end; flex-wrap: nowrap; white-space: nowrap;">
+                                <a th:href="@{/embed(sentId=${e.id})}" class="btn btn-sm" th:text="#{embed.sent.edit}">Bearbeiten</a>
+                                <a th:if="${e.messageUrl != null}" th:href="${e.messageUrl}" target="_blank" rel="noopener" class="btn btn-sm">Discord ↗</a>
+                                <form class="sent-remove-form" style="display: inline;"
+                                      th:data-id="${e.id}"
+                                      th:data-te-confirm-title="#{embed.sent.remove.title}"
+                                      th:data-te-confirm-label="#{embed.sent.remove.confirm}"
+                                      th:data-te-confirm="#{embed.sent.remove.text(${e.title != null and !#strings.isEmpty(e.title) ? e.title : #messages.msg('embed.sent.untitled')})}">
+                                    <button type="submit" class="btn btn-sm btn-danger" th:title="#{embed.sent.remove.hint}" th:text="#{embed.sent.remove.confirm}">Entfernen</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr id="filterEmptyRow" style="display: none;">
+                        <td colspan="7" class="empty-state" th:text="#{embed.sent.filter.empty}">Keine Einträge für diesen Filter.</td>
+                    </tr>
+                    <tr th:if="${sentEmbeds.empty}">
+                        <td colspan="7" class="empty-state">
+                            <span th:text="#{embed.sent.empty.before}">Noch keine gesendeten Embeds. Neue Nachrichten aus dem</span> <a href="/embed" th:text="#{embed.sent.empty.link}">Embed Builder</a>
+                            <span th:text="#{embed.sent.empty.after}">landen automatisch hier; ältere lassen sich über „Bestehende Nachricht aufnehmen“ holen.</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <!-- Modal: Bestehende Nachricht aufnehmen -->
+    <div id="importModal" class="modal-overlay">
+        <div class="modal" style="max-width: 820px; width: 96vw; max-height: 90vh; display: flex; flex-direction: column;">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{embed.sent.import}">Bestehende Nachricht aufnehmen</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="importModal">&times;</button>
+            </div>
+            <div class="modal-body" style="overflow-y: auto; flex: 1;">
+                <p class="t-body t-muted" style="margin: 0 0 12px;">
+                    <span th:text="#{embed.sent.import.intro.before}">Aufnehmen lassen sich nur Nachrichten, …</span>
+                    <code>/template-post</code> <span th:text="#{embed.sent.import.intro.after}">sind ausgenommen.</span>
+                </p>
+
+                <div class="ct-tabs" role="tablist" th:aria-label="#{embed.sent.import.kind}">
+                    <button type="button" class="ct-tab active" role="tab" id="impTabLink" aria-selected="true" aria-controls="impPaneLink" data-imp-tab="Link" th:text="#{embed.sent.import.tab.link}">Per Link</button>
+                    <button type="button" class="ct-tab" role="tab" id="impTabScan" aria-selected="false" aria-controls="impPaneScan" data-imp-tab="Scan" th:text="#{embed.sent.import.tab.scan}">Kanal durchsuchen</button>
+                </div>
+
+                <!-- Tab: Link -->
+                <div id="impPaneLink" role="tabpanel" aria-labelledby="impTabLink">
+                    <div style="display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap;">
+                        <div class="form-group" style="margin: 0; flex: 1; min-width: 260px;">
+                            <label for="importLink" th:text="#{embed.sent.import.link}">Nachrichten-Link</label>
+                            <input type="url" id="importLink" class="form-input" placeholder="https://discord.com/channels/…/…/…">
+                        </div>
+                        <button type="button" class="btn" id="importLinkPreviewBtn" th:text="#{embed.sent.import.preview}">Vorschau laden</button>
+                    </div>
+                    <p class="t-meta t-muted" style="margin: 6px 0 0;" th:text="#{embed.sent.import.link.hint}">In Discord: Rechtsklick auf die Nachricht → „Nachrichtenlink kopieren“.</p>
+                    <p id="importLinkError" class="t-body t-bad" role="alert" style="display: none; margin: 12px 0 0;"></p>
+                    <div id="importLinkResult" style="display: none; margin-top: 16px;">
+                        <div id="importLinkMeta" class="t-body" style="margin-bottom: 8px;"></div>
+                        <div id="importLinkPreview"></div>
+                        <div style="display: flex; justify-content: flex-end; margin-top: 12px;">
+                            <button type="button" class="btn btn-primary" id="importLinkTakeBtn" th:text="#{embed.sent.import.take}">Übernehmen</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab: Kanal durchsuchen -->
+                <div id="impPaneScan" role="tabpanel" aria-labelledby="impTabScan" hidden>
+                    <p th:if="${importChannels == null or importChannels.empty}" class="t-body t-muted" style="margin: 0;" th:text="#{embed.sent.import.no-channels}">
+                        Für dich ist kein Kanal zum Durchsuchen freigegeben.
+                    </p>
+                    <th:block th:unless="${importChannels == null or importChannels.empty}">
+                        <div style="display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap;">
+                            <div class="form-group" style="margin: 0; flex: 1; min-width: 220px;">
+                                <label for="importChannel" th:text="#{embed.sent.import.channel}">Kanal</label>
+                                <select id="importChannel" class="form-input">
+                                    <option th:each="ch : ${importChannels}" th:value="${ch.id}" th:text="${ch.name}"></option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label for="importLimit" th:text="#{embed.sent.import.limit}">Letzte Nachrichten</label>
+                                <select id="importLimit" class="form-input">
+                                    <option value="200" selected>200</option>
+                                    <option value="500">500</option>
+                                    <option value="1000">1000</option>
+                                </select>
+                            </div>
+                            <button type="button" class="btn" id="importScanBtn" th:text="#{embed.sent.import.scan}">Durchsuchen</button>
+                        </div>
+                        <p class="t-meta t-muted" style="margin: 6px 0 0;" th:text="#{embed.sent.import.scan.hint}">Bereits aufgenommene Nachrichten werden ausgeblendet. Nichts ist vorausgewählt.</p>
+                    </th:block>
+                    <p id="importScanError" class="t-body t-bad" role="alert" style="display: none; margin: 12px 0 0;"></p>
+                    <p id="importScanStatus" class="t-body t-muted" role="status" style="margin: 12px 0 0;"></p>
+                    <div id="importScanToolbar" style="display: none; justify-content: space-between; align-items: center; gap: 8px; margin: 8px 0;">
+                        <button type="button" class="btn btn-sm" id="importSelectAllBtn" th:text="#{embed.sent.import.select-all}">Alle auswählen</button>
+                        <button type="button" class="btn btn-primary btn-sm" id="importScanTakeBtn" disabled th:text="#{embed.sent.import.take-selected}">Ausgewählte übernehmen</button>
+                    </div>
+                    <div id="importScanList" style="display: flex; flex-direction: column; gap: 10px;"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="importModal" th:text="#{embed.sent.close}">Schließen</button>
+            </div>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:nonce="${cspNonce}">
+        const cfg = document.getElementById('content');
+        const CSRF_TOKEN = cfg.dataset.csrfToken;
+        const CSRF_HEADER = cfg.dataset.csrfHeader;
+
+        // ─── Datumsanzeige ──────────────────────────────────────────────────
+        // createdAt/editedAt arrive as ISO timestamps; everything else stays as it is.
+        function formatDt(raw) {
+            const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(raw || '');
+            return m ? TEI18n.t('js.embed.date-time', m[1].slice(2), m[2], m[3], m[4], m[5]) : (raw || '');
+        }
+        document.querySelectorAll('.js-dt').forEach(el => { el.textContent = formatDt(el.textContent.trim()); });
+
+        // ─── Filter (client side) ────────────────────────────────────────────
+        const rows = Array.from(document.querySelectorAll('#sentTable .sent-row'));
+        const filterChannel = document.getElementById('filterChannel');
+        const filterSource = document.getElementById('filterSource');
+
+        (function fillChannelFilter() {
+            const seen = new Map();
+            rows.forEach(r => {
+                const id = r.dataset.channelId;
+                if (id && !seen.has(id)) seen.set(id, r.dataset.channelName || id);
+            });
+            Array.from(seen.entries())
+                .sort((a, b) => a[1].localeCompare(b[1], TEI18n.lang))
+                .forEach(([id, name]) => {
+                    const opt = document.createElement('option');
+                    opt.value = id;
+                    opt.textContent = name;
+                    filterChannel.appendChild(opt);
+                });
+        })();
+
+        function applyFilter() {
+            const ch = filterChannel.value;
+            const src = filterSource.value;
+            let visible = 0;
+            rows.forEach(r => {
+                const show = (!ch || r.dataset.channelId === ch) && (!src || r.dataset.source === src);
+                r.style.display = show ? '' : 'none';
+                if (show) visible++;
+            });
+            document.getElementById('filterEmptyRow').style.display = (rows.length > 0 && visible === 0) ? '' : 'none';
+            document.getElementById('filterCount').textContent =
+                (ch || src) ? TEI18n.t('js.embed.sent.count', visible, rows.length) : '';
+        }
+        filterChannel.addEventListener('change', applyFilter);
+        filterSource.addEventListener('change', applyFilter);
+
+        const presetSource = cfg.dataset.sourceFilter;
+        if (presetSource && filterSource.querySelector(`option[value="${CSS.escape(presetSource)}"]`)) {
+            filterSource.value = presetSource;
+        }
+        applyFilter();
+
+        // ─── Remove from list ───────────────────────────────────────────────
+        // The confirmation comes via data-te-confirm (te-dialog.js, capture phase);
+        // only the confirmed version reaches this listener.
+        document.addEventListener('submit', async function(e) {
+            const form = e.target.closest('.sent-remove-form');
+            if (!form) return;
+            e.preventDefault();
+            delete form.dataset.teConfirmed;
+            const btn = form.querySelector('button');
+            btn.disabled = true;
+            let res;
+            try {
+                res = await fetch(`/embed/api/sent/${encodeURIComponent(form.dataset.id)}`, {
+                    method: 'DELETE',
+                    headers: { [CSRF_HEADER]: CSRF_TOKEN }
+                });
+            } catch (_) {
+                res = null;
+            }
+            if (res && res.ok) {
+                const row = form.closest('tr');
+                rows.splice(rows.indexOf(row), 1);
+                row.remove();
+                applyFilter();
+                teToast(TEI18n.t('js.embed.sent.removed'), { level: 'ok' });
+            } else {
+                btn.disabled = false;
+                teToast(res ? await readError(res, TEI18n.t('js.embed.remove-failed')) : TEI18n.t('js.embed.no-connection'), { level: 'error' });
+            }
+        });
+
+        async function readError(res, fallback) {
+            const data = await res.json().catch(() => ({}));
+            return data.error || fallback;
+        }
+
+        // ─── Mini preview ───────────────────────────────────────────────────
+        // Deliberately plain: colour bar, text, separator, placeholders for images and buttons.
+        // The colours follow the Discord preview in the builder.
+        function miniMarkdown(text) {
+            return escapeHtml(text || '')
+                .replace(/^-# (.+)$/gm, '<span style="font-size:11px;color:#80848e;display:block;">$1</span>')
+                .replace(/^#{1,3} (.+)$/gm, '<span style="font-size:15px;font-weight:700;display:block;">$1</span>')
+                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/&lt;@&amp;\d+&gt;/g, '<span style="color:#7289da;">' + escapeHtml(TEI18n.t('js.embed.preview.role')) + '</span>')
+                .replace(/&lt;#\d+&gt;/g, '<span style="color:#7289da;">' + escapeHtml(TEI18n.t('js.embed.preview.channel')) + '</span>');
+        }
+
+        function renderMiniPreview(accentColor, componentsJson) {
+            let comps = [];
+            try { comps = JSON.parse(componentsJson || '[]'); } catch (_) {}
+            const color = /^#[0-9A-Fa-f]{6}$/.test(accentColor || '') ? accentColor : '#5865F2';
+            const body = (Array.isArray(comps) ? comps : []).map(c => {
+                if (c.type === 'text' || c.type === 'section') {
+                    return `<div style="color:#dbdee1;font-size:13px;line-height:1.5;white-space:pre-wrap;margin-bottom:6px;">${miniMarkdown(c.content)}</div>`;
+                }
+                if (c.type === 'separator') {
+                    return c.divider === false ? '<div style="height:6px;"></div>' : '<hr style="border:none;border-top:1px solid #404249;margin:6px 0;">';
+                }
+                if (c.type === 'image') {
+                    const n = (c.imageItems || []).length;
+                    return `<div style="color:#80848e;font-size:12px;margin-bottom:6px;">${escapeHtml(n === 1 ? TEI18n.t('js.embed.sent.image') : TEI18n.t('js.embed.sent.images', n))}</div>`;
+                }
+                if (c.type === 'buttons') {
+                    return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">${(c.buttons || []).map(b =>
+                        `<span class="t-strong" style="background:#5865F2; color:#fff; padding:3px 10px; border-radius:4px; font-size:12px;">${escapeHtml(b.label || '')}</span>`).join('')}</div>`;
+                }
+                return '';
+            }).join('');
+            const div = document.createElement('div');
+            div.style.cssText = `border-left:4px solid ${color};background:#2b2d31;border-radius:6px;padding:10px 12px;max-height:240px;overflow-y:auto;`;
+            div.innerHTML = body || '<span style="color:#80848e;font-size:12px;">' + escapeHtml(TEI18n.t('js.embed.sent.no-content')) + '</span>';
+            return div;
+        }
+
+        function candidateMeta(c) {
+            const wrap = document.createElement('div');
+            const title = document.createElement('strong');
+            title.textContent = c.title || TEI18n.t('js.embed.sent.untitled');
+            const meta = document.createElement('span');
+            meta.className = 't-meta t-muted';
+            meta.style.marginLeft = '8px';
+            meta.textContent = [c.channelName, formatDt(c.createdAt)].filter(Boolean).join(' · ');
+            wrap.append(title, meta);
+            if (c.messageUrl) {
+                const a = document.createElement('a');
+                a.href = c.messageUrl;
+                a.target = '_blank';
+                a.rel = 'noopener';
+                a.className = 't-meta';
+                a.style.marginLeft = '8px';
+                a.textContent = TEI18n.t('js.embed.sent.open-discord');
+                wrap.appendChild(a);
+            }
+            return wrap;
+        }
+
+        function showError(id, msg) {
+            const el = document.getElementById(id);
+            el.textContent = msg || '';
+            el.style.display = msg ? '' : 'none';
+        }
+
+        async function postImport(channelId, messageIds) {
+            let res;
+            try {
+                res = await fetch('/embed/api/import', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', [CSRF_HEADER]: CSRF_TOKEN },
+                    // IDs stay strings — Discord IDs exceed Number precision.
+                    body: JSON.stringify({ channelId: String(channelId), messageIds: messageIds.map(String) })
+                });
+            } catch (_) {
+                return { ok: false, error: TEI18n.t('js.embed.no-connection') };
+            }
+            if (res.ok) {
+                const data = await res.json().catch(() => ({}));
+                return { ok: true, imported: data.imported };
+            }
+            return { ok: false, error: await readError(res, TEI18n.t('js.embed.import.failed')) };
+        }
+
+        // ─── Tabs ───────────────────────────────────────────────────────────
+        document.querySelectorAll('[data-imp-tab]').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('[data-imp-tab]').forEach(t => {
+                    const on = t === tab;
+                    t.classList.toggle('active', on);
+                    t.setAttribute('aria-selected', on ? 'true' : 'false');
+                    document.getElementById('impPane' + t.dataset.impTab).hidden = !on;
+                });
+            });
+        });
+
+        // ─── Import per Link ────────────────────────────────────────────────
+        let linkCandidate = null;
+
+        document.getElementById('importLinkPreviewBtn').addEventListener('click', async () => {
+            const input = document.getElementById('importLink');
+            const link = input.value.trim();
+            showError('importLinkError', '');
+            document.getElementById('importLinkResult').style.display = 'none';
+            linkCandidate = null;
+            if (!link) {
+                input.setCustomValidity(TEI18n.t('js.embed.import.link-missing'));
+                input.reportValidity();
+                return;
+            }
+            input.setCustomValidity('');
+
+            const btn = document.getElementById('importLinkPreviewBtn');
+            btn.disabled = true;
+            btn.textContent = TEI18n.t('js.embed.loading');
+            let res;
+            try {
+                res = await fetch('/embed/api/import/preview-link', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', [CSRF_HEADER]: CSRF_TOKEN },
+                    body: JSON.stringify({ link })
+                });
+            } catch (_) {
+                res = null;
+            }
+            btn.disabled = false;
+            btn.textContent = TEI18n.t('js.embed.import.preview');
+
+            if (!res) { showError('importLinkError', TEI18n.t('js.embed.no-connection')); return; }
+            if (!res.ok) { showError('importLinkError', await readError(res, TEI18n.t('js.embed.import.not-possible'))); return; }
+
+            linkCandidate = await res.json();
+            const meta = document.getElementById('importLinkMeta');
+            meta.replaceChildren(candidateMeta(linkCandidate));
+            document.getElementById('importLinkPreview').replaceChildren(
+                renderMiniPreview(linkCandidate.accentColor, linkCandidate.componentsJson));
+            document.getElementById('importLinkResult').style.display = '';
+        });
+
+        document.getElementById('importLink').addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault(); document.getElementById('importLinkPreviewBtn').click(); }
+        });
+
+        document.getElementById('importLinkTakeBtn').addEventListener('click', async () => {
+            if (!linkCandidate) return;
+            const btn = document.getElementById('importLinkTakeBtn');
+            btn.disabled = true;
+            const r = await postImport(linkCandidate.channelId, [linkCandidate.messageId]);
+            btn.disabled = false;
+            if (r.ok) {
+                teToast(TEI18n.t('js.embed.import.taken'), { level: 'ok' });
+                location.reload();
+            } else {
+                showError('importLinkError', r.error);
+            }
+        });
+
+        // ─── Import by channel search ───────────────────────────────────────
+        const scanBtn = document.getElementById('importScanBtn');
+        let scanChannelId = null;
+
+        function scanChecks() { return Array.from(document.querySelectorAll('#importScanList .imp-check')); }
+
+        function syncScanToolbar() {
+            const checks = scanChecks();
+            const n = checks.filter(c => c.checked).length;
+            const take = document.getElementById('importScanTakeBtn');
+            take.disabled = n === 0;
+            take.textContent = n > 0 ? TEI18n.t('js.embed.import.take-selected-count', n) : TEI18n.t('js.embed.import.take-selected');
+            document.getElementById('importSelectAllBtn').textContent =
+                (checks.length > 0 && n === checks.length) ? TEI18n.t('js.embed.import.unselect') : TEI18n.t('js.embed.import.select-all');
+        }
+
+        if (scanBtn) scanBtn.addEventListener('click', async () => {
+            const channelId = document.getElementById('importChannel').value;
+            const limit = document.getElementById('importLimit').value;
+            const list = document.getElementById('importScanList');
+            const status = document.getElementById('importScanStatus');
+            showError('importScanError', '');
+            list.replaceChildren();
+            document.getElementById('importScanToolbar').style.display = 'none';
+            if (!channelId) return;
+
+            scanBtn.disabled = true;
+            status.textContent = TEI18n.t('js.embed.import.scanning', limit);
+            let res;
+            try {
+                res = await fetch(`/embed/api/import/scan?channelId=${encodeURIComponent(channelId)}&limit=${encodeURIComponent(limit)}`);
+            } catch (_) {
+                res = null;
+            }
+            scanBtn.disabled = false;
+            status.textContent = '';
+
+            if (!res) { showError('importScanError', TEI18n.t('js.embed.no-connection')); return; }
+            if (!res.ok) { showError('importScanError', await readError(res, TEI18n.t('js.embed.import.scan-failed'))); return; }
+
+            const candidates = await res.json().catch(() => []);
+            scanChannelId = channelId;
+            if (!Array.isArray(candidates) || candidates.length === 0) {
+                status.textContent = TEI18n.t('js.embed.import.none');
+                return;
+            }
+            status.textContent = candidates.length === 1 ? TEI18n.t('js.embed.import.found-one') : TEI18n.t('js.embed.import.found', candidates.length);
+
+            candidates.forEach(c => {
+                const item = document.createElement('div');
+                item.className = 'edit-block edit-block--row';
+                const cb = document.createElement('input');
+                cb.type = 'checkbox';
+                cb.className = 'imp-check';
+                cb.value = String(c.messageId);
+                cb.style.cssText = 'width:16px;height:16px;margin-top:3px;flex-shrink:0;cursor:pointer;';
+                cb.setAttribute('aria-label', TEI18n.t('js.embed.import.take-label', c.title || TEI18n.t('js.embed.import.message-of', formatDt(c.createdAt))));
+                cb.addEventListener('change', syncScanToolbar);
+                const right = document.createElement('div');
+                right.style.cssText = 'flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;';
+                right.append(candidateMeta(c), renderMiniPreview(c.accentColor, c.componentsJson));
+                item.append(cb, right);
+                list.appendChild(item);
+            });
+            document.getElementById('importScanToolbar').style.display = 'flex';
+            syncScanToolbar();
+        });
+
+        const selectAllBtn = document.getElementById('importSelectAllBtn');
+        selectAllBtn.addEventListener('click', () => {
+            const checks = scanChecks();
+            const all = checks.length > 0 && checks.every(c => c.checked);
+            checks.forEach(c => { c.checked = !all; });
+            syncScanToolbar();
+        });
+
+        document.getElementById('importScanTakeBtn').addEventListener('click', async () => {
+            const ids = scanChecks().filter(c => c.checked).map(c => c.value);
+            if (!scanChannelId || ids.length === 0) return;
+            const btn = document.getElementById('importScanTakeBtn');
+            btn.disabled = true;
+            showError('importScanError', '');
+            const r = await postImport(scanChannelId, ids);
+            if (r.ok) {
+                const n = r.imported != null ? r.imported : ids.length;
+                teToast(n === 1 ? TEI18n.t('js.embed.import.taken-one') : TEI18n.t('js.embed.import.taken-count', n), { level: 'ok' });
+                location.reload();
+            } else {
+                btn.disabled = false;
+                showError('importScanError', r.error);
+            }
+        });
+    </script>
+</body>
+</html>

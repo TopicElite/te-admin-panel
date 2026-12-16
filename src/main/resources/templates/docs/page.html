@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<!-- User guide (/docs, /docs/<page>): the Markdown pages of docs/handbook/, rendered by HandbookService.
+     Pages, groups and the table of contents come from the model; the text itself is HandbookMarkdown output.
+     Docs: docs/contributing.md#documentation -->
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-docs(${view.title})}"></head>
+<body>
+<th:block th:replace="~{fragments/layout :: navbar-user(${user})}"></th:block>
+
+<main class="container" id="content">
+    <div class="page-header page-header--top">
+        <div>
+            <h1 th:text="${view.title}">Handbuch</h1>
+            <p class="page-desc" th:text="#{docs.website.hint}"></p>
+        </div>
+        <div class="page-actions">
+            <a class="btn" th:href="${view.administrationUrl}" target="_blank" rel="noopener noreferrer">
+                <span th:text="#{docs.website.administration}">Administration</span> <span aria-hidden="true">↗</span>
+            </a>
+            <a class="btn" th:href="${view.developmentUrl}" target="_blank" rel="noopener noreferrer">
+                <span th:text="#{docs.website.development}">Entwicklung</span> <span aria-hidden="true">↗</span>
+            </a>
+        </div>
+    </div>
+
+    <div th:if="${locked}" class="warn-banner" role="status">
+        <span class="icon" aria-hidden="true">&#9888;</span>
+        <span th:text="#{docs.locked}"></span>
+    </div>
+
+    <div class="handbook">
+        <nav class="handbook-nav panel-card" th:aria-label="#{docs.pages}">
+            <div class="panel-card__head panel-card__head--caps">
+                <span class="panel-card__label" th:text="#{docs.pages}">Seiten</span>
+            </div>
+            <div class="handbook-nav__body">
+                <th:block th:each="group : ${view.groups}">
+                    <p th:if="${group.group != null}" class="handbook-nav__group" th:text="#{${group.group.labelKey}}"></p>
+                    <ul class="handbook-nav__list">
+                        <li th:each="link : ${group.pages}">
+                            <a th:if="${link.open}" th:href="${link.path}" class="handbook-nav__link"
+                               th:classappend="${!locked and link.page == view.page ? 'is-active' : ''}"
+                               th:attr="aria-current=${!locked and link.page == view.page ? 'page' : null}"
+                               th:title="${link.description}" th:text="${link.title}"></a>
+                            <span th:unless="${link.open}" class="handbook-nav__link is-locked"
+                                  th:title="#{docs.locked-page}" th:text="${link.title}"></span>
+                        </li>
+                    </ul>
+                </th:block>
+            </div>
+        </nav>
+
+        <article class="handbook-article panel-card panel-card--padded" th:utext="${view.html}"></article>
+
+        <aside class="handbook-toc">
+            <th:block th:unless="${#lists.isEmpty(view.toc)}">
+                <p class="handbook-toc__label" th:text="#{docs.toc}">Auf dieser Seite</p>
+                <ul class="handbook-toc__list">
+                    <li th:each="heading : ${view.toc}">
+                        <a th:href="'#' + ${heading.anchor}" th:text="${heading.text}"></a>
+                    </li>
+                </ul>
+            </th:block>
+            <p class="handbook-toc__label" th:text="#{docs.website}">Die ganze Doku</p>
+            <ul class="handbook-toc__list">
+                <li><a th:href="${view.websitePageUrl}" target="_blank" rel="noopener noreferrer" th:text="#{docs.website.handbook}"></a></li>
+                <li><a th:href="${view.administrationUrl}" target="_blank" rel="noopener noreferrer" th:text="#{docs.website.administration}"></a></li>
+                <li><a th:href="${view.developmentUrl}" target="_blank" rel="noopener noreferrer" th:text="#{docs.website.development}"></a></li>
+            </ul>
+        </aside>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

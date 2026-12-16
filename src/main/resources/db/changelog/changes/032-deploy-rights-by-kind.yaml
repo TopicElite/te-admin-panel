@@ -1,0 +1,19 @@
+# Carrying out deploy requests (transfer, rollback, mark as done) is granted per kind of the target server.
+# Whoever managed deploy requests before keeps that for both kinds.
+databaseChangeLog:
+  - changeSet:
+      id: 032-deploy-rights-by-kind
+      author: te-admin-panel
+      changes:
+        - addColumn:
+            tableName: web_user_permissions
+            columns:
+              - column: { name: can_transfer_deploy_requests_test, type: "${type.boolean}", defaultValueBoolean: false, constraints: { nullable: false } }
+              - column: { name: can_transfer_deploy_requests_live, type: "${type.boolean}", defaultValueBoolean: false, constraints: { nullable: false } }
+        - addColumn:
+            tableName: tool_permission_groups
+            columns:
+              - column: { name: can_transfer_deploy_requests_test, type: "${type.boolean}", defaultValueBoolean: false, constraints: { nullable: false } }
+              - column: { name: can_transfer_deploy_requests_live, type: "${type.boolean}", defaultValueBoolean: false, constraints: { nullable: false } }
+        - sql: { sql: "UPDATE web_user_permissions SET can_transfer_deploy_requests_test = can_manage_deploy_requests, can_transfer_deploy_requests_live = can_manage_deploy_requests" }
+        - sql: { sql: "UPDATE tool_permission_groups SET can_transfer_deploy_requests_test = can_manage_deploy_requests, can_transfer_deploy_requests_live = can_manage_deploy_requests" }

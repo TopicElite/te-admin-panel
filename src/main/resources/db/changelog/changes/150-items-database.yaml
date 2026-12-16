@@ -1,0 +1,53 @@
+# Items from the database (phase 6.6, 150-159, docs/items.md): which route the items of a server take
+# (item_route, no row = file route) and every publication into the game database of a server as a revision
+# with the full list, so that it can be rolled back (item_publication).
+databaseChangeLog:
+  - changeSet:
+      id: 150-table-item_route
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: item_route
+            columns:
+              - column: { name: server_id, type: BIGINT, constraints: { primaryKey: true, primaryKeyName: pk_item_route, nullable: false } }
+              - column: { name: route, type: VARCHAR(16), constraints: { nullable: false } }
+              - column: { name: updated_at, type: "${type.datetime}", constraints: { nullable: false } }
+              - column: { name: updated_by, type: VARCHAR(128) }
+        - addForeignKeyConstraint:
+            baseTableName: item_route
+            baseColumnNames: server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_item_route_server
+            onDelete: CASCADE
+  - changeSet:
+      id: 150-table-item_publication
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: item_publication
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_item_publication, nullable: false } }
+              - column: { name: server_id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: revision, type: INT, constraints: { nullable: false } }
+              - column: { name: item_count, type: INT, constraints: { nullable: false } }
+              - column: { name: changed_count, type: INT, constraints: { nullable: false } }
+              - column: { name: removed_count, type: INT, constraints: { nullable: false } }
+              - column: { name: skipped, type: "${type.text}" }
+              - column: { name: snapshot, type: "${type.text}", constraints: { nullable: false } }
+              - column: { name: comment, type: VARCHAR(500) }
+              - column: { name: action_id, type: INT }
+              - column: { name: rollback_of, type: INT }
+              - column: { name: created_at, type: "${type.datetime}", constraints: { nullable: false } }
+              - column: { name: created_by, type: VARCHAR(128) }
+        - addUniqueConstraint:
+            tableName: item_publication
+            columnNames: server_id, revision
+            constraintName: uk_item_publication_revision
+        - addForeignKeyConstraint:
+            baseTableName: item_publication
+            baseColumnNames: server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_item_publication_server
+            onDelete: CASCADE

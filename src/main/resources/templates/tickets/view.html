@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-users(#{activity.ticket.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <!-- Not found or no role of the category: deliberately the same message -->
+        <div th:if="${ticket == null}">
+            <div class="page-header">
+                <h1 th:text="#{activity.ticket.heading(${number.toString()})}">Ticket</h1>
+            </div>
+            <p class="t-muted" th:text="#{activity.ticket.not-found}">Dieses Ticket gibt es nicht, oder du hast keinen Zugriff auf seine Kategorie.</p>
+        </div>
+
+        <th:block th:if="${ticket != null}">
+            <div class="page-header">
+                <div>
+                    <h1 th:text="#{activity.ticket.heading(${#numbers.formatInteger(ticket.number, 4)})}">Ticket</h1>
+                    <p class="t-muted t-ui" style="margin-top: 4px;">
+                        <span th:text="${ticket.category.emoji != '' ? ticket.category.emoji + ' ' + ticket.category.label : ticket.category.label}"></span>
+                        · <span th:text="#{${ticket.status.labelKey}}"></span>
+                        <span th:if="${ticket.closedReason != null}" th:text="${' · ' + ticket.closedReason}"></span>
+                    </p>
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <a th:if="${channelUrl != null}" th:href="${channelUrl}" target="_blank" rel="noopener"
+                       class="btn btn-sm" style="text-decoration: none;" th:text="#{activity.ticket.open-discord}">In Discord öffnen</a>
+                    <a th:if="${canTranscript}" th:href="@{/user/{id}/ticket/{tid}/transcript(id=${ticket.openedBy.discordIdLong},tid=${ticket.id})}"
+                       target="_blank" class="btn btn-sm" style="text-decoration: none;" th:text="#{activity.tickets.transcript}">Transcript</a>
+                </div>
+            </div>
+
+            <div class="user-table-container" style="margin-bottom: 20px;">
+                <table class="user-table">
+                    <tbody>
+                        <tr>
+                            <th scope="row" style="width: 200px;" th:text="#{activity.ticket.opened-by}">Eröffnet von</th>
+                            <td>
+                                <a class="t-fg" th:href="@{/user/{id}/view(id=${ticket.openedBy.discordIdLong})}"
+                                   th:text="${ticket.openedBy.username}"></a>
+                                <span class="t-meta t-muted" th:text="${ticket.openedBy.discordTag}"></span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row" th:text="#{activity.ticket.opened}">Geöffnet</th>
+                            <td th:text="${#times.format(ticket.openedAt, #messages.msg('format.date-time'))}"></td>
+                        </tr>
+                        <tr>
+                            <th scope="row" th:text="#{activity.ticket.handler}">Bearbeiter</th>
+                            <td th:text="${ticket.claimedBy != null ? ticket.claimedBy.username : '—'}"></td>
+                        </tr>
+                        <tr>
+                            <th scope="row" th:text="#{activity.ticket.closed}">Geschlossen</th>
+                            <td th:text="${ticket.closedAt == null} ? '—' : (${ticket.closedBy != null} ? #{activity.ticket.closed-by(${#times.format(ticket.closedAt, #messages.msg('format.date-time'))}, ${ticket.closedBy.username})} : ${#times.format(ticket.closedAt, #messages.msg('format.date-time'))})"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h2 style="margin: 24px 0 10px;" th:text="#{activity.ticket.form}">Formular</h2>
+            <div class="user-table-container" style="margin-bottom: 20px;">
+                <table class="user-table">
+                    <tbody>
+                        <tr th:each="r : ${responses}">
+                            <th scope="row" style="width: 200px; vertical-align: top;" th:text="${r.fieldLabel}"></th>
+                            <td style="white-space: pre-wrap;" th:text="${r.value != '' ? r.value : '—'}"></td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(responses)}">
+                            <td class="t-muted" colspan="2" th:text="#{activity.ticket.form.empty}">Keine Formularantworten gespeichert.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h2 style="margin: 24px 0 10px;" th:text="#{activity.ticket.plane}">Plane</h2>
+            <p th:if="${plane == null}" class="t-muted" th:text="#{activity.ticket.plane.none}">Nicht an Plane übergeben.</p>
+            <div th:if="${plane != null}" class="user-table-container" style="margin-bottom: 20px;">
+                <table class="user-table">
+                    <tbody>
+                        <tr>
+                            <th scope="row" style="width: 200px;" th:text="#{activity.ticket.plane.item}">Arbeitselement</th>
+                            <td>
+                                <a th:href="${plane.url}" target="_blank" rel="noopener" th:text="${plane.issueKey}"></a>
+                                <span class="t-meta t-muted" th:text="${plane.createdIssue} ? #{activity.ticket.plane.created} : #{activity.ticket.plane.attached}"></span>
+                                <span th:if="${plane.resolved}" class="t-meta t-warn" th:text="#{activity.ticket.plane.resolved}"> · Verknüpfung gelöst</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row" th:text="#{activity.ticket.plane.status}">Status</th>
+                            <td th:text="${plane.state != null ? plane.state : '—'}"></td>
+                        </tr>
+                        <tr>
+                            <th scope="row" th:text="#{activity.ticket.plane.linked}">Übergeben</th>
+                            <td th:text="${#times.format(plane.linkedAt, #messages.msg('format.date-time'))}"></td>
+                        </tr>
+                        <tr>
+                            <th scope="row" th:text="#{activity.ticket.plane.others}">Weitere Tickets am Element</th>
+                            <td>
+                                <span th:if="${#lists.isEmpty(plane.otherTickets)}" class="t-muted">—</span>
+                                <th:block th:each="n, it : ${plane.otherTickets}">
+                                    <a th:href="@{/tickets/{n}(n=${n})}" th:text="${'#' + n}"></a><span th:unless="${it.last}">, </span>
+                                </th:block>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <th:block th:if="${!#lists.isEmpty(planeReplies)}">
+                <h2 class="t-h3" style="margin: 20px 0 10px;" th:text="#{activity.ticket.replies}">Antworten an den Spieler</h2>
+                <div class="user-table-container">
+                    <table class="user-table">
+                        <thead>
+                            <tr>
+                                <th scope="col" th:text="#{activity.ticket.replies.col.kind}">Anlass</th>
+                                <th scope="col" th:text="#{activity.ticket.replies.col.status}">Stand</th>
+                                <th scope="col" th:text="#{activity.ticket.replies.col.text}">Text</th>
+                                <th scope="col" th:text="#{activity.ticket.replies.col.created}">Erstellt</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="r : ${planeReplies}">
+                                <td th:text="${r.kind.name() == 'DEPLOYED'} ? #{activity.ticket.replies.kind.deployed} : (${r.kind.name() == 'LIVE'} ? #{activity.ticket.replies.kind.live} : #{activity.ticket.replies.kind.rejected})"></td>
+                                <td th:text="${r.status.name() == 'OPEN'} ? #{activity.ticket.replies.status.open} : (${r.status.name() == 'SENT'} ? #{activity.ticket.replies.status.sent} : (${r.status.name() == 'AUTO'} ? #{activity.ticket.replies.status.auto} : #{activity.ticket.replies.status.discarded}))"></td>
+                                <td style="white-space: pre-wrap;" th:text="${r.text}"></td>
+                                <td style="white-space: nowrap;" th:text="${#times.format(r.createdAt, #messages.msg('format.date-time'))}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </th:block>
+        </th:block>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

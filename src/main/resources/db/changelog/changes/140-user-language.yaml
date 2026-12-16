@@ -1,0 +1,13 @@
+# Language of the panel per user (docs/development.md#texts-and-languages). Empty = the system language of the panel
+# (setting general.language). 140–149 = i18n.
+databaseChangeLog:
+  - changeSet:
+      id: 140-web_user-language
+      author: te-admin-panel
+      changes:
+        - addColumn:
+            tableName: web_user
+            columns:
+              - column:
+                  name: language
+                  type: VARCHAR(10)

@@ -1,0 +1,14 @@
+# Time zone of a server's game database (docs/configuration.md#time-zone, docs/servers.md): the wall clock its
+# DATETIME columns are written in. Empty = the system time zone of the panel (setting general.time-zone).
+# 210–219 = system time zone.
+databaseChangeLog:
+  - changeSet:
+      id: 210-game_server-game_db_time_zone
+      author: te-admin-panel
+      changes:
+        - addColumn:
+            tableName: game_server
+            columns:
+              - column:
+                  name: game_db_time_zone
+                  type: varchar(64)

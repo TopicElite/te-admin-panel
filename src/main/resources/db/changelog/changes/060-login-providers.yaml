@@ -1,0 +1,102 @@
+# Further login providers besides Discord (OIDC with discovery, generic OAuth2) and the identities
+# linked to a panel user (docs/login-providers.md). Discord stays the anchor of every account:
+# an identity always points to a user with a Discord ID. 060–069 = phase 1b.
+databaseChangeLog:
+  - changeSet:
+      id: 060-table-login_provider
+      author: te-admin-panel
+      comment: One OIDC or OAuth2 provider; client_secret_cipher holds AES-GCM ciphertext
+      changes:
+        - createTable:
+            tableName: login_provider
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_login_provider, nullable: false } }
+              - column: { name: registration_id, type: VARCHAR(32), constraints: { nullable: false } }
+              - column: { name: name, type: VARCHAR(60), constraints: { nullable: false } }
+              - column: { name: kind, type: VARCHAR(16), constraints: { nullable: false } }
+              - column: { name: enabled, type: "${type.boolean}", defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: sort_order, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: client_id, type: VARCHAR(255), constraints: { nullable: false } }
+              - column: { name: client_secret_cipher, type: "${type.text}" }
+              - column: { name: issuer_uri, type: VARCHAR(255) }
+              - column: { name: discovery_uri, type: VARCHAR(255) }
+              - column: { name: authorization_uri, type: VARCHAR(255) }
+              - column: { name: token_uri, type: VARCHAR(255) }
+              - column: { name: user_info_uri, type: VARCHAR(255) }
+              - column: { name: scopes, type: VARCHAR(255), constraints: { nullable: false } }
+              - column: { name: subject_claim, type: VARCHAR(128), constraints: { nullable: false } }
+              - column: { name: name_claim, type: VARCHAR(128) }
+              - column: { name: email_claim, type: VARCHAR(128) }
+              - column: { name: groups_claim, type: VARCHAR(128) }
+              - column: { name: pkce, type: "${type.boolean}", defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: team_source, type: VARCHAR(16), constraints: { nullable: false } }
+              - column: { name: team_group, type: VARCHAR(255) }
+              - column: { name: updated_at, type: "${type.datetime}" }
+              - column: { name: updated_by, type: VARCHAR(255) }
+        - addUniqueConstraint:
+            tableName: login_provider
+            columnNames: registration_id
+            constraintName: uk_login_provider_registration_id
+
+  - changeSet:
+      id: 060-table-login_provider_group
+      author: te-admin-panel
+      comment: Group claim of a provider -> tool group, first match in sort_order wins
+      changes:
+        - createTable:
+            tableName: login_provider_group
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_login_provider_group, nullable: false } }
+              - column: { name: provider_id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: group_name, type: VARCHAR(255), constraints: { nullable: false } }
+              - column: { name: tool_group_id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: sort_order, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: login_provider_group
+            columnNames: provider_id, group_name
+            constraintName: uk_login_provider_group_name
+        - addForeignKeyConstraint:
+            baseTableName: login_provider_group
+            baseColumnNames: provider_id
+            referencedTableName: login_provider
+            referencedColumnNames: id
+            constraintName: fk_login_provider_group_provider
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: login_provider_group
+            baseColumnNames: tool_group_id
+            referencedTableName: tool_permission_groups
+            referencedColumnNames: id
+            constraintName: fk_login_provider_group_tool_group
+            onDelete: CASCADE
+
+  - changeSet:
+      id: 060-table-user_login_identity
+      author: te-admin-panel
+      comment: Identity at a provider linked to a panel user; one per provider and user, one user per identity
+      changes:
+        - createTable:
+            tableName: user_login_identity
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_user_login_identity, nullable: false } }
+              - column: { name: user_id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: provider, type: VARCHAR(32), constraints: { nullable: false } }
+              - column: { name: subject, type: VARCHAR(255), constraints: { nullable: false } }
+              - column: { name: team_member, type: "${type.boolean}", defaultValueBoolean: false, constraints: { nullable: false } }
+              - column: { name: linked_at, type: "${type.datetime}", constraints: { nullable: false } }
+              - column: { name: last_login_at, type: "${type.datetime}" }
+        - addUniqueConstraint:
+            tableName: user_login_identity
+            columnNames: provider, subject
+            constraintName: uk_user_login_identity_subject
+        - addUniqueConstraint:
+            tableName: user_login_identity
+            columnNames: user_id, provider
+            constraintName: uk_user_login_identity_user
+        - addForeignKeyConstraint:
+            baseTableName: user_login_identity
+            baseColumnNames: user_id
+            referencedTableName: users
+            referencedColumnNames: id
+            constraintName: fk_user_login_identity_user
+            onDelete: CASCADE

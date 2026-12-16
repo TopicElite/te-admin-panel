@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin('Config')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+        <div th:if="${warnings}" class="error-banner" style="align-items:flex-start;">
+            <span class="icon">&#8505;</span>
+            <span><b th:text="#{txadmin.config.warnings}"></b>
+                <th:block th:each="w : ${warnings}"><br><span th:text="${w}"></span></th:block></span>
+        </div>
+
+        <div class="page-header">
+            <p class="t-meta" style="margin-bottom:6px;"><a th:href="@{/fivem/txadmin(server=${server.key}, tab='configs')}">&larr; txAdmin · Configs</a></p>
+            <h1 style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+                <code th:text="${file.path}"></code>
+                <span class="status-badge" th:classappend="${server.live} ? 'inactive' : 'count'" th:text="${server.name}"></span>
+            </h1>
+            <p class="page-desc" th:if="${!#strings.isEmpty(file.description)}" th:text="${#stored.text(file.description)}"></p>
+        </div>
+
+        <div class="error-banner" th:if="${server.live}" style="align-items:flex-start;">
+            <span class="icon">&#9888;</span>
+            <span><b th:text="#{txadmin.live-banner.title}"></b> <th:block th:text="#{txadmin.config.live-banner}"></th:block></span>
+        </div>
+        <div class="error-banner" th:if="${loadError}"><span class="icon">&#9888;</span><span th:text="${loadError}"></span></div>
+        <div class="error-banner" th:if="${editor != null and editor.missing}">
+            <span class="icon">&#9888;</span><span th:text="#{txadmin.config.missing(${server.name})}"></span>
+        </div>
+        <div class="error-banner" th:if="${editor != null and editor.changedOutside}" style="align-items:flex-start;">
+            <span class="icon">&#8505;</span>
+            <span th:text="#{txadmin.config.changed-outside}"></span>
+        </div>
+        <div class="error-banner" th:if="${draft}" style="align-items:flex-start;">
+            <span class="icon">&#8505;</span>
+            <span th:text="#{txadmin.config.draft}"></span>
+        </div>
+
+        <div id="cfg-root" th:data-server="${server.key}" th:data-file-id="${file.id}">
+
+        <!-- ═════ Editor ═════ -->
+        <div class="panel-card panel-card--padded" th:if="${editor != null and !editor.missing}">
+            <form method="post" th:action="@{/fivem/txadmin/configs/{id}/save(id=${file.id})}" id="cfgSaveForm"
+                  th:data-te-confirm="${server.live} ? #{txadmin.config.save.live-confirm} : null"
+                  th:data-te-confirm-title="${server.live} ? #{txadmin.config.save.live-title} : null"
+                  th:data-te-confirm-label="${server.live} ? #{txadmin.config.save} : null"
+                  th:data-te-confirm-level="${server.live} ? 'normal' : null">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <input type="hidden" name="server" th:value="${server.key}"/>
+                <input type="hidden" name="baseSha" th:value="${editor.sha}"/>
+                <label for="cfgContent" class="sr-only" th:text="#{txadmin.config.content}"></label>
+                <!-- Coloured layer (txadmin-config.js → highlightCfg) below a transparent text field. Both must share
+                     font, spacing and wrapping exactly, otherwise the cursor sits next to the text. -->
+                <div class="cfg-editor-wrap">
+                    <pre class="cfg-code cfg-highlight" id="cfgHighlight" aria-hidden="true"></pre>
+                    <textarea id="cfgContent" name="content" class="cfg-code cfg-editor" spellcheck="false" autocomplete="off"
+                              autocapitalize="off" wrap="off" th:text="${editorText}"></textarea>
+                </div>
+                <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:12px;">
+                    <div style="flex:1;min-width:240px;">
+                        <label for="cfgComment" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{txadmin.config.comment}"></label>
+                        <input type="text" id="cfgComment" name="comment" class="search-input" maxlength="500" style="width:100%;">
+                    </div>
+                    <button type="submit" class="btn btn-primary" th:text="#{txadmin.config.save}"></button>
+                </div>
+                <p class="t-meta t-muted" style="margin-top:8px;">
+                    <span th:if="${editor.bom}" th:text="#{txadmin.config.bom}"></span> <span th:if="${editor.crlf}" th:text="#{txadmin.config.crlf}"></span>
+                    <th:block th:if="${editor.bom or editor.crlf}" th:text="#{txadmin.config.format-kept}"></th:block>
+                    <th:block th:text="#{txadmin.config.save-hint}"></th:block>
+                </p>
+            </form>
+        </div>
+
+        <div class="panel-card panel-card--padded" style="margin-top: 20px;" th:if="${editor != null and !editor.missing and !#lists.isEmpty(otherServers)}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+                <h2 class="t-h3" style="margin:0;" th:text="#{txadmin.config.compare.title}"></h2>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <select id="cfgOther" class="search-input" th:aria-label="#{txadmin.config.compare.server}">
+                        <option th:each="o : ${otherServers}" th:value="${o.key}" th:text="${o.name}"></option>
+                    </select>
+                    <button type="button" class="btn btn-sm" id="cfgCompareBtn" th:text="#{txadmin.config.compare.load}"></button>
+                </div>
+            </div>
+            <p class="t-body t-muted" style="margin:8px 0 0;" th:text="#{txadmin.config.compare.desc(${file.path})}"></p>
+            <p id="cfgCompareMsg" class="t-body" style="display:none;margin:10px 0 0;"></p>
+            <pre id="cfgCompareDiff" class="cfg-diff" style="display:none;"></pre>
+            <form method="post" th:action="@{/fivem/txadmin/configs/{id}/copy(id=${file.id})}" id="cfgCopyForm" style="display:none;margin-top:12px;gap:10px;align-items:flex-end;flex-wrap:wrap;"
+                  th:data-te-confirm="#{txadmin.config.copy.confirm(${server.name})}"
+                  th:data-te-confirm-title="#{txadmin.config.copy.title}" th:data-te-confirm-label="#{txadmin.config.copy.label}" data-te-confirm-level="normal">
+                <input type="hidden" name="other" id="cfgCopyOther"/>
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <input type="hidden" name="server" th:value="${server.key}"/>
+                <input type="hidden" name="baseSha" th:value="${editor.sha}"/>
+                <div style="flex:1;min-width:240px;">
+                    <label for="cfgCopyComment" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{txadmin.config.copy.comment}"></label>
+                    <input type="text" id="cfgCopyComment" name="comment" class="search-input" maxlength="500" style="width:100%;">
+                </div>
+                <button type="submit" class="btn"><th:block th:text="#{txadmin.config.copy.button}"></th:block> <span id="cfgCopyOtherName"></span></button>
+            </form>
+        </div>
+
+        <div class="panel-card panel-card--padded" style="margin-top: 20px;" th:if="${editor != null}">
+            <h2 class="t-h3" style="margin:0 0 10px;" th:text="#{txadmin.config.history}"></h2>
+            <div class="user-table-container">
+                <table class="user-table">
+                    <thead><tr><th scope="col" th:text="#{txadmin.logs.col.time}"></th><th scope="col" th:text="#{txadmin.logs.col.who}"></th><th scope="col" th:text="#{txadmin.config.history.what}"></th><th scope="col" th:text="#{txadmin.config.history.lines}"></th><th scope="col" th:text="#{txadmin.config.history.comment}"></th><th scope="col"><span class="sr-only" th:text="#{txadmin.actions}"></span></th></tr></thead>
+                    <tbody>
+                        <tr th:each="r, it : ${editor.revisions}">
+                            <td class="t-body" th:text="${#times.format(r.createdAt, #messages.msg('format.date-time-seconds'))}"></td>
+                            <td class="t-body" th:text="${r.username != null ? r.username : #messages.msg('txadmin.config.history.unknown')}"></td>
+                            <td class="t-body" th:text="#{${r.action.labelKey}}"></td>
+                            <td class="t-body"><span class="t-ok" th:text="'+' + ${r.linesAdded}"></span> / <span class="t-bad" th:text="'−' + ${r.linesRemoved}"></span></td>
+                            <td class="t-body" th:text="${#stored.text(r.comment)}"></td>
+                            <td class="t-right" style="white-space:nowrap;">
+                                <button type="button" class="btn btn-sm" th:data-cfg-revision="${r.id}" th:text="#{txadmin.config.history.view}"></button>
+                                <form method="post" th:action="@{/fivem/txadmin/configs/{id}/rollback(id=${file.id})}" style="display:inline;"
+                                      th:if="${(!it.first or editor.changedOutside) and !editor.missing}"
+                                      th:data-te-confirm="#{txadmin.config.rollback.confirm}"
+                                      th:data-te-confirm-title="#{txadmin.config.rollback.title}" th:data-te-confirm-label="#{txadmin.config.rollback}" data-te-confirm-level="normal">
+                                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                    <input type="hidden" name="server" th:value="${server.key}"/>
+                                    <input type="hidden" name="revisionId" th:value="${r.id}"/>
+                                    <input type="hidden" name="baseSha" th:value="${editor.sha}"/>
+                                    <button type="submit" class="btn btn-sm" th:text="#{txadmin.config.rollback}"></button>
+                                </form>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(editor.revisions)}"><td colspan="6" class="t-muted" th:text="#{txadmin.config.history.empty}"></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="panel-card panel-card--padded" style="margin-top: 20px;" th:if="${canManage}">
+            <h2 class="t-h3" style="margin:0 0 6px;" th:text="#{txadmin.configs.col.access}"></h2>
+            <p class="t-body t-muted" style="margin:0 0 14px;" th:text="#{txadmin.config.access.desc}"></p>
+            <form method="post" th:action="@{/fivem/txadmin/configs/{id}/access(id=${file.id})}">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <input type="hidden" name="server" th:value="${server.key}"/>
+                <div style="margin-bottom:14px;">
+                    <label for="cfgDescription" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{txadmin.configs.col.purpose}"></label>
+                    <input type="text" id="cfgDescription" name="description" class="search-input" maxlength="200" style="width:100%;" th:value="${#stored.text(file.description)}">
+                </div>
+                <h3 class="t-ui" style="margin:0 0 8px;" th:text="#{txadmin.config.access.groups}"></h3>
+                <div class="permission-grid" style="margin-bottom:16px;">
+                    <label class="permission-item" th:each="g : ${allGroups}">
+                        <input type="checkbox" name="groupIds" th:value="${g.id}" th:checked="${#sets.contains(groupIds, g.id)}">
+                        <span class="permission-label" th:text="${g.name}"></span>
+                    </label>
+                </div>
+                <h3 class="t-ui" style="margin:0 0 8px;" th:text="#{txadmin.config.access.roles}"></h3>
+                <label for="cfgRoleFilter" class="sr-only" th:text="#{txadmin.config.access.filter-label}"></label>
+                <input type="search" id="cfgRoleFilter" class="search-input" th:placeholder="#{txadmin.config.access.filter}" style="width:240px;margin-bottom:8px;">
+                <div class="permission-grid cfg-roles" style="max-height:320px;overflow-y:auto;margin-bottom:16px;">
+                    <label class="permission-item" th:each="ro : ${discordRoles}">
+                        <input type="checkbox" name="roleIds" th:value="${ro.id}" th:checked="${#sets.contains(file.discordRoleIds, ro.id)}">
+                        <span class="permission-label" th:text="${ro.label}"></span>
+                    </label>
+                </div>
+                <button type="submit" class="btn btn-primary" th:text="#{txadmin.config.access.save}"></button>
+            </form>
+        </div>
+        </div>
+
+        <div id="cfgRevisionModal" class="modal-overlay">
+            <div class="modal" style="max-width:1100px;width:96vw;">
+                <div class="modal-header">
+                    <h2 class="modal-title" id="cfgRevisionTitle" th:text="#{txadmin.config.revision}"></h2>
+                    <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="cfgRevisionModal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <nav class="fivem-tabs" th:aria-label="#{txadmin.config.revision.view}" style="margin-bottom:10px;">
+                        <button type="button" class="fivem-tab active" data-cfg-view="diff" th:text="#{txadmin.config.revision.diff}"></button>
+                        <button type="button" class="fivem-tab" data-cfg-view="content" th:text="#{txadmin.config.revision.content}"></button>
+                    </nav>
+                    <p id="cfgRevisionComment" class="t-body t-muted" style="margin:0 0 8px;"></p>
+                    <pre id="cfgRevisionDiff" class="cfg-diff"></pre>
+                    <pre id="cfgRevisionContent" class="cfg-diff cfg-code-view" hidden></pre>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <style>
+        /* Editor = text field (transparent, carries cursor and selection) above a coloured <pre> layer.
+           .cfg-code is the shared typography — any difference and the cursor sits next to the characters. */
+        .cfg-editor-wrap {
+            position:relative; height:65vh; min-height:320px; resize:vertical; overflow:hidden;
+            background:var(--bg-secondary, #0b0b0d); border:1px solid var(--border); border-radius:8px;
+        }
+        .cfg-code {
+            margin:0; padding:12px 14px; box-sizing:border-box; border:0;
+            font-family:'DM Mono', ui-monospace, monospace; font-size:12.5px; line-height:1.5; letter-spacing:0;
+            tab-size:4; white-space:pre; font-variant-ligatures:none; font-kerning:none;
+        }
+        .cfg-highlight { position:absolute; inset:0; overflow:hidden; pointer-events:none; color:var(--text); }
+        .cfg-editor {
+            position:absolute; inset:0; width:100%; height:100%; resize:none; overflow:auto;
+            background:transparent; color:transparent; -webkit-text-fill-color:transparent; caret-color:var(--text);
+            outline:none;
+        }
+        .cfg-editor::selection { background:color-mix(in srgb, #539bf5 35%, transparent); }
+        .cfg-editor-wrap:focus-within { border-color:var(--accent, #539bf5); }
+        /* Colours in the style of the console (ansi-* in txadmin.html), tuned for a dark surface */
+        .hl-cmt { color:#7d8590; font-style:italic; }
+        .hl-cmd { color:#ff7b72; }
+        .hl-var { color:#d2a8ff; }
+        .hl-str { color:#a5d6ff; }
+        .hl-num, .hl-bool { color:#79c0ff; }
+        .hl-res { color:#ffa657; }
+        .hl-path { color:#7ee787; }
+        .hl-prin { color:#e3b341; }
+        .hl-allow { color:#7ee787; }
+        .hl-deny { color:#ff7b72; }
+        .hl-punct { color:#9198a1; }
+        .cfg-diff {
+            max-height:60vh; overflow:auto; margin:12px 0 0; padding:10px 12px;
+            background:var(--bg-secondary, #0b0b0d); border:1px solid var(--border); border-radius:8px;
+            font-family:'DM Mono', ui-monospace, monospace; font-size:12px; line-height:1.5; white-space:pre; color:var(--text);
+        }
+        .cfg-diff .d-add { color:#57ab5a; background:color-mix(in srgb, #57ab5a 12%, transparent); display:block; }
+        .cfg-diff .d-del { color:#f47067; background:color-mix(in srgb, #f47067 12%, transparent); display:block; }
+        .cfg-diff .d-hunk { color:#539bf5; display:block; }
+        .cfg-diff .d-meta { color:var(--text-muted); display:block; }
+    </style>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/txadmin-config.js}"></script>
+</body>
+</html>

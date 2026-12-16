@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{team.fivem-group.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <!-- Banners -->
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <h1 th:text="#{team.fivem-group.title}">FiveM Gruppen</h1>
+        </div>
+
+        <div class="list-editor" style="--list-w: 280px;">
+
+            <div class="panel-card">
+                <div class="panel-card__head">
+                    <h2 class="panel-card__label" th:text="#{team.group.groups}">Gruppen</h2>
+                    <button th:if="${canEdit}" class="btn btn-primary btn-sm" data-open-modal="createGroupModal" th:text="#{team.group.new}">+ Neu</button>
+                </div>
+                <div th:each="group : ${groups}">
+                    <a th:href="@{/admin/fivem-groups(selectedGroupId=${group.id})}"
+                       th:with="isSelected=${selectedGroup != null and selectedGroup.id == group.id}"
+                       class="side-list-item side-list-item--split" th:classappend="${isSelected} ? 'is-selected'"
+                       th:aria-current="${isSelected} ? 'page'">
+                        <span class="side-list-item__text">
+                            <span class="side-list-item__title" th:text="${group.displayName}"></span>
+                            <span class="side-list-item__key t-meta t-muted" th:text="'group.' + ${group.name}"></span>
+                        </span>
+                        <span style="display: flex; align-items: center; gap: 6px;">
+                            <span class="t-meta t-sub" th:if="${group.isDefault}" style="background: color-mix(in srgb, var(--overlay-base) 8%, transparent); padding: 2px 6px; border-radius: var(--radius-sm);" th:text="#{team.fivem-group.default-badge}">Standard</span>
+                            <span class="t-meta t-muted t-right" th:text="${group.sortOrder}" th:title="#{team.fivem-group.priority-title(${group.sortOrder})}"
+                                  style="font-family: monospace; min-width: 20px;"></span>
+                        </span>
+                    </a>
+                </div>
+                <div class="side-list-empty t-muted t-ui t-center" th:if="${groups.empty}" th:text="#{team.group.none}">
+                    Keine Gruppen vorhanden
+                </div>
+            </div>
+
+            <div>
+                <div th:if="${selectedGroup != null}">
+                    <div class="panel-card">
+                        <div style="padding: 24px 24px 20px; display: flex; align-items: center; justify-content: space-between;">
+                            <div>
+                                <h2 style="margin: 0;" th:text="${selectedGroup.displayName}"></h2>
+                                <code class="t-body t-muted" th:text="'group.' + ${selectedGroup.name}"></code>
+                                <div class="t-meta t-muted" th:unless="${selectedGroup.isDefault}" style="margin-top: 4px;">
+                                    <th:block th:text="#{team.fivem-group.inherits-from}">erbt von:</th:block>
+                                    <code class="t-meta" th:if="${selectedGroup.parentName != null}" th:text="'group.' + ${selectedGroup.parentName}"></code>
+                                    <span th:if="${selectedGroup.parentName == null}" style="font-style: italic;" th:text="#{team.fivem-group.default-group}">Standard-Gruppe</span>
+                                </div>
+                            </div>
+                            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+                                <button th:if="${canEdit}" class="btn btn-primary" data-open-modal="addAceModal" th:text="#{team.fivem-group.add-ace}">+ ACE hinzufügen</button>
+                                <button th:if="${canEdit}" type="button" class="btn" data-open-modal="editGroupModal" th:text="#{team.edit}">Bearbeiten</button>
+                                <!-- Level 3: the ACE name has to be typed. Checked on the server in FivemGroupConfigController.deleteGroup. -->
+                                <form th:if="${canEdit and !selectedGroup.isDefault}" method="post" style="margin:0;"
+                                      th:action="@{/admin/fivem-groups/{id}/delete(id=${selectedGroup.id})}"
+                                      th:data-te-confirm-title="#{team.fivem-group.delete.title}"
+                                      th:data-te-confirm="#{team.fivem-group.delete.text}"
+                                      th:data-te-confirm-label="#{team.delete-permanently}"
+                                      th:data-te-expect="${selectedGroup.name}">
+                                    <button type="submit" class="btn btn-danger" th:text="#{team.delete}">Löschen</button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <div class="user-table-container" th:if="${!groupAces.empty}">
+                            <table class="user-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">ACE</th>
+                                        <th scope="col" th:text="#{team.user.fivem.value}">Wert</th>
+                                        <th scope="col" th:if="${canEdit}"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="ace : ${groupAces}">
+                                        <td><code class="t-body" th:text="${ace.ace}"></code></td>
+                                        <td>
+                                            <span th:if="${ace.value == 'allow'}" class="status-badge status-active">allow</span>
+                                            <span th:unless="${ace.value == 'allow'}" class="status-badge status-banned">deny</span>
+                                        </td>
+                                        <td class="t-right" th:if="${canEdit}">
+                                            <form method="post" style="margin:0;display:inline;"
+                                                  th:action="@{/admin/fivem-groups/{gid}/aces/{aid}/delete(gid=${selectedGroup.id}, aid=${ace.id})}"
+                                                  th:data-te-confirm-title="#{js.team.fivem.remove-ace}"
+                                                  th:data-te-confirm="#{team.fivem-group.ace.remove.text(${ace.ace})}"
+                                                  th:data-te-confirm-label="#{team.remove}">
+                                                <button type="submit" class="btn btn-danger btn-sm" th:text="#{team.delete}">Löschen</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="t-muted t-ui t-center" th:if="${groupAces.empty}" style="padding: 32px 24px;" th:text="#{team.fivem-group.no-aces}">
+                            Keine ACE-Permissions für diese Gruppe
+                        </div>
+                    </div>
+                </div>
+                <div th:if="${selectedGroup == null}" class="panel-card panel-card--padded t-muted" style="display: flex; align-items: center; justify-content: center; min-height: 200px;" th:text="#{team.fivem-group.choose}">
+                    Wähle eine Gruppe aus der linken Spalte
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="createGroupModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{team.fivem-group.new}">Neue FiveM-Gruppe</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="createGroupModal">&times;</button>
+            </div>
+            <form th:action="@{/admin/fivem-groups}" method="post">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="fivem-groups-name" class="form-label" th:text="#{team.fivem-group.tech-name-example}">Technischer Name (z.B. admin)</label>
+                        <input id="fivem-groups-name" type="text" name="name" class="form-input" placeholder="admin" required pattern="[a-z0-9_\-]+" th:title="#{team.fivem-group.name-pattern}">
+                    </div>
+                    <div class="form-group">
+                        <label for="display-name" class="form-label" th:text="#{team.grafana.display-name}">Anzeigename</label>
+                        <input id="display-name" type="text" name="displayName" class="form-input" placeholder="Administrator" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="parent-name" class="form-label" th:text="#{team.fivem-group.parent-optional}">Erbt von (optional)</label>
+                        <select id="parent-name" name="parentName" class="form-input">
+                            <option value="" th:text="#{team.fivem-group.parent-default}">— Standard-Gruppe (Fallback) —</option>
+                            <option th:each="g : ${groups}" th:value="${g.name}"
+                                    th:text="${g.displayName} + ' (group.' + ${g.name} + ')'"></option>
+                        </select>
+                        <small class="t-muted t-meta" th:text="#{team.fivem-group.parent-hint}">
+                            Übernimmt automatisch alle ACEs der gewählten Gruppe (transitiv weiter deren Vererbung).
+                            Leer = erbt von der Standard-Gruppe.
+                        </small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="createGroupModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn-danger btn-lg" th:text="#{team.create}">Erstellen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div th:if="${selectedGroup != null}" id="editGroupModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{team.fivem-group.edit}">Gruppe bearbeiten</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="editGroupModal">&times;</button>
+            </div>
+            <form th:action="@{/admin/fivem-groups/{id}/update(id=${selectedGroup.id})}" method="post">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="technischer-name" class="form-label" th:text="#{team.fivem-group.tech-name}">Technischer Name</label>
+                        <input id="technischer-name" type="text" class="form-input" th:value="${selectedGroup.name}" disabled>
+                        <small class="t-muted t-meta" th:text="#{team.fivem-group.tech-name-fixed}">Nicht änderbar — ACEs und Principals hängen daran.</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="display-name-2" class="form-label" th:text="#{team.grafana.display-name}">Anzeigename</label>
+                        <input id="display-name-2" type="text" name="displayName" class="form-input" th:value="${selectedGroup.displayName}" required>
+                    </div>
+                    <div class="form-group" th:unless="${selectedGroup.isDefault}">
+                        <label for="parent-name-2" class="form-label" th:text="#{team.fivem-group.parent}">Erbt von</label>
+                        <select id="parent-name-2" name="parentName" class="form-input">
+                            <option value="" th:text="#{team.fivem-group.parent-default}">— Standard-Gruppe (Fallback) —</option>
+                            <option th:each="g : ${groups}" th:if="${g.name != selectedGroup.name}"
+                                    th:value="${g.name}"
+                                    th:text="${g.displayName} + ' (group.' + ${g.name} + ')'"
+                                    th:selected="${selectedGroup.parentName == g.name}"></option>
+                        </select>
+                        <small class="t-muted t-meta" th:text="#{team.fivem-group.parent-hint-edit}">
+                            Übernimmt alle ACEs der gewählten Gruppe (transitiv). Leer = erbt von der Standard-Gruppe.
+                            Ein Zyklus (A erbt von B erbt von A) wird abgelehnt.
+                        </small>
+                    </div>
+                    <div class="form-group">
+                        <label for="sort-order" class="form-label" th:text="#{team.fivem-group.priority}">Priorität</label>
+                        <input id="sort-order" type="number" name="sortOrder" class="form-input" th:value="${selectedGroup.sortOrder}" required>
+                        <small class="t-muted t-meta" th:text="#{team.fivem-group.priority-hint}">
+                            Niedriger gewinnt. Hat ein Spieler mehrere Gruppen, wird die mit der niedrigsten
+                            Priorität seine ESX-Primärgruppe. Beispiel: admin&nbsp;10, support&nbsp;20, guide&nbsp;30, user&nbsp;99.
+                        </small>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" style="display: flex; align-items: center; gap: 8px;">
+                            <input type="checkbox" name="isDefault" value="true" th:checked="${selectedGroup.isDefault}">
+                            <span th:text="#{team.fivem-group.default-group}">Standard-Gruppe</span>
+                        </label>
+                        <small class="t-muted t-meta" th:text="#{team.fivem-group.default-hint}">
+                            Fallback für Spieler ohne Zuweisung und Vererbungs-Anker: Alle anderen Gruppen erben
+                            deren ACEs. Es gibt immer genau eine — Setzen entfernt das Flag bei der bisherigen.
+                            Standard-Gruppen lassen sich nicht löschen.
+                        </small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="editGroupModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn-primary btn-lg" th:text="#{common.save}">Speichern</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div th:if="${selectedGroup != null}" id="addAceModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{team.user.fivem.add-ace}">ACE hinzufügen</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="addAceModal">&times;</button>
+            </div>
+            <form th:action="@{/admin/fivem-groups/{id}/aces(id=${selectedGroup.id})}" method="post">
+                <div class="modal-body">
+                    <div class="form-group" th:if="${allAceTemplates != null and !allAceTemplates.empty}">
+                        <label for="groupAceTemplateSelect" class="form-label" th:text="#{team.user.fivem.template}">Vorlage (optional)</label>
+                        <select class="form-input" id="groupAceTemplateSelect" data-action-change="applyGroupAceTemplate">
+                            <option value="" th:text="#{team.user.fivem.choose-template}">— Vorlage wählen —</option>
+                            <option th:each="tpl : ${allAceTemplates}"
+                                    th:value="${tpl.id}"
+                                    th:text="${tpl.name} + ' (' + ${tpl.ace} + ')'"
+                                    th:data-ace="${tpl.ace}"
+                                    th:data-value="${tpl.value}"></option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="groupAceInput" class="form-label">ACE</label>
+                        <input type="text" name="ace" id="groupAceInput" class="form-input" placeholder="command.changejob" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="groupAceValueSelect" class="form-label" th:text="#{team.user.fivem.value}">Wert</label>
+                        <select name="value" id="groupAceValueSelect" class="form-input">
+                            <option value="allow">allow</option>
+                            <option value="deny">deny</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="addAceModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn-danger btn-lg" th:text="#{team.add}">Hinzufügen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <div th:replace="~{fragments/layout :: scripts}"></div>
+    <script th:nonce="${cspNonce}">
+    function applyGroupAceTemplate() {
+        const select = document.getElementById('groupAceTemplateSelect');
+        const option = select.selectedOptions[0];
+        if (!option.value) return;
+        const aceInput = document.getElementById('groupAceInput');
+        const valueSelect = document.getElementById('groupAceValueSelect');
+        if (aceInput) aceInput.value = option.dataset.ace || '';
+        if (valueSelect && option.dataset.value) {
+            for (const opt of valueSelect.options) opt.selected = opt.value === option.dataset.value;
+        }
+    }
+
+    TEActions.register({ applyGroupAceTemplate: applyGroupAceTemplate });
+    </script>
+</body>
+</html>

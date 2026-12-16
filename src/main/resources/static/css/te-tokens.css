@@ -1,0 +1,445 @@
+/* ============================================================================
+   TE ADMIN PANEL — DESIGN TOKENS
+   The only source of colour, type, spacing, depth and motion.
+
+   Ramp → role. Components use roles only (--te-fg, --te-panel, --te-accent-solid …),
+   never ramp values (--ink-900). A missing value is added HERE, not in the component.
+
+   Imported by main.css, so it applies to every page.
+   ============================================================================ */
+
+:root {
+
+  /* ==========================================================================
+     1  RAMPEN
+     ========================================================================== */
+
+  /* ink — surfaces. Hue 90 at ~3 % saturation, deliberately not a computed grey: pure grey under
+     light text draws a visible halo around the glyphs on OLED. The page background stays true
+     black (brand decision, and the right answer for night shifts on OLED). */
+  --ink-1000: #000000;
+  --ink-950:  #090a09;
+  --ink-900:  #0f100f;
+  --ink-850:  #151715;
+  --ink-800:  #1c1e1c;
+  --ink-750:  #242724;
+  --ink-700:  #2e312d;
+  --ink-600:  #3e413c;
+
+  /* chalk — text. Contrast on --panel (#0f100f):
+     1 = 17.0:1 · 2 = 10.9:1 · 3 = 6.4:1 · 4 = 3.4:1 · 5 = 2.1:1
+     chalk-4 and -5 are below the 4.5:1 floor: never for anything that has to be read, only for
+     resting icons, axis labels and disabled states. */
+  --chalk-1: #f2f3f1;
+  --chalk-2: #c3c5bf;
+  --chalk-3: #94978e;
+  --chalk-4: #676a62;
+  --chalk-5: #474a44;
+
+  /* ==========================================================================
+     2  ROLES — surfaces and text
+     ========================================================================== */
+  --te-bg:        var(--ink-1000);
+  --te-panel:     var(--ink-900);
+  --te-raised:    var(--ink-850);
+  --te-hi:        var(--ink-800);
+  --te-sunk:      var(--ink-950);
+  --te-rail:      var(--ink-950);
+
+  --te-fg:        var(--chalk-1);
+  --te-fg-2:      var(--chalk-2);
+  --te-fg-3:      var(--chalk-3);
+  --te-fg-4:      var(--chalk-4);   /* not for text */
+  --te-fg-5:      var(--chalk-5);   /* not for text */
+
+  --te-line:      color-mix(in srgb, var(--chalk-1) 8%, transparent);
+  --te-line-soft: color-mix(in srgb, var(--chalk-1) 4.5%, transparent);
+  --te-line-hard: color-mix(in srgb, var(--chalk-1) 16%, transparent);
+
+  /* Base for hover and shimmer surfaces: light on dark themes, dark on the light one. Always use
+     color-mix(… var(--te-overlay) N%, transparent), never rgba(255,255,255,0.0N) — otherwise a hover
+     brightens in the light theme instead of darkening. */
+  --te-overlay:   #ffffff;
+
+  /* Dimming behind a modal dialog. Unlike --te-overlay ALWAYS dark: a scrim should push the page
+     back in both themes, not brighten it. */
+  --te-scrim:     rgba(0, 0, 0, .62);
+
+  /* ==========================================================================
+     3  SIGNALS — deliberately INDEPENDENT of the brand accent.
+     Otherwise with data-accent="green" the same green means "active" and "online" at once.
+     ========================================================================== */
+  --te-ok:          #5eb85c;
+  --te-warn:        #d4a149;
+  --te-bad:         #d9705c;
+  --te-info:        #6a9fd4;
+  /* Filled signal surfaces. White text on them stays above 5:1. */
+  --te-ok-solid:    #2c6b3d;
+  --te-warn-solid:  #7d5f1a;
+  --te-bad-solid:   #8f3a2c;
+  --te-info-solid:  #2b5c8f;
+
+  /* Signals as READABLE text — the same arithmetic as the accent (section 4). The base tones above
+     are chosen for dark surfaces and fail as raw text in the light theme. Half signal, half
+     foreground: minimum 5.08:1, the hue stays recognisable. */
+  --te-ok-text:     color-mix(in srgb, var(--te-ok) 50%, var(--te-fg));
+  --te-warn-text:   color-mix(in srgb, var(--te-warn) 50%, var(--te-fg));
+  --te-bad-text:    color-mix(in srgb, var(--te-bad) 50%, var(--te-fg));
+  --te-info-text:   color-mix(in srgb, var(--te-info) 50%, var(--te-fg));
+
+  /* Level bars show SEVERITY, not status — so they run from light through ochre to rust and are
+     never green. */
+  --te-gauge-ok:    linear-gradient(90deg, #c3c5bf, #f2f3f1);
+  --te-gauge-warn:  linear-gradient(90deg, #a8762a, #d4a149);
+  --te-gauge-crit:  linear-gradient(90deg, #b34a37, #da7462);
+  --te-gauge-track: rgba(0, 0, 0, .42);
+
+  /* Chart series (static/js/te-chart.js). Order = rank of the series; neighbouring tones lie far apart
+     on the colour wheel so stacked bars stay separable without a legend. Surfaces and lines only,
+     never text. Light theme: darker set further down. */
+  --te-series-1: #6a9fd4;
+  --te-series-2: #d4a149;
+  --te-series-3: #5eb85c;
+  --te-series-4: #d9705c;
+  --te-series-5: #a98be0;
+  --te-series-6: #4fb8ad;
+  --te-series-7: #d77fae;
+  --te-series-8: #9aa3ae;
+
+  /* ==========================================================================
+     4  ACCENT — three tones, not one.
+
+     --te-accent        marker: edge, focus ring, active dot, tint. Bright.
+     --te-accent-solid  surface: the filled primary button. Brought to a fixed luminance so WHITE
+                        text on it is 5.0–5.2:1 everywhere. Theme-independent.
+     --te-accent-text   label: a colour that reaches 5:1 with white sits in the middle of the
+                        luminance range, so the SAME colour cannot also reach 4.5:1 as text on a
+                        light surface — the two requirements exclude each other. Half accent,
+                        half foreground lifts the minimum to 5.08:1 and keeps the hue: --te-fg
+                        mixes towards white in the dark and towards black in the light theme.
+
+     Why not one tone with black ink: a 100 % saturated red computes 5.32:1 with black but reads
+     badly, luminance contrast does not measure chromatic vibration; white on it is 3.71:1.
+     ========================================================================== */
+  --te-accent-base:  #9fb0c6;
+  --te-accent-solid: #566a84;
+  --te-accent:       var(--te-accent-base);
+  --te-accent-ink:   #ffffff;
+  --te-accent-text:  color-mix(in srgb, var(--te-accent) 50%, var(--te-fg));
+  --te-accent-wash:  color-mix(in srgb, var(--te-accent) 13%, transparent);
+  --te-accent-edge:  color-mix(in srgb, var(--te-accent) 40%, transparent);
+
+  /* ==========================================================================
+     5  TYPE — nine steps.
+     Each step carries size, line height AND tracking as a set, because tracking depends on size:
+     negative when large, zero for body text, open for capitals. Ratio between UI steps ~1.15
+     (tools need more steps than marketing pages; big jumps are noise there).
+     ========================================================================== */
+  --te-font: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --te-mono: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --te-t-figure: 2.75rem;   --te-lh-figure: 0.95;  --te-ls-figure: -.04em;
+  --te-t-h1:     1.625rem;  --te-lh-h1:     1.08;  --te-ls-h1:     -.028em;
+  --te-t-h2:     1.1875rem; --te-lh-h2:     1.18;  --te-ls-h2:     -.02em;
+  --te-t-h3:     0.9375rem; --te-lh-h3:     1.3;   --te-ls-h3:     -.008em;
+  --te-t-lead:   0.9375rem; --te-lh-lead:   1.68;  --te-ls-lead:   0;
+  --te-t-ui:     0.875rem;  --te-lh-ui:     1.35;  --te-ls-ui:     0;
+  --te-t-body:   0.8125rem; --te-lh-body:   1.62;  --te-ls-body:   0;
+  --te-t-meta:   0.75rem;   --te-lh-meta:   1.45;  --te-ls-meta:   .004em;
+  --te-t-caps:   0.6875rem; --te-lh-caps:   1.2;   --te-ls-caps:   .085em;
+
+  /* ==========================================================================
+     6  SPACING — one scale, no in-between values.
+     ========================================================================== */
+  --te-s1: 4px;  --te-s2: 8px;  --te-s3: 12px; --te-s4: 16px;
+  --te-s5: 20px; --te-s6: 24px; --te-s7: 32px; --te-s8: 48px; --te-s9: 64px;
+
+  /* ==========================================================================
+     7  DENSITY — switched via data-density on <html> (WebUser.designDensity).
+     The COMFORTABLE values are the original ones, so the default does not move; only the second
+     set further down makes it tighter. Split by role: a table cell and an input may breathe
+     differently.
+     ========================================================================== */
+  --te-cell-py:  13px;  --te-cell-px:  16px;   /* table cells */
+  --te-field-py: 10px;  --te-field-px: 14px;   /* input fields */
+  --te-btn-py:    7px;  --te-btn-px:   13px;   /* action buttons */
+  --te-nav-py:    8px;  --te-nav-px:   10px;   /* navigation items */
+
+  /* ==========================================================================
+     8  CORNERS — sharp by default, switched via data-corners.
+     Never write border-radius as a literal 0, always var(--te-r-*), or the element ignores the
+     setting. 50 % (avatars, dots) stays fixed on purpose.
+     ========================================================================== */
+  --te-r-chip:  0;
+  --te-r-ctrl:  0;
+  --te-r-panel: 0;
+
+  /* ==========================================================================
+     9  DEPTH — offset AND blur, plus a light inner edge on top.
+     A coloured glow without offset is decoration, not a depth system.
+     ========================================================================== */
+  --te-shadow-pop:  0 16px 38px -16px rgba(0,0,0,.78), 0 4px 12px -6px rgba(0,0,0,.5);
+  --te-shadow-lift: 0 2px 8px -4px rgba(0,0,0,.6);
+  --te-bevel:       inset 0 1px 0 color-mix(in srgb, var(--chalk-1) 5%, transparent);
+
+  /* ==========================================================================
+     10  MOTION — exactly two curves and four durations.
+     No ease-in: it starts slowly, exactly when the user looks closest. The built-in CSS easings
+     are too flat for UI. Upper limit for controls: 300 ms.
+     ========================================================================== */
+  --te-fast:  110ms;   /* press feedback */
+  --te-base:  160ms;   /* hover, selection, colour changes */
+  --te-enter: 200ms;   /* modal, popover, toast */
+  --te-slow:  420ms;   /* explanations only, never controls */
+
+  --te-ease-out:    cubic-bezier(.23, 1, .32, 1);
+  --te-ease-in-out: cubic-bezier(.77, 0, .175, 1);
+
+  /* ==========================================================================
+     11  LAYERS — a named scale instead of grown numbers.
+     The numbers are the historical ones on purpose: their order is right, and renumbering would
+     break the relation between mobile navigation, scrim and modal. Need a layer: take a token.
+     Need a new one: add it HERE with a reason.
+     ========================================================================== */
+  --te-z-sticky:     200;    /* fixed sidebar */
+  --te-z-dropdown:   300;    /* menu inside the sidebar, must sit above it */
+  --te-z-float:      500;    /* floating bits, tooltips */
+  --te-z-scrim:      998;    /* dimming behind the mobile navigation */
+  --te-z-nav-mobile: 999;    /* mobile navigation above the scrim */
+  --te-z-modal:     1000;    /* modal and the button that opens it */
+  --te-z-modal-top: 10000;   /* image viewer, sits above a modal */
+  --te-z-toast:     10100;   /* feedback sits above everything */
+
+  /* ==========================================================================
+     12  LAYOUT
+     ========================================================================== */
+  --te-sidebar:           220px;
+  --te-sidebar-collapsed: 52px;
+}
+
+/* ============================================================================
+   ECKEN-VARIANTE
+   ============================================================================ */
+:root[data-corners="rounded"] {
+  --te-r-chip:  4px;
+  --te-r-ctrl:  6px;
+  --te-r-panel: 10px;
+}
+
+/* ============================================================================
+   DICHTE-VARIANTE
+   ============================================================================ */
+/* About a third less height per row. The font size stays: compact means seeing more rows, not
+   reading worse. */
+:root[data-density="compact"] {
+  --te-cell-py:  7px;  --te-cell-px:  12px;
+  --te-field-py: 6px;  --te-field-px: 11px;
+  --te-btn-py:   5px;  --te-btn-px:   11px;
+  --te-nav-py:   5px;  --te-nav-px:   10px;
+}
+
+/* ============================================================================
+   ACCENT VARIANTS
+   Two values per accent. --te-accent-solid is computed to a fixed luminance: white text on it is
+   5.02–5.29:1 on each of the three themes, so all 108 combinations of theme × corners × accent ×
+   density keep the contrast floor.
+   ============================================================================ */
+/* data-accent="panel" has no rule: :root or /branding/theme.css applies (Settings → Appearance). */
+:root[data-accent="crimson"] { --te-accent-base: #ff2d2d; --te-accent-solid: #d62626; }
+:root[data-accent="blue"]    { --te-accent-base: #60a5fa; --te-accent-solid: #4170aa; }
+:root[data-accent="green"]   { --te-accent-base: #4ade80; --te-accent-solid: #297c48; }
+:root[data-accent="purple"]  { --te-accent-base: #c084fc; --te-accent-solid: #865cb0; }
+:root[data-accent="orange"]  { --te-accent-base: #fb923c; --te-accent-solid: #a15d26; }
+:root[data-accent="teal"]    { --te-accent-base: #2dd4bf; --te-accent-solid: #1a7b6f; }
+:root[data-accent="pink"]    { --te-accent-base: #f472b6; --te-accent-solid: #ab507f; }
+:root[data-accent="yellow"]  { --te-accent-base: #fbbf24; --te-accent-solid: #8a6914; }
+
+/* ============================================================================
+   THEME "DARK" — soft dark grey instead of pure black.
+   ============================================================================ */
+:root[data-theme="dark"] {
+  --te-bg:     #101319;
+  --te-panel:  #171a21;
+  --te-raised: #1e222a;
+  --te-hi:     #252a33;
+  --te-sunk:   #0c0e13;
+  --te-rail:   #13161c;
+}
+
+/* ============================================================================
+   THEME "LIGHT"
+   The marker tone IS the surface tone here: it is 5.0–5.2:1 on white.
+   ============================================================================ */
+:root[data-theme="light"] {
+  --te-bg:     #f1f2f4;
+  --te-panel:  #ffffff;
+  --te-raised: #f7f8fa;
+  --te-hi:     #eef0f3;
+  --te-sunk:   #e9ebef;
+  --te-rail:   #fafbfc;
+
+  --te-fg:     #15171c;
+  --te-fg-2:   #3b414b;
+  --te-fg-3:   #5c6470;
+  --te-fg-4:   #8b939f;
+  --te-fg-5:   #aab2bd;
+
+  --te-line:      rgba(0, 0, 0, .10);
+  --te-line-soft: rgba(0, 0, 0, .06);
+  --te-line-hard: rgba(0, 0, 0, .17);
+  --te-overlay:   #000000;
+
+  --te-accent:  var(--te-accent-solid);
+
+  --te-ok:   #2c6b3d;
+  --te-warn: #7d5f1a;
+  --te-bad:  #a5412f;
+  --te-info: #245c96;
+
+  --te-series-1: #2b5c8f;
+  --te-series-2: #8a6914;
+  --te-series-3: #2c6b3d;
+  --te-series-4: #a5412f;
+  --te-series-5: #6a4fb0;
+  --te-series-6: #1f756c;
+  --te-series-7: #a24879;
+  --te-series-8: #5c6470;
+
+  --te-bevel:       inset 0 1px 0 rgba(255, 255, 255, .9);
+  --te-shadow-pop:  0 16px 38px -18px rgba(20,24,32,.24), 0 3px 10px -5px rgba(20,24,32,.14);
+  --te-shadow-lift: 0 1px 4px -2px rgba(20,24,32,.18);
+  --te-gauge-track: rgba(0, 0, 0, .12);
+}
+
+/* ============================================================================
+   OLD NAMES — aliases of the roles above, so older stylesheets and templates keep working. They
+   point to the same values and are replaced step by step.
+   NEW CODE USES THE --te-* NAMES. Adding here extends legacy, not an interface.
+   ============================================================================ */
+:root {
+  /* surfaces */
+  --bg:            var(--te-bg);
+  --bg-card:       var(--te-panel);
+  --bg-card-hover: var(--te-raised);
+  --bg-sidebar:    var(--te-rail);
+  --bg-inset:      var(--te-sunk);
+  --overlay-base:  var(--te-overlay);
+
+  /* lines */
+  --border:     var(--te-line);
+  --border-mid: var(--te-line-hard);
+  --border-hi:  var(--te-line-hard);
+
+  /* Text */
+  --text:       var(--te-fg);
+  --text-sub:   var(--te-fg-2);
+  --text-muted: var(--te-fg-3);
+  /* Points to the lowest step that is still readable: labels and table headers use it. */
+  --text-dim:   var(--te-fg-3);
+
+  /* Used by templates and the handbook; without a definition an invalid var() drops background and
+     border to initial and colour to the parent value. */
+  --text-primary:   var(--te-fg);
+  --text-secondary: var(--te-fg-2);
+  --border-color:   var(--te-line);
+  --card-bg:        var(--te-panel);
+
+  /* More names templates use. Without a definition: transparent surface, no border, inherited
+     text colour. */
+  --accent-primary: var(--te-accent);
+  --bg-secondary:   var(--te-raised);
+  --surface:        var(--te-panel);
+  --surface-2:      var(--te-raised);
+  --text-tertiary:  var(--te-fg-3);
+  --text-error:     var(--te-bad);
+  --error:          var(--te-bad);
+  --success:        var(--te-ok);
+  --font-mono:      var(--te-mono);
+
+  /* brand accent */
+  --accent-base: var(--te-accent-base);
+  --accent:      var(--te-accent);
+  --accent-dim:  color-mix(in srgb, var(--te-accent) 55%, var(--te-fg));
+  --accent-glow: var(--te-accent-wash);
+
+  /* Status palette for free colouring (factions, charts, categories) — NOT the brand accent. */
+  --accent-crimson: #ff2d2d;
+  --accent-green:   #4ade80;
+  --accent-yellow:  #fbbf24;
+  --accent-red:     #f87171;
+  --accent-orange:  #fb923c;
+  --accent-purple:  #c084fc;
+  --accent-teal:    #2dd4bf;
+  --accent-pink:    #f472b6;
+  --accent-blue:    #60a5fa;
+  --danger:         var(--te-bad);
+
+  /* Layout */
+  --sidebar-width:     var(--te-sidebar);
+  --sidebar-collapsed: var(--te-sidebar-collapsed);
+
+  /* corners */
+  --radius-sm: var(--te-r-chip);
+  --radius-md: var(--te-r-ctrl);
+  --radius-lg: var(--te-r-panel);
+  --radius-xl: var(--te-r-panel);
+
+  /* Motion: both names point to the two curves above. */
+  --ease:   var(--te-ease-out);
+  --spring: var(--te-ease-out);
+}
+
+/* Darker status palette for the light theme — the light 400 tones are unreadable on white. */
+:root[data-theme="light"] {
+  --accent-crimson: #b31d1d;
+  --accent-green:   #256e3f;
+  --accent-yellow:  #7d5f1a;
+  --accent-red:     #a5412f;
+  --accent-orange:  #8f4f20;
+  --accent-purple:  #6b4790;
+  --accent-teal:    #15675d;
+  --accent-pink:    #8e4268;
+  --accent-blue:    #2b5c8f;
+}
+
+/* ============================================================================
+   RESOLUTIONS
+   The scale hangs on rem: changing the root size scales the whole interface without a media
+   query per type step.
+   ============================================================================ */
+html { font-size: 16px; }
+@media (max-width: 1500px) { html { font-size: 15px; } }
+@media (min-width: 2400px) { html { font-size: 17px; } }
+
+/* ============================================================================
+   REDUCED MOTION
+   Movement in space goes, opacity and colour stay. A blanket `* { animation: .01ms }` would also
+   remove the changes that help understanding — a selection that jumps without any transition is
+   harder to follow, not easier.
+   ============================================================================ */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+
+  /* Endless loops off — by state, not by class name: the running loops have unrelated names
+     (.fivem-online-dot, .live-dot, .tw-live-dot, .dashboard-card.loading, .deploy-progress-bar-fill).
+     `animation-play-state: paused` stops any animation and freezes it in the current frame instead
+     of hiding it: a dot that means presence stays visible, it only stops blinking. */
+  *, *::before, *::after {
+    animation-play-state: paused !important;
+  }
+
+  /* Exception: what exists ONLY as motion goes entirely instead of freezing. A stopped shimmer over a
+     loading placeholder would be a light stripe without meaning. */
+  .te-skeleton {
+    animation: none !important;
+  }
+
+  /* No moving, no scaling — not even on press. */
+  *:active { transform: none !important; }
+
+  /* Entering and leaving only fade. */
+  .modal, .modal-overlay, .toast, dialog {
+    transition: opacity var(--te-base) ease !important;
+    transform: none !important;
+  }
+}

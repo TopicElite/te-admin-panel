@@ -1,0 +1,17 @@
+# What te_bridge uses per integration area, as it reported in its last health answer (connection test
+# under Settings → Servers): JSON list, shown as "Detected in game". Nobody edits it in the panel
+# (docs/servers.md). 190–199 = te_bridge integrations.
+databaseChangeLog:
+  - changeSet:
+      id: 190-game_server-integrations
+      author: te-admin-panel
+      changes:
+        - addColumn:
+            tableName: game_server
+            columns:
+              - column:
+                  name: integrations
+                  type: "${type.text}"
+              - column:
+                  name: integrations_reported_at
+                  type: "${type.datetime}"

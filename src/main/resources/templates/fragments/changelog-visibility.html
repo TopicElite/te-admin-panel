@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<body>
+<!--
+  Switch "Internal only" for the publish dialogs of the config pages (items, shops, buy-back, crafting,
+  garages). Belongs directly below the changelog field (textarea[data-changelog-points]) in the same
+  form; changelog-points.js then writes the visibility into the hint below the field.
+  Sends changelogInternal=true, nothing otherwise (default: public).
+-->
+<th:block th:fragment="toggle">
+    <label class="form-checkbox cl-internal-toggle">
+        <input type="checkbox" name="changelogInternal" value="true" data-changelog-internal>
+        <span class="checkbox-toggle" aria-hidden="true"></span>
+        <span class="checkbox-label">
+            <span th:text="#{deploy.visibility.toggle}">🔒 Nur intern</span>
+            <span th:text="#{deploy.visibility.toggle.hint}">Aus: jeder Punkt erscheint im Changelog für Spieler (Discord und Website). An: alle Punkte stehen nur im Team-Log.</span>
+        </span>
+    </label>
+</th:block>
+</body>
+</html>

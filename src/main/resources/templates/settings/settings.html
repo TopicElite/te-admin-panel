@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{settings.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <!-- Settings page: tabs from the register (SettingsController.tabs). Category tabs show the fields of
+         SettingsRegistry, "discord" also bot state and role/channel mapping, "modules" the module switches, "log" the audit log.
+         Secrets never reach the HTML with their value. Texts: settings.* and setting.<key> in messages*.properties.
+         Docs: docs/configuration.md, docs/modules.md, docs/development.md#texts-and-languages -->
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: success}"></th:block>
+        <div th:if="${errors != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span>
+                <th:block th:each="e, st : ${errors}"><span th:text="${e}">Fehler</span><br th:unless="${st.last}"></th:block>
+            </span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+
+        <div class="page-header">
+            <h1 th:text="#{settings.title}">Einstellungen</h1>
+        </div>
+
+        <nav class="ct-tabs dc-tabs" th:aria-label="#{settings.tabs}">
+            <a th:each="t : ${tabs}" class="ct-tab" th:href="@{'/settings/' + ${t.slug}}" th:text="#{${t.labelKey}}"
+               th:classappend="${t.slug == activeTab} ? 'active'"
+               th:aria-current="${t.slug == activeTab} ? 'page' : null">Reiter</a>
+        </nav>
+        <th:block th:if="${activeTab == 'discord'}"><nav th:replace="~{settings/discord-subtabs :: subtabs('bot')}"></nav></th:block>
+
+        <!-- ─── Category: fields from the register ─── -->
+        <div th:if="${settings != null}" class="panel-card">
+            <!-- Tab login: owners come from the properties, only they change the login provider -->
+            <div th:if="${owners != null}" class="panel-card__section">
+                <p class="t-body" style="margin: 0;">
+                    <strong th:text="#{settings.owners}">Owner</strong> <span th:text="#{settings.owners.read-only}">(nur lesbar, aus</span> <code>PANEL_OWNERS</code>):
+                    <span th:if="${#lists.isEmpty(owners)}" class="t-muted" th:text="#{settings.owners.none}">keine eingetragen</span>
+                    <code th:each="o, st : ${owners}" th:text="${o} + (${st.last} ? '' : ',')">0</code>
+                </p>
+                <p th:if="${adoptedOwner != null}" class="hint" style="color: var(--accent-orange);"
+                   th:text="#{settings.owners.adopted(${adoptedOwner.toString()})}"></p>
+                <p class="hint" th:text="#{settings.owners.hint}">Owner vergeben Admin-Rechte und ändern die Anmeldung.</p>
+            </div>
+            <div th:if="${whitelistProblem != null}" class="error-banner" role="alert">
+                <span class="icon">&#9888;</span>
+                <span><strong th:text="#{settings.whitelist.nobody}">Niemand kann dem FiveM-Server beitreten:</strong>
+                    <span th:text="#{settings.whitelist.problem(${whitelistProblem})}"></span></span>
+            </div>
+            <div th:if="${discordStatus != null}" class="panel-card__section" th:fragment="discordStatus">
+                <p class="t-body" style="margin: 0;">
+                    <strong th:text="#{settings.discord.bot}">Bot</strong>:
+                    <span th:text="#{${discordStatus.labelKey}}">verbunden</span>
+                    <span th:if="${discordGuildName != null}" th:text="#{settings.discord.with-guild(${discordGuildName})}"></span>
+                    <span class="t-muted" th:text="#{settings.discord.since(${#times.format(discordSince, #messages.msg('format.date-time'))})}"></span>
+                </p>
+                <p th:if="${discordFailure != null}" class="hint" style="color: var(--te-bad-text);" th:text="${discordFailure}"></p>
+                <p th:if="${discordStatus.name() == 'NOT_CONFIGURED'}" class="hint" th:text="#{settings.discord.not-configured}">Trage Bot-Token und Server-ID ein.</p>
+            </div>
+            <!-- Tab operation: running version and last update check (UpdateCheckService.status) -->
+            <div th:if="${updateStatus != null}" class="panel-card__section flex-between" style="gap: 12px; flex-wrap: wrap;">
+                <div>
+                    <p class="t-body" style="margin: 0;">
+                        <strong th:text="#{settings.update.version}">Version</strong>: <span class="te-num" th:text="${updateStatus.running}">0.0.0</span>
+                        <span th:if="${updateStatus.developmentBuild}" class="t-muted" th:text="'· ' + #{settings.update.development-build}">· Entwicklungs-Build</span>
+                    </p>
+                    <p th:unless="${updateStatus.enabled}" class="hint" th:text="#{settings.update.off}">Die Suche nach neuen Versionen ist aus.</p>
+                    <th:block th:if="${updateStatus.enabled}" th:with="r=${updateStatus.result}">
+                        <p th:if="${r == null}" class="hint" th:text="#{settings.update.not-checked}">Noch nicht geprüft.</p>
+                        <p th:if="${r != null and r.release != null}" class="hint">
+                            <span th:text="#{settings.update.latest}">Neuestes Release:</span> <a th:href="${r.release.url}" target="_blank" rel="noopener noreferrer" th:text="${r.release.tag}">v0.0.0</a>
+                            <strong th:if="${updateStatus.updateAvailable}" th:text="'· ' + #{settings.update.available}">· Update verfügbar</strong>
+                            <span th:unless="${updateStatus.updateAvailable}" th:text="'· ' + #{settings.update.current}">· du bist aktuell</span>
+                        </p>
+                        <p th:if="${r != null and r.problem != null}" class="hint" style="color: var(--te-warn-text);" th:text="#{settings.update.problem(${r.problem})}"></p>
+                        <p th:if="${r != null}" class="hint" th:text="#{settings.update.checked(${#times.format(r.checkedAt, #messages.msg('format.date-time'))}, ${r.repository})}"></p>
+                    </th:block>
+                </div>
+                <form th:if="${updateStatus.enabled}" th:action="@{/settings/update-check/run}" method="post" style="margin: 0;">
+                    <button type="submit" class="btn btn-sm" th:text="#{settings.update.check-now}">Jetzt prüfen</button>
+                </form>
+            </div>
+            <!-- Tab item images: chosen source, addresses, upload, connection test (ItemImages.status, ItemImageCheck) -->
+            <div th:if="${itemImageStatus != null}" class="panel-card__section flex-between" style="gap: 12px; flex-wrap: wrap;">
+                <div>
+                    <p class="t-body" style="margin: 0;"><strong th:text="#{settings.item-images.source}">Quelle</strong>: <span th:text="#{${itemImageStatus.source.labelKey}}">Panel</span></p>
+                    <p class="hint" th:text="#{settings.item-images.in-panel(${itemImageStatus.displayBase + '<name>.png'})}">Im Panel</p>
+                    <p class="hint" th:if="${itemImageStatus.gameBase != null}" th:text="#{settings.item-images.in-game(${itemImageStatus.gameBase + '<name>.png'})}">Im Spiel</p>
+                    <p class="hint" th:if="${itemImageStatus.gameBase == null}" style="color: var(--te-warn-text);" th:text="#{settings.item-images.in-game.unknown}">Im Spiel unbekannt</p>
+                    <p class="hint" th:if="${itemImageStatus.source.name() == 'PANEL'}" th:text="#{settings.item-images.ox-same(${itemImageStatus.imagePathCommand})}">ox_inventory</p>
+                    <p class="hint" th:text="${itemImageStatus.uploadProblem == null} ? #{settings.item-images.upload.on} : #{settings.item-images.upload.off(${@panelMessages.get(itemImageStatus.uploadProblem)})}">Hochladen</p>
+                </div>
+                <form th:action="@{/settings/item-images/test}" method="post" style="margin: 0;">
+                    <button type="submit" class="btn btn-sm" th:text="#{settings.integration.test}">Verbindung testen</button>
+                </form>
+            </div>
+            <div th:if="${itemImageStatus != null and checks != null}" class="panel-card__section">
+                <h2 class="t-h3" th:text="#{settings.integration.test.heading}">Verbindungstest</h2>
+                <p th:each="c : ${checks}" class="t-body" style="margin:6px 0;">
+                    <span class="status-badge" th:classappend="${c.success} ? 'active' : 'inactive'" th:text="${c.success} ? #{common.state.ok} : #{common.state.error}"></span>
+                    <strong th:text="${@panelMessages.get(c.label)}"></strong> <span th:text="${@panelMessages.get(c.message)}"></span>
+                </p>
+            </div>
+            <p th:if="${readOnly}" class="panel-card__note t-body t-muted" th:text="#{settings.login.owners-only}">Nur Owner ändern diese Einstellungen.</p>
+            <form th:action="@{'/settings/' + ${activeTab}}" method="post">
+                <fieldset th:disabled="${readOnly}" style="border: 0; padding: 0; margin: 0;">
+                <div class="panel-card__section" th:fragment="settingFields">
+                    <div class="form-group" th:each="v : ${settings}"
+                         th:with="s=${v.setting}, fid=${'setting-' + #strings.replace(v.setting.key, '.', '-')}, label=#{${v.setting.labelKey}}, help=${#messages.msgOrNull(v.setting.helpKey)}">
+
+                        <!-- Wahrheitswert -->
+                        <label th:if="${s.type.id == 'flag'}" class="form-checkbox">
+                            <input type="checkbox" th:name="${s.key}" value="true" th:checked="${v.displayValue == 'true'}">
+                            <span class="checkbox-toggle"></span>
+                            <div class="checkbox-label">
+                                <span th:text="${label}">Schalter</span>
+                                <span th:text="${help}">Beschreibung</span>
+                                <a th:if="${s.docs != null}" th:with="docsLink=${@handbookService.websiteLink(s.docs, #locale)}" th:href="${docsLink}" target="_blank" rel="noopener noreferrer" th:text="#{settings.docs-link}">Dokumentation</a>
+                            </div>
+                        </label>
+
+                        <th:block th:unless="${s.type.id == 'flag'}">
+                            <label th:for="${fid}" th:text="${label}">Feld</label>
+                            <!-- Secret: empty = unchanged, never with its value -->
+                            <input th:if="${s.secret}" type="password" th:id="${fid}" th:name="${s.key}" class="form-input"
+                                   autocomplete="new-password"
+                                   th:placeholder="${v.stored} ? #{settings.secret.keep} : #{settings.secret.unset}">
+                            <!-- Choice: values from SettingType.Choice, a text per option from the messages -->
+                            <select th:if="${!s.secret and s.type.id == 'choice'}" th:id="${fid}" th:name="${s.key}" class="form-input">
+                                <option th:each="o : ${s.type.options}" th:value="${o}" th:selected="${o == v.displayValue}"
+                                        th:text="#{${s.type.optionKey(o)}}">Option</option>
+                            </select>
+                            <input th:if="${!s.secret and s.type.id != 'choice'}" th:type="${s.type.id == 'number' or s.type.id == 'color'} ? ${s.type.id} : 'text'"
+                                   th:id="${fid}" th:name="${s.key}" class="form-input" th:value="${v.displayValue}"
+                                   th:list="${s.type.id == 'time-zone'} ? 'te-time-zones' : null"
+                                   th:classappend="${s.type.id == 'color'} ? 'form-input--color'">
+                            <th:block th:if="${s.type.id == 'time-zone'}" th:insert="~{fragments/time-zones :: datalist}"></th:block>
+                            <p class="hint">
+                                <span th:text="${help}"></span>
+                                <a th:if="${s.docs != null}" th:with="docsLink=${@handbookService.websiteLink(s.docs, #locale)}" th:href="${docsLink}" target="_blank" rel="noopener noreferrer" th:text="#{settings.docs-link}">Dokumentation</a>
+                                <th:block th:if="${s.secret}">
+                                    <span th:if="${v.stored}" style="color: var(--success, var(--accent-green));" th:text="'&#10003; ' + #{settings.secret.set}">&#10003; gesetzt</span>
+                                    <span th:unless="${v.stored}" class="t-bad" th:text="'&#9888; ' + #{settings.secret.not-set}">&#9888; nicht gesetzt</span>
+                                </th:block>
+                                <span th:if="${v.updatedAt != null}" class="t-muted"
+                                      th:text="'· ' + #{settings.changed(${#times.format(v.updatedAt, #messages.msg('format.date-time'))}, ${#stored.text(v.updatedBy) ?: '–'})}"></span>
+                                <span th:if="${s.applies.name() == 'RECONNECT'}" class="t-muted" th:text="'· ' + #{settings.reconnects}">· baut die Verbindung neu auf</span>
+                                <span class="t-muted mono" th:text="${'· ' + s.envName}">PANEL_SETTING_…</span>
+                            </p>
+                            <button th:if="${s.secret and v.stored}" type="button" class="btn btn-sm"
+                                    th:attr="data-te-form=${'clear-' + fid}"
+                                    th:data-te-confirm-title="#{settings.secret.clear-title}"
+                                    th:data-te-confirm="#{settings.secret.clear-confirm(${label})}"
+                                    th:data-te-confirm-label="#{settings.secret.clear}" th:text="#{settings.secret.clear}">Leeren</button>
+                        </th:block>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-danger btn-lg" th:text="#{common.save}">Speichern</button>
+                </div>
+                </fieldset>
+            </form>
+            <!-- Clear forms live outside the main form (no nested forms) -->
+            <th:block th:fragment="clearForms" th:each="v : ${settings}">
+                <form th:if="${v.setting.secret and v.stored}" th:id="${'clear-setting-' + #strings.replace(v.setting.key, '.', '-')}"
+                      th:action="@{'/settings/' + ${activeTab} + '/clear'}" method="post" style="display: none;">
+                    <input type="hidden" name="key" th:value="${v.setting.key}">
+                    <input th:if="${guideStep != null}" type="hidden" name="guide" th:value="${guideStep}">
+                </form>
+            </th:block>
+        </div>
+
+        <!-- ─── Login: further login providers (LoginProviderController), also used by the guide ─── -->
+        <div th:if="${loginProviders != null}" class="panel-card" th:fragment="loginProviders">
+            <div class="panel-card__section">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+                    <div style="max-width:720px;">
+                        <h2 class="t-h3" style="margin-top:0;" th:text="#{settings.providers.heading}">Weitere Login-Anbieter (SSO)</h2>
+                        <p class="t-body t-muted" style="margin:0;" th:text="#{settings.providers.intro}"></p>
+                    </div>
+                    <a th:if="${user != null and user.panelOwner}" class="btn btn-primary" th:href="@{/settings/login/providers/new}"
+                       th:text="#{settings.providers.new}">Anbieter anlegen</a>
+                </div>
+                <p th:if="${#lists.isEmpty(loginProviders)}" class="t-muted" th:text="#{settings.providers.none}">Kein weiterer Anbieter.</p>
+                <div th:unless="${#lists.isEmpty(loginProviders)}" class="user-table-container" style="margin-top:12px;">
+                    <table class="user-table">
+                        <thead>
+                            <tr>
+                                <th scope="col" th:text="#{settings.providers.col.provider}">Anbieter</th>
+                                <th scope="col" th:text="#{settings.providers.col.kind}">Art</th>
+                                <th scope="col" th:text="#{settings.providers.col.state}">Zustand</th>
+                                <th scope="col" th:text="#{settings.providers.col.linked}">Verknüpft</th>
+                                <th scope="col" th:text="#{settings.providers.col.team-from}">Team aus</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="r : ${loginProviders}">
+                                <td>
+                                    <a th:href="@{/settings/login/providers/{id}(id=${r.provider.registrationId})}" th:text="${r.provider.name}"></a>
+                                    <span class="t-meta t-muted mono" th:text="${r.provider.registrationId}"></span>
+                                </td>
+                                <td th:text="#{${r.provider.kind.labelKey}}"></td>
+                                <td>
+                                    <span class="status-badge" th:classappend="${!r.provider.enabled} ? 'offline' : (${r.ready} ? 'active' : 'inactive')"
+                                          th:text="${!r.provider.enabled} ? #{common.state.off} : (${r.ready} ? #{settings.providers.ready} : #{common.state.error})"></span>
+                                    <span th:if="${r.error != null}" class="t-meta" th:text="${@panelMessages.get(r.error)}"></span>
+                                </td>
+                                <td class="te-num" th:text="${r.identities}"></td>
+                                <td th:text="#{${r.provider.teamSource.labelKey}}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div th:if="${brandingImages != null}" class="panel-card">
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{settings.images.heading}">Bilder</h2>
+                <p class="t-body t-muted" style="margin: 0;" th:text="#{settings.images.intro}"></p>
+            </div>
+            <div class="panel-card__section branding-image" th:each="row : ${brandingImages}"
+                 th:with="image=${row.image}, fid=${'branding-' + row.image.slug}, label=#{${row.image.labelKey}}">
+                <img class="branding-image__preview" th:classappend="${image.slug == 'logo-light'} ? 'branding-image__preview--light'"
+                     th:src="@{${row.url}}" alt="">
+                <div class="branding-image__form">
+                    <form th:action="@{'/settings/appearance/images/' + ${image.slug}}" method="post" enctype="multipart/form-data">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label th:for="${fid}" th:text="${label}">Bild</label>
+                            <div class="te-upload">
+                                <th:block th:replace="~{fragments/file-input :: picker(id=${fid}, name='image', accept=${image.accept}, required=true)}"></th:block>
+                                <button type="submit" class="btn btn-primary" th:text="#{settings.images.upload}">Hochladen</button>
+                            </div>
+                            <p class="hint">
+                                <span th:text="#{${image.hintKey}}"></span>
+                                <span class="t-muted" th:text="${@panelMessages.get(image.requirements)}"></span>
+                            </p>
+                        </div>
+                    </form>
+                    <form th:if="${row.uploaded}" th:action="@{'/settings/appearance/images/' + ${image.slug} + '/reset'}" method="post">
+                        <button type="submit" class="btn" th:data-te-confirm-title="#{settings.images.use-default}"
+                                th:data-te-confirm="#{settings.images.reset-confirm(${label})}"
+                                th:data-te-confirm-label="#{settings.images.reset}" th:text="#{settings.images.use-default}">Standardbild verwenden</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div th:if="${bindingSections != null}" class="panel-card">
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{settings.bindings.heading}">Rollen und Kanäle</h2>
+                <p th:if="${#lists.isEmpty(bindingSections)}" class="t-body t-muted" style="margin: 0;" th:text="#{settings.bindings.no-bot}"></p>
+                <p th:unless="${#lists.isEmpty(bindingSections)}" class="t-body t-muted" style="margin: 0;" th:text="#{settings.bindings.intro}"></p>
+            </div>
+            <form th:unless="${#lists.isEmpty(bindingSections)}" th:action="@{/settings/discord/bindings}" method="post">
+                <div class="panel-card__section" th:fragment="bindingSections" th:each="section : ${bindingSections}">
+                    <h3 class="t-ui t-fg" th:text="${@panelMessages.get(section.title)}">Rollen</h3>
+                    <div class="form-group" th:each="row : ${section.rows}" th:with="fid=${'binding-' + #strings.replace(row.field, '.', '-')}">
+                        <label th:for="${fid}" th:text="#{${row.labelKey}}">Zweck</label>
+                        <select th:id="${fid}" th:name="${row.field}" class="form-input" th:multiple="${row.multiple}" th:size="${row.multiple ? 6 : null}">
+                            <option th:unless="${row.multiple}" value="" th:text="#{settings.bindings.unassigned}">nicht zugeordnet</option>
+                            <option th:each="o : ${row.options}" th:value="${o.id}" th:selected="${o.selected}"
+                                    th:text="${o.gone} ? #{settings.bindings.gone(${o.label})} : ${o.label}">Auswahl</option>
+                        </select>
+                        <p class="hint">
+                            <span th:if="${row.descriptionKey != null}" th:text="#{${row.descriptionKey}}"></span>
+                            <span th:if="${row.multiple}" class="t-muted" th:text="#{settings.bindings.multiple}">Mehrere mit Strg bzw. Cmd auswählen.</span>
+                        </p>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-danger btn-lg" th:text="#{settings.bindings.save}">Zuordnung speichern</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- ─── Module ─── -->
+        <div th:if="${moduleColumns != null}" class="panel-card">
+            <div class="panel-card__section">
+                <p class="t-body t-muted" style="margin: 0;" th:text="#{settings.modules.intro}"></p>
+            </div>
+            <div class="panel-card__section" th:fragment="moduleTable" th:each="col : ${moduleColumns}">
+                <h2 class="t-h3" th:text="#{${col.group.labelKey}}">Gruppe</h2>
+                <div class="user-table-container">
+                <table class="user-table user-table--fit">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{settings.modules.col.module}">Modul</th>
+                            <th scope="col" th:text="#{settings.modules.col.requires}">Braucht</th>
+                            <th scope="col" th:text="#{settings.modules.col.permissions}">Rechte</th>
+                            <th scope="col" th:text="#{settings.modules.col.state}">Zustand</th>
+                            <th scope="col" th:text="#{settings.modules.col.switch}">Schalter</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="row : ${col.rows}" th:with="moduleName=#{${row.module.labelKey}}, moduleDescription=${#messages.msgOrNull(row.module.descriptionKey)}">
+                            <td>
+                                <span class="t-ui t-fg" th:text="${moduleName}">Modul</span>
+                                <span class="t-meta t-muted mono" th:text="${row.module.key}">key</span>
+                                <div th:if="${moduleDescription != null}" class="t-meta t-muted" th:text="${moduleDescription}"></div>
+                            </td>
+                            <td class="t-body">
+                                <th:block th:if="${#lists.isEmpty(row.requires)}">–</th:block>
+                                <th:block th:each="r, st : ${row.requires}"><span th:text="#{${r.labelKey}}"></span><th:block th:unless="${st.last}">, </th:block></th:block>
+                            </td>
+                            <td class="t-body" th:text="${row.permissionCount}">0</td>
+                            <td class="t-body">
+                                <span th:if="${row.enabled}" style="color: var(--success, var(--accent-green));" th:text="#{common.state.on}">an</span>
+                                <span th:unless="${row.enabled}" class="t-bad" th:text="#{common.state.off}">aus</span>
+                                <div th:if="${row.updatedAt != null}" class="t-meta t-muted"
+                                     th:text="${#times.format(row.updatedAt, #messages.msg('format.date-time')) + ' · ' + (#stored.text(row.updatedBy) ?: '–')}"></div>
+                            </td>
+                            <td th:with="blockReason=${row.blockReason != null} ? ${@panelMessages.get(row.blockReason)} : null">
+                                <form th:action="@{'/settings/modules/' + ${row.module.key} + '/toggle'}" method="post" style="margin: 0;">
+                                    <input type="hidden" name="enabled" th:value="${!row.enabled}">
+                                    <input th:if="${guideStep != null}" type="hidden" name="guide" th:value="${guideStep}">
+                                    <button type="submit" class="btn btn-sm"
+                                            th:classappend="${row.enabled} ? 'btn-danger' : 'btn-primary'"
+                                            th:disabled="${blockReason != null}"
+                                            th:title="${blockReason}"
+                                            th:data-te-confirm="${row.enabled} ? #{settings.modules.off-confirm(${moduleName})} : null"
+                                            th:data-te-confirm-label="#{settings.modules.switch-off}"
+                                            th:text="${row.enabled} ? #{settings.modules.switch-off} : #{settings.modules.switch-on}">Schalten</button>
+                                </form>
+                                <div th:if="${blockReason != null}" class="t-meta t-muted" th:text="${blockReason}"></div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ─── Protokoll ─── -->
+        <div th:if="${auditEntries != null}" class="panel-card">
+            <div class="panel-card__section">
+                <p class="t-body t-muted" style="margin: 0;" th:text="#{settings.log.intro}"></p>
+                <form method="get" th:action="@{/settings/log}" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px;">
+                    <label for="audit-kind" class="t-body" th:text="#{settings.log.filter}">Art</label>
+                    <select id="audit-kind" name="kind" class="form-input" style="width: auto;">
+                        <option value="" th:text="#{settings.log.kind.all}" th:selected="${auditKind == null}">Alle</option>
+                        <option th:each="k : ${auditKinds}" th:value="${k.name()}" th:selected="${k == auditKind}"
+                                th:text="#{${'settings.log.kind.' + k.name()}}"></option>
+                    </select>
+                    <button type="submit" class="btn btn-sm" th:text="#{settings.log.filter.apply}">Anzeigen</button>
+                </form>
+            </div>
+            <p th:if="${#lists.isEmpty(auditEntries)}" class="panel-card__section t-muted" style="margin: 0;" th:text="#{settings.log.empty}">Noch keine Änderungen.</p>
+            <div th:unless="${#lists.isEmpty(auditEntries)}" class="user-table-container">
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{settings.log.col.time}">Zeit</th>
+                        <th scope="col" th:text="#{settings.log.col.by}">Von</th>
+                        <th scope="col" th:text="#{settings.log.col.what}">Was</th>
+                        <th scope="col" th:text="#{settings.log.col.before}">Vorher</th>
+                        <th scope="col" th:text="#{settings.log.col.after}">Nachher</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="a : ${auditEntries}">
+                        <td class="t-body t-nowrap" th:text="${a.changedAt != null} ? ${#times.format(a.changedAt, #messages.msg('format.date-time-seconds'))} : '–'"></td>
+                        <td class="t-body t-break" th:text="${a.changedBy ?: '–'}"></td>
+                        <td class="t-body"><span th:text="${a.label}"></span> <span class="t-meta t-muted mono t-break" th:text="${a.subject}"></span></td>
+                        <td class="t-body mono t-break" th:text="${a.oldValue ?: '–'}"></td>
+                        <td class="t-body mono t-break" th:text="${a.newValue ?: '–'}"></td>
+                    </tr>
+                </tbody>
+            </table>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

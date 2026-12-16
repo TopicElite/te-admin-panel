@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-users(#{nav.profile.absence})}"></head>
+<style>
+    /* Absence calendar — FullCalendar bound to the design tokens, so theme, accent and corners apply. */
+    #absence-calendar {
+        --fc-page-bg-color: transparent;
+        --fc-neutral-bg-color: var(--bg-card);
+        --fc-border-color: var(--border-mid);
+        --fc-today-bg-color: color-mix(in srgb, var(--accent) 12%, transparent);
+        --fc-now-indicator-color: var(--accent);
+        --fc-highlight-color: color-mix(in srgb, var(--accent) 18%, transparent);
+        --fc-list-event-hover-bg-color: var(--bg-card-hover);
+        --fc-event-text-color: var(--text);
+        color: var(--text);
+        font-family: inherit;
+        margin-top: 8px;
+    }
+    #absence-calendar .fc { font-family: inherit; }
+    #absence-calendar .fc .fc-toolbar-title { color: var(--text); font-size: 1.25rem; }
+    #absence-calendar .fc .fc-col-header-cell-cushion,
+    #absence-calendar .fc .fc-daygrid-day-number,
+    #absence-calendar .fc .fc-list-day-text,
+    #absence-calendar .fc .fc-list-day-side-text { color: var(--text-sub); text-decoration: none; }
+    #absence-calendar .fc-theme-standard td,
+    #absence-calendar .fc-theme-standard th,
+    #absence-calendar .fc-theme-standard .fc-scrollgrid { border-color: var(--border-mid); }
+    #absence-calendar .fc-day-today .fc-daygrid-day-number { color: var(--te-accent-text); font-weight: 700; }
+
+    /* Toolbar-Buttons an unseren .btn-Look angleichen */
+    #absence-calendar .fc .fc-button-primary {
+        background: var(--bg-card);
+        border: 1px solid var(--border-hi);
+        color: var(--text-sub);
+        border-radius: var(--radius-sm);
+        text-transform: none;
+        font-weight: 600;
+        box-shadow: none;
+        padding: 6px 12px;
+    }
+    #absence-calendar .fc .fc-button-primary:hover {
+        background: var(--bg-card-hover);
+        border-color: var(--accent);
+        color: var(--text);
+    }
+    #absence-calendar .fc .fc-button-primary:not(:disabled).fc-button-active,
+    #absence-calendar .fc .fc-button-primary:not(:disabled):active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--bg);
+    }
+    #absence-calendar .fc .fc-button-primary:focus { box-shadow: 0 0 0 2px var(--accent-glow); }
+    #absence-calendar .fc .fc-button:disabled { opacity: 0.45; }
+
+    /* Events: own = accent, others = muted. Text colour = var(--bg): dark on the light accent in dark themes,
+       light on the darkened accent in the light theme. Never a hard #fff — unreadable on green/yellow/teal. */
+    #absence-calendar .fc-event.absence-own {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--bg);
+        font-weight: 600;
+    }
+    #absence-calendar .fc-event.absence-own .fc-event-title,
+    #absence-calendar .fc-event.absence-own .fc-event-time { color: var(--bg); }
+    #absence-calendar .fc-event.absence-other {
+        background: var(--bg-card-hover);
+        border-color: var(--border-hi);
+        color: var(--text-sub);
+    }
+    #absence-calendar .fc-event { cursor: pointer; border-radius: var(--radius-sm); }
+
+    /* All-day checkbox + read-only view */
+    .abs-allday {
+        display: flex; align-items: center; gap: 8px; margin-bottom: 16px;
+        cursor: pointer; color: var(--text-sub); font-weight: 600; font-size: 0.9rem;
+    }
+    .abs-allday input { width: 16px; height: 16px; cursor: pointer; accent-color: var(--accent); }
+    .abs-view-range { color: var(--text); font-weight: 600; margin-bottom: 10px; }
+    .abs-view-reason { color: var(--text-sub); font-style: italic; white-space: pre-wrap; }
+</style>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <div id="csrf-holder"
+         th:data-token="${_csrf.token}"
+         th:data-header="${_csrf.headerName}"
+         style="display:none"></div>
+
+    <div id="pageConfig" th:data-current-user-id="${currentUserId}" style="display:none"></div>
+
+    <main class="container" id="content">
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{nav.profile.absence}">Abwesenheit</h1>
+                <p class="page-desc" th:text="#{profile.absence.intro}"></p>
+            </div>
+            <button class="btn btn-primary" type="button" data-action="absenceOpenCreate" th:text="#{profile.absence.add}">
+                + Abwesenheit eintragen
+            </button>
+        </div>
+
+        <div id="absence-calendar"></div>
+    </main>
+
+    <!-- Create/Edit-Modal -->
+    <div id="absModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" id="absModalTitle" th:text="#{js.absence.create-title}">Abwesenheit eintragen</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" type="button" data-close-modal="absModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="modal-error" id="absError" style="display:none"></div>
+
+                <label class="abs-allday">
+                    <input type="checkbox" id="absAllDay" data-action-change="absenceAllDayToggle">
+                    <span th:text="#{profile.absence.all-day}">Ganztägig</span>
+                </label>
+
+                <div class="form-group">
+                    <label for="absStart" th:text="#{profile.absence.start}">Start</label>
+                    <input type="datetime-local" id="absStart" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label for="absEnd" th:text="#{profile.absence.end}">Ende</label>
+                    <input type="datetime-local" id="absEnd" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label for="absReason" th:text="#{profile.absence.reason}">Grund</label>
+                    <textarea id="absReason" class="form-input" rows="3"
+                              style="resize:vertical;"
+                              th:placeholder="#{profile.absence.reason.placeholder}"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer modal-footer-split">
+                <button type="button" class="btn-cancel t-bad" id="absDeleteBtn"
+                        style="display:none;"
+                        data-action="absenceRemove" th:text="#{profile.absence.delete}">Löschen</button>
+                <div class="modal-footer-actions">
+                    <button type="button" class="btn-cancel" data-close-modal="absModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="button" class="btn-submit" id="absSaveBtn" data-action="absenceSave" th:text="#{common.save}">Speichern</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="absViewModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" id="absViewTitle" th:text="#{nav.profile.absence}">Abwesenheit</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" type="button" data-close-modal="absViewModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="abs-view-range" id="absViewRange"></p>
+                <p class="abs-view-reason" id="absViewReason"></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-submit" data-close-modal="absViewModal" th:text="#{profile.absence.close}">Schließen</button>
+            </div>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/vendor/fullcalendar/index.global.min.js}"></script>
+    <script th:src="@{/vendor/fullcalendar/de.global.min.js}"></script>
+    <script th:src="@{/js/absence-calendar.js}"></script>
+</body>
+</html>

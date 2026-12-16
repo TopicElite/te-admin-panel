@@ -1,0 +1,10 @@
+# Game database and bridge come from the main server (game_server.database_*, bridge_*), the former
+# connection settings fivem.api.* and fivem.db.* go (fivem.inventory.* are settings of the tab "Betrieb"
+# and stay; the first version deleted fivem.%, hence validCheckSum).
+databaseChangeLog:
+  - changeSet:
+      id: 033-drop-fivem-connection-settings
+      author: te-admin-panel
+      validCheckSum: ANY
+      changes:
+        - sql: { sql: "DELETE FROM panel_setting WHERE setting_key LIKE 'fivem.api.%' OR setting_key LIKE 'fivem.db.%'" }

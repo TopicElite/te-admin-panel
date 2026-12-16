@@ -1,0 +1,79 @@
+# Team actions from the game (680-689): every action a team member takes in the game (admin menu, admin commands,
+# dev tools, the job and world editors) as te_bridge reports it through its event queue. Kept for the retention of
+# the setting `ic-menu.team-action-retention-days`. Indexed for "entries of one web user / character / player".
+databaseChangeLog:
+  - changeSet:
+      id: 680-table-team_action
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: team_action
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_team_action, nullable: false } }
+              - column: { name: occurred_at, type: "${type.datetime}", constraints: { nullable: false } }
+              - column: { name: received_at, type: "${type.datetime}", constraints: { nullable: false } }
+              - column: { name: server_id, type: BIGINT }
+              - column: { name: server_name, type: VARCHAR(60) }
+              - column: { name: category, type: VARCHAR(32), constraints: { nullable: false } }
+              - column: { name: event_name, type: VARCHAR(64), constraints: { nullable: false } }
+              - column: { name: log_level, type: VARCHAR(8), constraints: { nullable: false } }
+              - column: { name: resource_name, type: VARCHAR(64) }
+              - column: { name: actor_discord_id, type: BIGINT }
+              - column: { name: actor_server_id, type: INT }
+              - column: { name: actor_character_id, type: VARCHAR(64) }
+              - column: { name: actor_name, type: VARCHAR(128) }
+              - column: { name: web_user_id, type: BIGINT }
+              - column: { name: target_discord_id, type: BIGINT }
+              - column: { name: target_server_id, type: INT }
+              - column: { name: target_character_id, type: VARCHAR(64) }
+              - column: { name: target_name, type: VARCHAR(128) }
+              - column: { name: details, type: "${type.text}" }
+        - addForeignKeyConstraint:
+            baseTableName: team_action
+            baseColumnNames: server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_team_action_server
+            onDelete: SET NULL
+        - addForeignKeyConstraint:
+            baseTableName: team_action
+            baseColumnNames: web_user_id
+            referencedTableName: web_user
+            referencedColumnNames: id
+            constraintName: fk_team_action_web_user
+            onDelete: SET NULL
+        - createIndex:
+            tableName: team_action
+            indexName: idx_team_action_occurred
+            columns:
+              - column: { name: occurred_at }
+        - createIndex:
+            tableName: team_action
+            indexName: idx_team_action_web_user
+            columns:
+              - column: { name: web_user_id }
+              - column: { name: occurred_at }
+        - createIndex:
+            tableName: team_action
+            indexName: idx_team_action_actor_discord
+            columns:
+              - column: { name: actor_discord_id }
+              - column: { name: occurred_at }
+        - createIndex:
+            tableName: team_action
+            indexName: idx_team_action_actor_character
+            columns:
+              - column: { name: actor_character_id }
+              - column: { name: occurred_at }
+        - createIndex:
+            tableName: team_action
+            indexName: idx_team_action_target_discord
+            columns:
+              - column: { name: target_discord_id }
+              - column: { name: occurred_at }
+        - createIndex:
+            tableName: team_action
+            indexName: idx_team_action_target_character
+            columns:
+              - column: { name: target_character_id }
+              - column: { name: occurred_at }

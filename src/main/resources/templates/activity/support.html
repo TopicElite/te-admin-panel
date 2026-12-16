@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-users(#{activity.support.title})}"></head>
+<style>
+    .sortable-col:hover { background: color-mix(in srgb, var(--overlay-base) 5%, transparent); }
+    .sortable-col.sort-active { color: #a5b4fc; }
+    .sort-arrow { font-size: 0.75rem; opacity: 0.5; margin-left: 4px; }
+    .sortable-col.sort-active .sort-arrow { opacity: 1; color: #a5b4fc; }
+
+    /* The sort button sits IN the column head and must look like it, so the browser defaults of <button>
+       go. `font: inherit` takes the step of the <th>; `width: 100%` keeps the click area. No
+       `outline: none` — the focus ring from te-base.css must stay visible. */
+    .sortable-col .sort-btn {
+        display: inline-flex;
+        align-items: center;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    /* Week/month switch — colours and corners follow the theme tokens */
+    .mode-switch { display: inline-flex; border: 1px solid var(--border-hi); border-radius: var(--radius-sm); overflow: hidden; }
+    .mode-switch a {
+        padding: 6px 16px;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--text-sub);
+        text-decoration: none;
+        background: var(--bg-card);
+        transition: background 0.15s, color 0.15s;
+    }
+    .mode-switch a:hover { background: var(--bg-card-hover); color: var(--text); }
+    .mode-switch a.active { background: var(--accent); color: var(--bg); }
+</style>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <!-- Page Header -->
+        <div class="page-header">
+            <h1 th:text="#{activity.support.title}">Support-Aktivitäten</h1>
+            <span class="status-badge count" th:text="#{activity.support.members(${#lists.size(rows)})}">0 Mitglieder</span>
+        </div>
+
+        <div style="margin-bottom: 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <div class="mode-switch">
+                <a th:href="@{/activity/support(mode='week')}"
+                   th:classappend="${mode == 'week'} ? 'active' : ''" th:text="#{activity.support.mode.week}">Woche</a>
+                <a th:href="@{/activity/support(mode='month')}"
+                   th:classappend="${mode == 'month'} ? 'active' : ''" th:text="#{activity.support.mode.month}">Monat</a>
+            </div>
+
+            <!-- Wochenselektor -->
+            <form th:if="${mode == 'week'}" method="get" action="/activity/support"
+                  style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                <input type="hidden" name="mode" value="week">
+                <label class="t-sub t-strong" for="weekStartSelect" th:text="#{activity.support.week-label}">Woche:</label>
+                <select class="t-fg" id="weekStartSelect" name="weekStart" data-action-change="submitForm"
+                        style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 6px 12px; border-radius: var(--radius-sm); cursor: pointer;">
+                    <option th:each="ws : ${availableWeekStarts}"
+                            th:value="${#times.dateInput(ws)}"
+                            th:text="#{activity.support.week-from(${#times.format(ws, #messages.msg('format.date'))})}"
+                            th:selected="${#times.dateInput(ws) == #times.dateInput(selectedWeekStart)}">
+                    </option>
+                    <option th:if="${#lists.isEmpty(availableWeekStarts)}"
+                            th:value="${#times.dateInput(selectedWeekStart)}"
+                            th:text="#{activity.support.week-from(${#times.format(selectedWeekStart, #messages.msg('format.date'))})}"
+                            selected="selected">
+                    </option>
+                </select>
+            </form>
+
+            <!-- Monatsselektor -->
+            <form th:if="${mode == 'month'}" method="get" action="/activity/support"
+                  style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                <input type="hidden" name="mode" value="month">
+                <label class="t-sub t-strong" for="monthSelect" th:text="#{activity.support.month-label}">Monat:</label>
+                <select class="t-fg" id="monthSelect" name="month" data-action-change="submitForm"
+                        style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 6px 12px; border-radius: var(--radius-sm); cursor: pointer;">
+                    <option th:each="m : ${availableMonths}"
+                            th:value="${m.value}"
+                            th:text="${m.label}"
+                            th:selected="${m.value == selectedMonth}">
+                    </option>
+                    <option th:if="${#lists.isEmpty(availableMonths)}"
+                            th:value="${selectedMonth}"
+                            th:text="${selectedMonthLabel}"
+                            selected="selected">
+                    </option>
+                </select>
+            </form>
+        </div>
+
+        <div style="margin-bottom: 16px;">
+            <button data-action="toggleFilterPanel" class="btn btn-primary" style="margin-bottom: 8px;" th:text="#{activity.support.filter}">
+                Filter anpassen
+            </button>
+            <div id="filterPanel" style="display: none; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 16px;">
+                <p class="t-sub t-h3 t-strong" style="margin-bottom: 12px;" th:text="#{activity.support.filter.heading}">
+                    Angezeigte Mitglieder (Haken = sichtbar):
+                </p>
+                <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+                    <label th:each="row : ${rows}"
+                           style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 6px 10px; background: var(--bg-secondary); border-radius: var(--radius-sm);">
+                        <input type="checkbox"
+                               th:attr="data-user-id=${row.webUser.id}"
+                               th:id="'filter-user-' + ${row.webUser.id}"
+                               checked="checked"
+                               data-action-change="toggleActivityUser">
+                        <div class="from-avatar t-meta" style="width: 24px; height: 24px; flex-shrink: 0;">
+                            <span th:if="${#strings.isEmpty(row.webUser.discordAvatarUrl)}"
+                                  th:text="${#strings.substring(row.webUser.user.username, 0, 1).toUpperCase()}">U</span>
+                            <img th:if="${!#strings.isEmpty(row.webUser.discordAvatarUrl)}"
+                                 th:src="${row.webUser.discordAvatarUrl}" th:alt="#{activity.avatar}"
+                                 style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
+                        </div>
+                        <span class="t-ui" th:text="${row.webUser.user.username}">Username</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <div class="user-table-container">
+            <table class="user-table" id="activityTable">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{activity.support.col.name}">Name</th>
+                        <!-- Sorting is triggered by the <button> in the head, not the <th>: a cell is not focusable.
+                             The column is in data-sort-col on the <th>; a delegated listener at the end of the page reads it. -->
+                        <th scope="col" class="sortable-col" data-sort-col="teamJoinDate" aria-sort="none" style="cursor:pointer; user-select:none; white-space:nowrap;">
+                            <button type="button" class="sort-btn"><span th:text="#{activity.support.col.team-join}">Team Beitritt</span> <span class="sort-arrow" id="sort-arrow-teamJoinDate">&#8693;</span></button>
+                        </th>
+                        <th scope="col" class="sortable-col" data-sort-col="icHours" aria-sort="none" style="cursor:pointer; user-select:none; white-space:nowrap;">
+                            <button type="button" class="sort-btn"><span th:text="#{activity.support.col.ic-hours}">IC-Stunden</span> <span class="sort-arrow" id="sort-arrow-icHours">&#8693;</span></button>
+                        </th>
+                        <th scope="col" class="sortable-col" data-sort-col="voiceSupport" aria-sort="none" style="cursor:pointer; user-select:none; white-space:nowrap;">
+                            <button type="button" class="sort-btn"><span th:text="#{activity.support.col.voice}">Voice Support</span> <span class="sort-arrow" id="sort-arrow-voiceSupport">&#8693;</span></button>
+                        </th>
+                        <th scope="col" th:if="${showRatings}" class="sortable-col" data-sort-col="ratingAvg" aria-sort="none" style="cursor:pointer; user-select:none; white-space:nowrap;"
+                            th:title="#{activity.support.col.rating.hint}">
+                            <button type="button" class="sort-btn"><span th:text="#{activity.support.col.rating}">Ø Sterne</span> <span class="sort-arrow" id="sort-arrow-ratingAvg">&#8693;</span></button>
+                        </th>
+                        <th scope="col" class="sortable-col" data-sort-col="ticketMsgs" aria-sort="none" style="cursor:pointer; user-select:none; white-space:nowrap;">
+                            <button type="button" class="sort-btn"><span th:text="#{activity.support.col.tickets}">Ticket Msgs</span> <span class="sort-arrow" id="sort-arrow-ticketMsgs">&#8693;</span></button>
+                        </th>
+                        <th scope="col" class="sortable-col" data-sort-col="immigrationDuty" aria-sort="none" style="cursor:pointer; user-select:none; white-space:nowrap;"
+                            th:title="#{activity.support.col.immigration-duty.hint}">
+                            <button type="button" class="sort-btn"><span th:text="#{activity.support.col.immigration-duty}">Einreise-Dienst</span> <span class="sort-arrow" id="sort-arrow-immigrationDuty">&#8693;</span></button>
+                        </th>
+                        <th scope="col" class="sortable-col" data-sort-col="immigrationDutyCount" aria-sort="none" style="cursor:pointer; user-select:none; white-space:nowrap;"
+                            th:title="#{activity.support.col.immigration-duty-count.hint}">
+                            <button type="button" class="sort-btn"><span th:text="#{activity.support.col.immigration-duty-count}">Dienst (Anz.)</span> <span class="sort-arrow" id="sort-arrow-immigrationDutyCount">&#8693;</span></button>
+                        </th>
+                        <th scope="col" class="sortable-col" data-sort-col="immigrationCount" aria-sort="none" style="cursor:pointer; user-select:none; white-space:nowrap;"
+                            th:title="#{activity.support.col.immigrations.hint}">
+                            <button type="button" class="sort-btn"><span th:text="#{activity.support.col.immigrations}">Eingereiste Spieler</span> <span class="sort-arrow" id="sort-arrow-immigrationCount">&#8693;</span></button>
+                        </th>
+                        <th scope="col" class="sortable-col" data-sort-col="staffDuty" aria-sort="none" style="cursor:pointer; user-select:none; white-space:nowrap;"
+                            th:title="#{activity.support.col.staff-duty.hint}">
+                            <button type="button" class="sort-btn"><span th:text="#{activity.support.col.staff-duty}">Duty-Modus</span> <span class="sort-arrow" id="sort-arrow-staffDuty">&#8693;</span></button>
+                        </th>
+                        <th scope="col" class="sortable-col" data-sort-col="staffDutyCount" aria-sort="none" style="cursor:pointer; user-select:none; white-space:nowrap;"
+                            th:title="#{activity.support.col.staff-duty-count.hint}">
+                            <button type="button" class="sort-btn"><span th:text="#{activity.support.col.staff-duty-count}">Duty (Anz.)</span> <span class="sort-arrow" id="sort-arrow-staffDutyCount">&#8693;</span></button>
+                        </th>
+                        <th scope="col" class="sortable-col" data-sort-col="lastConnection" aria-sort="none" style="cursor:pointer; user-select:none; white-space:nowrap;">
+                            <button type="button" class="sort-btn"><span th:text="#{activity.support.col.last-connection}">Letzte Verbindung</span> <span class="sort-arrow" id="sort-arrow-lastConnection">&#8693;</span></button>
+                        </th>
+                        <th scope="col" th:text="#{activity.support.col.remark}">Bemerkung</th>
+                        <th scope="col" th:if="${mode == 'week'}" th:each="day : ${weekDayNames}" th:text="${day}">Mo</th>
+                        <th scope="col" th:if="${mode == 'month'}" class="sortable-col" data-sort-col="absenceDays" aria-sort="none"
+                            style="cursor:pointer; user-select:none; white-space:nowrap;"
+                            th:title="#{activity.support.col.absent.hint}">
+                            <button type="button" class="sort-btn"><span th:text="#{activity.support.col.absent}">Abwesend (Tage)</span> <span class="sort-arrow" id="sort-arrow-absenceDays">&#8693;</span></button>
+                        </th>
+                        <th scope="col" th:text="#{activity.support.col.action}">Aktion</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${rows}"
+                        th:attr="data-user-id=${row.webUser.id}"
+                        class="user-row">
+                        <!-- Name -->
+                        <td th:data-label="#{activity.support.col.name}">
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <div class="from-avatar t-h3" style="width: 32px; height: 32px; flex-shrink: 0;">
+                                    <span th:if="${#strings.isEmpty(row.webUser.discordAvatarUrl)}"
+                                          th:text="${#strings.substring(row.webUser.user.username, 0, 1).toUpperCase()}">U</span>
+                                    <img th:if="${!#strings.isEmpty(row.webUser.discordAvatarUrl)}"
+                                         th:src="${row.webUser.discordAvatarUrl}" th:alt="#{activity.avatar}"
+                                         style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
+                                </div>
+                                <span class="t-nowrap" th:text="${row.webUser.user.username}">Username</span>
+                            </div>
+                        </td>
+                        <!-- Team Beitritt -->
+                        <td th:data-label="#{activity.support.col.team-join}"
+                            th:attr="data-sort-value=${row.webUser.teamJoinDate != null ? #times.format(row.webUser.teamJoinDate, 'yyyy-MM-dd') : ''}">
+                            <span th:if="${row.webUser.teamJoinDate != null}"
+                                  th:text="${#times.format(row.webUser.teamJoinDate, #messages.msg('format.date'))}">01.01.2024</span>
+                            <span th:if="${row.webUser.teamJoinDate == null}" class="t-muted">–</span>
+                        </td>
+                        <td th:data-label="#{activity.support.col.ic-hours}"
+                            th:attr="data-sort-value=${row.icHours}">
+                            <span th:text="${#numbers.formatDecimal(row.icHours, 1, 1)}">0,0</span>
+                        </td>
+                        <!-- Voice Support -->
+                        <td th:data-label="#{activity.support.col.voice}"
+                            th:attr="data-sort-value=${row.voiceSupportCount}">
+                            <span th:text="${row.voiceSupportCount}">0</span>
+                        </td>
+                        <td th:if="${showRatings}" th:data-label="#{activity.support.col.rating}"
+                            th:attr="data-sort-value=${row.ratingAverage != null ? row.ratingAverage : ''}">
+                            <span th:if="${row.ratingAverage != null}">
+                                <span th:text="${#numbers.formatDecimal(row.ratingAverage, 1, 1)}">4,5</span>
+                                <span class="t-muted" th:text="'(' + ${row.ratingCount} + ')'">(3)</span>
+                            </span>
+                            <span th:if="${row.ratingAverage == null}" class="t-muted">–</span>
+                        </td>
+                        <!-- Ticket Msgs -->
+                        <td th:data-label="#{activity.support.col.tickets}"
+                            th:attr="data-sort-value=${row.ticketMessageCount}">
+                            <span class="t-muted" th:if="${!row.ticketMessagesExact}"
+                                  th:title="#{activity.support.col.tickets.approx}"
+                                  style="cursor: help;">~</span>
+                            <span th:text="${row.ticketMessageCount}">0</span>
+                        </td>
+                        <!-- Einreise-Dienst -->
+                        <td th:data-label="#{activity.support.col.immigration-duty}"
+                            th:attr="data-sort-value=${row.immigrationDutySeconds}">
+                            <span th:if="${row.immigrationDutySeconds >= 3600}"
+                                  th:text="${row.immigrationDutySeconds / 3600} + 'h ' + ${(row.immigrationDutySeconds % 3600) / 60} + 'm'">0h 0m</span>
+                            <span th:if="${row.immigrationDutySeconds >= 60 and row.immigrationDutySeconds < 3600}"
+                                  th:text="${row.immigrationDutySeconds / 60} + 'm ' + ${row.immigrationDutySeconds % 60} + 's'">0m 0s</span>
+                            <span th:if="${row.immigrationDutySeconds > 0 and row.immigrationDutySeconds < 60}"
+                                  th:text="${row.immigrationDutySeconds} + 's'">0s</span>
+                            <span th:if="${row.immigrationDutySeconds == 0}" class="t-muted">–</span>
+                        </td>
+                        <!-- Einreise-Dienst Anzahl -->
+                        <td th:data-label="#{activity.support.col.immigration-duty-count}"
+                            th:attr="data-sort-value=${row.immigrationDutyCount}">
+                            <span th:if="${row.immigrationDutyCount > 0}"
+                                  th:text="${row.immigrationDutyCount}">0</span>
+                            <span th:if="${row.immigrationDutyCount == 0}" class="t-muted">–</span>
+                        </td>
+                        <td th:data-label="#{activity.support.col.immigrations}"
+                            th:attr="data-sort-value=${row.immigrationCount}">
+                            <span th:if="${row.immigrationCount > 0}"
+                                  th:text="${row.immigrationCount}">0</span>
+                            <span th:if="${row.immigrationCount == 0}" class="t-muted">–</span>
+                        </td>
+                        <!-- Duty-Modus (te_staff) -->
+                        <td th:data-label="#{activity.support.col.staff-duty}"
+                            th:attr="data-sort-value=${row.staffDutySeconds}">
+                            <span th:if="${row.staffDutySeconds >= 3600}"
+                                  th:text="${row.staffDutySeconds / 3600} + 'h ' + ${(row.staffDutySeconds % 3600) / 60} + 'm'">0h 0m</span>
+                            <span th:if="${row.staffDutySeconds >= 60 and row.staffDutySeconds < 3600}"
+                                  th:text="${row.staffDutySeconds / 60} + 'm ' + ${row.staffDutySeconds % 60} + 's'">0m 0s</span>
+                            <span th:if="${row.staffDutySeconds > 0 and row.staffDutySeconds < 60}"
+                                  th:text="${row.staffDutySeconds} + 's'">0s</span>
+                            <span th:if="${row.staffDutySeconds == 0}" class="t-muted">–</span>
+                        </td>
+                        <!-- Duty-Modus Anzahl -->
+                        <td th:data-label="#{activity.support.col.staff-duty-count}"
+                            th:attr="data-sort-value=${row.staffDutyCount}">
+                            <span th:if="${row.staffDutyCount > 0}"
+                                  th:text="${row.staffDutyCount}">0</span>
+                            <span th:if="${row.staffDutyCount == 0}" class="t-muted">–</span>
+                        </td>
+                        <!-- Letzte Verbindung -->
+                        <td th:data-label="#{activity.support.col.last-connection}"
+                            th:attr="data-sort-value=${row.lastConnection != null ? #times.format(row.lastConnection, 'yyyy-MM-dd') + 'T' + #times.format(row.lastConnection, 'HH:mm') : ''}">
+                            <span th:if="${row.lastConnection != null}"
+                                  th:text="${#times.format(row.lastConnection, #messages.msg('format.day-time'))}">--</span>
+                            <span th:if="${row.lastConnection == null}"
+                                  class="t-muted">–</span>
+                        </td>
+                        <td class="t-center" th:data-label="#{activity.support.col.remark}">
+                            <button th:if="${!#strings.isEmpty(row.remarkText)}"
+                                    th:attr="data-remark=${row.remarkText}, data-username=${row.webUser.user.username}"
+                                    data-action="openRemarkModal"
+                                    class="btn t-body"
+                                    style="background: rgba(250,204,21,0.15); border: 1px solid rgba(250,204,21,0.4); color: var(--accent-yellow); padding: 4px 10px;">
+                                &#128221; <span th:text="#{activity.support.show}">Anzeigen</span>
+                            </button>
+                            <span th:if="${#strings.isEmpty(row.remarkText)}"
+                                  class="t-muted">–</span>
+                        </td>
+                        <!-- Absent days (month mode only; 28–31 single columns would be too wide) -->
+                        <td th:if="${mode == 'month'}" th:data-label="#{activity.support.col.absent}"
+                            th:attr="data-sort-value=${row.absenceDayCount}">
+                            <span th:if="${row.absenceDayCount > 0}"
+                                  th:text="${row.absenceDayCount}">0</span>
+                            <span th:if="${row.absenceDayCount == 0}" class="t-muted">–</span>
+                        </td>
+                        <td th:if="${mode == 'week'}"
+                            th:each="dayOffset, iterStat : ${weekDayNames}"
+                            th:attr="data-label=${dayOffset}"
+                            th:with="dayDate=${#times.local(selectedWeekStart).toLocalDate().plusDays(iterStat.index)}">
+                            <span th:if="${row.absenceMap[dayDate.toString()] != null}"
+                                  th:title="${!#strings.isEmpty(row.absenceMap[dayDate.toString()])} ? #{activity.support.absent-reason(${row.absenceMap[dayDate.toString()]})} : #{activity.support.absent}"
+                                  class="t-h2 t-bad" style="cursor: default">&#9679;</span>
+                            <span th:if="${row.absenceMap[dayDate.toString()] == null}"
+                                  class="avail-dot" th:classappend="${row.availabilityMap.containsKey(dayDate) and row.availabilityMap.get(dayDate)} ? 't-ok' : (${row.availabilityMap.containsKey(dayDate) and !row.availabilityMap.get(dayDate)} ? 't-bad' : 't-muted')"
+                                  th:title="#{activity.support.available}">&#9679;</span>
+                        </td>
+                        <!-- Aktion -->
+                        <td th:data-label="#{activity.support.col.action}">
+                            <a th:href="@{'/webuser/' + ${row.webUser.id} + '/view?tab=support'}" class="btn" th:text="#{activity.support.show}">
+                                Anzeigen
+                            </a>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div id="noResults" class="no-results" style="display: none;">
+                <p th:text="#{activity.support.empty}">Keine aktiven Mitglieder gefunden.</p>
+            </div>
+        </div>
+    </main>
+
+    <div id="remarkModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <span class="icon">&#128221;</span>
+                <h2 class="modal-title" id="remarkModalTitle" th:text="#{activity.support.remark.title}">Bemerkung</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="remarkModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="t-fg t-lead" id="remarkModalText" style="white-space: pre-wrap; line-height: 1.6;"></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="remarkModal" th:text="#{activity.close}">Schließen</button>
+            </div>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/paged-list.js}"></script>
+    <script th:src="@{/js/users.js}"></script>
+    <script th:src="@{/js/support-activity.js}"></script>
+    <script th:nonce="${cspNonce}">
+    /*
+     * Keyboard sorting: the <button> in the head triggers (Enter and Space come with it), a delegated
+     * listener on document reads the column from data-sort-col, like modal.js does.
+     *
+     * sortTable() (support-activity.js) colours and turns the arrow. aria-sort is derived from exactly
+     * that visible state — a second source for "what is sorted" would drift sooner or later.
+     */
+    (function () {
+        var headers = document.querySelectorAll('#activityTable th[data-sort-col]');
+
+        function syncAriaSort() {
+            Array.prototype.forEach.call(headers, function (th) {
+                var arrow = th.querySelector('.sort-arrow');
+                var down = !!arrow && arrow.textContent.trim() === '↓';
+                th.setAttribute('aria-sort',
+                    !th.classList.contains('sort-active') ? 'none' : (down ? 'descending' : 'ascending'));
+            });
+        }
+
+        document.addEventListener('click', function (e) {
+            var th = e.target.closest('#activityTable th[data-sort-col]');
+            if (!th) return;
+            sortTable(th.dataset.sortCol);
+            syncAriaSort();
+        });
+
+        // support-activity.js restores the remembered sort order only on DOMContentLoaded.
+        // This listener is registered later and so runs afterwards — otherwise
+        // aria-sort would announce the state from before the restore.
+        document.addEventListener('DOMContentLoaded', syncAriaSort);
+    })();
+    </script>
+</body>
+</html>

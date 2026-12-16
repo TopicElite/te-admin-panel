@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{server.inventory.heading})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <!-- Inventory of a server (ServerInventoryController, docs/items.md): file paths, item extensions and raw Lua with code. No JavaScript. -->
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: success}"></th:block>
+        <div th:if="${errors != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span><th:block th:each="e, st : ${errors}"><span th:text="${e}"></span><br th:unless="${st.last}"></th:block></span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+
+        <div class="page-header">
+            <p class="t-meta" style="margin-bottom:6px;">
+                <a th:href="@{/settings/servers/{key}(key=${server.key})}">&larr; <span th:text="${server.name}"></span></a>
+            </p>
+            <h1 th:text="#{server.inventory.title(${server.name})}">Inventar</h1>
+        </div>
+
+        <nav class="ct-tabs dc-tabs" th:aria-label="#{settings.tabs}">
+            <a th:each="t : ${tabs}" class="ct-tab" th:href="@{'/settings/' + ${t.slug}}" th:text="#{${t.labelKey}}"
+               th:classappend="${t.slug == activeTab} ? 'active'"
+               th:aria-current="${t.slug == activeTab} ? 'page' : null"></a>
+        </nav>
+
+        <!-- ─── Dateipfade ─── -->
+        <div class="panel-card panel-card--padded">
+            <h2 class="t-h3" th:text="#{server.inventory.files}">Dateipfade</h2>
+            <p class="t-body t-muted" style="max-width:760px;" th:text="#{server.inventory.files.hint(${fileOff})}"></p>
+            <p class="t-body t-muted" style="max-width:760px;" th:if="${oxFolder != null}" th:text="#{server.inventory.files.detected(${oxFolder})}"></p>
+            <p class="t-body" style="max-width:760px;color: var(--accent-orange);" th:if="${oxFolder == null and !oxMissing}" th:text="#{server.inventory.files.not-detected}"></p>
+            <form th:action="@{/settings/servers/{key}/inventory/files(key=${server.key})}" method="post">
+                <div class="user-table-container">
+                    <table class="user-table">
+                        <thead>
+                            <tr>
+                                <th scope="col" th:text="#{server.inventory.files.col.file}">Datei</th>
+                                <th scope="col" th:text="#{server.inventory.files.col.path}">Pfad</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="f : ${files}">
+                                <td>
+                                    <label th:for="${'file-' + f.file.key}"><strong th:text="#{${f.file.labelKey}}"></strong></label>
+                                    <div class="t-meta t-muted" th:text="#{${f.file.hintKey}(${fileOff})}"></div>
+                                    <div class="t-meta" style="color: var(--accent-orange);" th:if="${f.path == null}"
+                                         th:text="#{server.inventory.files.off}"></div>
+                                </td>
+                                <td>
+                                    <input type="text" class="form-input" maxlength="255" th:id="${'file-' + f.file.key}"
+                                           th:name="${'file.' + f.file.key}"
+                                           th:value="${f.saved} ? (${f.path} ?: ${fileOff}) : ''"
+                                           th:placeholder="${f.default} ?: #{server.inventory.files.no-default}">
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button>
+            </form>
+        </div>
+
+        <!-- ─── Erweiterungen ─── -->
+        <div class="panel-card panel-card--padded">
+            <h2 class="t-h3" th:text="#{server.inventory.extensions}">Item-Erweiterungen</h2>
+            <p class="t-body t-muted" style="max-width:760px;" th:text="#{server.inventory.extensions.hint}"></p>
+            <p class="t-body" th:if="${detection == null}" th:text="#{server.inventory.detect.none}"></p>
+            <p class="t-body t-muted" th:if="${detection != null}" th:with="scanned=${detection.scannedAt != null ? #times.format(detection.scannedAt, #messages.msg('format.date-time')) : '—'}"
+               th:text="#{server.inventory.detect.at(${scanned})}"></p>
+            <p class="t-body" style="color: var(--accent-orange);" th:unless="${anySaved}" th:text="#{server.inventory.not-saved}"></p>
+
+            <form th:action="@{/settings/servers/{key}/inventory/extensions(key=${server.key})}" method="post">
+                <div class="user-table-container">
+                    <table class="user-table">
+                        <thead>
+                            <tr>
+                                <th scope="col" th:text="#{server.inventory.col.on}">An</th>
+                                <th scope="col" th:text="#{server.inventory.col.extension}">Erweiterung</th>
+                                <th scope="col" th:text="#{server.inventory.col.resource}">Resource</th>
+                                <th scope="col" th:text="#{server.inventory.col.file}">Datei</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="r : ${rows}">
+                                <td>
+                                    <input type="checkbox" th:id="${'ext-' + r.key}" th:name="${'ext.' + r.key}" value="on" th:checked="${r.checked}">
+                                </td>
+                                <td>
+                                    <label th:for="${'ext-' + r.key}"><strong th:text="#{${r.labelKey}}"></strong></label>
+                                    <div class="t-meta t-muted" th:text="#{${r.hintKey}}"></div>
+                                    <div class="t-meta" style="color: var(--accent-orange);" th:if="${r.warning}"
+                                         th:text="#{server.inventory.warning.not-running(${r.resource})}"></div>
+                                </td>
+                                <td>
+                                    <code th:text="${r.resource}"></code>
+                                    <div class="t-meta"
+                                         th:text="${r.resourceState == null} ? #{server.inventory.state.unknown} : #{${'server.inventory.state.' + r.resourceState}}"></div>
+                                </td>
+                                <td>
+                                    <input th:if="${r.defaultPath != null}" type="text" class="form-input" maxlength="255"
+                                           th:name="${'path.' + r.key}" th:value="${r.path}" th:placeholder="${r.defaultPath}"
+                                           th:aria-label="#{server.inventory.col.file}">
+                                    <span th:if="${r.defaultPath == null}" class="t-meta t-muted" th:text="#{server.inventory.in-item}"></span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="t-meta t-muted" th:text="#{server.inventory.path.hint}"></p>
+                <button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button>
+            </form>
+            <form th:action="@{/settings/servers/{key}/inventory/detect(key=${server.key})}" method="post" style="margin-top:12px;">
+                <button type="submit" class="btn" th:text="#{server.inventory.detect}">Neu erkennen</button>
+                <span class="t-meta t-muted" th:text="#{server.inventory.detect.hint}"></span>
+            </form>
+        </div>
+
+        <div class="panel-card panel-card--padded">
+            <h2 class="t-h3" th:text="#{server.inventory.code}">Raw-Lua mit Code</h2>
+            <p class="t-body" th:text="${codeAllowed} ? #{server.inventory.code.state-on} : #{server.inventory.code.state-off}"></p>
+            <div class="error-banner" style="position:static;" role="note">
+                <span class="icon">&#9888;</span>
+                <span th:text="#{server.inventory.code.warning}"></span>
+            </div>
+            <p class="t-body t-muted" style="max-width:760px;" th:text="#{server.inventory.code.hint}"></p>
+            <form th:if="${!codeAllowed}" th:action="@{/settings/servers/{key}/inventory/code(key=${server.key})}" method="post">
+                <input type="hidden" name="allowed" value="true">
+                <label class="form-checkbox">
+                    <input type="checkbox" name="confirmed" value="true" required>
+                    <span th:text="#{server.inventory.code.confirm}">Ich habe die Warnung gelesen.</span>
+                </label>
+                <button type="submit" class="btn btn-danger" th:text="#{server.inventory.code.enable}">Erlauben</button>
+            </form>
+            <form th:if="${codeAllowed}" th:action="@{/settings/servers/{key}/inventory/code(key=${server.key})}" method="post">
+                <input type="hidden" name="allowed" value="false">
+                <button type="submit" class="btn" th:text="#{server.inventory.code.disable}">Ausschalten</button>
+            </form>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

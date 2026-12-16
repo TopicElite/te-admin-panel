@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-users(#{profile.design.title})}"></head>
+<style>
+    .design-group { margin-bottom: 32px; }
+    .design-tiles { display: flex; flex-wrap: wrap; gap: 10px; }
+    .design-tile {
+        display: flex; align-items: center; gap: 10px;
+        padding: 12px 16px; min-width: 170px;
+        background: var(--bg-card); border: 1px solid var(--border);
+        border-radius: var(--radius-md); cursor: pointer; user-select: none;
+        transition: border-color 0.15s var(--ease);
+    }
+    .design-tile:hover { border-color: var(--border-hi); }
+    .design-tile.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .design-tile.disabled { opacity: 0.45; cursor: not-allowed; }
+    .design-tile .tile-name { font-weight: 600; font-size: 0.875rem; }
+    .design-tile .tile-desc { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; }
+    .theme-preview { width: 34px; height: 34px; border-radius: var(--radius-sm); border: 1px solid var(--border-mid); flex-shrink: 0; }
+    .swatch { width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0; }
+    .corner-preview { width: 30px; height: 30px; border: 2px solid var(--text-sub); flex-shrink: 0; background: transparent; }
+    /* Three bars whose spacing shows the setting — exactly what density changes in the panel: row height,
+       not font size. */
+    .density-preview { width: 30px; flex-shrink: 0; display: flex; flex-direction: column; }
+    .density-preview i { display: block; height: 3px; background: var(--text-sub); }
+</style>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <div id="csrf-holder" th:data-token="${_csrf.token}" th:data-header="${_csrf.headerName}" style="display:none"></div>
+
+    <!-- <main class="container" id="content">: the skip link from navbar-user jumps to #content. -->
+    <main class="container" id="content">
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{profile.design.title}">Design und Sprache</h1>
+                <p class="page-desc" th:text="#{profile.design.intro}">Theme, Ecken und Akzentfarbe — gilt nur für dich und wird sofort übernommen.</p>
+            </div>
+            <span id="saveFlash" class="save-flash t-body" style="color:var(--accent-green);opacity:0;transition:opacity 0.3s;"
+                  th:text="#{profile.design.saved}">Gespeichert ✓</span>
+        </div>
+
+        <!-- Language: a form of its own, because the page reloads in the new language afterwards.
+             Empty = the panel's system language (general.language, docs/development.md#texts-and-languages). -->
+        <div class="design-group">
+            <div class="section-label t-meta t-muted" style="font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;" th:text="#{profile.language}">Sprache</div>
+            <div th:if="${languageSaved}" class="success-banner" role="status">
+                <span class="icon">&#10003;</span>
+                <span th:text="#{profile.language.saved}">Sprache gespeichert.</span>
+            </div>
+            <form th:action="@{/profile/language}" method="post" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <label for="profile-language" class="sr-only" th:text="#{profile.language}">Sprache</label>
+                <select id="profile-language" name="language" class="form-input" style="max-width:260px;">
+                    <option value="" th:selected="${chosenLanguage == null}" th:text="#{language.auto}">Systemsprache des Panels</option>
+                    <option th:each="l : ${languages}" th:value="${l.tag}" th:selected="${l == chosenLanguage}"
+                            th:lang="${l.tag}" th:text="#{${l.labelKey}}">Deutsch</option>
+                </select>
+                <button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button>
+            </form>
+            <p class="hint t-body t-muted" th:text="#{profile.language.hint}"></p>
+        </div>
+
+        <!-- Theme -->
+        <div class="design-group">
+            <div class="section-label t-meta t-muted" style="font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;" th:text="#{profile.design.theme}">Theme</div>
+            <div class="design-tiles" id="themeTiles">
+                <div th:each="t : ${themes}"
+                     class="design-tile"
+                     th:classappend="${t == webUser.designTheme ? 'selected' : ''}"
+                     th:data-value="${t.name()}"
+                     th:data-group="theme">
+                    <span class="theme-preview"
+                          th:style="'background:' + (${t.name() == 'LIGHT'} ? '#f7f8fa' : (${t.name() == 'DARK'} ? '#12141a' : '#000000'))"></span>
+                    <span>
+                        <span class="tile-name" th:text="#{${t.labelKey}}">Theme</span>
+                        <div class="tile-desc" th:text="#{${t.descriptionKey}}"></div>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ecken -->
+        <div class="design-group">
+            <div class="section-label t-meta t-muted" style="font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;" th:text="#{profile.design.corners}">Ecken</div>
+            <div class="design-tiles" id="cornerTiles">
+                <div th:each="c : ${cornersOptions}"
+                     class="design-tile"
+                     th:classappend="${c == webUser.designCorners ? 'selected' : ''}"
+                     th:data-value="${c.name()}"
+                     th:data-group="corners">
+                    <span class="corner-preview" th:style="${c.name() == 'ROUNDED'} ? 'border-radius: 8px' : 'border-radius: 0'"></span>
+                    <span>
+                        <span class="tile-name" th:text="#{${c.labelKey}}">Ecken</span>
+                        <div class="tile-desc" th:text="#{${c.descriptionKey}}"></div>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dichte -->
+        <div class="design-group">
+            <div class="section-label t-meta t-muted" style="font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;" th:text="#{profile.design.density}">Dichte</div>
+            <div class="design-tiles" id="densityTiles">
+                <div th:each="d : ${densities}"
+                     class="design-tile"
+                     th:classappend="${d == webUser.designDensity ? 'selected' : ''}"
+                     th:data-value="${d.name()}"
+                     th:data-group="density">
+                    <span class="density-preview" th:style="${d.name() == 'COMPACT'} ? 'gap: 3px' : 'gap: 7px'">
+                        <i></i><i></i><i></i>
+                    </span>
+                    <span>
+                        <span class="tile-name" th:text="#{${d.labelKey}}">Dichte</span>
+                        <div class="tile-desc" th:text="#{${d.descriptionKey}}"></div>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Akzentfarbe -->
+        <div class="design-group">
+            <div class="section-label t-meta t-muted" style="font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;" th:text="#{profile.design.accent}">Akzentfarbe</div>
+            <div class="design-tiles" id="accentTiles">
+                <div th:each="a : ${accents}"
+                     class="design-tile"
+                     th:classappend="${a == webUser.designAccent ? 'selected' : ''}"
+                     th:data-value="${a.name()}"
+                     th:data-group="accent">
+                    <span class="swatch" th:style="'background:' + ${a.name() == 'PANEL' ? @branding.accent : a.swatchHex}"></span>
+                    <span class="tile-name" th:text="#{${a.labelKey}}">Farbe</span>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:nonce="${cspNonce}">
+        // A choice applies at once (live preview on the <html> element) and is saved via AJAX.
+        const current = {
+            theme:   document.documentElement.dataset.theme   || 'pure_black',
+            corners: document.documentElement.dataset.corners || 'sharp',
+            accent:  document.documentElement.dataset.accent  || 'panel',
+            density: document.documentElement.dataset.density || 'comfortable',
+        };
+
+        function save() {
+            tePost('/profile/design/save', {
+                theme: current.theme.toUpperCase(),
+                corners: current.corners.toUpperCase(),
+                accent: current.accent.toUpperCase(),
+                density: current.density.toUpperCase(),
+            }).then(res => {
+                if (!res.ok) return;
+                const flash = document.getElementById('saveFlash');
+                flash.style.opacity = '1';
+                setTimeout(() => flash.style.opacity = '0', 1500);
+            });
+        }
+
+        document.querySelectorAll('.design-tile').forEach(tile => {
+            tile.addEventListener('click', () => {
+                if (tile.classList.contains('disabled')) return;
+                const group = tile.dataset.group;
+                const value = tile.dataset.value.toLowerCase();
+                document.querySelectorAll('.design-tile[data-group="' + group + '"]')
+                    .forEach(t => t.classList.remove('selected'));
+                tile.classList.add('selected');
+                current[group] = value;
+                document.documentElement.dataset[group] = value;
+                save();
+            });
+        });
+    </script>
+</body>
+</html>

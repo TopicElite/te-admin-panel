@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-users(${faction.name})}"></head>
+<style>
+    /* Expired and revoked warns stay visible — only visually toned down. */
+    .fk-inactive { opacity: 0.55; }
+    .fk-chip {
+        display: inline-block; padding: 2px 8px; margin: 0 4px 4px 0; border-radius: var(--radius-sm);
+        font-size: 11px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--te-accent-text);
+    }
+    .fk-section-head {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 12px; margin-bottom: 14px; flex-wrap: wrap;
+    }
+    .fk-pre { white-space: pre-line; }
+    /* users.css gives .timeline-card-body `white-space: pre-line`, made for plain text. These cards contain
+       nested elements whose source line breaks would render as empty lines, so breaks only apply to
+       the free text itself (.fk-pre). */
+    .timeline-card-body { white-space: normal; margin-bottom: 0; }
+    .timeline-card-body > div + div { margin-top: 6px; }
+    .fk-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+    /* Inline editing: pencil at the field, editor in the same place, save next to it. */
+    .fk-edit-btn {
+        background: none; border: none; cursor: pointer; padding: 0 0 0 6px;
+        color: var(--text-muted); font-size: 12px; line-height: 1; opacity: 0.65;
+    }
+    .fk-edit-btn:hover { opacity: 1; color: var(--te-accent-text); }
+    /* The pencil sits INSIDE the tag and inherits its colour, so it does not look foreign. */
+    .status-badge .fk-edit-btn { color: inherit; font-size: 11px; padding-left: 5px; }
+    .status-badge .fk-edit-btn:hover { color: inherit; opacity: 1; }
+    .fk-color-dot {
+        display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+        vertical-align: middle; margin-right: 5px;
+    }
+    .fk-editor { display: none; margin-top: 4px; }
+    .fk-editor.open { display: block; }
+    .fk-editor-row { display: flex; gap: 6px; align-items: flex-start; }
+    .fk-editor-row .form-input { flex: 1; min-width: 0; }
+    .detail-item.editing .fk-value { display: none; }
+    .fk-preview {
+        background: color-mix(in srgb, var(--overlay-base) 5%, transparent);
+        border-radius: var(--radius-sm); padding: 12px 14px; margin-top: 8px;
+        white-space: pre-line; font-size: 0.86rem; line-height: 1.5;
+    }
+</style>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <div id="csrf-holder" th:data-token="${_csrf.token}" th:data-header="${_csrf.headerName}" style="display:none"></div>
+    <div id="factionConfig" style="display:none" th:data-faction-id="${faction.id}"></div>
+
+    <main class="container" id="content">
+        <a href="/factions" class="back-link" th:text="#{faction.view.back}">&#8592; Zurück zur Fraktionsliste</a>
+
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="user-profile-card">
+
+            <div class="user-profile-header">
+                <div class="user-avatar-large" th:style="'background:' + ${faction.color} + '33; color:color-mix(in srgb, ' + ${faction.color} + ' 55%, var(--text))'">
+                    <span th:text="${#strings.substring(faction.name, 0, 1).toUpperCase()}">F</span>
+                </div>
+                <div class="user-profile-info">
+                    <div class="username-row">
+                        <h1 th:text="${faction.name}">Fraktion</h1>
+                        <button th:aria-label="#{faction.view.edit-name}" th:if="${canManage}" type="button" class="fk-edit-btn" th:title="#{faction.view.edit-name}"
+                                data-target="editName" data-action="fkToggle">&#9998;</button>
+                    </div>
+                    <form th:if="${canManage}" id="editName" class="fk-editor"
+                          th:action="@{'/factions/' + ${faction.id} + '/field'}" method="post">
+                        <input type="hidden" name="field" value="name"/>
+                        <div class="fk-editor-row">
+                            <input type="text" name="value" class="form-input" required maxlength="120" th:value="${faction.name}"/>
+                            <button type="submit" class="btn btn-sm btn-primary" th:text="#{common.save}">Speichern</button>
+                            <button type="button" class="btn btn-sm" data-target="editName" data-action="fkToggle" th:text="#{common.cancel}">Abbrechen</button>
+                        </div>
+                    </form>
+
+                    <p class="discord-tag">
+                        <span th:text="${faction.shortName != null} ? ${faction.shortName} : (${faction.jobLabel != null} ? ${faction.jobLabel} : #{faction.view.without-job})"></span>
+                        <button th:aria-label="#{faction.view.edit-short-name}" th:if="${canManage}" type="button" class="fk-edit-btn" th:title="#{faction.view.edit-short-name}"
+                                data-target="editShortName" data-action="fkToggle">&#9998;</button>
+                    </p>
+                    <form th:if="${canManage}" id="editShortName" class="fk-editor"
+                          th:action="@{'/factions/' + ${faction.id} + '/field'}" method="post">
+                        <input type="hidden" name="field" value="shortName"/>
+                        <div class="fk-editor-row">
+                            <input th:aria-label="#{faction.field.short-name}" type="text" name="value" class="form-input" maxlength="40" th:placeholder="#{faction.field.short-name}"
+                                   th:value="${faction.shortName}"/>
+                            <button type="submit" class="btn btn-sm btn-primary" th:text="#{common.save}">Speichern</button>
+                            <button type="button" class="btn btn-sm" data-target="editShortName" data-action="fkToggle" th:text="#{common.cancel}">Abbrechen</button>
+                        </div>
+                    </form>
+
+                    <div class="user-badges">
+                        <!-- Editable tags carry their pencil INSIDE, so it visibly belongs to the value. -->
+                        <!-- The phase is deliberately NOT freely editable — it goes through the action buttons on the right,
+                             which only offer the allowed transitions. -->
+                        <span class="status-badge badge--state" th:style="'--state-color:' + ${faction.status.color}"
+                              th:text="#{${faction.status.labelKey}}"></span>
+
+                        <span class="status-badge badge--state" th:style="'--state-color:' + ${faction.type.color}">
+                            <span th:text="#{${faction.type.labelKey}}"></span>
+                            <button th:aria-label="#{faction.view.edit-type}" th:if="${canManage}" type="button" class="fk-edit-btn"
+                                    th:title="#{faction.view.edit-type}" data-target="editType" data-action="fkToggle">&#9998;</button>
+                        </span>
+
+                        <span th:if="${canManage}" class="status-badge badge--state"
+                              th:style="'--state-color:' + ${faction.color}">
+                            <span class="fk-color-dot" th:style="'background:' + ${faction.color}"></span>
+                            <span th:text="#{faction.field.color}">Farbe</span>
+                            <button th:aria-label="#{faction.view.edit-color}" type="button" class="fk-edit-btn"
+                                    th:title="#{faction.view.edit-color}" data-target="editColor" data-action="fkToggle">&#9998;</button>
+                        </span>
+
+                        <!-- Purely informative tags, nothing to edit -->
+                        <span th:if="${warnsEnabled and activeWarnCount > 0}" class="status-badge badge--state" style="--state-color: var(--accent-orange)"
+                              th:text="#{faction.view.active-warns(${activeWarnCount})}"></span>
+                        <!-- Over-occupancy belongs up with the warns: it calls the faction team to act, it is not a figure. -->
+                        <span th:if="${slots != null and slots.exceeded}" class="status-badge t-bad"
+                              style="background:color-mix(in srgb, var(--danger) 15%, transparent);"
+                              th:text="'&#9888; ' + #{faction.view.slots-exceeded(${slots.used}, ${slots.totalSlots})}"></span>
+                        <span th:if="${trialEnabled and faction.trialExpired}" class="status-badge t-bad"
+                              style="background:color-mix(in srgb, var(--danger) 15%, transparent);"
+                              th:text="#{faction.view.trial-expired}">
+                            Testphase abgelaufen – Status setzen
+                        </span>
+                        <span th:if="${trialEnabled and faction.buildProtectionRemainingDays != null and faction.buildProtectionRemainingDays > 0}"
+                              class="status-badge badge--state" style="--state-color: var(--accent-blue)"
+                              th:text="#{faction.view.build-protection-left(${faction.buildProtectionRemainingDays})}"></span>
+                    </div>
+
+                    <form th:if="${canManage}" id="editType" class="fk-editor"
+                          th:action="@{'/factions/' + ${faction.id} + '/field'}" method="post">
+                        <input type="hidden" name="field" value="type"/>
+                        <div class="fk-editor-row">
+                            <select name="value" class="form-input">
+                                <option th:each="t : ${types}" th:value="${t.name()}" th:text="#{${t.labelKey}}"
+                                        th:selected="${t == faction.type}"></option>
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-primary" th:text="#{common.save}">Speichern</button>
+                            <button type="button" class="btn btn-sm" data-target="editType" data-action="fkToggle" th:text="#{common.cancel}">Abbrechen</button>
+                        </div>
+                    </form>
+                    <form th:if="${canManage}" id="editColor" class="fk-editor"
+                          th:action="@{'/factions/' + ${faction.id} + '/field'}" method="post">
+                        <input type="hidden" name="field" value="color"/>
+                        <div class="fk-editor-row">
+                            <input type="color" name="value" class="form-input" style="padding:4px; height:38px; max-width:80px;"
+                                   th:value="${faction.color}"/>
+                            <button type="submit" class="btn btn-sm btn-primary" th:text="#{common.save}">Speichern</button>
+                            <button type="button" class="btn btn-sm" data-target="editColor" data-action="fkToggle" th:text="#{common.cancel}">Abbrechen</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="page-actions" th:if="${canManage}">
+                    <!-- Per phase only the transitions FactionStatus.allows() permits. -->
+                    <button th:if="${faction.status.name() == 'DRAFT' and trialEnabled}" class="btn btn-primary btn-lg"
+                            data-open-modal="trialModal" th:text="#{faction.phase.start-trial}">Testphase starten</button>
+                    <!-- Without the test phase (setting factions.trial) a draft becomes active directly. -->
+                    <form th:if="${faction.status.name() == 'DRAFT' and !trialEnabled}"
+                          th:action="@{'/factions/' + ${faction.id} + '/phase'}" method="post" style="margin:0;">
+                        <input type="hidden" name="target" value="ACTIVE"/>
+                        <button type="submit" class="btn btn-primary btn-lg" th:text="#{faction.phase.activate}">Aktiv setzen</button>
+                    </form>
+
+                    <form th:if="${faction.status.name() == 'TEST_PHASE'}"
+                          th:action="@{'/factions/' + ${faction.id} + '/phase'}" method="post" style="margin:0;">
+                        <input type="hidden" name="target" value="ACTIVE"/>
+                        <button type="submit" class="btn btn-primary btn-lg" th:text="#{faction.phase.end-trial}">Testphase vorzeitig beenden</button>
+                    </form>
+
+                    <form th:if="${faction.status.name() == 'ACTIVE'}"
+                          th:action="@{'/factions/' + ${faction.id} + '/phase'}" method="post" style="margin:0;">
+                        <input type="hidden" name="target" value="PAUSED"/>
+                        <button type="submit" class="btn btn-lg" th:text="#{faction.phase.pause}">Pausieren</button>
+                    </form>
+
+                    <form th:if="${faction.status.name() == 'PAUSED'}"
+                          th:action="@{'/factions/' + ${faction.id} + '/phase'}" method="post" style="margin:0;">
+                        <input type="hidden" name="target" value="ACTIVE"/>
+                        <button type="submit" class="btn btn-primary btn-lg" th:text="#{faction.phase.resume}">Wieder aktiv</button>
+                    </form>
+
+                    <form th:if="${faction.status.name() == 'DISSOLVED'}"
+                          th:action="@{'/factions/' + ${faction.id} + '/phase'}" method="post" style="margin:0;">
+                        <input type="hidden" name="target" value="ACTIVE"/>
+                        <button type="submit" class="btn btn-primary btn-lg" th:text="#{faction.phase.reactivate}">Reaktivieren</button>
+                    </form>
+
+                    <!-- Level 3: type the faction name (te-dialog.js), checked in the controller. -->
+                    <button th:if="${faction.status.name() == 'DISSOLVED' and canDismissAll and !#lists.isEmpty(members.rows)}"
+                            type="button" class="btn btn-danger btn-lg"
+                            data-te-form="dismissAllForm"
+                            th:data-te-confirm-title="#{faction.dismiss-all.title}"
+                            th:data-te-confirm="#{faction.dismiss-all.confirm}"
+                            th:data-te-confirm-label="#{faction.dismiss-all.label}"
+                            th:data-te-expect="${faction.name}" th:text="#{faction.dismiss-all.title}">Alle Mitglieder entlassen</button>
+                    <form id="dismissAllForm" th:if="${faction.status.name() == 'DISSOLVED' and canDismissAll}"
+                          th:action="@{'/factions/' + ${faction.id} + '/members/dismiss-all'}" method="post" style="display:none;"></form>
+
+                    <button th:if="${warnsEnabled and !faction.dissolved}" class="btn btn-warning btn-lg" data-open-modal="warnModal">
+                        <span>&#9888;</span> <span th:text="#{faction.warn.button}">Warn</span>
+                    </button>
+                    <button th:if="${faction.status.name() == 'ACTIVE' or faction.status.name() == 'PAUSED'}"
+                            class="btn btn-danger btn-lg" data-open-modal="dissolveModal" th:text="#{faction.dissolve.button}">Auflösen</button>
+                </div>
+            </div>
+
+            <!-- Fixed two-column order as requested by the faction team:
+                 job|members · warns|leadership · routes|slots ·
+                 official since|trial · dissolved since|build protection · created|location.
+                 Every editable field has its own pencil + save (no collective form). -->
+            <div class="user-details-grid" style="grid-template-columns: 1fr 1fr;">
+
+                <div class="detail-item">
+                    <div class="label">
+                        <span th:text="#{faction.field.job}">FiveM-Job</span>
+                        <button th:aria-label="#{faction.view.edit-job}" th:if="${canManage}" type="button" class="fk-edit-btn" th:title="#{faction.view.edit-job}"
+                                data-target="editJob" data-action="fkToggle">&#9998;</button>
+                    </div>
+                    <div class="value fk-value" th:if="${faction.jobName != null}">
+                        <span th:text="${faction.jobLabel != null ? faction.jobLabel : faction.jobName}"></span>
+                    </div>
+                    <div class="value fk-value text-muted" th:if="${faction.jobName == null}" th:text="#{faction.view.no-job-manual}">Kein Job — Mitglieder manuell</div>
+                    <form th:if="${canManage}" id="editJob" class="fk-editor"
+                          th:action="@{'/factions/' + ${faction.id} + '/field'}" method="post">
+                        <input type="hidden" name="field" value="jobName"/>
+                        <div class="fk-editor-row">
+                            <select name="value" class="form-input">
+                                <option value="" th:text="#{faction.view.no-job-option}">— kein Job (Mitglieder manuell) —</option>
+                                <option th:each="j : ${jobs}" th:value="${j.name}"
+                                        th:text="${j.label} + ' (' + ${j.name} + ')'"
+                                        th:selected="${j.name == faction.jobName}"></option>
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-primary" th:text="#{common.save}">Speichern</button>
+                            <button type="button" class="btn btn-sm" data-target="editJob" data-action="fkToggle" th:text="#{common.cancel}">Abbrechen</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="detail-item">
+                    <div class="label" th:text="#{faction.col.members}">Mitglieder</div>
+                    <div class="value" th:text="${#lists.size(members.rows)}">0</div>
+                </div>
+
+                <div class="detail-item" th:if="${warnsEnabled}">
+                    <div class="label" th:text="#{faction.view.warns-active-total}">Warns (aktiv / gesamt)</div>
+                    <div class="value" th:text="${activeWarnCount} + ' / ' + ${totalWarnCount}">0 / 0</div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="label">
+                        <span th:text="#{faction.field.leadership}">Führung</span>
+                        <button th:aria-label="#{faction.view.edit-leadership}" th:if="${canManage}" type="button" class="fk-edit-btn" th:title="#{faction.view.edit-leadership}"
+                                data-target="editLeadership" data-action="fkToggle">&#9998;</button>
+                    </div>
+                    <div class="value fk-value fk-pre" th:if="${faction.leadership != null}" th:text="${faction.leadership}"></div>
+                    <div class="value fk-value text-muted" th:if="${faction.leadership == null}">—</div>
+                    <form th:if="${canManage}" id="editLeadership" class="fk-editor"
+                          th:action="@{'/factions/' + ${faction.id} + '/field'}" method="post">
+                        <input type="hidden" name="field" value="leadership"/>
+                        <div class="fk-editor-row">
+                            <textarea name="value" class="form-input" rows="3" style="resize:vertical;"
+                                      th:text="${faction.leadership}"></textarea>
+                            <button type="submit" class="btn btn-sm btn-primary" th:text="#{common.save}">Speichern</button>
+                            <button type="button" class="btn btn-sm" data-target="editLeadership" data-action="fkToggle" th:text="#{common.cancel}">Abbrechen</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Row 3 — both cells only for illegal factions. They hang on the SAME condition and therefore always
+                     disappear together; if only one went, every cell below would shift a column and the fixed
+                     two columns would break. -->
+                <div class="detail-item" th:if="${faction.type.name() == 'ILLEGAL'}">
+                    <div class="label">
+                        <span th:text="#{faction.field.routes}">Routen</span>
+                        <button th:aria-label="#{faction.view.edit-routes}" th:if="${canManage}" type="button" class="fk-edit-btn" th:title="#{faction.view.edit-routes}"
+                                data-target="editRoutes" data-action="fkToggle">&#9998;</button>
+                    </div>
+                    <div class="value fk-value fk-pre" th:if="${faction.routes != null}" th:text="${faction.routes}"></div>
+                    <div class="value fk-value text-muted" th:if="${faction.routes == null}" th:text="#{faction.view.no-routes}">Keine Routen hinterlegt</div>
+                    <form th:if="${canManage}" id="editRoutes" class="fk-editor"
+                          th:action="@{'/factions/' + ${faction.id} + '/field'}" method="post">
+                        <input type="hidden" name="field" value="routes"/>
+                        <div class="fk-editor-row">
+                            <textarea th:aria-label="#{faction.field.routes}" name="value" class="form-input" rows="4" style="resize:vertical;"
+                                      th:placeholder="#{faction.view.routes-placeholder}"
+                                      th:text="${faction.routes}"></textarea>
+                            <button type="submit" class="btn btn-sm btn-primary" th:text="#{common.save}">Speichern</button>
+                            <button type="button" class="btn btn-sm" data-target="editRoutes" data-action="fkToggle" th:text="#{common.cancel}">Abbrechen</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- The PURCHASE is edited, the total is shown: the base slots (setting factions.base-slots) are a
+                     server rule and not editable here. -->
+                <div class="detail-item" th:if="${slots != null}">
+                    <div class="label">
+                        <span th:text="#{faction.field.slots}">Slots</span>
+                        <button th:aria-label="#{faction.view.edit-extra-slots}" th:if="${canManage}" type="button" class="fk-edit-btn" th:title="#{faction.view.edit-extra-slots}"
+                                data-target="editExtraSlots" data-action="fkToggle">&#9998;</button>
+                    </div>
+                    <div class="value fk-value" th:text="#{faction.slots.total(${slots.totalSlots})}">15 Plätze</div>
+                    <div class="fk-value text-muted t-meta"
+                         th:text="${slots.extraSlots > 0} ? #{faction.slots.base-extra(${slots.baseSlots}, ${slots.extraSlots})} : #{faction.slots.base-only(${slots.baseSlots})}"></div>
+                    <div class="fk-value t-meta" style="margin-top:2px;" th:if="${slots.reliable}">
+                        <span class="t-bad" th:if="${slots.exceeded}"
+                              th:text="'&#9888; ' + #{faction.slots.over(${slots.used}, ${slots.over})}"></span>
+                        <span th:unless="${slots.exceeded}" class="text-muted"
+                              th:text="#{faction.slots.usage(${slots.used}, ${slots.free})}"></span>
+                    </div>
+                    <div class="fk-value text-muted t-meta" style="margin-top:2px;" th:unless="${slots.reliable}"
+                         th:text="#{faction.slots.unknown}">
+                        Auslastung unbekannt — FiveM-Datenbank nicht erreichbar
+                    </div>
+                    <form th:if="${canManage}" id="editExtraSlots" class="fk-editor"
+                          th:action="@{'/factions/' + ${faction.id} + '/field'}" method="post">
+                        <input type="hidden" name="field" value="extraSlots"/>
+                        <div class="fk-editor-row">
+                            <input type="number" name="value" class="form-input" min="0" step="1"
+                                   th:max="${slots.maxExtraSlots}" th:value="${slots.extraSlots}"/>
+                            <button type="submit" class="btn btn-sm btn-primary" th:text="#{common.save}">Speichern</button>
+                            <button type="button" class="btn btn-sm" data-target="editExtraSlots" data-action="fkToggle" th:text="#{common.cancel}">Abbrechen</button>
+                        </div>
+                        <div class="text-muted t-meta" style="margin-top:4px;"
+                             th:text="#{faction.slots.extra-hint(${slots.maxExtraSlots}, ${slots.baseSlots})}"></div>
+                    </form>
+                </div>
+
+                <div class="detail-item">
+                    <div class="label">
+                        <span th:text="#{faction.field.official-since}">Offiziell seit</span>
+                        <button th:aria-label="#{faction.view.edit-date}" th:if="${canManage}" type="button" class="fk-edit-btn" th:title="#{faction.view.edit-date}"
+                                data-target="editOfficialSince" data-action="fkToggle">&#9998;</button>
+                    </div>
+                    <div class="value fk-value" th:if="${faction.officialSince != null}"
+                         th:text="${#times.format(faction.officialSince, #messages.msg('format.date'))}"></div>
+                    <div class="value fk-value text-muted" th:if="${faction.officialSince == null}">—</div>
+                    <form th:if="${canManage}" id="editOfficialSince" class="fk-editor"
+                          th:action="@{'/factions/' + ${faction.id} + '/field'}" method="post">
+                        <input type="hidden" name="field" value="officialSince"/>
+                        <div class="fk-editor-row">
+                            <input type="date" name="value" class="form-input" th:value="${faction.officialSince}"/>
+                            <button type="submit" class="btn btn-sm btn-primary" th:text="#{common.save}">Speichern</button>
+                            <button type="button" class="btn btn-sm" data-target="editOfficialSince" data-action="fkToggle" th:text="#{common.cancel}">Abbrechen</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="detail-item" th:if="${trialEnabled}">
+                    <div class="label">
+                        <span th:text="#{faction.col.trial}">Testphase</span>
+                        <button th:aria-label="#{faction.view.edit-end-date}" th:if="${canManage}" type="button" class="fk-edit-btn" th:title="#{faction.view.edit-end-date}"
+                                data-target="editTrialEnd" data-action="fkToggle">&#9998;</button>
+                    </div>
+                    <div class="value fk-value" th:if="${faction.trialEndAt != null}"
+                         th:with="trialEnd=${#times.format(faction.trialEndAt, #messages.msg('format.date'))}"
+                         th:text="${faction.trialExpired} ? #{faction.trial.expired-on(${trialEnd})} : #{faction.trial.remaining(${faction.trialRemainingDays}, ${trialEnd})}"></div>
+                    <div class="value fk-value text-muted" th:if="${faction.trialEndAt == null}" th:text="#{faction.none-f}">Keine</div>
+                    <!-- The end date directly: the trial *starts* via the button above, which sets start, duration and
+                         build protection in one go. This is for corrections. -->
+                    <form th:if="${canManage}" id="editTrialEnd" class="fk-editor"
+                          th:action="@{'/factions/' + ${faction.id} + '/field'}" method="post">
+                        <input type="hidden" name="field" value="trialEndAt"/>
+                        <div class="fk-editor-row">
+                            <input type="date" name="value" class="form-input" th:value="${faction.trialEndAt}"/>
+                            <button type="submit" class="btn btn-sm btn-primary" th:text="#{common.save}">Speichern</button>
+                            <button type="button" class="btn btn-sm" data-target="editTrialEnd" data-action="fkToggle" th:text="#{common.cancel}">Abbrechen</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- "Dissolved since" is read-only: the date is set when dissolving, together with reason and editor.
+                     A free field would decouple the three. -->
+                <div class="detail-item">
+                    <div class="label" th:text="#{faction.field.dissolved-since}">Aufgelöst seit</div>
+                    <div th:if="${faction.dissolvedAt != null}">
+                        <div class="value t-bad"
+                             th:text="${#times.format(faction.dissolvedAt, #messages.msg('format.date-time'))}"></div>
+                        <!-- Reason and editor of the dissolution are shown here — nowhere else in the UI. -->
+                        <div class="text-muted fk-pre t-meta" style="margin-top:2px;"
+                             th:if="${faction.dissolvedReason != null}" th:text="${faction.dissolvedReason}"></div>
+                        <div class="text-muted t-meta"
+                             th:if="${faction.dissolvedByName != null}" th:text="#{faction.by(${faction.dissolvedByName})}"></div>
+                    </div>
+                    <div class="value text-muted" th:if="${faction.dissolvedAt == null}">—</div>
+                </div>
+
+                <div class="detail-item" th:if="${trialEnabled}">
+                    <div class="label">
+                        <span th:text="#{faction.field.build-protection}">Aufbauschutz</span>
+                        <button th:aria-label="#{faction.view.edit-end-date}" th:if="${canManage}" type="button" class="fk-edit-btn" th:title="#{faction.view.edit-end-date}"
+                                data-target="editProtectionEnd" data-action="fkToggle">&#9998;</button>
+                    </div>
+                    <div class="value fk-value" th:if="${faction.buildProtectionEndAt != null}"
+                         th:text="#{faction.until(${#times.format(faction.buildProtectionEndAt, #messages.msg('format.date'))})}"></div>
+                    <div class="value fk-value text-muted" th:if="${faction.buildProtectionEndAt == null}" th:text="#{faction.none-m}">Keiner</div>
+                    <form th:if="${canManage}" id="editProtectionEnd" class="fk-editor"
+                          th:action="@{'/factions/' + ${faction.id} + '/field'}" method="post">
+                        <input type="hidden" name="field" value="buildProtectionEndAt"/>
+                        <div class="fk-editor-row">
+                            <input type="date" name="value" class="form-input" th:value="${faction.buildProtectionEndAt}"/>
+                            <button type="submit" class="btn btn-sm btn-primary" th:text="#{common.save}">Speichern</button>
+                            <button type="button" class="btn btn-sm" data-target="editProtectionEnd" data-action="fkToggle" th:text="#{common.cancel}">Abbrechen</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="detail-item">
+                    <div class="label" th:text="#{faction.field.created}">Angelegt</div>
+                    <div class="value"
+                         th:text="${#times.format(faction.createdAt, #messages.msg('format.date'))} + (${faction.createdByName} != null ? ' · ' + ${faction.createdByName} : '')"></div>
+                </div>
+
+                <!-- The location applies to EVERY type — unlike routes and slots next to it. -->
+                <div class="detail-item">
+                    <div class="label">
+                        <span th:text="#{faction.field.location}">Standort</span>
+                        <button th:aria-label="#{faction.view.edit-location}" th:if="${canManage}" type="button" class="fk-edit-btn" th:title="#{faction.view.edit-location}"
+                                data-target="editLocation" data-action="fkToggle">&#9998;</button>
+                    </div>
+                    <div class="value fk-value" th:if="${faction.location != null}" th:text="${faction.location}"></div>
+                    <div class="value fk-value text-muted" th:if="${faction.location == null}" th:text="#{faction.view.no-location}">Kein Standort hinterlegt</div>
+                    <form th:if="${canManage}" id="editLocation" class="fk-editor"
+                          th:action="@{'/factions/' + ${faction.id} + '/field'}" method="post">
+                        <input type="hidden" name="field" value="location"/>
+                        <div class="fk-editor-row">
+                            <input th:aria-label="#{faction.field.location}" type="text" name="value" class="form-input" th:placeholder="#{faction.view.location-placeholder}"
+                                   th:value="${faction.location}"/>
+                            <button type="submit" class="btn btn-sm btn-primary" th:text="#{common.save}">Speichern</button>
+                            <button type="button" class="btn btn-sm" data-target="editLocation" data-action="fkToggle" th:text="#{common.cancel}">Abbrechen</button>
+                        </div>
+                        <div class="text-muted t-meta" style="margin-top:4px;" th:text="#{faction.view.location-hint}">
+                            In der Regel die PLZ des Grundstücks — Freitext, falls es keine gibt.
+                        </div>
+                    </form>
+                </div>
+
+                <div class="detail-item" style="grid-column: 1 / -1;">
+                    <div class="label">
+                        <span th:text="#{faction.field.description}">Beschreibung</span>
+                        <button th:aria-label="#{faction.view.edit-description}" th:if="${canManage}" type="button" class="fk-edit-btn" th:title="#{faction.view.edit-description}"
+                                data-target="editDescription" data-action="fkToggle">&#9998;</button>
+                    </div>
+                    <div class="value fk-value fk-pre" th:if="${faction.description != null}" th:text="${faction.description}"></div>
+                    <div class="value fk-value text-muted" th:if="${faction.description == null}">—</div>
+                    <form th:if="${canManage}" id="editDescription" class="fk-editor"
+                          th:action="@{'/factions/' + ${faction.id} + '/field'}" method="post">
+                        <input type="hidden" name="field" value="description"/>
+                        <div class="fk-editor-row">
+                            <textarea name="value" class="form-input" rows="5" style="resize:vertical;"
+                                      th:text="${faction.description}"></textarea>
+                            <button type="submit" class="btn btn-sm btn-primary" th:text="#{common.save}">Speichern</button>
+                            <button type="button" class="btn btn-sm" data-target="editDescription" data-action="fkToggle" th:text="#{common.cancel}">Abbrechen</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- ── Alles Weitere in Tabs ───────────────────────────────────── -->
+            <div class="fivem-details-section">
+                <div class="fivem-tabs">
+                    <button class="fivem-tab" data-action="switchFactionTab" data-tab="members">
+                        <span th:text="#{faction.col.members}">Mitglieder</span> <span class="sec-badge" th:text="${#lists.size(members.rows)}">0</span>
+                    </button>
+                    <button th:if="${warnsEnabled}" class="fivem-tab" data-action="switchFactionTab" data-tab="warns">
+                        <span th:text="#{faction.col.warns}">Warns</span> <span th:if="${activeWarnCount > 0}" class="sec-badge" th:text="${activeWarnCount}">0</span>
+                    </button>
+                    <button th:if="${alliancesEnabled}" class="fivem-tab" data-action="switchFactionTab" data-tab="alliances">
+                        <span th:text="#{faction.tab.alliances}">Bündnisse</span> <span th:if="${!#lists.isEmpty(alliances)}" class="sec-badge" th:text="${#lists.size(alliances)}">0</span>
+                    </button>
+                    <button class="fivem-tab" data-action="switchFactionTab" data-tab="documentation">
+                        <span th:text="#{faction.tab.documentation}">Dokumentation</span> <span th:if="${!#lists.isEmpty(docs)}" class="sec-badge" th:text="${#lists.size(docs)}">0</span>
+                    </button>
+                    <button class="fivem-tab" data-action="switchFactionTab" data-tab="announcements">
+                        <span th:text="#{faction.tab.announcements}">Bekanntmachungen</span> <span th:if="${!#lists.isEmpty(announcements)}" class="sec-badge" th:text="${#lists.size(announcements)}">0</span>
+                    </button>
+                    <button class="fivem-tab" data-action="switchFactionTab" data-tab="history" th:text="#{faction.tab.history}">Verlauf</button>
+                    <!-- Tabs of the script modules (page slot "faction.tabs", content "faction.tab"); variable faction -->
+                    <th:block th:each="slot : ${@pageSlots.of('faction.tabs', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
+                </div>
+
+                <!-- ─── Mitglieder ─────────────────────────────────────────── -->
+                <div id="faction-tab-members" class="fivem-tab-content" style="display:none;">
+                    <div class="fk-section-head">
+                        <h2 class="t-h3" style="margin:0;" th:text="#{faction.col.members}">Mitglieder</h2>
+                        <button th:if="${canManage}" type="button" class="btn btn-sm btn-primary"
+                                data-open-modal="memberModal" th:text="#{faction.members.link}">+ Charakter verknüpfen</button>
+                    </div>
+
+                    <div th:unless="${members.dbReachable}" class="error-banner">
+                        <span class="icon">&#9888;</span>
+                        <span th:text="#{faction.members.db-unreachable}">FiveM-Datenbank nicht erreichbar — die Job-Mitglieder können gerade nicht geladen werden.</span>
+                    </div>
+                    <div th:if="${members.dbReachable and !members.jobBound}" class="text-hint" style="margin-bottom:12px;"
+                         th:text="#{faction.members.no-job}">
+                        Kein Job hinterlegt — für diese Fraktion werden Mitglieder manuell verknüpft.
+                    </div>
+
+                    <table class="user-table" th:if="${!#lists.isEmpty(members.rows)}">
+                        <thead>
+                            <tr>
+                                <th scope="col" th:text="#{faction.members.character}">Charakter</th>
+                                <th scope="col" th:text="#{faction.members.grade}">Rang</th>
+                                <th scope="col" th:text="#{faction.members.role}">Rolle</th>
+                                <th scope="col" th:text="#{faction.members.last-online}">Zuletzt online</th>
+                                <th scope="col" th:text="#{faction.members.source}">Quelle</th>
+                                <th scope="col" th:if="${canManage}" th:text="#{faction.col.action}">Aktion</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="m : ${members.rows}">
+                                <td>
+                                    <a th:if="${canOpenChars and !m.missingInFiveM and m.characterPath != null}"
+                                       th:href="@{${m.characterPath}}"
+                                       th:text="${m.name}" style="font-weight:500;"></a>
+                                    <span th:unless="${canOpenChars and !m.missingInFiveM and m.characterPath != null}" th:text="${m.name}" style="font-weight:500;"></span>
+                                    <span th:if="${m.isDead}" class="status-badge t-bad"
+                                          style="background:color-mix(in srgb, var(--danger) 15%, transparent); margin-left:6px;"
+                                          th:text="${m.deathLabel}">Tot</span>
+                                    <span th:if="${m.missingInFiveM}" class="status-badge t-bad"
+                                          style="background:color-mix(in srgb, var(--danger) 15%, transparent); margin-left:6px;"
+                                          th:title="#{faction.members.missing-title}" th:text="#{faction.members.missing}">nicht mehr in FiveM</span>
+                                    <span th:if="${m.suspended}" class="status-badge"
+                                          style="background:color-mix(in srgb, var(--accent-orange) 15%, transparent); color:var(--accent-orange); margin-left:6px;"
+                                          th:title="#{faction.members.suspended-title}" th:text="#{faction.members.suspended}">suspendiert</span>
+                                    <div th:if="${m.note != null}" class="text-muted t-meta" th:text="${m.note}"></div>
+                                </td>
+                                <td th:text="${m.gradeLabel != null} ? ${m.gradeLabel} : (${m.jobGrade != null} ? #{faction.members.grade-n(${m.jobGrade.toString()})} : '—')"></td>
+                                <td th:text="${m.roleLabel != null ? m.roleLabel : '—'}"></td>
+                                <td th:text="${m.lastSeen != null ? #times.format(m.lastSeen, #messages.msg('format.date')) : '—'}"></td>
+                                <td>
+                                    <span class="status-badge badge--state" th:style="'--state-color:' + ${m.source.color}"
+                                          th:text="#{${m.source.labelKey}}"></span>
+                                </td>
+                                <td th:if="${canManage}">
+                                    <form th:if="${m.memberId != null}"
+                                          th:action="@{'/factions/' + ${faction.id} + '/members/' + ${m.memberId} + '/remove'}"
+                                          method="post" style="margin:0;"
+                                          th:data-te-confirm-title="#{faction.members.remove-title}"
+                                          th:data-te-confirm="#{faction.members.remove-confirm}"
+                                          th:data-te-confirm-label="#{faction.remove}">
+                                        <button type="submit" class="btn btn-sm btn-danger" th:text="#{faction.remove}">Entfernen</button>
+                                    </form>
+                                    <span th:if="${m.memberId == null}" class="text-muted t-meta" th:text="#{faction.members.via-job}">über Job</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div th:if="${#lists.isEmpty(members.rows)}" class="no-results"><p th:text="#{faction.members.none}">Keine Mitglieder.</p></div>
+                </div>
+
+                <!-- ─── Warns ──────────────────────────────────────────────── -->
+                <div th:if="${warnsEnabled}" id="faction-tab-warns" class="fivem-tab-content" style="display:none;">
+                    <div class="fk-section-head">
+                        <div>
+                            <h3 style="margin:0;" th:text="#{faction.warns.heading}">Fraktionswarns</h3>
+                            <p class="page-desc" style="margin:4px 0 0;" th:text="#{faction.warns.intro}">
+                                Abgelaufene Warns werden nicht gelöscht — sie bleiben ausgegraut stehen und zählen
+                                für die laufende Nummer weiter mit. Aufgehobene Warns zählen nicht mit.
+                            </p>
+                        </div>
+                        <button th:if="${canManage and !faction.dissolved}" type="button" class="btn btn-sm btn-warning"
+                                data-open-modal="warnModal" th:text="#{faction.warns.issue}">+ Warn aussprechen</button>
+                    </div>
+
+                    <div th:if="${#lists.isEmpty(warns)}" class="no-results"><p th:text="#{faction.warns.none}">Noch keine Warns.</p></div>
+
+                    <div class="timeline" th:if="${!#lists.isEmpty(warns)}">
+                        <div th:each="w : ${warns}" class="timeline-item" th:classappend="${w.revoked or w.expired} ? 'fk-inactive' : ''">
+                            <div th:if="${w.revoked}" class="timeline-icon revoked">&#8635;</div>
+                            <div th:unless="${w.revoked}" class="timeline-icon warn">&#9888;</div>
+                            <div class="timeline-card" th:classappend="${w.revoked} ? ' revoked' : ' warn'">
+                                <div class="timeline-card-header">
+                                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                        <span class="timeline-card-title"
+                                              th:text="${w.ordinal != null} ? #{faction.warns.nth(${w.ordinal.toString()})} : #{faction.announcement-kind.warn}"></span>
+                                        <span th:if="${w.revoked}" class="status-badge badge--state" style="--state-color: var(--te-fg-3)" th:text="#{faction.warns.revoked}">aufgehoben</span>
+                                        <span th:if="${w.expired}" class="status-badge badge--state" style="--state-color: var(--te-fg-3)" th:text="#{faction.list.trial-expired}">abgelaufen</span>
+                                        <span th:if="${w.active}" class="status-badge badge--state" style="--state-color: var(--accent-orange)"
+                                              th:text="#{faction.warns.running(${w.remainingDays})}"></span>
+                                    </div>
+                                    <span class="timeline-card-time"
+                                          th:text="#{faction.warns.period(${#times.format(w.issuedAt, #messages.msg('format.date'))}, ${w.durationDays}, ${#times.format(w.expiresAt, #messages.msg('format.date'))})}"></span>
+                                </div>
+                                <div class="timeline-card-body">
+                                    <div class="fk-pre" th:text="${w.reason}"></div>
+                                    <div class="text-muted t-meta" style="margin-top:6px;"
+                                         th:text="#{faction.warns.issued-by(${w.issuedByName != null ? w.issuedByName : '—'})}"></div>
+                                    <div th:if="${w.revoked and w.revokedByName != null}" class="text-muted t-meta"
+                                         th:text="#{faction.warns.revoked-by(${w.revokedByName}, ${w.revokedReason})}"></div>
+                                    <div th:if="${w.revoked and w.revokedByName == null}" class="text-muted t-meta"
+                                         th:text="#{faction.warns.revoked-reason(${w.revokedReason})}"></div>
+                                    <div th:if="${canManage}" class="fk-actions">
+                                        <button th:unless="${w.revoked}" type="button" class="btn btn-sm"
+                                                th:data-warn-id="${w.id}" data-action="openRevokeWarn" th:text="#{faction.warns.revoke}">Aufheben</button>
+                                        <button th:unless="${w.hasAnnouncement}" type="button" class="btn btn-sm"
+                                                data-source="warn" th:data-id="${w.id}"
+                                                data-action="openAnnouncementDraft" th:text="#{faction.announcement.create}">Bekanntmachung erstellen</button>
+                                        <span th:if="${w.hasAnnouncement}" class="text-muted t-meta" th:text="#{faction.already-published}">bereits veröffentlicht</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div th:if="${alliancesEnabled}" id="faction-tab-alliances" class="fivem-tab-content" style="display:none;">
+                    <div class="fk-section-head">
+                        <h3 style="margin:0;" th:text="#{faction.tab.alliances}">Bündnisse</h3>
+                        <button th:if="${canManage}" type="button" class="btn btn-sm btn-primary"
+                                data-open-modal="allianceModal" th:text="#{faction.alliances.new}">+ Neues Bündnis</button>
+                    </div>
+
+                    <div th:if="${#lists.isEmpty(alliances)}" class="no-results"><p th:text="#{faction.alliances.none}">Keine Bündnisse.</p></div>
+
+                    <table class="user-table" th:if="${!#lists.isEmpty(alliances)}">
+                        <thead>
+                            <tr>
+                                <th scope="col" th:text="#{faction.announcement-kind.alliance}">Bündnis</th>
+                                <th scope="col" th:text="#{faction.col.status}">Status</th>
+                                <th scope="col" th:text="#{faction.alliances.conditions-reason}">Bedingungen / Grund</th>
+                                <th scope="col" th:text="#{faction.alliance-status.submitted}">Eingereicht</th>
+                                <th scope="col" th:text="#{faction.alliances.approved}">Genehmigt</th>
+                                <th scope="col" th:text="#{faction.alliance-status.ended}">Beendet</th>
+                                <th scope="col" th:if="${canManage}" th:text="#{faction.col.action}">Aktion</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="a : ${alliances}" th:classappend="${!a.open} ? 'fk-inactive' : ''">
+                                <td>
+                                    <span style="font-weight:500;" th:text="${a.factionAName} + ' x ' + ${a.factionBName}"></span>
+                                    <div th:if="${a.createdByName != null}" class="text-muted t-meta"
+                                         th:text="#{faction.by(${a.createdByName})}"></div>
+                                </td>
+                                <td>
+                                    <span class="status-badge badge--state" th:style="'--state-color:' + ${a.status.color}"
+                                          th:text="#{${a.status.labelKey}}"></span>
+                                </td>
+                                <!-- Own column instead of small print under the name: the conditions are the actual content of an alliance. -->
+                                <td style="max-width:340px;">
+                                    <div th:if="${a.conditions != null}" class="fk-pre" th:text="${a.conditions}"></div>
+                                    <div th:if="${a.endedReason != null}" style="margin-top:4px;"
+                                         th:text="#{faction.reason-value(${a.endedReason})}"></div>
+                                    <span th:if="${a.conditions == null and a.endedReason == null}" class="text-muted">—</span>
+                                </td>
+                                <td th:text="${a.submittedAt != null ? #times.format(a.submittedAt, #messages.msg('format.date')) : '—'}"></td>
+                                <td th:text="${a.approvedAt != null ? #times.format(a.approvedAt, #messages.msg('format.date')) : '—'}"></td>
+                                <td th:text="${a.endedAt != null ? #times.format(a.endedAt, #messages.msg('format.date')) : '—'}"></td>
+                                <td th:if="${canManage}">
+                                    <div th:if="${a.open}" style="display:flex; gap:6px;">
+                                        <button th:if="${a.status.name() == 'SUBMITTED'}" type="button" class="btn btn-sm"
+                                                th:data-id="${a.id}" data-action="openApprove" th:text="#{faction.alliances.approve}">Genehmigen</button>
+                                        <button type="button" class="btn btn-sm btn-danger"
+                                                th:data-id="${a.id}" data-action="openEndAlliance" th:text="#{faction.alliances.end}">Beenden</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- ─── Dokumentation ──────────────────────────────────────── -->
+                <div id="faction-tab-documentation" class="fivem-tab-content" style="display:none;">
+                    <div class="fk-section-head">
+                        <div>
+                            <h3 style="margin:0;" th:text="#{faction.tab.documentation}">Dokumentation</h3>
+                            <p class="page-desc" style="margin:4px 0 0;" th:text="#{faction.docs.intro}">
+                                Gespräche, Absprachen und interne Vermerke. Ein Eintrag kann mehrere Fraktionen
+                                betreffen und erscheint dann bei allen.
+                            </p>
+                        </div>
+                        <button th:if="${canManage}" type="button" class="btn btn-sm btn-primary"
+                                data-action="openDocCreate" th:text="#{faction.docs.new}">+ Neuer Eintrag</button>
+                    </div>
+
+                    <div th:if="${#lists.isEmpty(docs)}" class="no-results"><p th:text="#{faction.docs.none}">Noch keine Einträge.</p></div>
+
+                    <div class="timeline" th:if="${!#lists.isEmpty(docs)}">
+                        <div th:each="d : ${docs}" class="timeline-item">
+                            <div class="timeline-icon user-note">&#128221;</div>
+                            <div class="timeline-card">
+                                <div class="timeline-card-header">
+                                    <span class="timeline-card-title" th:text="${d.title}"></span>
+                                    <span class="timeline-card-time" th:text="${#times.format(d.entryDate, #messages.msg('format.date'))}"></span>
+                                </div>
+                                <div class="timeline-card-body">
+                                    <div class="fk-pre" th:text="${d.body}"></div>
+                                    <div><span th:each="fn : ${d.factionNames}" class="fk-chip" th:text="${fn}"></span></div>
+                                    <div class="text-muted t-meta">
+                                        <span th:if="${d.createdByName != null}" th:text="${d.createdByName}"></span>
+                                        <span th:if="${d.editedAt != null}"
+                                              th:text="' · ' + #{faction.docs.edited(${#times.format(d.editedAt, #messages.msg('format.date'))})}"></span>
+                                    </div>
+                                    <div th:if="${canManage}" class="fk-actions">
+                                        <button type="button" class="btn btn-sm"
+                                                th:data-id="${d.id}" th:data-title="${d.title}" th:data-body="${d.body}"
+                                                th:data-entrydate="${d.entryDate}"
+                                                th:data-factions="${#strings.listJoin(d.factionIds, ',')}"
+                                                data-action="openDocEdit" th:text="#{faction.edit}">Bearbeiten</button>
+                                        <form th:action="@{'/factions/' + ${faction.id} + '/documentation/' + ${d.id} + '/delete'}"
+                                              method="post" style="margin:0;"
+                                              th:data-te-confirm-title="#{faction.docs.delete-title}"
+                                              th:data-te-confirm="#{faction.docs.delete-confirm}"
+                                              th:data-te-confirm-label="#{faction.delete}">
+                                            <button type="submit" class="btn btn-sm btn-danger" th:text="#{faction.delete}">Löschen</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ─── Bekanntmachungen ───────────────────────────────────── -->
+                <div id="faction-tab-announcements" class="fivem-tab-content" style="display:none;">
+                    <div class="fk-section-head">
+                        <div>
+                            <h3 style="margin:0;" th:text="#{faction.announcements.heading}">Öffentliche Bekanntmachungen</h3>
+                            <p class="page-desc" style="margin:4px 0 0;" th:text="#{faction.announcements.intro}">
+                                Der Text, der nach außen geht. Erst nach „Nachricht veröffentlichen"
+                                landet er im Discord-Channel — Zurückziehen löscht ihn dort wieder.
+                            </p>
+                        </div>
+                        <!-- The prefilled drafts live in this tab but follow the phase: only where a public text is due is
+                             there a button. -->
+                        <div th:if="${canManage}" style="display:flex; gap:6px; flex-wrap:wrap;">
+                            <button th:if="${trialEnabled and faction.status.name() == 'TEST_PHASE'}" type="button"
+                                    class="btn btn-sm" data-source="test-phase"
+                                    th:data-id="${faction.id}" data-action="openAnnouncementDraft" th:text="#{faction.announcements.post-trial}">Testphase posten</button>
+                            <button th:if="${faction.status.name() == 'DISSOLVED'}" type="button"
+                                    class="btn btn-sm" data-source="dissolution"
+                                    th:data-id="${faction.id}" data-action="openAnnouncementDraft" th:text="#{faction.announcements.post-dissolved}">Aufgelöst posten</button>
+                            <button type="button" class="btn btn-sm btn-primary"
+                                    data-action="openAnnouncementBlank" th:text="#{faction.announcements.new}">+ Neue Bekanntmachung</button>
+                        </div>
+                    </div>
+
+                    <div th:if="${#lists.isEmpty(announcements)}" class="no-results"><p th:text="#{faction.announcements.none}">Noch keine Bekanntmachungen.</p></div>
+
+                    <div class="timeline" th:if="${!#lists.isEmpty(announcements)}">
+                        <div th:each="a : ${announcements}" class="timeline-item" th:classappend="${a.withdrawn} ? 'fk-inactive' : ''">
+                            <div class="timeline-icon" th:style="'background: color-mix(in srgb, ' + ${a.kind.color} + ' 20%, transparent); color: color-mix(in srgb, ' + ${a.kind.color} + ' 55%, var(--text))'">&#128226;</div>
+                            <div class="timeline-card">
+                                <div class="timeline-card-header">
+                                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                        <span class="timeline-card-title" th:text="${a.title}"></span>
+                                        <span class="status-badge badge--state" th:style="'--state-color:' + ${a.kind.color}"
+                                              th:text="#{${a.kind.labelKey}}"></span>
+                                        <span th:if="${a.withdrawn}" class="status-badge t-bad"
+                                              style="background:color-mix(in srgb, var(--danger) 15%, transparent);" th:text="#{faction.announcements.withdrawn-badge}">zurückgezogen</span>
+                                    </div>
+                                    <span class="timeline-card-time" th:text="${#times.format(a.publishedAt, #messages.msg('format.date-time'))}"></span>
+                                </div>
+                                <div class="timeline-card-body">
+                                    <div class="fk-preview" th:text="${a.previewText}"></div>
+                                    <div class="text-muted t-meta">
+                                        <span th:text="#{faction.announcements.created}">Erstellt</span> <span th:text="${#times.format(a.publishedAt, #messages.msg('format.date-time'))}"></span><span
+                                              th:if="${a.createdByName != null}" th:text="' ' + #{faction.by(${a.createdByName})}"></span>
+                                    </div>
+                                    <div th:if="${a.publishedToDiscord}" class="t-meta" style="color:var(--accent-green);">
+                                        &#10003; <span th:text="#{faction.announcements.published}">In Discord veröffentlicht</span><span
+                                              th:if="${a.publishedToDiscordAt != null}"
+                                              th:text="' ' + #{faction.on(${#times.format(a.publishedToDiscordAt, #messages.msg('format.date-time'))})}"></span><span
+                                              th:if="${a.publishedToDiscordByName != null}"
+                                              th:text="' ' + #{faction.by(${a.publishedToDiscordByName})}"></span>
+                                    </div>
+                                    <div th:if="${a.withdrawn}" class="t-meta t-bad">
+                                        <span th:text="#{faction.announcements.withdrawn}">Zurückgezogen</span><span th:if="${a.withdrawnAt != null}"
+                                              th:text="' ' + #{faction.on(${#times.format(a.withdrawnAt, #messages.msg('format.date-time'))})}"></span><span
+                                              th:if="${a.withdrawnByName != null}" th:text="' ' + #{faction.by(${a.withdrawnByName})}"></span><span
+                                              th:if="${a.withdrawnReason != null}" th:text="' — ' + ${a.withdrawnReason}"></span>
+                                    </div>
+                                    <div th:if="${canManage and !a.withdrawn}" class="fk-actions">
+                                        <!-- Publishing posts publicly and cannot be taken back -> confirmation. -->
+                                        <form th:if="${!a.publishedToDiscord and sendsToDiscord}"
+                                              th:action="@{'/factions/' + ${faction.id} + '/announcements/' + ${a.id} + '/publish'}"
+                                              method="post" style="margin:0;"
+                                              th:data-te-confirm-title="#{faction.announcements.publish-title}"
+                                              th:data-te-confirm="#{faction.announcements.publish-confirm}"
+                                              th:data-te-confirm-label="#{faction.announcements.publish-label}"
+                                              data-te-confirm-level="normal">
+                                            <button type="submit" class="btn btn-sm btn-primary" th:text="#{faction.announcements.publish}">Nachricht veröffentlichen</button>
+                                        </form>
+                                        <span th:if="${!a.publishedToDiscord and !sendsToDiscord}" class="text-hint"
+                                              th:title="#{faction.announcements.not-sending-title}" th:text="#{faction.announcements.not-sending}">
+                                            Diese Instanz sendet nicht an Discord
+                                        </span>
+                                        <button type="button" class="btn btn-sm btn-danger"
+                                                th:data-id="${a.id}" data-action="openWithdraw" th:text="#{faction.announcements.withdraw}">Zurückziehen</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="faction-tab-history" class="fivem-tab-content" style="display:none;">
+                    <div class="fk-section-head">
+                        <div>
+                            <h3 style="margin:0;" th:text="#{faction.history.heading}">Änderungsverlauf</h3>
+                            <p class="page-desc" style="margin:4px 0 0;" th:text="#{faction.history.intro}">
+                                Phasenwechsel und Feldänderungen am Fraktions-Datensatz — mit altem und
+                                neuem Wert. Warns, Bündnisse, Dokumentation und Bekanntmachungen führen
+                                ihre Historie in ihrem eigenen Reiter.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div th:if="${#lists.isEmpty(history)}" class="no-results">
+                        <p th:text="#{faction.history.none}">Noch keine Änderungen aufgezeichnet.</p>
+                    </div>
+
+                    <table class="user-table" th:if="${!#lists.isEmpty(history)}">
+                        <thead>
+                            <tr>
+                                <th scope="col" th:text="#{faction.history.when}">Wann</th>
+                                <th scope="col" th:text="#{faction.history.who}">Wer</th>
+                                <th scope="col" th:text="#{faction.history.field}">Feld</th>
+                                <th scope="col" th:text="#{faction.history.before}">Vorher</th>
+                                <th scope="col" th:text="#{faction.history.after}">Nachher</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="h : ${history}">
+                                <td style="white-space:nowrap;" th:text="${#times.format(h.changedAt, #messages.msg('format.date-time'))}"></td>
+                                <td th:text="${h.changedByName}"></td>
+                                <td>
+                                    <span th:if="${h.phaseChange}" class="status-badge badge--state"
+                                          style="--state-color: var(--accent-blue)" th:text="${h.label}"></span>
+                                    <span th:unless="${h.phaseChange}" th:text="${h.label}"></span>
+                                </td>
+                                <td class="text-muted fk-pre" style="max-width:280px;"
+                                    th:text="${h.oldValue != null ? h.oldValue : '—'}"></td>
+                                <td class="fk-pre" style="max-width:280px;"
+                                    th:text="${h.newValue != null ? h.newValue : '—'}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <th:block th:each="slot : ${@pageSlots.of('faction.tab', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
+            </div>
+        </div>
+    </main>
+
+    <!-- ══ Modals ═══════════════════════════════════════════════════════════ -->
+    <th:block th:if="${canManage}">
+
+        <!-- Testphase -->
+        <div id="trialModal" class="modal-overlay">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 class="modal-title" th:text="#{faction.trial.modal-title}">Testphase setzen</h2>
+                    <button th:aria-label="#{common.close-dialog}" class="modal-close" type="button" data-close-modal="trialModal">&times;</button>
+                </div>
+                <form th:action="@{'/factions/' + ${faction.id} + '/test-phase'}" method="post">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="trialStartAt" th:text="#{faction.trial.start}">Start</label>
+                            <input type="date" name="startAt" id="trialStartAt" class="form-input" required/>
+                        </div>
+                        <div class="form-group">
+                            <label for="trial-days" th:text="#{faction.trial.days}">Dauer der Testphase (Tage)</label>
+                            <input id="trial-days" type="number" name="trialDays" class="form-input" value="14" min="1" max="365" required/>
+                        </div>
+                        <div class="form-group">
+                            <label for="build-protection-days"><span th:text="#{faction.trial.protection-days}">Aufbauschutz (Tage)</span> <span class="text-hint" th:text="#{faction.trial.protection-hint}">0 = kein Schutz</span></label>
+                            <input id="build-protection-days" type="number" name="buildProtectionDays" class="form-input" value="7" min="0" max="90" required/>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn-cancel" data-close-modal="trialModal" th:text="#{common.cancel}">Abbrechen</button>
+                        <button type="submit" class="btn-submit" th:text="#{faction.trial.submit}">Setzen</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="dissolveModal" class="modal-overlay">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 class="modal-title" th:text="#{faction.dissolve.title}">Fraktion auflösen</h2>
+                    <button th:aria-label="#{common.close-dialog}" class="modal-close" type="button" data-close-modal="dissolveModal">&times;</button>
+                </div>
+                <form th:action="@{'/factions/' + ${faction.id} + '/dissolve'}" method="post">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="faction-reason"><span th:text="#{faction.reason}">Grund</span> <span class="text-hint" th:text="#{faction.required}">(Pflicht)</span></label>
+                            <textarea id="faction-reason" name="reason" class="form-input" rows="4" required style="resize:vertical;"
+                                      th:placeholder="#{faction.dissolve.placeholder}"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn-cancel" data-close-modal="dissolveModal" th:text="#{common.cancel}">Abbrechen</button>
+                        <button type="submit" class="btn-submit btn-danger" th:text="#{faction.dissolve.button}">Auflösen</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="memberModal" class="modal-overlay">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 class="modal-title" th:text="#{faction.members.link-title}">Charakter verknüpfen</h2>
+                    <button th:aria-label="#{common.close-dialog}" class="modal-close" type="button" data-close-modal="memberModal">&times;</button>
+                </div>
+                <form th:action="@{'/factions/' + ${faction.id} + '/members'}" method="post">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="memberSearch" th:text="#{faction.members.search}">Charakter suchen</label>
+                            <input type="text" id="memberSearch" class="form-input" autocomplete="off"
+                                   th:placeholder="#{faction.members.search-placeholder}"/>
+                            <div id="memberSuggest" style="max-height:200px; overflow-y:auto; margin-top:4px;"></div>
+                        </div>
+                        <div class="form-group">
+                            <label for="memberIdentifier" th:text="#{faction.members.identifier}">Identifier</label>
+                            <input type="text" name="identifier" id="memberIdentifier" class="form-input" required
+                                   maxlength="64" th:placeholder="#{faction.members.identifier-placeholder}"/>
+                        </div>
+                        <div class="form-group">
+                            <label for="role-label"><span th:text="#{faction.members.role}">Rolle</span> <span class="text-hint" th:text="#{faction.optional}">(optional)</span></label>
+                            <input id="role-label" type="text" name="roleLabel" class="form-input" maxlength="60" th:placeholder="#{faction.members.role-placeholder}"/>
+                        </div>
+                        <div class="form-group">
+                            <label for="faction-note"><span th:text="#{faction.members.note}">Notiz</span> <span class="text-hint" th:text="#{faction.optional}">(optional)</span></label>
+                            <textarea id="faction-note" name="note" class="form-input" rows="2" style="resize:vertical;"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn-cancel" data-close-modal="memberModal" th:text="#{common.cancel}">Abbrechen</button>
+                        <button type="submit" class="btn-submit" th:text="#{faction.members.link-submit}">Verknüpfen</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Warn aussprechen -->
+        <div id="warnModal" class="modal-overlay">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 class="modal-title" th:text="#{faction.warns.modal-title}">Fraktionswarn aussprechen</h2>
+                    <button th:aria-label="#{common.close-dialog}" class="modal-close" type="button" data-close-modal="warnModal">&times;</button>
+                </div>
+                <form th:action="@{'/factions/' + ${faction.id} + '/warns'}" method="post">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="faction-reason-2" th:text="#{faction.reason}">Grund</label>
+                            <textarea id="faction-reason-2" name="reason" class="form-input" rows="4" required style="resize:vertical;"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label for="warnDuration" th:text="#{faction.warns.duration}">Warndauer (Tage)</label>
+                            <input type="number" name="durationDays" id="warnDuration" class="form-input" value="30" min="1" max="365" required/>
+                            <div style="display:flex; gap:6px; margin-top:6px;">
+                                <button type="button" class="btn btn-sm" data-action="setWarnDuration" data-days="30" th:text="#{faction.days(30)}">30 Tage</button>
+                                <button type="button" class="btn btn-sm" data-action="setWarnDuration" data-days="14" th:text="#{faction.days(14)}">14 Tage</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="issued-at"><span th:text="#{faction.warns.issued-at}">Ausgesprochen am</span> <span class="text-hint" th:text="#{faction.warns.issued-at-hint}">(leer = jetzt; für Nachträge älteres Datum)</span></label>
+                            <input id="issued-at" type="datetime-local" name="issuedAt" class="form-input"/>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn-cancel" data-close-modal="warnModal" th:text="#{common.cancel}">Abbrechen</button>
+                        <button type="submit" class="btn-submit" th:text="#{faction.warns.submit}">Warn aussprechen</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Warn aufheben -->
+        <div id="revokeWarnModal" class="modal-overlay">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 class="modal-title" th:text="#{faction.warns.revoke-title}">Warn aufheben</h2>
+                    <button th:aria-label="#{common.close-dialog}" class="modal-close" type="button" data-close-modal="revokeWarnModal">&times;</button>
+                </div>
+                <form id="revokeWarnForm" method="post">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <div class="modal-body">
+                        <p class="text-hint" style="margin-top:0;" th:text="#{faction.warns.revoke-hint}">
+                            Der Warn wird nicht gelöscht — er bleibt in der Historie stehen, zählt aber nicht mehr mit.
+                        </p>
+                        <div class="form-group">
+                            <label for="faction-reason-3"><span th:text="#{faction.reason}">Grund</span> <span class="text-hint" th:text="#{faction.required}">(Pflicht)</span></label>
+                            <textarea id="faction-reason-3" name="reason" class="form-input" rows="3" required style="resize:vertical;"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn-cancel" data-close-modal="revokeWarnModal" th:text="#{common.cancel}">Abbrechen</button>
+                        <button type="submit" class="btn-submit" th:text="#{faction.warns.revoke}">Aufheben</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="allianceModal" class="modal-overlay">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 class="modal-title" th:text="#{faction.alliances.new-title}">Neues Bündnis</h2>
+                    <button th:aria-label="#{common.close-dialog}" class="modal-close" type="button" data-close-modal="allianceModal">&times;</button>
+                </div>
+                <form th:action="@{'/factions/' + ${faction.id} + '/alliances'}" method="post">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="partner-id" th:text="#{faction.alliances.partner}">Partner-Fraktion</label>
+                            <select id="partner-id" name="partnerId" class="form-input" required>
+                                <option th:each="f : ${allFactions}" th:if="${f.id != faction.id}"
+                                        th:value="${f.id}" th:text="${f.name}"></option>
+                            </select>
+                            <span class="text-hint" th:text="#{faction.alliances.partner-hint(${faction.name})}"></span>
+                        </div>
+                        <div class="form-group">
+                            <label for="allianceSubmittedAt" th:text="#{faction.alliances.submitted-at}">Eingereicht am</label>
+                            <input type="date" name="submittedAt" id="allianceSubmittedAt" class="form-input"/>
+                        </div>
+                        <div class="form-group">
+                            <label for="conditions"><span th:text="#{faction.alliances.conditions}">Bedingungen</span> <span class="text-hint" th:text="#{faction.optional}">(optional)</span></label>
+                            <textarea id="conditions" name="conditions" class="form-input" rows="4" style="resize:vertical;"
+                                      th:placeholder="#{faction.alliances.conditions-placeholder}"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn-cancel" data-close-modal="allianceModal" th:text="#{common.cancel}">Abbrechen</button>
+                        <button type="submit" class="btn-submit" th:text="#{faction.alliances.submit}">Einreichen</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="approveModal" class="modal-overlay">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 class="modal-title" th:text="#{faction.alliances.approve-title}">Bündnis genehmigen</h2>
+                    <button th:aria-label="#{common.close-dialog}" class="modal-close" type="button" data-close-modal="approveModal">&times;</button>
+                </div>
+                <form id="approveForm" method="post">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="approvedAt" th:text="#{faction.alliances.approved-at}">Genehmigt am</label>
+                            <input type="date" name="approvedAt" id="approvedAt" class="form-input"/>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn-cancel" data-close-modal="approveModal" th:text="#{common.cancel}">Abbrechen</button>
+                        <button type="submit" class="btn-submit" th:text="#{faction.alliances.approve}">Genehmigen</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="endAllianceModal" class="modal-overlay">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 class="modal-title" th:text="#{faction.alliances.end-title}">Bündnis abschließen</h2>
+                    <button th:aria-label="#{common.close-dialog}" class="modal-close" type="button" data-close-modal="endAllianceModal">&times;</button>
+                </div>
+                <form id="endAllianceForm" method="post">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="faction-status" th:text="#{faction.col.status}">Status</label>
+                            <select id="faction-status" name="status" class="form-input">
+                                <option th:each="s : ${endStatuses}" th:value="${s.name()}" th:text="#{${s.labelKey}}"></option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="endedAt" th:text="#{faction.alliances.ended-at}">Beendet am</label>
+                            <input type="date" name="endedAt" id="endedAt" class="form-input"/>
+                        </div>
+                        <div class="form-group">
+                            <label for="faction-reason-4"><span th:text="#{faction.reason}">Grund</span> <span class="text-hint" th:text="#{faction.optional}">(optional)</span></label>
+                            <textarea id="faction-reason-4" name="reason" class="form-input" rows="3" style="resize:vertical;"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn-cancel" data-close-modal="endAllianceModal" th:text="#{common.cancel}">Abbrechen</button>
+                        <button type="submit" class="btn-submit" th:text="#{faction.alliances.end-submit}">Abschließen</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Dokumentations-Eintrag -->
+        <div id="docModal" class="modal-overlay">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 class="modal-title" id="docModalTitle" th:text="#{faction.docs.new-title}">Neuer Eintrag</h2>
+                    <button th:aria-label="#{common.close-dialog}" class="modal-close" type="button" data-close-modal="docModal">&times;</button>
+                </div>
+                <form id="docForm" method="post">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="docTitle" th:text="#{faction.title-field}">Titel</label>
+                            <input type="text" name="title" id="docTitle" class="form-input" required maxlength="200"
+                                   th:placeholder="#{faction.docs.title-placeholder}"/>
+                        </div>
+                        <div class="form-group">
+                            <label for="docEntryDate" th:text="#{faction.docs.entry-date}">Datum des Vorgangs</label>
+                            <input type="date" name="entryDate" id="docEntryDate" class="form-input"/>
+                            <span class="text-hint" th:text="#{faction.docs.entry-date-hint}">Wann das Gespräch stattfand — nicht wann der Eintrag erfasst wurde.</span>
+                        </div>
+                        <div class="form-group">
+                            <label for="docFactions"><span th:text="#{faction.docs.factions}">Betroffene Fraktionen</span> <span class="text-hint" th:text="#{faction.docs.factions-hint}">(Mehrfachauswahl mit Strg/Cmd)</span></label>
+                            <select name="factionIds" id="docFactions" class="form-input" multiple size="8" required>
+                                <option th:each="f : ${allFactions}" th:value="${f.id}" th:text="${f.name}"
+                                        th:selected="${f.id == faction.id}"></option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="docBody" th:text="#{faction.text-field}">Text</label>
+                            <textarea name="body" id="docBody" class="form-input" rows="8" required
+                                      style="resize:vertical;"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn-cancel" data-close-modal="docModal" th:text="#{common.cancel}">Abbrechen</button>
+                        <button type="submit" class="btn-submit" th:text="#{common.save}">Speichern</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Bekanntmachung -->
+        <div id="announcementModal" class="modal-overlay">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 class="modal-title" th:text="#{faction.announcement.create}">Bekanntmachung erstellen</h2>
+                    <button th:aria-label="#{common.close-dialog}" class="modal-close" type="button" data-close-modal="announcementModal">&times;</button>
+                </div>
+                <form th:action="@{'/factions/' + ${faction.id} + '/announcements'}" method="post">
+                    <input type="hidden" name="sourceWarnId" id="annSourceWarnId"/>
+                    <input type="hidden" name="sourceAllianceId" id="annSourceAllianceId"/>
+                    <div class="modal-body">
+                        <p class="text-hint" style="margin-top:0;" th:text="#{faction.announcements.modal-hint}">
+                            Wird nicht automatisch nach Discord gepostet — der Text steht danach hier zum Kopieren bereit.
+                        </p>
+                        <div class="form-group">
+                            <label for="annKind" th:text="#{faction.announcements.kind}">Art</label>
+                            <select name="kind" id="annKind" class="form-input">
+                                <option th:each="k : ${kinds}" th:value="${k.name()}" th:text="#{${k.labelKey}}"></option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="annTitle" th:text="#{faction.title-field}">Titel</label>
+                            <input type="text" name="title" id="annTitle" class="form-input" required maxlength="200"/>
+                        </div>
+                        <div class="form-group">
+                            <label for="annBody" th:text="#{faction.text-field}">Text</label>
+                            <textarea name="body" id="annBody" class="form-input" rows="10" required
+                                      style="resize:vertical;"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn-cancel" data-close-modal="announcementModal" th:text="#{common.cancel}">Abbrechen</button>
+                        <button type="submit" class="btn-submit" th:text="#{faction.announcements.publish-label}">Veröffentlichen</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="withdrawModal" class="modal-overlay">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 class="modal-title" th:text="#{faction.announcements.withdraw-title}">Bekanntmachung zurückziehen</h2>
+                    <button th:aria-label="#{common.close-dialog}" class="modal-close" type="button" data-close-modal="withdrawModal">&times;</button>
+                </div>
+                <form id="withdrawForm" method="post">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <div class="modal-body">
+                        <p class="text-hint" style="margin-top:0;" th:text="#{faction.announcements.withdraw-hint}">
+                            Der Eintrag wird nicht gelöscht — er bleibt ausgegraut mit dem Grund stehen.
+                        </p>
+                        <div class="form-group">
+                            <label for="faction-reason-5"><span th:text="#{faction.reason}">Grund</span> <span class="text-hint" th:text="#{faction.required}">(Pflicht)</span></label>
+                            <textarea id="faction-reason-5" name="reason" class="form-input" rows="3" required style="resize:vertical;"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn-cancel" data-close-modal="withdrawModal" th:text="#{common.cancel}">Abbrechen</button>
+                        <button type="submit" class="btn-submit" th:text="#{faction.announcements.withdraw}">Zurückziehen</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+    </th:block>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/faction-view.js}"></script>
+</body>
+</html>

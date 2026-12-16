@@ -1,0 +1,18 @@
+# esx_multicharacter: slots per player in multicharacter_slots, identifier = license hash without "license:".
+# No row means the resource uses Config.Slots (4 in its config.lua); a server with another value sets its own
+# default slots on the database page.
+key: esx_multicharacter
+label: esx_multicharacter
+kind: script
+resources: [esx_multicharacter]
+description: Charakter-Slots je Spieler aus multicharacter_slots.
+detect: [multicharacter_slots.identifier, multicharacter_slots.slots]
+defaultSlots: 4
+entities:
+  characterSlots:
+    table: multicharacter_slots
+    fields:
+      license: identifier
+      amount: slots
+references:
+  - { kind: CHARACTER_ID, table: multicharacter_slots, column: identifier, role: ignored, note: "license hash of the player, no character key" }

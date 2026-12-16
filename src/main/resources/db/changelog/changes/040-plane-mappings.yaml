@@ -1,0 +1,102 @@
+# Plane integration (phase 3): the mappings between Plane and Discord, chosen under
+# Settings → Integrations → Plane instead of fixed in application.properties.
+databaseChangeLog:
+  - changeSet:
+      id: 040-table-plane_forum_tag
+      author: te-admin-panel
+      comment: Forum tag of the bug forum -> Plane project identifier
+      changes:
+        - createTable:
+            tableName: plane_forum_tag
+            columns:
+              - column:
+                  name: tag_name
+                  type: VARCHAR(100)
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_plane_forum_tag
+                    nullable: false
+              - column:
+                  name: project_identifier
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+  - changeSet:
+      id: 040-table-plane_project
+      author: te-admin-panel
+      comment: Plane projects used for tasks/tickets and for deploy feedback
+      changes:
+        - createTable:
+            tableName: plane_project
+            columns:
+              - column:
+                  name: identifier
+                  type: VARCHAR(20)
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_plane_project
+                    nullable: false
+              - column:
+                  name: name
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: tasks
+                  type: ${type.boolean}
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: deploys
+                  type: ${type.boolean}
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+  - changeSet:
+      id: 040-table-plane_state
+      author: te-admin-panel
+      comment: Plane state name -> forum tag, archive flag and roadmap section
+      changes:
+        - createTable:
+            tableName: plane_state
+            columns:
+              - column:
+                  name: state_name
+                  type: VARCHAR(100)
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_plane_state
+                    nullable: false
+              - column:
+                  name: forum_tag
+                  type: VARCHAR(100)
+              - column:
+                  name: archive
+                  type: ${type.boolean}
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: roadmap_section
+                  type: VARCHAR(32)
+  - changeSet:
+      id: 040-table-plane_deploy_stage
+      author: te-admin-panel
+      comment: State the deploy feedback sets for each stage of a deploy request
+      changes:
+        - createTable:
+            tableName: plane_deploy_stage
+            columns:
+              - column:
+                  name: stage
+                  type: VARCHAR(32)
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_plane_deploy_stage
+                    nullable: false
+              - column:
+                  name: state_name
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false

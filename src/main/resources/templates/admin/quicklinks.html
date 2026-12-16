@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{nav.admin.quicklinks})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{nav.admin.quicklinks}">Quick Links</h1>
+                <p class="page-desc" th:text="#{team.quicklinks.intro}">
+                    Die Links in der rechten Spalte des Dashboards. Ein globaler Link ist für alle sichtbar,
+                    alle anderen nur für die hinterlegten Tool-Gruppen. Administratoren sehen immer alle.
+                </p>
+            </div>
+            <button class="btn btn-primary" data-open-modal="quickLinkModal" data-quicklink-new th:text="#{team.quicklinks.new}">+ Quick Link</button>
+        </div>
+
+        <div class="user-table-container">
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{team.quicklinks.order}">Reihenfolge</th>
+                        <th scope="col" th:text="#{team.quicklinks.label}">Bezeichnung</th>
+                        <th scope="col" th:text="#{team.quicklinks.url}">Adresse</th>
+                        <th scope="col" th:text="#{team.quicklinks.visible-for}">Sichtbar für</th>
+                        <th class="t-center" scope="col" th:text="#{profile.api-tokens.col.actions}">Aktionen</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="link : ${links}">
+                        <td th:text="${link.sortOrder}"></td>
+                        <td>
+                            <span th:text="${link.icon}"></span>
+                            <span th:text="${link.seededHandbook} ? #{nav.docs} : ${link.label}"></span>
+                        </td>
+                        <td style="font-family: monospace; word-break: break-all;" th:text="${link.url}"></td>
+                        <td>
+                            <span th:if="${link.visibleToAll}" th:text="#{team.quicklinks.all}">Alle (global)</span>
+                            <th:block th:unless="${link.visibleToAll}">
+                                <span th:each="group, stat : ${link.groups}">
+                                    <span class="text-state" th:style="'--state-color:' + ${group.color}" th:text="${group.name}"></span><span th:unless="${stat.last}">, </span>
+                                </span>
+                                <span th:if="${link.groups.empty}" class="t-muted" th:text="#{team.quicklinks.admins-only}">Keine Gruppe — nur Administratoren</span>
+                            </th:block>
+                        </td>
+                        <td class="t-center" style="white-space: nowrap;">
+                            <button type="button" class="btn" data-open-modal="quickLinkModal" data-quicklink-edit
+                                    th:data-id="${link.id}"
+                                    th:data-label="${link.label}"
+                                    th:data-url="${link.url}"
+                                    th:data-icon="${link.icon}"
+                                    th:data-sort-order="${link.sortOrder}"
+                                    th:data-visible-to-all="${link.visibleToAll}"
+                                    th:data-group-ids="${#strings.listJoin(link.groups.![id], ',')}" th:text="#{team.edit}">Bearbeiten</button>
+                            <form th:action="@{'/admin/quicklinks/' + ${link.id} + '/delete'}" method="post" style="display: inline;"
+                                  th:data-te-confirm-title="#{team.quicklinks.delete.title}"
+                                  th:data-te-confirm="#{team.quicklinks.delete.text}"
+                                  th:data-te-confirm-label="#{team.delete}">
+                                <button type="submit" class="btn btn-danger" th:text="#{team.delete}">Löschen</button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr th:if="${links.empty}">
+                        <td colspan="5" class="empty-state" th:text="#{team.quicklinks.none}">
+                            Noch kein Quick Link angelegt — die Spalte im Dashboard bleibt leer.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <div id="quickLinkModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" id="quickLinkModalTitle" th:text="#{js.team.quicklinks.create}">Quick Link anlegen</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="quickLinkModal">&times;</button>
+            </div>
+            <!-- The script below sets the action: create without ID, change with ID. -->
+            <form id="quickLinkForm" th:action="@{/admin/quicklinks}" method="post">
+                <div class="modal-body" style="display: flex; flex-direction: column; gap: 16px;">
+                    <div class="form-group">
+                        <label for="quicklink-label" th:text="#{team.quicklinks.label}">Bezeichnung</label>
+                        <input id="quicklink-label" type="text" name="label" class="form-input" maxlength="60" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="quicklink-url" th:text="#{team.quicklinks.url}">Adresse</label>
+                        <input id="quicklink-url" type="text" name="url" class="form-input" maxlength="500"
+                               th:placeholder="#{team.quicklinks.url.placeholder}" required />
+                        <small class="t-muted" th:text="#{team.quicklinks.url.hint}">Vollständige Adresse mit http(s):// oder ein Pfad im Panel, der mit / beginnt.</small>
+                    </div>
+                    <div style="display: flex; gap: 16px;">
+                        <div class="form-group" style="flex: 1;">
+                            <label for="quicklink-icon" th:text="#{team.quicklinks.icon}">Icon (Emoji)</label>
+                            <input id="quicklink-icon" type="text" name="icon" class="form-input" maxlength="16" placeholder="&#128279;" />
+                        </div>
+                        <div class="form-group" style="flex: 1;">
+                            <label for="quicklink-sort-order" th:text="#{team.quicklinks.order}">Reihenfolge</label>
+                            <input id="quicklink-sort-order" type="number" name="sortOrder" class="form-input" value="0" required />
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="permission-item">
+                            <input id="quicklink-visible-to-all" type="checkbox" name="visibleToAll" value="true" />
+                            <span class="permission-label" th:text="#{team.quicklinks.global}">Global — für alle sichtbar</span>
+                        </label>
+                    </div>
+                    <div class="form-group" id="quicklink-groups">
+                        <label th:text="#{team.quicklinks.groups}">Sichtbar für diese Tool-Gruppen</label>
+                        <div class="permission-grid">
+                            <label class="permission-item" th:each="group : ${groups}">
+                                <input type="checkbox" name="groupIds" th:value="${group.id}" />
+                                <span class="permission-label" th:text="${group.name}"></span>
+                            </label>
+                        </div>
+                        <small class="t-muted" th:if="${groups.empty}" th:text="#{team.quicklinks.no-groups}">Es gibt noch keine Tool-Gruppe.</small>
+                        <small class="t-muted" th:unless="${groups.empty}" th:text="#{team.quicklinks.groups.hint}">Mehrere Gruppen möglich. Ohne Auswahl sehen den Link nur Administratoren.</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="quickLinkModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:nonce="${cspNonce}">
+        // One dialog for create and edit: the buttons fill it before opening.
+        (function () {
+            const form = document.getElementById('quickLinkForm');
+            if (!form) return;
+            const baseAction = form.getAttribute('action');
+            const title = document.getElementById('quickLinkModalTitle');
+            const visibleToAll = document.getElementById('quicklink-visible-to-all');
+            const groupBoxes = Array.from(form.querySelectorAll('input[name="groupIds"]'));
+
+            function syncGroups() {
+                groupBoxes.forEach(box => { box.disabled = visibleToAll.checked; });
+                document.getElementById('quicklink-groups').style.opacity = visibleToAll.checked ? '0.5' : '';
+            }
+
+            function fill(data) {
+                form.setAttribute('action', data.id ? baseAction + '/' + data.id : baseAction);
+                title.textContent = data.id ? TEI18n.t('js.team.quicklinks.edit') : TEI18n.t('js.team.quicklinks.create');
+                form.elements.label.value = data.label || '';
+                form.elements.url.value = data.url || '';
+                form.elements.icon.value = data.icon || '';
+                form.elements.sortOrder.value = data.sortOrder || '0';
+                visibleToAll.checked = data.visibleToAll === 'true';
+                const ids = (data.groupIds || '').split(',').filter(Boolean);
+                groupBoxes.forEach(box => { box.checked = ids.includes(box.value); });
+                syncGroups();
+            }
+
+            visibleToAll.addEventListener('change', syncGroups);
+            document.querySelectorAll('[data-quicklink-new]').forEach(btn =>
+                btn.addEventListener('click', () => fill({})));
+            document.querySelectorAll('[data-quicklink-edit]').forEach(btn =>
+                btn.addEventListener('click', () => fill(btn.dataset)));
+        })();
+    </script>
+</body>
+</html>

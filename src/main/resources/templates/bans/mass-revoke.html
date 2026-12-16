@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head-users(#{mass-unban.title})}"></head>
+<body>
+
+<th:block th:replace="~{fragments/layout :: navbar-user(${webUser})}"></th:block>
+
+<main class="container" id="content">
+    <style>
+        /* Page rules of the mass unban. Tokens only, no literals. */
+        .mr-card { background: var(--bg-card); border: 1px solid var(--te-line); border-radius: var(--te-r-panel); padding: var(--te-s5); margin-bottom: var(--te-s5); }
+        .mr-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--te-s4); align-items: start; }
+        .mr-checks { display: flex; flex-direction: column; gap: var(--te-s2); }
+        .mr-sum { display: flex; flex-wrap: wrap; gap: var(--te-s5); align-items: baseline; margin-bottom: var(--te-s3); }
+        .mr-sum b { font-variant-numeric: tabular-nums; }
+        .mr-hint { display: block; margin-top: var(--te-s1); }
+        .mr-hint--warn { color: var(--te-warn-text); }
+        .mr-hint--bad { color: var(--te-bad-text); }
+        .mr-hint--info { color: var(--te-info-text); }
+        .mr-protected { border: 1px dashed var(--te-line-hard); border-radius: var(--te-r-panel); padding: var(--te-s4); margin-top: var(--te-s4); }
+        .mr-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--te-s4); align-items: end; margin-top: var(--te-s5); }
+        .mr-foot textarea { width: 100%; min-height: 70px; }
+        tr.is-off td { opacity: .45; }
+        .mr-check { display: flex; align-items: center; gap: var(--te-s2); cursor: pointer; }
+        @media (max-width: 720px) { .mr-foot { grid-template-columns: 1fr; } }
+    </style>
+
+    <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+    <div class="page-header">
+        <div>
+            <h1 th:text="#{mass-unban.title}">Massen-Entbannung</h1>
+            <p class="page-desc">
+                <span th:text="#{mass-unban.intro}"></span>
+                <span th:text="#{mass-unban.intro.purpose}"></span>
+            </p>
+        </div>
+    </div>
+
+    <div th:if="${waveActive}" class="warn-banner">
+        <span class="icon">&#9888;</span>
+        <span><span th:text="#{mass-unban.wave.active}"></span>
+            <strong th:text="#{mass-unban.wave.disable}"></strong>
+            <span th:text="#{mass-unban.wave.rebans}"></span></span>
+    </div>
+
+    <form method="get" th:action="@{/bans/mass-unban}" class="mr-card">
+        <h2 class="t-h3" style="margin: 0 0 var(--te-s4);" th:text="#{mass-unban.filter.title}">1 · Banns sammeln</h2>
+        <div class="mr-filters">
+            <div>
+                <label for="mr-from" class="t-meta t-sub" style="display: block; margin-bottom: 4px;" th:text="#{mass-unban.filter.from}">Von</label>
+                <input id="mr-from" type="datetime-local" name="from" class="form-input" th:value="${filterFrom}" required>
+            </div>
+            <div>
+                <label for="mr-to" class="t-meta t-sub" style="display: block; margin-bottom: 4px;" th:text="#{mass-unban.filter.to}">Bis</label>
+                <input id="mr-to" type="datetime-local" name="to" class="form-input" th:value="${filterTo}" required>
+                <span class="t-meta t-muted" th:text="#{mass-unban.filter.max-days}">höchstens 7 Tage</span>
+            </div>
+            <fieldset class="mr-checks" style="border: 0; padding: 0; margin: 0;">
+                <legend class="t-meta t-sub" style="margin-bottom: 4px;" th:text="#{mass-unban.filter.source}">Quelle</legend>
+                <label th:each="s : ${sources}" class="mr-check t-body">
+                    <input type="checkbox" name="source" th:value="${s.name()}" th:checked="${#sets.contains(filter.sources, s)}">
+                    <span th:text="#{${s.labelKey}}">Anti-Cheat</span>
+                </label>
+                <span class="t-meta t-muted" th:text="#{mass-unban.filter.no-staff}">Staff-Banns sind nie wählbar.</span>
+            </fieldset>
+            <fieldset class="mr-checks" style="border: 0; padding: 0; margin: 0;">
+                <legend class="t-meta t-sub" style="margin-bottom: 4px;" th:text="#{mass-unban.filter.detection}">Erkennung</legend>
+                <th:block th:if="${preview != null}">
+                    <label th:each="d : ${preview.detectionCounts}" class="mr-check t-body">
+                        <input type="checkbox" name="detection" th:value="${d.key}" th:checked="${#sets.contains(filter.detections, d.key)}">
+                        <span th:text="${d.key + ' · ' + d.value}">Invisible Explosion Detected · 77</span>
+                    </label>
+                    <span th:if="${#maps.isEmpty(preview.detectionCounts)}" class="t-meta t-muted" th:text="#{mass-unban.filter.no-active}">Keine aktiven Banns im Zeitfenster.</span>
+                </th:block>
+                <span class="t-meta t-muted" th:text="#{mass-unban.filter.none-all}">Keine gewählt = alle.</span>
+            </fieldset>
+        </div>
+        <div style="margin-top: var(--te-s4);">
+            <button type="submit" class="btn" th:text="#{mass-unban.filter.refresh}">Vorschau aktualisieren</button>
+        </div>
+    </form>
+
+    <div th:if="${filterError}" class="error-banner"><span class="icon">&#9888;</span><span th:text="${filterError}"></span></div>
+
+    <form th:if="${preview != null}" method="post" th:action="@{/bans/mass-unban/start}" class="mr-card" id="mr-form" data-mr-select>
+        <input type="hidden" name="from" th:value="${filterFrom}">
+        <input type="hidden" name="to" th:value="${filterTo}">
+        <input th:each="s : ${filter.sources}" type="hidden" name="source" th:value="${s.name()}">
+        <input th:each="d : ${filter.detections}" type="hidden" name="detection" th:value="${d}">
+
+        <h2 class="t-h3" style="margin: 0 0 var(--te-s4);" th:text="#{mass-unban.preview.title}">2 · Vorschau</h2>
+        <div class="mr-sum t-body t-sub">
+            <div><b class="t-h3 t-fg" th:text="${preview.playerCount}">38</b> <span th:text="#{mass-unban.preview.players}">Spieler</span></div>
+            <div><b class="t-h3 t-fg" data-mr-total th:text="${preview.banCount}">63</b> <span th:text="#{mass-unban.preview.bans}">Panel-Banns ausgewählt</span></div>
+            <div><b class="t-h3 t-fg" th:text="${preview.wsCalls}">63</b> <span th:text="#{mass-unban.preview.ws-calls}">WaveShield-Aufrufe</span></div>
+        </div>
+
+        <div class="user-table-container">
+            <table class="user-table">
+                <thead><tr>
+                    <th scope="col"><input type="checkbox" checked data-mr-all th:aria-label="#{mass-unban.col.select-all}"></th>
+                    <th scope="col" th:text="#{mass-unban.col.player}">Spieler</th>
+                    <th scope="col" th:text="#{mass-unban.col.time}">Zeitpunkt</th>
+                    <th scope="col" th:text="#{mass-unban.col.detection}">Erkennung</th>
+                    <th scope="col" th:text="#{mass-unban.col.ws-id}">WaveShield-ID</th>
+                </tr></thead>
+                <tbody>
+                    <tr th:each="r : ${preview.rows}">
+                        <td><input type="checkbox" name="banId" th:value="${r.banIds[0]}" checked th:data-bans="${r.banCount}"
+                                   th:aria-label="#{mass-unban.select(${r.bans[0].affectedUser?.username})}"></td>
+                        <td>
+                            <div th:each="b, st : ${r.bans}">
+                                <a th:if="${b.affectedUser != null}" th:href="@{/user/{id}/view(id=${b.affectedUser.discordIdLong})}"
+                                   th:text="${b.affectedUser.username}" th:classappend="${st.first} ? 't-fg' : 't-sub'">Spieler</a>
+                                <span class="t-meta t-muted" th:text="'#' + ${b.id}"></span>
+                            </div>
+                            <div th:each="c : ${r.copies}" class="t-meta t-sub">
+                                <span th:text="#{mass-unban.copy}">+ Kopie</span> <span th:text="'#' + ${c.id}"></span> · <span th:text="${c.affectedUser?.username}"></span>
+                            </div>
+                            <span th:each="h : ${r.hints}" class="mr-hint t-meta" th:classappend="'mr-hint--' + ${h.level}" th:text="${@panelMessages.get(h.text)}">Hinweis</span>
+                        </td>
+                        <td class="t-body" th:text="${#times.format(r.firstAt, #messages.msg('format.date-time-seconds'))}">12.11. 20:50:21</td>
+                        <td class="t-body"><span th:text="${r.detection}"></span><br><span class="t-meta t-muted" th:text="#{${r.source.labelKey}}"></span></td>
+                        <td class="t-body" th:text="${r.antiCheatId ?: '—'}">77024</td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(preview.rows)}">
+                        <td class="t-muted t-center" colspan="5" style="padding: 32px;" th:text="#{mass-unban.preview.empty}">Keine aktiven Banns passen zu diesem Filter.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div th:if="${!#lists.isEmpty(preview.protectedBans)}" class="mr-protected">
+            <strong class="t-body" th:text="#{mass-unban.protected.title}">Geschützt, wird nicht angefasst</strong> <span class="t-meta t-muted" th:text="#{mass-unban.protected.hint}">· aktive Staff-Banns im Zeitfenster</span>
+            <ul class="t-body t-sub" style="margin: var(--te-s2) 0 0; padding-left: var(--te-s5);">
+                <li th:each="b : ${preview.protectedBans}">
+                    <span th:text="'#' + ${b.id}"></span> ·
+                    <a th:if="${b.affectedUser != null}" th:href="@{/user/{id}/view(id=${b.affectedUser.discordIdLong})}" th:text="${b.affectedUser.username}"></a> ·
+                    <span th:text="${#times.format(b.timeStamp, #messages.msg('format.date-time'))}"></span> ·
+                    <span th:text="#{mass-unban.protected.by(${b.fromUser?.username ?: '—'})}"></span>
+                </li>
+            </ul>
+        </div>
+
+        <div th:if="${!#lists.isEmpty(preview.rows)}">
+            <h2 class="t-h3" style="margin: var(--te-s6) 0 var(--te-s3);" th:text="#{mass-unban.run.title}">3 · Aufheben</h2>
+            <div class="mr-foot">
+                <div>
+                    <label for="mr-reason" class="t-meta t-sub" style="display: block; margin-bottom: 4px;" th:text="#{mass-unban.run.reason(${minReason})}">
+                        Begründung (Pflicht, mindestens 10 Zeichen).
+                    </label>
+                    <textarea id="mr-reason" name="reason" class="form-textarea" required th:attr="minlength=${minReason}"
+                              th:text="${reasonDraft}" th:placeholder="#{mass-unban.run.reason-placeholder}"></textarea>
+                    <label class="mr-check t-body" style="margin-top: var(--te-s3);">
+                        <input type="checkbox" name="notifyPlayers" value="true" checked>
+                        <span th:text="#{mass-unban.run.notify}">Spieler über Discord benachrichtigen</span>
+                    </label>
+                </div>
+                <button type="submit" class="btn btn-danger btn-lg" data-mr-submit
+                        th:data-te-confirm-title="#{mass-unban.run.confirm.title}"
+                        th:data-te-confirm="#{mass-unban.run.confirm}"
+                        th:data-te-confirm-label="#{mass-unban.run.confirm.label}"
+                        data-te-expect-field="confirmCount"
+                        th:data-te-expect="${preview.banCount}">
+                    <span data-mr-label th:text="#{mass-unban.run.submit(${preview.banCount})}">63 Banns aufheben</span>
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <div class="mr-card">
+        <h2 class="t-h3" style="margin: 0 0 var(--te-s4);" th:text="#{mass-unban.recent.title}">Bisherige Massen-Entbannungen</h2>
+        <div class="user-table-container">
+            <table class="user-table">
+                <thead><tr>
+                    <th scope="col">#</th><th scope="col" th:text="#{mass-unban.recent.col.time}">Zeitpunkt</th><th scope="col" th:text="#{mass-unban.recent.col.by}">Von</th><th scope="col" th:text="#{mass-unban.recent.col.reason}">Begründung</th><th scope="col" th:text="#{mass-unban.recent.col.status}">Status</th>
+                </tr></thead>
+                <tbody>
+                    <tr th:each="a : ${recent}">
+                        <td><a th:href="@{/bans/mass-unban/{id}(id=${a.id})}" th:text="'#' + ${a.id}">#1</a></td>
+                        <td class="t-body" th:text="${#times.format(a.createdAt, #messages.msg('format.date-time'))}"></td>
+                        <td class="t-body" th:text="${a.createdBy?.username ?: '—'}"></td>
+                        <td class="t-body" th:text="${#strings.abbreviate(a.reason, 90)}"></td>
+                        <td class="t-body" th:text="#{${a.status.labelKey}}"></td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(recent)}">
+                        <td class="t-muted t-center" colspan="5" style="padding: 32px;" th:text="#{mass-unban.recent.empty}">Noch keine Massen-Entbannung.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<th:block th:replace="~{fragments/layout :: footer}"></th:block>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script th:src="@{/js/mass-revoke.js}"></script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+    <!--/* Rendered by PanelErrorController for every error a browser gets. Visible without login and usable
+         when things are broken: no navbar, no beans that need the database (@branding reads from memory).
+         Never shows a message or stack trace, only the error ID that is also in the log. If this page fails
+         itself, PanelErrorController shows a static fallback page. */-->
+    <th:block th:replace="~{fragments/layout :: head-common(${status == 404} ? #{error.title.404} : #{error.title})}"></th:block>
+    <meta name="robots" content="noindex">
+    <link rel="stylesheet" th:href="@{/css/no-access.css}">
+</head>
+<body>
+    <main class="no-access-container" id="content" data-panel-error th:data-status="${status}">
+        <div class="icon" th:text="${status == 404} ? '&#128269;' : (${status == 429} ? '&#9203;' : '&#9888;')">&#9888;</div>
+        <h1 class="title" th:switch="${status}">
+            <th:block th:case="404" th:text="#{error.heading.404}">Seite nicht gefunden</th:block>
+            <th:block th:case="400" th:text="#{error.heading.400}">Ungültige Anfrage</th:block>
+            <th:block th:case="403" th:text="#{error.heading.403}">Kein Zugriff</th:block>
+            <th:block th:case="405" th:text="#{error.heading.405}">So nicht möglich</th:block>
+            <th:block th:case="429" th:text="#{error.heading.429}">Zu viele Anfragen</th:block>
+            <th:block th:case="503" th:text="#{error.heading.503}">Gerade nicht verfügbar</th:block>
+            <th:block th:case="*" th:text="#{error.heading}">Es ist ein Fehler aufgetreten</th:block>
+        </h1>
+        <p class="message" th:switch="${status}">
+            <th:block th:case="404" th:text="#{error.message.404}">Diese Adresse gibt es nicht oder nicht mehr.</th:block>
+            <th:block th:case="400" th:text="#{error.message.400}">Die Anfrage war unvollständig oder fehlerhaft.</th:block>
+            <th:block th:case="403" th:text="#{error.message.403}">Dafür fehlt dir die Berechtigung.</th:block>
+            <th:block th:case="405" th:text="#{error.message.405}">Diese Adresse lässt sich so nicht aufrufen.</th:block>
+            <th:block th:case="429" th:text="${retryAfter != null} ? #{error.message.429.wait(${retryAfter.toString()})} : #{error.message.429}">Bitte warte kurz.</th:block>
+            <th:block th:case="503" th:text="#{error.message.503}">Versuche es in ein paar Minuten erneut.</th:block>
+            <th:block th:case="*" th:text="#{error.message}">Versuche es erneut.</th:block>
+        </p>
+        <a th:href="@{/}" class="btn-back-login" th:text="#{error.home}">Zur Startseite</a>
+        <div class="info-section" th:if="${status != null and status &lt; 600}">
+            <p th:text="#{error.code(${status.toString()})}">Fehler 404</p>
+            <p th:if="${errorId != null}" th:text="#{error.id(${errorId})}">Fehler-ID: ABCD2345</p>
+        </div>
+    </main>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

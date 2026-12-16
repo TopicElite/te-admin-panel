@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-users(${streamer.displayName})}"></head>
+<style>
+    /* Inline editing: pencil at the value, editor in the same place, like faction/view.html. */
+    .tw-edit-btn {
+        background: none; border: none; cursor: pointer; padding: 0 0 0 6px;
+        color: var(--text-muted); font-size: 12px; line-height: 1; opacity: 0.65;
+    }
+    .tw-edit-btn:hover { opacity: 1; color: var(--te-accent-text); }
+    .tw-editor { display: none; margin-top: 4px; }
+    .tw-editor.open { display: block; }
+    .tw-editor-row { display: flex; gap: 6px; align-items: flex-start; }
+    .tw-editor-row .form-input { flex: 1; min-width: 0; }
+    .detail-item.editing .tw-value { display: none; }
+
+    .tw-note { grid-column: 1 / -1; }
+    .tw-user-results { display: none; max-height: 180px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-md); margin-top: 4px; }
+    .tw-user-results.open { display: block; }
+    .tw-user-results div { padding: 8px 10px; cursor: pointer; }
+    .tw-user-results div:hover { background: color-mix(in srgb, var(--overlay-base) 6%, transparent); }
+
+    /* Wochen-Navigation */
+    .tw-week-nav { display: flex; align-items: center; justify-content: center; gap: 16px; }
+    .tw-week-nav .btn { min-width: 34px; }
+    .tw-week-label { font-weight: 600; font-size: 15px; }
+
+    /* Figures: two value columns so "total" and "with our title" can be compared directly. */
+    .tw-stats { width: 100%; border-collapse: collapse; }
+    .tw-stats th, .tw-stats td { padding: 10px 12px; text-align: right; }
+    .tw-stats th:first-child, .tw-stats td:first-child { text-align: left; color: var(--text-secondary); }
+    .tw-stats thead th {
+        font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted);
+        border-bottom: 1px solid color-mix(in srgb, var(--overlay-base) 10%, transparent);
+    }
+    .tw-stats tbody tr + tr td {
+        border-top: 1px solid color-mix(in srgb, var(--overlay-base) 6%, transparent);
+    }
+    .tw-stats .tw-num { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .tw-stats .tw-matched { color: var(--te-accent-text); }
+
+    .tw-live-dot {
+        display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+        background: var(--accent-green); margin-right: 6px; vertical-align: middle;
+    }
+</style>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <a href="/twitch" class="back-link">&#8592; <th:block th:text="#{twitch.streamer.back}">Zurück zur Twitch-Übersicht</th:block></a>
+
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="user-profile-card">
+
+            <div class="user-profile-header">
+                <!-- Like user/view.html: the image sits INSIDE the avatar div (the class brings size, rounding and the
+                     fallback letter). -->
+                <div class="user-avatar-large">
+                    <img th:if="${!#strings.isEmpty(streamer.profileImageUrl)}"
+                         th:src="${streamer.profileImageUrl}" alt="">
+                    <span th:if="${#strings.isEmpty(streamer.profileImageUrl)}"
+                          th:text="${#strings.substring(streamer.displayName, 0, 1).toUpperCase()}">T</span>
+                </div>
+                <div class="user-profile-info">
+                    <div class="username-row">
+                        <h1 th:text="${streamer.displayName}">Streamer</h1>
+                    </div>
+                    <p class="discord-tag">
+                        <a th:href="'https://twitch.tv/' + ${streamer.loginName}" target="_blank" rel="noopener"
+                           th:text="'@' + ${streamer.loginName}"
+                           style="color: inherit; text-decoration: none;"></a>
+                    </p>
+                    <div class="user-badges">
+                        <span class="status-badge" th:text="${streamer.statusLabel}"
+                              th:classappend="${streamer.status.name() == 'LIVE_POSTED'} ? 'online' : (${streamer.status.name() == 'LIVE_SUPPRESSED'} ? 'warning' : 'inactive')"></span>
+                        <span th:unless="${streamer.enabled}" class="status-badge warning" th:text="#{twitch.paused}">
+                            Überwachung pausiert
+                        </span>
+                    </div>
+                </div>
+                <div class="page-actions">
+                    <a th:href="'https://twitch.tv/' + ${streamer.loginName}" target="_blank" rel="noopener"
+                       class="btn" th:text="#{twitch.streamer.open-twitch}">Auf Twitch öffnen</a>
+                    <form th:if="${canManageStreamers}" th:action="@{'/twitch/streamer/' + ${streamer.id} + '/toggle'}"
+                          method="post" style="margin: 0;">
+                        <input type="hidden" name="back" value="view"/>
+                        <button type="submit" class="btn btn-primary"
+                                th:text="${streamer.enabled} ? #{twitch.streamer.pause} : #{twitch.streamer.activate}"></button>
+                    </form>
+                    <form th:if="${canManageStreamers}" th:action="@{'/twitch/streamer/' + ${streamer.id} + '/delete'}"
+                          method="post" style="margin: 0;"
+                          th:data-te-confirm-title="#{twitch.streamer.remove.title}"
+                          th:data-te-confirm="#{twitch.streamer.remove.confirm}"
+                          th:data-te-confirm-label="#{twitch.streamer.remove.label}">
+                        <button type="submit" class="btn btn-danger" th:text="#{twitch.streamer.delete}">Löschen</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- ── Stammdaten ──────────────────────────────────────────────── -->
+            <div class="user-details-grid" style="grid-template-columns: 1fr 1fr;">
+
+                <div class="detail-item">
+                    <div class="label" th:text="#{twitch.streamer.created}">Im Panel angelegt</div>
+                    <div class="value" th:text="${#times.format(streamer.createdAt, #messages.msg('format.date-time'))}"></div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="label" th:text="#{twitch.streamer.twitch-created}">Twitch-Account erstellt</div>
+                    <div class="value" th:if="${streamer.twitchCreatedAt != null}"
+                         th:text="${#times.format(streamer.twitchCreatedAt, #messages.msg('format.date'))}"></div>
+                    <!-- Do not claim "—": the value exists but has not been fetched yet. The next page view fetches it. -->
+                    <div class="value text-muted" th:if="${streamer.twitchCreatedAt == null}">
+                        <span th:if="${twitchAvailable}" th:text="#{twitch.streamer.twitch-created.pending}">wird beim nächsten Abruf ergänzt</span>
+                        <span th:unless="${twitchAvailable}" th:text="#{twitch.streamer.twitch-inactive}">Twitch-Anbindung inaktiv</span>
+                    </div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="label" th:text="#{twitch.streamer.last-live}">Zuletzt live</div>
+                    <div class="value" th:if="${streamer.liveNow}">
+                        <span class="tw-live-dot"></span><th:block th:text="#{twitch.streamer.live-now}">läuft gerade</th:block>
+                    </div>
+                    <div class="value" th:if="${!streamer.liveNow and streamer.lastLiveAt != null}"
+                         th:text="#{twitch.streamer.last-live.at(${#times.format(streamer.lastLiveAt, #messages.msg('format.date-time'))})}"></div>
+                    <div class="value text-muted" th:if="${!streamer.liveNow and streamer.lastLiveAt == null}" th:text="#{twitch.streamer.nothing-recorded}">
+                        noch nichts aufgezeichnet
+                    </div>
+                </div>
+
+                <!-- Creator tier: a team classification only, never computed from the figures. -->
+                <div class="detail-item">
+                    <div class="label">
+                        <th:block th:text="#{twitch.streamer.tier}">Creator-Stufe</th:block>
+                        <button th:aria-label="#{twitch.streamer.tier.edit}" th:if="${canManageStreamers}" type="button" class="tw-edit-btn" th:title="#{twitch.streamer.tier.edit}"
+                                data-target="editTier" data-action="twToggle">&#9998;</button>
+                    </div>
+                    <div class="value tw-value" th:if="${streamer.tier != null}">
+                        <span class="status-badge badge--state" th:text="${streamer.tier.displayName}"
+                              th:style="'--state-color:' + ${streamer.tier.color}"></span>
+                    </div>
+                    <div class="value tw-value text-muted" th:if="${streamer.tier == null}" th:text="#{twitch.streamer.tier.none}">Nicht eingestuft</div>
+                    <form th:if="${canManageStreamers}" id="editTier" class="tw-editor"
+                          th:action="@{'/twitch/streamer/' + ${streamer.id} + '/field'}" method="post">
+                        <input type="hidden" name="field" value="tier"/>
+                        <div class="tw-editor-row">
+                            <select name="value" class="form-input">
+                                <option value="" th:selected="${streamer.tier == null}" th:text="#{twitch.tier.none}">— keine Stufe —</option>
+                                <option th:each="t : ${tiers}" th:value="${t.name()}" th:text="${t.displayName}"
+                                        th:selected="${t == streamer.tier}"></option>
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-primary" th:text="#{common.save}">Speichern</button>
+                            <button type="button" class="btn btn-sm" data-target="editTier" data-action="twToggle" th:text="#{common.cancel}">Abbrechen</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Discord link: the creator rewards of the code go to this user. -->
+                <div class="detail-item">
+                    <div class="label">
+                        <th:block th:text="#{twitch.streamer.discord}">Discord-Verknüpfung</th:block>
+                        <button th:aria-label="#{twitch.streamer.discord.edit}" th:if="${canManageStreamers}" type="button" class="tw-edit-btn" th:title="#{twitch.streamer.discord.edit}"
+                                data-target="editUser" data-action="twToggle">&#9998;</button>
+                    </div>
+                    <div class="value tw-value" th:if="${streamer.discordName != null}">
+                        <a th:href="@{'/user/' + ${streamer.discordId} + '/view'}"
+                           th:text="${streamer.discordName}"></a>
+                    </div>
+                    <div class="value tw-value text-muted" th:if="${streamer.discordName == null}" th:text="#{twitch.streamer.discord.none}">nicht verknüpft</div>
+                    <form th:if="${canManageStreamers}" id="editUser" class="tw-editor"
+                          th:action="@{'/twitch/streamer/' + ${streamer.id} + '/field'}" method="post">
+                        <input type="hidden" name="field" value="user"/>
+                        <input type="hidden" name="value" id="twUserId" value=""/>
+                        <div class="tw-editor-row">
+                            <input type="text" id="twUserSearch" class="form-input" autocomplete="off"
+                                   th:aria-label="#{twitch.streamer.discord.search}" th:placeholder="#{twitch.user-search.placeholder}">
+                            <button type="submit" class="btn btn-sm btn-primary" th:text="#{common.save}">Speichern</button>
+                            <button type="button" class="btn btn-sm" data-target="editUser" data-action="twToggle" th:text="#{common.cancel}">Abbrechen</button>
+                        </div>
+                        <div id="twUserResults" class="tw-user-results"></div>
+                        <small class="t-meta t-muted" id="twUserHint" th:text="#{twitch.streamer.discord.hint}">Leer speichern löst die Verknüpfung.</small>
+                    </form>
+                </div>
+
+                <div class="detail-item" th:if="${streamer.status.name() != 'OFFLINE'}">
+                    <div class="label" th:text="#{twitch.streamer.current-title}">Aktueller Titel</div>
+                    <div class="value" th:text="${streamer.currentTitle}"></div>
+                </div>
+
+                <div class="detail-item" th:if="${streamer.status.name() != 'OFFLINE'}">
+                    <div class="label" th:text="#{twitch.streamer.category-viewers}">Kategorie / Zuschauer</div>
+                    <div class="value"
+                         th:text="#{twitch.streamer.game-viewers(${streamer.currentGame}, ${streamer.viewerCount})}"></div>
+                </div>
+
+                <div class="detail-item tw-note">
+                    <div class="label">
+                        <th:block th:text="#{twitch.streamer.note}">Notiz</th:block>
+                        <button th:aria-label="#{twitch.streamer.note.edit}" th:if="${canManageStreamers}" type="button" class="tw-edit-btn" th:title="#{twitch.streamer.note.edit}"
+                                data-target="editNote" data-action="twToggle">&#9998;</button>
+                    </div>
+                    <div class="value tw-value" th:if="${!#strings.isEmpty(streamer.note)}" th:text="${streamer.note}"></div>
+                    <div class="value tw-value text-muted" th:if="${#strings.isEmpty(streamer.note)}" th:text="#{twitch.streamer.note.none}">Keine Notiz hinterlegt</div>
+                    <form th:if="${canManageStreamers}" id="editNote" class="tw-editor"
+                          th:action="@{'/twitch/streamer/' + ${streamer.id} + '/field'}" method="post">
+                        <input type="hidden" name="field" value="note"/>
+                        <div class="tw-editor-row">
+                            <input type="text" name="value" class="form-input" maxlength="255" th:value="${streamer.note}" th:aria-label="#{twitch.streamer.note}"/>
+                            <button type="submit" class="btn btn-sm btn-primary" th:text="#{common.save}">Speichern</button>
+                            <button type="button" class="btn btn-sm" data-target="editNote" data-action="twToggle" th:text="#{common.cancel}">Abbrechen</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contributions of the script modules (page slot "twitch.streamer", docs/modules.md) -->
+        <th:block th:each="slot : ${@pageSlots.of('twitch.streamer', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
+
+        <div class="panel-card" style="margin-top: 24px;">
+            <div class="panel-card__head">
+                <div class="tw-week-nav">
+                    <a class="btn btn-sm" th:href="@{/twitch/streamer/{id}/view(id=${streamer.id}, week=${prevWeek})}"
+                       th:title="#{twitch.streamer.week.prev}" th:aria-label="#{twitch.streamer.week.prev}">&#8249;</a>
+                    <span class="tw-week-label"
+                          th:text="#{twitch.streamer.week(${weekNumber.toString()}, ${#times.format(weekStart, #messages.msg('format.day'))}, ${#times.format(weekEnd, #messages.msg('format.date'))})}"></span>
+                    <!-- No look into the future: "forward" does not apply in the running week. -->
+                    <a th:if="${nextWeek != null}" class="btn btn-sm"
+                       th:href="@{/twitch/streamer/{id}/view(id=${streamer.id}, week=${nextWeek})}"
+                       th:title="#{twitch.streamer.week.next}" th:aria-label="#{twitch.streamer.week.next}">&#8250;</a>
+                    <span th:if="${nextWeek == null}" class="btn btn-sm" style="opacity: 0.3; cursor: default;">&#8250;</span>
+                </div>
+            </div>
+
+            <div style="padding: 8px var(--card-px) 20px;">
+                <table class="tw-stats">
+                    <thead>
+                        <tr>
+                            <th scope="col"></th>
+                            <th scope="col" th:text="#{twitch.stats.total}">gesamt</th>
+                            <th scope="col" th:if="${whitelistActive}" th:text="#{twitch.stats.matched}">mit unserem Titel</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td th:text="#{twitch.stats.streams}">Streams</td>
+                            <td class="tw-num" th:text="${stats.totalCount}">0</td>
+                            <td th:if="${whitelistActive}" class="tw-num tw-matched" th:text="${stats.matchedCount}">0</td>
+                        </tr>
+                        <tr>
+                            <td th:text="#{twitch.stats.time}">Streamzeit</td>
+                            <td class="tw-num" th:text="${statsTotalDuration}">0m</td>
+                            <td th:if="${whitelistActive}" class="tw-num tw-matched" th:text="${statsMatchedDuration}">0m</td>
+                        </tr>
+                        <tr>
+                            <td th:text="#{twitch.stats.avg-viewers}">&#216; Zuschauer</td>
+                            <td class="tw-num" th:text="${stats.totalAvgViewers}">0</td>
+                            <td th:if="${whitelistActive}" class="tw-num tw-matched" th:text="${stats.matchedAvgViewers}">0</td>
+                        </tr>
+                        <tr>
+                            <td th:text="#{twitch.stats.peak-viewers}">Peak Zuschauer</td>
+                            <td class="tw-num" th:text="${stats.totalPeakViewers}">0</td>
+                            <td th:if="${whitelistActive}" class="tw-num tw-matched" th:text="${stats.matchedPeakViewers}">0</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <!-- Without an active whitelist EVERY title matches — both columns would be equal. Better say why than
+                     leave the equality unexplained. -->
+                <p th:unless="${whitelistActive}" class="text-hint" style="margin-top: 14px;" th:text="#{twitch.stats.whitelist-off}">
+                    Die Titel-Whitelist ist deaktiviert — es zählen alle Streams als unsere.
+                    Sobald sie aktiv ist, steht hier zusätzlich die Spalte „mit unserem Titel".
+                </p>
+                <p class="text-hint" style="margin-top: 10px;">
+                    <th:block th:text="#{twitch.stats.week-rule}">Ein Stream zählt in die Woche, in der er begonnen hat.</th:block>
+                    <span th:if="${stats.empty}" th:text="#{twitch.stats.since-rollout}">
+                        Die Aufzeichnung läuft seit dem Rollout dieser Funktion — ältere Streams liegen nicht vor.
+                    </span>
+                </p>
+            </div>
+        </div>
+
+        <!-- ── Historie ────────────────────────────────────────────────────── -->
+        <div style="margin: 28px 0 12px;">
+            <h2 class="t-h3" style="margin: 0;" th:text="#{twitch.history}">Stream-Historie</h2>
+        </div>
+
+        <div class="user-table-container" style="margin-bottom: 32px;">
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{twitch.history.date}">Datum</th>
+                        <th scope="col" th:text="#{twitch.history.from-to}">Von&#8211;Bis</th>
+                        <th scope="col" th:text="#{twitch.history.duration}">Dauer</th>
+                        <th scope="col" th:if="${whitelistActive}" th:text="#{twitch.history.matched}">davon mit Titel</th>
+                        <th class="t-center" scope="col" th:text="#{twitch.stats.avg-viewers}">&#216; Zuschauer</th>
+                        <th class="t-center" scope="col" th:text="#{twitch.history.peak}">Peak</th>
+                        <th scope="col" th:text="#{twitch.col.title}">Titel</th>
+                        <th scope="col" th:text="#{twitch.col.category}">Kategorie</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="s : ${sessions}">
+                        <td style="white-space: nowrap;">
+                            <span th:if="${s.running}" class="tw-live-dot" th:title="#{twitch.streamer.live-now}"></span>
+                            <span th:text="${s.dateLabel}"></span>
+                        </td>
+                        <td style="white-space: nowrap;">
+                            <span th:text="${#times.format(s.startedAt, 'HH:mm')}"></span>&#8211;<span
+                                th:text="${s.running} ? #{twitch.history.now} : ${#times.format(s.endedAt, 'HH:mm')}"></span>
+                        </td>
+                        <td th:text="${s.duration}" style="white-space: nowrap;"></td>
+                        <td th:if="${whitelistActive}" style="white-space: nowrap;">
+                            <span class="t-strong" th:if="${s.matched}" th:text="${s.matchedDuration}"
+                                  style="color: var(--accent-green);"></span>
+                            <span class="t-muted" th:unless="${s.matched}">&#8212;</span>
+                        </td>
+                        <td class="t-center" th:text="${s.avgViewers}"></td>
+                        <td class="t-center" th:text="${s.peakViewers}"></td>
+                        <td th:text="${s.title}" style="max-width: 320px;"></td>
+                        <td th:text="${s.game}"></td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(sessions)}">
+                        <!-- Fixed 8: without an active whitelist the table only has 7 columns; a too large colspan simply spans
+                             to the end of the row in HTML. -->
+                        <td colspan="8" class="empty-state" th:text="#{twitch.history.empty}">
+                            In dieser Woche wurde kein Stream aufgezeichnet.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/twitch-streamer.js}"></script>
+</body>
+</html>

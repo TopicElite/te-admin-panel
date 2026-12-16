@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+    <th:block th:replace="~{fragments/layout :: head-common(#{login.link.title})}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/login.css}">
+</head>
+<body>
+    <!-- First login via a further provider: Discord confirms the account once (AuthController.link,
+         OAuth2LoginSuccessHandler). The Discord login only asks for the scope identify. -->
+    <main class="login-container" id="content">
+        <h1 class="logo" th:text="#{login.link.title}">Discord verknüpfen</h1>
+        <p class="subtitle">
+            <span th:if="${pending.displayName == null}" th:text="#{login.link.signed-in(${pending.providerName})}"></span>
+            <span th:if="${pending.displayName != null}" th:text="#{login.link.signed-in-as(${pending.providerName}, ${pending.displayName})}"></span>
+            <span th:text="#{login.link.explain(${pending.providerName})}"></span>
+        </p>
+
+        <a th:href="@{/oauth2/authorization/discord}" class="btn btn-discord" th:text="#{login.link.button}">Mit Discord verknüpfen</a>
+
+        <form th:action="@{/login/link/cancel}" method="post" style="margin-top: 12px;">
+            <button type="submit" class="btn btn-sso" th:text="#{common.cancel}">Abbrechen</button>
+        </form>
+
+        <div class="info-section">
+            <p th:text="#{login.link.privacy(${minutes})}">Discord liefert dabei nur deine Discord-ID und deinen Namen.</p>
+        </div>
+    </main>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

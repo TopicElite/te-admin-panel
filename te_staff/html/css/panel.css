@@ -1,0 +1,4985 @@
+/* =============================================================
+   Fira — local from `../fonts/`, deliberately without a web font service. A network fetch at panel
+   start means: on a slow connection the panel first renders in the fallback font and then jumps — over
+   a running game scene in CEF exactly that stands out. Hence `font-display: block` (wait briefly)
+   instead of `swap` (jump).
+
+   The 600 cuts also cover the range up to 800 (`font-weight: 600 800`). This is no trick but the v4
+   rule "nothing above weight 600": a rule with `font-weight: 700` hits the real 600 cut instead of the
+   browser synthesising a bold cut.
+   ============================================================= */
+@font-face {
+    font-family: 'Fira Sans';
+    font-style: normal;
+    font-weight: 400;
+    font-display: block;
+    src: url('../fonts/fira-sans-400.woff2') format('woff2');
+}
+@font-face {
+    font-family: 'Fira Sans';
+    font-style: normal;
+    font-weight: 500;
+    font-display: block;
+    src: url('../fonts/fira-sans-500.woff2') format('woff2');
+}
+@font-face {
+    font-family: 'Fira Sans';
+    font-style: normal;
+    font-weight: 600 800;
+    font-display: block;
+    src: url('../fonts/fira-sans-600.woff2') format('woff2');
+}
+@font-face {
+    font-family: 'Fira Sans Condensed';
+    font-style: normal;
+    font-weight: 500;
+    font-display: block;
+    src: url('../fonts/fira-sans-condensed-500.woff2') format('woff2');
+}
+@font-face {
+    font-family: 'Fira Sans Condensed';
+    font-style: normal;
+    font-weight: 600 800;
+    font-display: block;
+    src: url('../fonts/fira-sans-condensed-600.woff2') format('woff2');
+}
+@font-face {
+    font-family: 'Fira Mono';
+    font-style: normal;
+    font-weight: 400;
+    font-display: block;
+    src: url('../fonts/fira-mono-400.woff2') format('woff2');
+}
+@font-face {
+    font-family: 'Fira Mono';
+    font-style: normal;
+    font-weight: 500 800;
+    font-display: block;
+    src: url('../fonts/fira-mono-500.woff2') format('woff2');
+}
+
+/* ============================================
+   TE Staff menu — v4 (Dark Mode)
+   ============================================ */
+
+/* =============================================================
+   UI 4.0 — ramps, roles, motion. Raw values live here and nowhere else. Whoever needs a colour that
+   does not exist adds it here with a reason.
+   ============================================================= */
+:root {
+    /* bark — the darkest ground. Practically neutral because the colourful game world lies behind it;
+       a tinted ground would clash with it. */
+    --te-bark-950: #0c0d0c;
+
+    /* chalk — text. chalk-400 would be at 3.4:1 and barred from anything that must be read, so it does
+       not appear here at all. */
+    --te-chalk-100: #f0f1ef;
+    --te-chalk-200: #c0c2bc;
+    --te-chalk-300: #93968c;
+
+    /* Signals on their own hues: rust 9, ochre 38 */
+    --te-rust-400:  #da7462;
+    --te-ochre-400: #d4a149;
+    --te-brass-400: #c6a753;
+
+    /* ---- Roles: components use these, never the ramps ---- */
+    --te-fg:   var(--te-chalk-100);
+    --te-fg-2: var(--te-chalk-200);
+    --te-fg-3: var(--te-chalk-300);
+
+    --te-danger:       var(--te-rust-400);
+    --te-danger-ink:   #e89584;                  /* the readable variant, 8.4:1 on bark-950 */
+    --te-danger-wash:  rgba(204, 83, 62, 0.12);
+    --te-danger-edge:  rgba(204, 83, 62, 0.38);
+    --te-warn:         var(--te-ochre-400);
+    --te-warn-wash:    rgba(188, 136, 47, 0.12);
+    --te-warn-edge:    rgba(188, 136, 47, 0.38);
+    /* Extension over v4: the notification band knows four levels, v4 only two signal hues. Blue stands
+       for the info notice AND for movement (action tile tone `--move`). */
+    --te-info:         #7ea6d8;
+    --te-info-ink:     #7ea6d8;                  /* ~7:1 on --card-bg */
+    --te-info-wash:    rgba(126, 166, 216, 0.10);
+    --te-info-edge:    rgba(126, 166, 216, 0.38);
+    /* Action tiles by effect (team request 09/2026). Deliberately takes back the v4 renunciation of
+       green for THESE tiles: green = give/heal, violet = admin tool. The -ink tones are labels,
+       computed on --card-bg: green ~10:1, violet ~8:1. */
+    --te-ok:           #5cc47e;
+    --te-ok-ink:       #7fd69a;
+    --te-ok-wash:      rgba(92, 196, 126, 0.12);
+    --te-ok-edge:      rgba(92, 196, 126, 0.38);
+    --te-tool:         #b18ae6;
+    --te-tool-ink:     #c3a3ef;
+    --te-tool-wash:    rgba(177, 138, 230, 0.12);
+    --te-tool-edge:    rgba(177, 138, 230, 0.38);
+    --te-brass:        var(--te-brass-400);   /* only the favourite star */
+
+    /* Health bar: full = green, below that ochre, critical rust (team request 09/2026). The former
+       neutral chalk (#c0c2bc -> #f0f1ef) read as a WHITE bar at full health -- the reported "white"
+       display. Against the track: ~4.8 / ~7.7 (floor for graphics 3:1). */
+    --te-gauge-ok:   linear-gradient(90deg, #3f9a5c, #5cc47e);
+    --te-gauge-warn: linear-gradient(90deg, #a8762a, #d4a149);
+    --te-gauge-crit: linear-gradient(90deg, #b34a37, #da7462);
+    --te-gauge-track: rgba(240, 241, 239, 0.07);
+
+    /* Lines and neutral overlays, all on chalk-100 instead of pure white */
+    --te-hairline-soft: rgba(240, 241, 239, 0.045);
+    --te-hairline:      rgba(240, 241, 239, 0.075);
+    --te-hairline-hard: rgba(240, 241, 239, 0.15);
+    --te-hairline-top:  rgba(240, 241, 239, 0.18);   /* hellere Innenkante oben */
+    --te-focus-ring:    rgba(240, 241, 239, 0.42);
+    --te-overlay-1:     rgba(240, 241, 239, 0.03);
+    --te-overlay-2:     rgba(240, 241, 239, 0.05);
+    --te-overlay-3:     rgba(240, 241, 239, 0.08);
+    --te-overlay-4:     rgba(240, 241, 239, 0.12);
+    --te-overlay-5:     rgba(240, 241, 239, 0.20);
+    /* eingesenkte Flaeche: Listengrund, Identifier-Block, Reiterleiste */
+    --te-inset:         rgba(0, 0, 0, 0.18);
+
+    /* Opaque HUD surface: lies over the game scene, the theme turns it so text and ground stay
+       together. */
+    --te-hud:      rgba(12, 13, 12, 0.97);
+    /* The sanction vignette: the only saturated red in the system, because it announces a penalty and
+       is seen rather than read. */
+    --te-vignette: rgba(160, 0, 0, 0.65);
+
+    /* Depth: every shadow has an offset. A shadow without offset does not simulate light, it paints a
+       glow. */
+    --te-shadow-row:   0 1px 4px rgba(0, 0, 0, 0.22);
+    --te-shadow-card:  0 2px 8px rgba(0, 0, 0, 0.25);
+    --te-shadow-pop:   0 16px 40px -12px rgba(0, 0, 0, 0.66);
+    --te-shadow-panel: 0 0 0 1px rgba(0, 0, 0, 0.50), 0 26px 60px -26px rgba(0, 0, 0, 0.85);
+
+    /* ---- Type: three roles, one family ----
+       Fira is the only checked superfamily with its own mono cut. If the family is not here, do not
+       write it yourself. */
+    --te-font-ui:      'Fira Sans', system-ui, -apple-system, sans-serif;
+    --te-font-display: 'Fira Sans Condensed', 'Fira Sans', system-ui, sans-serif;
+    --te-font-mono:    'Fira Mono', ui-monospace, SFMono-Regular, monospace;
+
+    /* ---- Motion: duration AND curve, separately ----
+       A bare time in `transition: <time>` sets `transition-property: all` and then also animates box-
+       shadow and border-color — every frame, on every row under the cursor. Hence no time without a
+       curve and no shorthand without a named property. */
+    --te-fast:  110ms;   /* Druckfeedback */
+    --te-base:  160ms;   /* Hover, Auswahl, Farbwechsel */
+    --te-enter: 200ms;   /* Modal, Popover, Toast */
+    /* ease-in is forbidden: it starts slowly, exactly when the user looks most closely. */
+    --te-ease-out:    cubic-bezier(0.23, 1, 0.32, 1);   /* Enter and exit */
+    --te-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);  /* Movement on screen */
+}
+
+:root {
+    --accent:        #ff2d2d;
+    --accent-dim:    rgba(255, 45, 45, 0.12);
+    --accent-border: rgba(255, 45, 45, 0.28);
+    /* Text on the accent surface. The dark themes carry light accents (yellow reaches only 1.5:1 with
+       white), the light theme dark ones — one token per theme covers all eight palettes. */
+    /* Filled accent surface + white ink. The ink used to be almost black (--te-bark-950) on the full,
+       bright accent. That computed to 5.25 to 11.66:1 and passed every check — but reads badly,
+       because luminance contrast does not measure the chromatic vibration of a 100 % saturated colour.
+       That finding led to the two-tone in the web panel; te_staff never got it.
+
+       --accent-solid is the darker twin of the accent, computed to a fixed luminance so that WHITE on
+       it lies between 5.02 and 5.16:1 everywhere — theme independent, the same value on black, dark
+       grey and white ground. The values match --te-accent-solid in the web panel on purpose: the panel
+       pushes the accent here, both should show the same surface.
+
+       --accent stays the marker (border, active dot, scale, tint), --accent-solid is the SURFACE,
+       --accent-text the label. */
+    --accent-solid:  #d62626;
+    --accent-ink:    #ffffff;
+    /* The accent as READABLE label — a third tone, and the reason is arithmetic: the accent is chosen
+       so that --accent-ink holds on the filled surface. That is exactly why it sits in the middle of
+       the luminance range and cannot also hold the floor as text on a panel surface. Measured: 14 of
+       120 combinations below 4.5:1, worst 4.09:1 (dark/red on --card-hover) — and it hit .player-id,
+       the identifier in EVERY list row.
+
+       Half accent, half foreground: minimum 6.72:1, the hue stays recognisable, and the direction is
+       right in both themes by itself — in the dark --te-fg mixes towards white, in the light towards
+       black.
+
+       ONLY for text. Surfaces take --accent, filled buttons --accent with --accent-ink. */
+    /* The accent as READABLE label. EXPLICIT per palette, not via color-mix(): FiveM CEF does not
+       support color-mix() reliably — the note further down at the variant block applies here too. An
+       unresolvable value would be especially nasty here, because the rule then drops entirely and the
+       label silently takes the inherited colour instead of being visibly wrong.
+       Computed per value: 50 % accent + 50 % --te-fg. Worst contrast over all surfaces and palettes
+       6.72:1 (dark/red). */
+    --accent-text:   #f88f8e;
+
+    --text-primary:  #f0f0f0;
+    --text-dim:      #c8c8c8;
+    /* #888888 reached only 4.27:1 on --card-hover (#22262f) — exactly where it stands in every hovered
+       list row. #949494 is 4.99:1. */
+    --text-muted:    #949494;
+
+    /* Selection and "on" are neutral: the accent belongs to the primary button and the active tab, not
+       to the marked record (v4 rule 1). */
+    --raised:        #1f1f1f;
+    --raised-border: #6e6e6e;
+
+    /* No longer for the action tiles (they use the tile tones), but still read by another component --
+       do not remove. */
+    --tile-plain:    var(--te-overlay-2);
+    --tile-plain-b:  var(--te-hairline-hard);
+    --tile-red:      var(--te-danger-wash);
+    --tile-red-b:    var(--te-danger-edge);
+
+    --radius:        0;
+    --radius-sm:     0;
+    --radius-xs:     0;
+
+    --panel-bg-a:    #0d0d0d;
+    --panel-bg-b:    #080808;
+
+    --card-bg:       #141414;
+    --card-hover:    #1e1e1e;
+    --border:        #1c1c1c;
+    --border-med:    #2a2a2a;
+
+    --input-bg:      #141414;
+}
+
+/* =============================================================
+   Design variants (mirror the web panel: WebUser.design*). Set as data attributes on <html> by app.js
+   (openPanel/applyMenuDesign). Deliberately WITHOUT color-mix() — FiveM CEF does not support it
+   reliably, hence explicit values per accent/theme.
+   ============================================================= */
+
+/* Ecken */
+:root[data-corners="rounded"] {
+    --radius:    10px;
+    --radius-sm: 6px;
+    --radius-xs: 4px;
+}
+
+/* Akzentfarbe (dunkle Themes: volle Palettenfarbe) */
+:root[data-accent="blue"]   { --accent:#60a5fa; --accent-dim:rgba(96,165,250,0.12);  --accent-border:rgba(96,165,250,0.28); --accent-text:#a8cbf4; --accent-solid:#4170aa; }
+:root[data-accent="green"]  { --accent:#4ade80; --accent-dim:rgba(74,222,128,0.12);  --accent-border:rgba(74,222,128,0.28); --accent-text:#9de8b8; --accent-solid:#297c48; }
+:root[data-accent="purple"] { --accent:#c084fc; --accent-dim:rgba(192,132,252,0.12); --accent-border:rgba(192,132,252,0.28); --accent-text:#d8baf6; --accent-solid:#865cb0; }
+:root[data-accent="orange"] { --accent:#fb923c; --accent-dim:rgba(251,146,60,0.12);  --accent-border:rgba(251,146,60,0.28); --accent-text:#f6c296; --accent-solid:#a15d26; }
+:root[data-accent="teal"]   { --accent:#2dd4bf; --accent-dim:rgba(45,212,191,0.12);  --accent-border:rgba(45,212,191,0.28); --accent-text:#8ee2d7; --accent-solid:#1a7b6f; }
+:root[data-accent="pink"]   { --accent:#f472b6; --accent-dim:rgba(244,114,182,0.12); --accent-border:rgba(244,114,182,0.28); --accent-text:#f2b2d2; --accent-solid:#ab507f; }
+:root[data-accent="yellow"] { --accent:#fbbf24; --accent-dim:rgba(251,191,36,0.12);  --accent-border:rgba(251,191,36,0.28); --accent-text:#f6d88a; --accent-solid:#8a6914; }
+
+/* Theme "Dark" — soft grey instead of pure black */
+:root[data-theme="dark"] {
+    --panel-bg-a: #181b21;
+    --panel-bg-b: #121419;
+    --card-bg:    #1a1d24;
+    --card-hover: #22262f;
+    --border:     #262a33;
+    --border-med: #333845;
+    --input-bg:   #1a1d24;
+
+    --raised:        #1c2028;
+    --raised-border: #7a8496;
+}
+
+/* Theme "Hell" — helle Flaechen, dunkle Schrift */
+:root[data-theme="light"] {
+    --text-primary: #16181d;
+    --text-dim:     #3d434d;
+    /* #737c89 was at 4.2:1 on white, below the floor of 4.5:1. #646d7a reaches 5.2:1 on white and
+       4.7:1 on the lightest card. */
+    --text-muted:   #646d7a;
+    --panel-bg-a:   #ffffff;
+    --panel-bg-b:   #f4f5f7;
+    --card-bg:      #ffffff;
+    --card-hover:   #f0f2f5;
+    --border:       #e4e7eb;
+    --border-med:   #d4d9df;
+    --input-bg:     #f4f5f7;
+
+    --raised:        #eceff3;
+    --raised-border: #7e8794;
+
+    /* Signal colours darkened: the dark variants lie between 2.3:1 and 3.2:1 on white and would be
+       barred as text. */
+    --te-danger:      #b3402a;
+    --te-danger-ink:  #a8391f;
+    --te-danger-wash: rgba(179, 64, 42, 0.10);
+    --te-danger-edge: rgba(179, 64, 42, 0.34);
+    --te-warn:        #8a6410;
+    --te-warn-wash:   rgba(138, 100, 16, 0.10);
+    --te-warn-edge:   rgba(138, 100, 16, 0.34);
+    --te-info:        #2f6ea8;
+    --te-info-ink:    #2f6ea8;                   /* 5.4:1 on white */
+    --te-info-wash:   rgba(47, 110, 168, 0.10);
+    --te-info-edge:   rgba(47, 110, 168, 0.34);
+    /* Tile tones green/violet darkened, otherwise barred as text on white */
+    --te-ok:          #1f7a40;
+    --te-ok-ink:      #1c6e3a;                   /* 6.3:1 on white */
+    --te-ok-wash:     rgba(31, 122, 64, 0.10);
+    --te-ok-edge:     rgba(31, 122, 64, 0.34);
+    --te-tool:        #6b3fa8;
+    --te-tool-ink:    #6b3fa8;                   /* 7.2:1 on white */
+    --te-tool-wash:   rgba(107, 63, 168, 0.10);
+    --te-tool-edge:   rgba(107, 63, 168, 0.34);
+
+    --te-fg:   #16181d;
+    --te-fg-2: #3d434d;
+    --te-fg-3: #646d7a;
+
+    --te-hairline-soft: rgba(22, 24, 29, 0.06);
+    --te-hairline:      rgba(22, 24, 29, 0.10);
+    --te-hairline-hard: rgba(22, 24, 29, 0.20);
+    --te-hairline-top:  rgba(22, 24, 29, 0.24);
+    --te-focus-ring:    rgba(22, 24, 29, 0.55);
+    --te-overlay-1:     rgba(22, 24, 29, 0.03);
+    --te-overlay-2:     rgba(22, 24, 29, 0.05);
+    --te-overlay-3:     rgba(22, 24, 29, 0.08);
+    --te-overlay-4:     rgba(22, 24, 29, 0.12);
+    --te-overlay-5:     rgba(22, 24, 29, 0.20);
+    --te-inset:         rgba(22, 24, 29, 0.05);
+    --te-gauge-track:   rgba(22, 24, 29, 0.10);
+    --te-hud:           rgba(255, 255, 255, 0.97);
+    --accent-ink:       #ffffff;
+
+    /* These five kept their dark values until recently and did not turn with the theme. The status bar
+       was therefore at 1.08:1 against its own track — practically invisible on up to 64 player tiles,
+       and that is the display that tells you someone is dying. The floor here is 3:1 (control/graphic,
+       not text); computed against the track #e8e8e8 that rgba(22,24,29,.10) yields on white. The ramp
+       stays the same as in the dark: green when all is well, ochre for warning, rust when critical.
+       Only the direction turns: dark on light instead of light on dark. */
+    --te-gauge-ok:   linear-gradient(90deg, #1e7a3f, #2a8a4c);   /* 4,39 / 3,54 */
+    --te-gauge-warn: linear-gradient(90deg, #8a6410, #986f17);   /* 4,38 / 3,71 */
+    --te-gauge-crit: linear-gradient(90deg, #a83a22, #b8492f);   /* 5,20 / 4,25 */
+
+    /* Brass as 13 px TEXT (.vsp-cat-fav) — #c6a753 was at 2.32:1 on white and 2.01:1 on --raised.
+       #7d5f1a: 5.96 / 5.17 / 5.31. */
+    --te-brass:      #7d5f1a;
+}
+/* Accent darkened in the light theme (neon colours are unreadable on white otherwise) */
+:root[data-theme="light"]                   { --accent:#dc2626; --accent-dim:rgba(220,38,38,0.10);  --accent-border:rgba(220,38,38,0.32); --accent-text:#791f22; --accent-solid:#d62626; }
+:root[data-theme="light"][data-accent="blue"]   { --accent:#1d4ed8; --accent-dim:rgba(29,78,216,0.10);  --accent-border:rgba(29,78,216,0.32); --accent-text:#1a337a; --accent-solid:#4170aa; }
+:root[data-theme="light"][data-accent="green"]  { --accent:#15803d; --accent-dim:rgba(21,128,61,0.10);  --accent-border:rgba(21,128,61,0.32); --accent-text:#164c2d; --accent-solid:#297c48; }
+:root[data-theme="light"][data-accent="purple"] { --accent:#7e22ce; --accent-dim:rgba(126,34,206,0.10); --accent-border:rgba(126,34,206,0.32); --accent-text:#4a1d76; --accent-solid:#865cb0; }
+:root[data-theme="light"][data-accent="orange"] { --accent:#c2410c; --accent-dim:rgba(194,65,12,0.10);  --accent-border:rgba(194,65,12,0.32); --accent-text:#6c2c14; --accent-solid:#a15d26; }
+:root[data-theme="light"][data-accent="teal"]   { --accent:#0f766e; --accent-dim:rgba(15,118,110,0.10); --accent-border:rgba(15,118,110,0.32); --accent-text:#124746; --accent-solid:#1a7b6f; }
+:root[data-theme="light"][data-accent="pink"]   { --accent:#be185d; --accent-dim:rgba(190,24,93,0.10);  --accent-border:rgba(190,24,93,0.32); --accent-text:#6a183d; --accent-solid:#ab507f; }
+:root[data-theme="light"][data-accent="yellow"] { --accent:#a16207; --accent-dim:rgba(161,98,7,0.10);   --accent-border:rgba(161,98,7,0.32); --accent-text:#5c3d12; --accent-solid:#8a6914; }
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* ============================================
+   Scrollbars — one treatment for all scrolling surfaces
+
+   Before, four containers had their own and six had none. The six showed the browser's default bar,
+   which belongs to no design system — it is the cheapest place to see that a UI was assembled rather
+   than built. The four disagreed with each other: 3, 4 and 5 px wide, two of them accent coloured, one
+   coloured differently in Firefox than in WebKit, and `.tab-content` even had the block twice.
+
+   `*` instead of a class list: the rule has specificity 0 and only acts where something actually
+   scrolls. Every component rule wins against it — `.qm-list` still hides its bar — and the next
+   scrolling surface is styled without extra work.
+
+   Neutral, not accent coloured: the accent is rationed and belongs to the primary action, active dot,
+   word mark and focus ring. A scrollbar is none of those. */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: var(--te-overlay-4) transparent;
+}
+*::-webkit-scrollbar { width: 4px; height: 4px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+    background: var(--te-overlay-4);
+    border-radius: var(--radius-sm);
+}
+*::-webkit-scrollbar-thumb:hover { background: var(--te-overlay-5); }
+*::-webkit-scrollbar-corner { background: transparent; }
+
+body {
+    background: transparent;
+    overflow: hidden;
+    font-family: var(--te-font-ui);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ============================================
+   Icons — drawn SVG, no emoji
+
+   Emoji do not inherit `currentColor`: the active tab would stay colourful while the label next to it
+   takes the accent colour. They also depend on the player's installed fonts and sit differently on the
+   baseline depending on the Windows version.
+
+   Stroke, fill and caps are therefore set ONCE here — not as attributes on each of the more than a
+   hundred icons.
+   ============================================ */
+.icon {
+    /* Without a size the icon scales with its parent's font; components with a fixed tile size
+       override that further down in their own rule. */
+    width: 1.15em;
+    height: 1.15em;
+    vertical-align: -0.2em;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ============================================
+   Keyboard focus
+
+   Seven components set `outline: none` and only the fields had a replacement — buttons, tiles and tabs
+   were invisible to the keyboard. The ring is neutral (the accent belongs to the action, not the
+   focus).
+
+   NOTE: the ring sits on `outline`, NOT on `box-shadow` — that is the core of it: `box-shadow` belongs
+   to the components (cards, rows, pop-ups), and a component rule with `.class` has the same
+   specificity as `:focus-visible`. Whoever comes later in the sheet wins. Nine components had silently
+   removed the ring that way, among them `.action-tile` — the forty buttons of the main action area.
+
+   Nobody else writes `outline`, and `:root :focus-visible` with (0,2,0) sits above every one-class
+   rule regardless of order. So the next new component cannot remove the ring again — not even by
+   accident. To colour the focus ring differently, change `--te-focus-ring`.
+   ============================================ */
+:root :focus-visible {
+    outline: 2px solid var(--te-focus-ring);
+    outline-offset: 2px;
+}
+/* In scrolling lists the ring draws inwards: 2 px outwards would be clipped by the container's
+   `overflow` at the first and last row, and those are the rows the keyboard reaches first. */
+:root .player-row:focus-visible,
+:root .player-tile:focus-visible,
+:root .vsp-row-info:focus-visible,
+:root .ped-card:focus-visible,
+:root .ro-inv-item:focus-visible,
+:root .item-pick-card:focus-visible,
+:root .jp-row:focus-visible,
+:root .tc-type-tab:focus-visible,
+:root .nav-tab:focus-visible,
+:root .sc-job-card:focus-visible {
+    outline-offset: -2px;
+}
+
+/* ============================================
+   Button components
+
+   Tile, row and tab are real <button>s — that brings focus, Enter, Space and the right announcement
+   without an own keydown handler. But a <button> also brings its own font, centred text and a UA box
+   model; that is cleared ONCE here instead of in every component rule.
+
+   The block deliberately comes BEFORE the component sections so their own declarations (background,
+   border, alignment) win.
+   ============================================ */
+.duty-toggle,
+.nav-tab,
+.player-job-filter-badge,
+.player-row,
+.player-tile,
+.action-tile,
+.ped-card,
+.devtool-card,
+.vsp-action-card,
+.vsp-row-info,
+.vsp-preset,
+.sc-job-card,
+.tc-type-tab,
+.tc-mention,
+.ro-inv-item,
+.item-pick-card,
+.jp-row,
+.ig-seg-btn,
+.ig-icon-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    background: none;
+    border: none;
+    margin: 0;
+    /* Older Chromium versions give the anonymous flex box of a <button> `align-items: flex-start`;
+       from about Chrome 150 the rule is gone and `normal` applies. FiveM's CEF is below that. For a
+       component built as a <div> on the default `stretch`, `flex-start` means every child shrinks to
+       its CONTENT WIDTH — a child without content to zero. That is exactly how the player tile's
+       health bar vanished when the tile became a <button> (reproducible, see the comment at .player-
+       tile-health-bar-fill).
+
+       This line restores the default for ALL children. It no longer carries the health bar — that has
+       its own `width` since and does not need it. It stays because otherwise the next borderless child
+       in .player-tile or .devtool-card would silently shrink to zero again; the other seven flex
+       buttons set `align-items` themselves and come later in the sheet. */
+    align-items: stretch;
+}
+
+/* ============================================
+   Overlay
+   ============================================ */
+
+#admin-panel {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    /* The panel opens by key and is therefore seen a hundred times per session. Keyboard-started
+       actions do not animate: opacity only, 120 ms. Any movement would make the key press feel
+       sluggish. */
+    animation: fadeIn 120ms ease;
+    /* no background — renders over the transparent game background, rgba would appear black */
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+/* ============================================
+   Panel Shell — dunkles Gradient
+   ============================================ */
+
+.panel-shell {
+    zoom: var(--ui-zoom, 1);
+    width: clamp(1200px, 88vw, 2100px);
+    height: clamp(820px, 90vh, 1080px);
+    max-width: 98vw;
+    max-height: 96vh;
+    background: var(--panel-bg-a);
+    border: 1px solid var(--te-hairline-hard);
+    border-top: 1px solid var(--te-hairline-top);
+    border-radius: var(--radius-sm);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+    box-shadow: var(--te-shadow-panel);
+}
+
+/* ============================================
+   Top Bar
+   ============================================ */
+
+.panel-topbar {
+    position: relative;   /* carries the measuring scale at the top edge */
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 24px;
+    background: var(--te-overlay-1);
+    border-bottom: 1px solid var(--te-hairline);
+    flex-shrink: 0;
+}
+
+/* The measuring scale: v4's signature at the top edge of every header zone. The first sixth carries
+   the accent colour — the one accent point of the window — the rest runs on as a hairline. We
+   deliberately do not take over leaf green: the accent is switchable here (data-accent). */
+.topbar-scale {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent) 0 16%, var(--border-med) 16% 100%);
+}
+
+.topbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.topbar-logo-title {
+    font-family: var(--te-font-display);
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 2.5px;
+    color: var(--accent);
+    text-transform: uppercase;
+}
+
+.topbar-logo-rank {
+    font-size: 10px;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    font-weight: 700;
+    background: var(--accent-dim);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-sm);
+    padding: 2px 10px;
+}
+
+.topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Duty Toggle */
+/* The duty switch is the panel's most important state display: it decides what the admin may do and
+   what gets logged. Before, on and off differed only by a slightly lighter surface, slightly lighter
+   text and ● instead of ○ — too little to see in passing whether you are on duty.
+
+   Now an inversion: off duty calm and outlined, on duty the full accent surface with --accent-ink.
+   That is one step above the active tab, which is only tinted — and it stays rationed because it is
+   exactly one element and the accent only appears when there is something to say. Green would be wrong
+   here: success deliberately speaks in the neutral register. */
+.duty-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 14px;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    border: 1px solid var(--te-hairline-hard);
+    color: var(--text-muted);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease,
+                color var(--te-base) ease;
+    user-select: none;
+}
+
+.duty-toggle:hover {
+    background: var(--te-overlay-4);
+    color: var(--text-dim);
+}
+
+.duty-toggle .icon { width: 9px; height: 9px; }
+
+.duty-toggle.duty-on {
+    background: var(--accent-solid);
+    border-color: var(--accent-solid);
+    color: var(--accent-ink);
+}
+
+/* Filled dot on duty. The fill is set here and not as an attribute on the SVG — .icon sets fill: none
+   for all icons, and this one exception belongs to the component that needs it. */
+.duty-toggle.duty-on .icon { fill: currentColor; }
+
+/* Darken rather than lighten: a lighter red would lower the contrast of --accent-ink on it, which at
+   4.83:1 is already the tightest of the eight palettes for the red default. `brightness` instead of
+   color-mix() because CEF cannot do the latter reliably — and because one filter does the same step
+   for every palette without eight more values. */
+@media (hover: hover) and (pointer: fine) {
+    .duty-toggle.duty-on:hover { filter: brightness(.88); }
+}
+
+.btn-close {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--text-muted);
+    background: var(--te-overlay-2);
+    border: 1px solid var(--te-hairline);
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease,
+                color var(--te-base) ease;
+    font-family: inherit;
+    font-weight: 500;
+}
+
+.btn-close:hover {
+    background: var(--te-danger-wash);
+    border-color: var(--te-danger-edge);
+    color: var(--te-danger-ink);
+}
+
+/* ============================================
+   Bottom Navigation
+   ============================================ */
+
+.bottom-nav-bar {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 10px 0 13px;
+    flex-shrink: 0;
+    background: var(--te-overlay-1);
+    border-top: 1px solid var(--te-hairline);
+}
+
+.bottom-nav {
+    display: inline-flex;
+    gap: 3px;
+    background: var(--te-overlay-2);
+    border: 1px solid var(--te-hairline);
+    border-radius: var(--radius-sm);
+    padding: 5px;
+    box-shadow: var(--te-shadow-card);
+}
+
+.nav-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 9px 28px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease;
+    min-width: 96px;
+    border: 1px solid transparent;
+    user-select: none;
+}
+
+.nav-tab:hover {
+    background: var(--te-overlay-3);
+    border-color: var(--te-hairline);
+}
+
+.nav-tab.active {
+    background: var(--accent-dim);
+    border-color: var(--accent-border);
+}
+
+.nav-tab-icon {
+    width: 26px;
+    height: 26px;
+    display: block;
+}
+
+.nav-tab-label {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+}
+
+.nav-tab.active .nav-tab-label {
+    color: var(--accent);
+}
+
+/* ============================================
+   Content Area
+   ============================================ */
+
+.content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.content-header {
+    padding: 18px 26px;
+    border-bottom: 1px solid var(--te-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    background: var(--te-overlay-1);
+}
+
+.content-header h2 {
+    font-family: var(--te-font-display);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: 0.3px;
+}
+
+.player-count {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: var(--te-overlay-2);
+    padding: 4px 13px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+}
+
+/* ============================================
+   Spielerliste
+   ============================================ */
+
+.player-list {
+    width: clamp(300px, 22vw, 440px);
+    flex-shrink: 0;
+    border-right: 1px solid var(--te-hairline);
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    background: var(--te-inset);
+}
+
+.player-search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    margin-bottom: 6px;
+}
+
+.player-search-icon {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 14px;
+    height: 14px;
+    color: var(--text-muted);
+    pointer-events: none;
+}
+
+.player-search {
+    width: 100%;
+    padding: 8px 32px 8px 30px;
+    background: var(--te-overlay-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-size: 12px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color var(--te-base) ease, background-color var(--te-base) ease;
+}
+
+.player-search:focus {
+    border-color: var(--accent-border);
+    background: var(--accent-dim);
+}
+
+.player-search::placeholder { color: var(--text-muted); }
+
+.player-search-clear {
+    position: absolute;
+    right: 7px;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 10px;
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: var(--radius-sm);
+    line-height: 1;
+    transition: color var(--te-base) ease;
+    font-family: inherit;
+}
+
+.player-search-clear:hover { color: var(--text-primary); }
+
+.player-job-filter-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    margin-bottom: 6px;
+    background: var(--accent-dim);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-sm);
+    font-size: 11px;
+    color: var(--accent);
+    cursor: pointer;
+    transition: background-color var(--te-base) ease;
+}
+.player-job-filter-badge:hover { background: var(--accent-border); }
+/* The X steps back behind the job name, but not out of sight: 0.6 gave 2.3:1 to 2.5:1 depending on the
+   accent, below the floor of 3:1 for controls. 0.85 keeps at least 3.4:1 over all eight accents and
+   three themes. */
+.player-job-filter-clear { opacity: 0.85; }
+
+.player-search-empty {
+    padding: 16px 8px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+/* Spielerliste Einstellungen */
+.player-list-settings {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--te-hairline);
+}
+.pls-toggle {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--text-muted);
+    cursor: pointer;
+    user-select: none;
+}
+.pls-toggle input { cursor: pointer; accent-color: var(--accent); }
+.pls-toggle:hover span { color: var(--text-primary); }
+.player-list-settings--ids {
+    border-top: 1px solid var(--te-hairline);
+    background: var(--te-overlay-1);
+}
+.pls-section-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: transparent;
+    user-select: none;
+    align-self: center;
+    white-space: nowrap;
+    padding-right: 6px;
+    margin-right: 2px;
+    border-right: 1px solid var(--te-hairline-hard);
+    letter-spacing: 0.2px;
+}
+
+.player-row {
+    display: flex;
+    align-items: center;
+    /* Reference frame for the health bar at the bottom edge; overflow clips it at the corner radius
+       instead of letting it run past the corners. */
+    position: relative;
+    overflow: hidden;
+    padding: 11px 13px;
+    border-radius: var(--radius-sm);
+    background: var(--card-bg);
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease,
+                transform var(--te-fast) var(--te-ease-out);
+    gap: 10px;
+    box-shadow: var(--te-shadow-row);
+}
+
+.player-row:hover {
+    background: var(--card-hover);
+    border-color: var(--border);
+    transform: translateY(-1px);
+}
+
+/* Selection is neutral. The accent belongs to the primary button and the active tab; if it also
+   carried the selection, state and marking would merge with a green accent — exactly what the old
+   !important special cases were for. */
+.player-row.selected {
+    background: var(--raised);
+    border-color: var(--raised-border);
+}
+
+/* Beobachtungs-Spieler orange */
+.player-row.observed .player-name { color: var(--te-warn); }
+.player-row.observed .player-id   { color: var(--te-warn); background: var(--te-warn-wash); border-color: var(--te-warn-edge); }
+
+/* IC group colour via CSS custom property */
+.player-row:not(.observed):not(.selected)[style*="--player-color"] .player-name {
+    color: var(--player-color);
+}
+
+.player-id {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--accent-text);
+    background: var(--accent-dim);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-sm);
+    padding: 1px 6px;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+    min-width: 32px;
+    text-align: center;
+}
+
+.player-name-block {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.player-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.player-fivem-name {
+    font-size: 10px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Like .player-tile-job in the tile view: one brightness step above the FiveM name so the two sub
+   lines differ. Both views must do the same here — switching between list and tiles should show the
+   same hierarchy. */
+.player-job {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.player-row-stats {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.player-stat {
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+/* Three levels, no green: normal neutral, transition warn, critical alert. */
+.player-stat.health         { color: var(--text-dim); }
+.player-stat.armor          { color: var(--text-dim); }
+.player-stat.unconscious-1  { color: var(--te-warn); font-weight: 600; }
+.player-stat.unconscious-2  { color: var(--te-danger-ink); font-weight: 600; }
+
+/* Distance to the player. A measurement, not text: mono with tabular figures so the numbers in the
+   tile column and the list column line up and can be compared at a glance — "48 m" next to "7 m"
+   should not jump. The same role as plates and identifiers.
+
+   --text-muted, no accent: the distance is a data line, and the accent is rationed. In the tile
+   margin-left:auto pushes it to the right edge of the header, in the list it is the last child of the
+   status row. */
+.player-distance {
+    margin-left: auto;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-family: var(--te-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 10px;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.player-distance .icon {
+    width: 11px;
+    height: 11px;
+    opacity: .75;
+}
+
+.player-ping {
+    font-size: 11px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.player-vehicle-badge {
+    font-size: 11px;
+    flex-shrink: 0;
+    /* 0.22 gave 1.6:1 — the badge carried information nobody saw. */
+    opacity: 0.65;
+    transition: opacity var(--te-base) ease;
+}
+.player-vehicle-badge.active {
+    opacity: 1;
+}
+
+/* ============================================
+   Kachelansicht (Tile Mode)
+   ============================================ */
+
+.player-list.tile-mode {
+    width: clamp(300px, 38vw, 640px);
+}
+
+.player-tile-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+    gap: 7px;
+    padding: 2px;
+}
+
+.player-tile {
+    background: var(--card-bg);
+    border: 1px solid var(--te-hairline-soft);
+    border-radius: var(--radius-sm);
+    padding: 9px 11px 0 11px;
+    cursor: pointer;
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease,
+                transform var(--te-fast) var(--te-ease-out);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    overflow: hidden;
+    box-shadow: var(--te-shadow-row);
+    min-width: 0;
+}
+
+.player-tile:hover {
+    background: var(--card-hover);
+    border-color: var(--border-med);
+    transform: translateY(-1px);
+}
+
+.player-tile.selected {
+    background: var(--raised);
+    border-color: var(--raised-border);
+}
+
+.player-tile.observed .player-tile-name { color: var(--te-warn); }
+.player-tile.observed .player-tile-id   { color: var(--te-warn); }
+
+.player-tile:not(.observed):not(.selected)[style*="--player-color"] .player-tile-name {
+    color: var(--player-color);
+}
+
+.player-tile-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.player-tile-id {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--accent-text);
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.player-tile-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+
+.player-tile-sub {
+    font-size: 10px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The job is the line you skim a player list by — who is police, who hangs out in which faction. It
+   used to share the FiveM name's class: same size, same colour, same line below. With the display
+   options on, that meant two indistinguishable grey lines on top of each other, and the job was the
+   less visible one.
+
+   --text-dim instead of --text-muted: 9.05 to 11.01:1 against the tile surfaces of all three themes
+   (--text-muted is at 4.67 to 6.07). The step is clear enough to tell the lines apart without reading.
+   No accent colour: the accent is rationed and does not belong on a data line. */
+.player-tile-job {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.player-tile-stats {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    color: var(--text-muted);
+    padding-bottom: 7px;
+    min-width: 0;
+}
+
+/* The bar runs across the full tile width, to both edges. The width is set EXPLICITLY here and does
+   not depend on the parent's `align-items`: the tile is a <button>, and what a button gives its
+   children on the cross axis differs between Chromium versions. Older versions set `align-items: flex-
+   start`, and then a child without content — exactly this bar — shrinks to zero pixels. 100% is the
+   content width (tile minus 2x11px padding), the 22px take back the padding; the negative margin
+   pushes it to the edge. */
+.player-tile-health-bar {
+    height: 3px;
+    width: calc(100% + 22px);
+    flex: 0 0 3px;
+    margin: 0 -11px;
+    background: var(--te-gauge-track);
+}
+
+/* Full = green (--te-gauge-ok), below 60 % ochre, below 30 % rust. Level and fill are computed by
+   `healthLevel`/`healthFraction` in app.js -- the markup computes nothing itself. Unknown health (no
+   ped, no OneSync) shows NO fill instead of a full bar.
+
+   The markup sets the fill as `scaleX()`, never as `width`: animating `width` would mean layout every
+   frame, on up to 64 tiles, every 4 seconds. This way the movement runs on the compositor.
+
+   The width comes from the parent's explicit `width`, NOT from the tile's `align-items`. That is the
+   difference at which the bar once vanished: it has no content child that could stretch it and
+   depended on an inherited UA default — `flex-start` on older Chromium versions, and then zero pixels
+   wide. Reproducible: with a forced `align-items: flex-start` and the version before the fix the bar
+   is 0 px wide, with this version 165 px under both conditions. Whoever cleans up here: the `width` on
+   the parent is load-bearing. */
+.player-tile-health-bar-fill,
+.player-row-health-bar-fill {
+    height: 100%;
+    background: var(--te-gauge-ok);
+    transform-origin: left center;
+    transition: transform var(--te-enter) var(--te-ease-in-out);
+}
+
+.player-tile-health-bar-fill.low,
+.player-row-health-bar-fill.low    { background: var(--te-gauge-warn); }
+.player-tile-health-bar-fill.danger,
+.player-row-health-bar-fill.danger { background: var(--te-gauge-crit); }
+
+/* The list row is a horizontal flex — a bar as a normal child would line up between the columns.
+   Absolutely positioned at the bottom edge it gets its width from left/right and is thereby
+   independent of what the <button> gives its children on the cross axis. */
+.player-row-health-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: var(--te-gauge-track);
+}
+
+/* ============================================
+   Einstellungen — Anzeigemodus-Umschalter
+   ============================================ */
+
+
+
+
+
+
+
+
+/* ============================================
+   Aktions-Panel (Mitte)
+   ============================================ */
+
+.action-panel {
+    flex: 1;
+    padding: 16px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: hidden;
+}
+
+/* ============================================
+   Spieler-Info Header
+   ============================================ */
+
+.selected-player-header {
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--te-hairline);
+    flex-shrink: 0;
+}
+
+.selected-char-name {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 3px;
+    line-height: 1.2;
+}
+
+.selected-fivem-name {
+    font-size: 13px;
+    color: var(--text-dim);
+    font-weight: 400;
+}
+
+/* ============================================
+   Identifier-Block
+   ============================================ */
+
+.identifier-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--te-inset);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    flex-shrink: 0;
+    box-shadow: var(--te-shadow-row);
+}
+
+.identifier-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--te-hairline-soft);
+}
+
+.identifier-row:nth-child(even) {
+    border-left: 1px solid var(--te-hairline-soft);
+}
+
+.identifier-row:nth-last-child(-n+2) { border-bottom: none; }
+
+.id-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    min-width: 62px;
+    flex-shrink: 0;
+    font-weight: 600;
+}
+
+.id-value {
+    flex: 1;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+    font-family: var(--te-font-mono);
+}
+
+.id-copy-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    transition: background-color var(--te-base) ease,
+                color var(--te-base) ease;
+    flex-shrink: 0;
+    font-family: inherit;
+}
+
+/* The opacity of 0.45 pushed the button down to 2.0:1; without it it is at 5.6:1 and needs no reset on
+   hover either. */
+.id-copy-btn:hover {
+    color: var(--accent);
+    background: var(--accent-dim);
+}
+
+/* ============================================
+   Player Tabs
+   ============================================ */
+
+.player-tabs {
+    display: flex;
+    gap: 5px;
+    flex-shrink: 0;
+    background: var(--te-inset);
+    padding: 4px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+}
+
+.ptab {
+    flex: 1;
+    padding: 7px 10px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-xs);
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease,
+                color var(--te-base) ease;
+    font-family: inherit;
+    text-align: center;
+}
+
+.ptab:hover {
+    background: var(--te-overlay-3);
+    color: var(--text-dim);
+}
+
+.ptab.active {
+    background: var(--accent-dim);
+    border-color: var(--accent-border);
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.tab-content {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    overflow-y: auto;
+    flex: 1;
+}
+
+/* ============================================
+   No-Selection Platzhalter
+   ============================================ */
+
+.no-selection {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: var(--text-muted);
+    text-align: center;
+    line-height: 1.9;
+}
+
+/* ============================================
+   Aktions-Kachel-Grid
+   ============================================ */
+
+.action-tile-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 7px;
+    align-content: start;
+}
+
+.action-group-label {
+    grid-column: 1 / -1;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-muted);
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--te-hairline);
+    font-weight: 700;
+}
+
+.action-group-label:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+}
+
+/* Kacheln */
+.action-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 12px 8px 11px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--card-bg);
+    cursor: pointer;
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease,
+                transform var(--te-fast) var(--te-ease-out);
+    width: 100%;
+    text-align: center;
+    min-height: 68px;
+    font-family: inherit;
+    box-shadow: var(--te-shadow-card);
+}
+
+.action-tile:hover {
+    background: var(--card-hover);
+    border-color: var(--border-med);
+    transform: translateY(-2px);
+}
+
+.action-tile:active { transform: translateY(0); }
+
+.action-tile:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* ---- Colour by effect: the ONE mapping tone -> colour ----
+   The markup carries only the tone (`action-tile--give` …); which colour that is lives only here. A
+   tile WITHOUT a tone is neutral (viewing, communication) -- deliberately not the accent: that belongs
+   to the primary button and active tab, and with `data-accent="green"` "view" would otherwise look
+   like "give". Every tone sets four roles; the rules below read only those. The icon follows via
+   `color` (stroke: currentColor).
+     give    green   give, heal, revive, repair
+     move    blue    teleport, bring, spectate
+     tool    violet  admin tool on the player (clothes, ped, job)
+     control ochre   restrict/steer (freeze, clear area)
+     danger  rust    sanction and destruction (kick, warn, ban, kill, remove items) */
+.action-tile--give    { --tone: var(--te-ok);     --tone-ink: var(--te-ok-ink);     --tone-wash: var(--te-ok-wash);     --tone-edge: var(--te-ok-edge); }
+.action-tile--move    { --tone: var(--te-info);   --tone-ink: var(--te-info-ink);   --tone-wash: var(--te-info-wash);   --tone-edge: var(--te-info-edge); }
+.action-tile--tool    { --tone: var(--te-tool);   --tone-ink: var(--te-tool-ink);   --tone-wash: var(--te-tool-wash);   --tone-edge: var(--te-tool-edge); }
+.action-tile--control { --tone: var(--te-warn);   --tone-ink: var(--te-warn);       --tone-wash: var(--te-warn-wash);   --tone-edge: var(--te-warn-edge); }
+.action-tile--danger  { --tone: var(--te-danger); --tone-ink: var(--te-danger-ink); --tone-wash: var(--te-danger-wash); --tone-edge: var(--te-danger-edge); }
+
+.action-tile--give,
+.action-tile--move,
+.action-tile--tool,
+.action-tile--control,
+.action-tile--danger {
+    color: var(--tone-ink);
+    background: var(--tone-wash);
+    border-color: var(--tone-edge);
+}
+/* Hover: the surface stays tinted, the edge goes full -- the tone does not tip into grey */
+.action-tile--give:hover,
+.action-tile--move:hover,
+.action-tile--tool:hover,
+.action-tile--control:hover,
+.action-tile--danger:hover {
+    background: var(--tone-wash);
+    border-color: var(--tone);
+}
+
+/* Icon */
+.tile-icon {
+    width: 28px;
+    height: 28px;
+    margin: 0 auto;
+    display: block;
+}
+
+/* Label */
+.tile-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-dim);
+    letter-spacing: 0.1px;
+    line-height: 1.2;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+}
+
+.action-tile:hover            .tile-label { color: var(--text-primary); }
+/* Tinted tiles keep their label colour on hover too (same specificity as the line above, hence after
+   it) */
+.action-tile--give .tile-label,    .action-tile--give:hover .tile-label,
+.action-tile--move .tile-label,    .action-tile--move:hover .tile-label,
+.action-tile--tool .tile-label,    .action-tile--tool:hover .tile-label,
+.action-tile--control .tile-label, .action-tile--control:hover .tile-label,
+.action-tile--danger .tile-label,  .action-tile--danger:hover .tile-label { color: var(--tone-ink); }
+
+/* ============================================
+   Fahrzeug-Liste
+   ============================================ */
+
+.veh-actions-bar {
+    display: flex;
+    gap: 8px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 10px;
+}
+
+.veh-action-btn {
+    padding: 7px 16px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-med);
+    background: var(--card-bg);
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: inherit;
+    color: var(--text-dim);
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease,
+                color var(--te-base) ease,
+                transform var(--te-fast) var(--te-ease-out);
+    white-space: nowrap;
+}
+
+.veh-action-btn:hover {
+    background: var(--card-hover);
+    color: var(--text-primary);
+    transform: translateY(-1px);
+}
+
+.veh-action-btn.repair {
+    background: var(--card-bg);
+    border-color: var(--border-med);
+    color: var(--text-dim);
+}
+
+.veh-action-btn.repair:hover {
+    background: var(--card-hover);
+    border-color: var(--border-med);
+    color: var(--text-primary);
+}
+
+.vehicle-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.vehicle-search {
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-size: 12px;
+    font-family: inherit;
+    padding: 6px 10px;
+    margin-bottom: 6px;
+    outline: none;
+    transition: border-color var(--te-base) ease;
+}
+.vehicle-search:focus { border-color: var(--accent); }
+.vehicle-search::placeholder { color: var(--text-muted); }
+
+.vehicle-row {
+    display: grid;
+    grid-template-columns: auto 1fr 1fr 230px;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 14px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--te-shadow-row);
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease;
+}
+
+.vehicle-row:hover {
+    background: var(--card-hover);
+    border-color: var(--border-med);
+}
+
+.veh-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.veh-model {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.veh-plate {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent-text);
+    background: var(--accent-dim);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-sm);
+    padding: 1px 7px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+}
+
+.veh-status {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: var(--radius-xs);
+    justify-self: start;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.veh-loc-stored {
+    background: var(--te-overlay-2);
+    color: var(--text-dim);
+}
+
+.veh-loc-out {
+    background: var(--accent-dim);
+    color: var(--accent-text);
+}
+
+/* ============================================
+   Ped Picker Overlay
+   ============================================ */
+
+.ped-picker-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--panel-bg-a);
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    animation: fadeIn var(--te-enter) ease;
+}
+
+.ped-picker-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--te-hairline);
+    background: var(--te-overlay-1);
+    flex-shrink: 0;
+}
+
+.ped-picker-title {
+    font-family: var(--te-font-display);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-primary);
+    white-space: nowrap;
+}
+
+.ped-picker-search {
+    flex: 1;
+    padding: 8px 14px;
+    background: var(--te-overlay-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color var(--te-base) ease;
+}
+.ped-picker-search:focus { border-color: var(--accent-border); background: var(--accent-dim); }
+.ped-picker-search::placeholder { color: var(--text-muted); }
+
+.ped-picker-close {
+    padding: 7px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--te-overlay-2);
+    border: 1px solid var(--te-hairline);
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease,
+                color var(--te-base) ease;
+    white-space: nowrap;
+}
+.ped-picker-close:hover {
+    background: var(--te-danger-wash);
+    border-color: var(--te-danger-edge);
+    color: var(--te-danger-ink);
+}
+
+.ped-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    grid-auto-rows: 140px;
+    gap: 8px;
+    padding: 16px;
+    overflow-y: scroll;
+    align-content: start;
+}
+
+.ped-picker-empty {
+    padding: 28px 16px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 12px;
+    grid-column: 1 / -1;
+}
+
+.ped-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    overflow: hidden;
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease,
+                transform var(--te-fast) var(--te-ease-out);
+    box-shadow: var(--te-shadow-row);
+    height: 140px;
+}
+
+.ped-card:hover {
+    background: var(--card-hover);
+    border-color: var(--accent-border);
+    transform: translateY(-2px);
+}
+
+.ped-card-img {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    object-fit: contain;
+    background: var(--te-inset);
+    padding: 6px;
+    display: block;
+}
+
+.ped-card-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    font-weight: 500;
+    padding: 5px 6px;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    width: 100%;
+    border-top: 1px solid var(--te-hairline-soft);
+    flex-shrink: 0;
+    height: 26px;
+    line-height: 16px;
+}
+
+/* ============================================
+   DevTools
+   ============================================ */
+
+.devtools-grid {
+    padding: 18px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    overflow-y: auto;
+    align-content: start;
+}
+
+.devtool-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 16px;
+    cursor: pointer;
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease,
+                transform var(--te-fast) var(--te-ease-out);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    box-shadow: var(--te-shadow-card);
+}
+
+.devtool-card:hover {
+    background: var(--card-hover);
+    border-color: var(--border-med);
+    transform: translateY(-2px);
+}
+
+.devtool-card.active {
+    background: var(--raised);
+    border-color: var(--raised-border);
+}
+
+.devtool-icon { width: 28px; height: 28px; display: block; }
+.devtool-name { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.devtool-desc { font-size: 11px; color: var(--text-muted); line-height: 1.5; }
+
+/* ============================================
+   Staff Center
+   ============================================ */
+
+.staffcenter-content {
+    padding: 18px;
+    overflow-y: auto;
+    flex: 1;
+}
+
+.sc-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 22px;
+}
+
+.sc-stat {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 12px;
+    text-align: center;
+    box-shadow: var(--te-shadow-card);
+}
+
+.sc-stat-value {
+    font-family: var(--te-font-display);
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--accent-text);
+    line-height: 1;
+    margin-bottom: 6px;
+}
+
+.sc-stat-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.sc-section-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+}
+
+.sc-admins { margin-bottom: 4px; padding-top: 4px; border-top: 1px solid var(--te-hairline); }
+
+.sc-admin-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    margin-bottom: 5px;
+    box-shadow: var(--te-shadow-row);
+    min-width: 0;
+}
+
+/* Admin list in several columns: three per row at normal panel width. */
+.sc-admins-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 6px;
+}
+.sc-admins-grid .sc-admin-row { margin-bottom: 0; padding: 8px 12px; gap: 10px; }
+
+.sc-admin-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-admin-rank { font-size: 11px; color: var(--text-muted); }
+.duty-badge-on  { font-size: 10px; font-weight: 700; color: var(--text-primary); letter-spacing: 1px; }
+.duty-badge-off { font-size: 10px; font-weight: 700; color: var(--text-muted); letter-spacing: 1px; }
+
+/* Server actions in the Staff Center (above the admin list) */
+.sc-server-actions {
+    margin-bottom: 22px;
+}
+
+.sc-server-actions .action-tile-grid {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+
+/* ============================================
+   Kleine Utility-Buttons (Aktualisieren etc.)
+   ============================================ */
+
+.action-btn-small {
+    padding: 6px 13px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-dim);
+    font-size: 11px;
+    font-weight: 500;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease,
+                color var(--te-base) ease;
+    white-space: nowrap;
+    box-shadow: var(--te-shadow-row);
+}
+.action-btn-small:hover {
+    background: var(--card-hover);
+    border-color: var(--border-med);
+    color: var(--text-primary);
+}
+.action-btn-small.success { color: var(--text-primary); }
+.action-btn-small.success:hover { background: var(--te-overlay-3); }
+.action-btn-small.danger { color: var(--te-danger-ink); }
+.action-btn-small.danger:hover { background: var(--te-danger-wash); }
+
+/* ============================================
+   Lade-Hinweis
+   ============================================ */
+
+.loading-hint {
+    padding: 20px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+/* ============================================
+   Error state
+
+   A load path has three mutually exclusive states: loading, empty, error. The third was missing
+   everywhere — when a request failed, either "Loading..." stayed forever or the result looked like
+   "nothing found". So the error has its own component and always names both: what went wrong AND the
+   way out.
+
+   The colour comes from `--te-danger`, NEVER from the accent: that is rationed (primary action, active
+   dot, word mark, focus ring) and would otherwise mean "active" and "broken" at once. `--te-danger-
+   ink` is the readable variant — `--te-danger` itself does not hold the contrast floor as text.
+   ============================================ */
+.state-error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex: 1;
+    padding: 24px 20px;
+    text-align: center;
+}
+
+/* In a dialog the error sits above the fields, not instead of them: there it must not take over the
+   height. */
+.state-error--inline {
+    flex: unset;
+    padding: 12px;
+    background: var(--te-danger-wash);
+    border: 1px solid var(--te-danger-edge);
+    border-radius: var(--radius-sm);
+}
+
+.state-error-icon {
+    width: 26px;
+    height: 26px;
+    display: block;
+    color: var(--te-danger-ink);
+}
+
+.state-error-text {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text-dim);
+    max-width: 44ch;
+}
+
+.state-retry {
+    padding: 7px 16px;
+    border-radius: var(--radius-sm);
+    background: var(--te-danger-wash);
+    border: 1px solid var(--te-danger-edge);
+    color: var(--te-danger-ink);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease;
+}
+
+.state-retry:hover {
+    background: var(--te-danger-edge);
+    border-color: var(--te-danger);
+}
+
+.state-retry:active { transform: translateY(1px); }
+
+/* ============================================
+   Toast Feedback
+   ============================================ */
+
+.toast-container {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+}
+
+.toast {
+    padding: 12px 18px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 500;
+    animation: toastIn var(--te-enter) var(--te-ease-out);
+    max-width: 320px;
+    /* no box-shadow — black bleed artefacts in FiveM CEF */
+}
+
+@keyframes toastIn {
+    from { opacity: 0; transform: translateX(16px); }
+    to   { opacity: 1; transform: translateX(0); }
+}
+
+.toast.success {
+    background: var(--te-hud);
+    border: 1px solid var(--te-hairline-hard);
+    color: var(--te-fg);
+}
+.toast.error {
+    background: var(--te-hud);
+    border: 1px solid var(--te-danger-edge);
+    color: var(--te-danger-ink);
+}
+
+/* ============================================
+   Custom Prompt Modal
+   ============================================ */
+
+.prompt-overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    z-index: 500;
+    animation: fadeIn var(--te-enter) ease;
+    /* no background/backdrop-filter — CEF renders rgba as black over the game background */
+}
+
+.prompt-box {
+    background: var(--panel-bg-a);
+    border: 1px solid var(--te-hairline-hard);
+    border-top: 1px solid var(--te-hairline-top);
+    border-radius: var(--radius-sm);
+    padding: 26px 26px 22px;
+    width: 360px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: var(--te-shadow-pop);
+    animation: promptIn var(--te-enter) var(--te-ease-out);
+}
+
+@keyframes promptIn {
+    from { opacity: 0; transform: scale(0.96); }
+    to   { opacity: 1; transform: scale(1); }
+}
+
+.prompt-title {
+    font-family: var(--te-font-display);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.prompt-input {
+    width: 100%;
+    padding: 10px 14px;
+    background: var(--te-overlay-2);
+    border: 1.5px solid var(--te-hairline-hard);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color var(--te-base) ease;
+}
+
+.prompt-input:focus {
+    border-color: var(--accent-border);
+    background: var(--accent-dim);
+}
+
+.prompt-input::placeholder { color: var(--text-muted); }
+select.prompt-input { appearance: none; cursor: pointer; }
+select.prompt-input option { background: var(--card-bg); color: var(--text-primary); }
+
+.prompt-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+}
+
+.prompt-btn {
+    padding: 9px 20px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease,
+                color var(--te-base) ease;
+    border: 1.5px solid transparent;
+}
+
+.prompt-btn.cancel {
+    background: var(--te-overlay-2);
+    border-color: var(--te-hairline);
+    color: var(--text-muted);
+}
+.prompt-btn.cancel:hover { background: var(--te-overlay-3); color: var(--text-dim); }
+
+.prompt-btn.confirm {
+    background: var(--accent-solid);
+    border-color: var(--accent-solid);
+    color: var(--accent-ink);
+}
+.prompt-btn.confirm:hover { opacity: 0.85; }
+.prompt-btn.confirm:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.sanction-modal .sanction-duration { margin-top: 8px; }
+
+.sanction-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.sanction-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text-dim);
+    user-select: none;
+}
+
+.sanction-toggle input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--accent);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.sanction-toggle:hover { color: var(--text-primary); }
+
+/* ---- Announce Modal ---- */
+.announce-modal { min-width: 420px; }
+.announce-textarea {
+    resize: vertical;
+    min-height: 80px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+}
+.announce-duration-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    margin-top: 14px;
+    margin-bottom: 8px;
+}
+.announce-duration-options {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.duration-btn {
+    flex: 1;
+    min-width: 44px;
+    padding: 6px 10px;
+    background: var(--te-overlay-2);
+    border: 1px solid var(--te-hairline-hard);
+    border-radius: var(--radius-sm);
+    color: var(--text-dim);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--te-base) ease,
+                border-color     var(--te-base) ease,
+                color            var(--te-base) ease;
+    text-align: center;
+}
+.duration-btn:hover { background: var(--te-overlay-4); color: var(--text-primary); }
+.duration-btn.active {
+    background: var(--raised);
+    border-color: var(--raised-border);
+    color: var(--text-primary);
+}
+
+/* ============================================
+   Quick Menu (Ingame Overlay, dunkel)
+   ============================================ */
+
+#quick-menu {
+    zoom: var(--ui-zoom, 1);
+    position: fixed;
+    left: 32px;
+    top: 50%;
+    width: 280px;
+    background: var(--panel-bg-a);
+    border: 1px solid var(--border);
+    border-top: 1px solid var(--border-med);
+    border-radius: var(--radius-sm);
+    /* No large box-shadow — CEF renders it against transparency as a black rectangle */
+    overflow: hidden;
+    animation: qmFadeIn var(--te-enter) var(--te-ease-out);
+    z-index: 200;
+    user-select: none;
+}
+
+@keyframes qmFadeIn {
+    from { opacity: 0; transform: translateX(-12px); }
+    to   { opacity: 1; transform: translateX(0); }
+}
+
+.qm-header {
+    padding: 16px 18px 12px;
+    border-bottom: 1px solid var(--border);
+    cursor: grab;
+}
+.qm-header:active {
+    cursor: grabbing;
+}
+
+.qm-logo {
+    font-family: var(--te-font-display);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 2.5px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+}
+
+.qm-breadcrumb {
+    font-size: 12px;
+    color: var(--text-muted);
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.qm-list {
+    padding: 6px 8px;
+    max-height: 340px;
+    overflow-y: auto;
+    scrollbar-width: none;
+}
+.qm-list::-webkit-scrollbar { display: none; }
+
+.qm-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    cursor: default;
+    transition: background-color var(--te-fast) ease,
+                border-color     var(--te-fast) ease;
+    gap: 8px;
+}
+
+.qm-item--selected {
+    background: var(--raised);
+    border-color: var(--raised-border);
+}
+
+.qm-item--disabled { opacity: 0.4; }
+
+.qm-item-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.qm-item-arrow {
+    width: 12px;
+    font-size: 10px;
+    color: var(--accent);
+    flex-shrink: 0;
+    opacity: 0;
+}
+.qm-item--selected .qm-item-arrow { opacity: 1; }
+
+.qm-item-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.qm-item-right {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.qm-item-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.qm-badge {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 2px 7px;
+    border-radius: var(--radius-sm);
+    text-transform: uppercase;
+}
+.qm-badge--on { background: var(--raised); color: var(--text-primary); border: 1px solid var(--raised-border); }
+.qm-badge--off { background: var(--input-bg); color: var(--text-muted); border: 1px solid var(--border); }
+
+.qm-hints {
+    display: flex;
+    gap: 10px;
+    padding: 10px 18px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+}
+.qm-hints span { font-size: 10px; color: var(--text-muted); letter-spacing: 0.3px; }
+
+.qm-position-overlay {
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.qm-position-hint {
+    font-size: 11px;
+    color: var(--text-muted);
+    text-align: center;
+}
+.qm-position-done {
+    width: 100%;
+    background: var(--accent-solid);
+    color: var(--accent-ink);
+    border: none;
+    border-radius: var(--radius-xs);
+    padding: 8px 0;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.qm-position-done:hover { opacity: 0.85; }
+
+.qm-opt-arrow { font-size: 11px; color: transparent; padding: 0 2px; transition: color var(--te-fast) ease; }
+.qm-opt-arrow--visible { color: var(--accent); }
+/* Three greys instead of colour: resting, selected, active. That way "active" needs neither green nor
+   !important nor a special case for the green accent — selection and state can no longer merge. */
+.qm-opt-label { font-size: 12px; font-weight: 600; color: var(--text-muted); min-width: 70px; text-align: center; }
+.qm-item--selected .qm-opt-label { color: var(--text-dim); }
+.qm-opt-label--active,
+.qm-item--selected .qm-opt-label--active { color: var(--text-primary); }
+
+/* ============================================
+   Quick Menu Modal
+   ============================================ */
+
+.qm-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: fadeIn var(--te-enter) ease;
+    /* no background/backdrop-filter — renders over the transparent game background */
+}
+
+.qm-modal {
+    width: 420px;
+    background: var(--panel-bg-a);
+    border: 1px solid var(--border);
+    border-top: 1px solid var(--border-med);
+    border-radius: var(--radius-sm);
+    padding: 28px 28px 24px;
+    /* no box-shadow over a transparent background */
+}
+
+.qm-modal-title {
+    font-family: var(--te-font-display);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 16px;
+}
+
+.qm-modal-input {
+    width: 100%;
+    background: var(--input-bg);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    color: var(--text-primary);
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    margin-bottom: 18px;
+    transition: border-color var(--te-base) ease;
+}
+.qm-modal-input:focus { border-color: var(--accent-border); background: var(--accent-dim); }
+.qm-modal-input::placeholder { color: var(--text-muted); }
+
+.qm-modal-buttons {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+}
+
+.qm-modal-btn {
+    padding: 9px 22px;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid transparent;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease,
+                color var(--te-base) ease;
+}
+.qm-modal-btn.cancel { background: var(--input-bg); border-color: var(--te-hairline); color: var(--text-muted); }
+.qm-modal-btn.cancel:hover { background: var(--te-overlay-3); color: var(--text-dim); }
+.qm-modal-btn.confirm { background: var(--accent-solid); border-color: var(--accent-solid); color: var(--accent-ink); }
+.qm-modal-btn.confirm:hover { opacity: 0.85; }
+
+/* ============================================
+   Noclip Tasten-HUD
+   ============================================ */
+
+.noclip-keys-hud {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 12px 16px;
+    background: var(--panel-bg-a);
+    border: 1px solid var(--te-hairline);
+    border-radius: var(--radius);
+    pointer-events: none;
+    /* no box-shadow/backdrop-filter over the transparent game background */
+}
+
+.noclip-key-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text-dim);
+}
+
+.noclip-key-row kbd {
+    display: inline-block;
+    min-width: 52px;
+    padding: 2px 7px;
+    background: var(--te-overlay-3);
+    border: 1px solid var(--te-hairline-hard);
+    border-radius: var(--radius-sm);
+    font-size: 11px;
+    font-family: inherit;
+    color: var(--text-dim);
+    text-align: center;
+}
+
+/* ============================================
+   Geld-Tab
+   ============================================ */
+
+.money-cards-grid {
+    display: flex;
+    gap: 12px;
+    padding: 14px 0;
+}
+
+.money-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 14px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--te-shadow-card);
+}
+
+.money-card-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.money-card-icon {
+    width: 20px;
+    height: 20px;
+    display: block;
+}
+
+.money-card-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.money-card-balance {
+    font-family: var(--te-font-display);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-primary);
+    padding: 6px 0 2px;
+    border-bottom: 1px solid var(--border);
+}
+
+.money-balance-unknown {
+    color: var(--text-muted);
+    font-weight: 400;
+}
+
+.money-input {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-med);
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-family: inherit;
+    box-sizing: border-box;
+    outline: none;
+    transition: border-color var(--te-base) ease;
+}
+
+.money-input:focus {
+    border-color: var(--accent-border);
+    background: var(--accent-dim);
+}
+
+.money-input::placeholder { color: var(--text-muted); }
+
+/* Troll tab: tile with duration below, active effects above */
+.troll-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.troll-item .action-tile { flex: 1; }
+
+.troll-duration {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.troll-duration .money-input {
+    width: 64px;
+    padding: 4px 6px;
+    font-size: 12px;
+    font-family: var(--te-font-mono);
+}
+
+.troll-active {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    margin-bottom: 8px;
+}
+
+.troll-active .action-group-label { align-self: stretch; }
+
+.troll-active-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    align-self: stretch;
+}
+
+.troll-active-label {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    color: var(--text-primary);
+}
+
+.troll-active-time {
+    font-family: var(--te-font-mono);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-dim);
+}
+
+.money-input::-webkit-inner-spin-button,
+.money-input::-webkit-outer-spin-button {
+    opacity: 0.4;
+}
+
+.money-card-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.money-btn {
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-med);
+    background: var(--card-bg);
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: inherit;
+    color: var(--text-dim);
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease,
+                color var(--te-base) ease,
+                transform var(--te-fast) var(--te-ease-out);
+    white-space: nowrap;
+    text-align: center;
+}
+
+.money-btn:hover {
+    transform: translateY(-1px);
+}
+
+.money-btn.add {
+    background: var(--tile-plain);
+    border-color: var(--tile-plain-b);
+    color: var(--text-primary);
+}
+
+.money-btn.add:hover {
+    background: var(--te-overlay-3);
+    border-color: var(--te-overlay-5);
+}
+
+.money-btn.remove {
+    background: var(--tile-red);
+    border-color: var(--tile-red-b);
+    color: var(--te-danger-ink);
+}
+
+.money-btn.remove:hover {
+    background: var(--te-danger-wash);
+    border-color: var(--te-danger);
+}
+
+.money-btn.set {
+    background: var(--card-bg);
+    border-color: var(--border-med);
+    color: var(--text-dim);
+}
+
+.money-btn.set:hover {
+    background: var(--card-hover);
+    color: var(--text-primary);
+}
+
+/* ============================================
+   Vehicle Spawner
+   ============================================ */
+
+.vsp-container {
+    display: flex;
+    flex: 1;
+    gap: 12px;
+    overflow: hidden;
+    padding: 14px 14px 8px;
+}
+
+/* ---- Linke Spalte ---- */
+.vsp-left {
+    display: flex;
+    flex-direction: column;
+    width: 44%;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.vsp-cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 8px;
+}
+.vsp-cats-break {
+    flex-basis: 100%;
+    height: 0;
+}
+
+.vsp-cat-btn {
+    padding: 5px 12px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border);
+    background: var(--card-bg);
+    color: var(--text-dim);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease,
+                color var(--te-base) ease;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+.vsp-cat-btn:hover  { background: var(--card-hover); color: var(--text-primary); border-color: var(--border-med); }
+.vsp-cat-btn.active { background: var(--accent-dim); border-color: var(--accent-border); color: var(--accent); }
+.vsp-cat-fav        { color: var(--te-brass); font-size: 13px; padding: 5px 10px; }
+.vsp-cat-fav.active { background: var(--raised); border-color: var(--raised-border); color: var(--te-brass); }
+
+.vsp-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 2px;
+}
+
+.vsp-row {
+    display: flex;
+    align-items: center;
+    padding: 7px 10px;
+    border-radius: var(--radius-xs);
+    background: var(--card-bg);
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease;
+    gap: 8px;
+}
+.vsp-row:hover               { background: var(--card-hover); border-color: var(--border); }
+.vsp-row--selected           { background: var(--raised); border-color: var(--raised-border); }
+
+/* The selectable part of the row — a <button>, because the favourite star next to it is a button of
+   its own and a button inside a button is not allowed. */
+.vsp-row-info { flex: 1; min-width: 0; display: block; padding: 0; cursor: pointer; }
+.vsp-row-label { display: block; font-size: 13px; font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vsp-row-model { display: block; font-size: 10px; color: var(--text-muted); }
+
+.vsp-fav-btn {
+    flex-shrink: 0;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 15px;
+    cursor: pointer;
+    padding: 2px 4px;
+    line-height: 1;
+    transition: color var(--te-base) ease;
+}
+/* Both classes sit on the same button — the combined rule beats :hover by specificity and needs no
+   !important. */
+.vsp-fav-btn:hover { color: var(--te-brass); }
+.vsp-fav-btn.vsp-fav--on { color: var(--te-brass); }
+
+.vsp-spawn-bar { margin-top: 8px; }
+.vsp-spawn-btn {
+    width: 100%;
+    padding: 10px;
+    border-radius: var(--radius-sm);
+    border: none;
+    background: var(--accent-solid);
+    color: var(--accent-ink);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity var(--te-base) ease;
+}
+.vsp-spawn-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.vsp-spawn-btn:not(:disabled):hover { opacity: 0.85; }
+
+/* ---- Rechte Spalte ---- */
+.vsp-right {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    overflow: hidden;
+    /* Actions start level with the search bar: 2×button (24px) + gap (5px) + margin-bottom (8px) +
+       search margin-top (6px) */
+    padding-top: 67px;
+}
+
+.vsp-action-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.vsp-action-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 16px 12px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease,
+                transform var(--te-fast) var(--te-ease-out);
+    text-align: center;
+    height: 100px;
+}
+.vsp-action-card:hover { background: var(--card-hover); border-color: var(--border-med); transform: translateY(-1px); }
+.vsp-card-icon  { width: 32px; height: 32px; display: block; }
+.vsp-card-label { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.vsp-card-sub   { font-size: 10px; color: var(--text-muted); }
+
+/* Delete-Kachel: volle Breite, flach, rot */
+.vsp-action-card--danger {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    height: 48px;
+    gap: 10px;
+    background: var(--te-danger-wash);
+    border-color: var(--te-danger-edge);
+}
+.vsp-action-card--danger:hover { background: var(--te-danger-wash); border-color: var(--te-danger); transform: none; }
+.vsp-action-card--danger .vsp-card-icon  { width: 20px; height: 20px; }
+.vsp-action-card--danger .vsp-card-label { color: var(--te-danger-ink); font-size: 13px; }
+.vsp-action-card--danger .vsp-card-sub   { display: none; }
+
+/* ---- Farb-Picker ---- */
+.vsp-color-picker {
+    background: var(--panel-bg-b);
+    border: 1px solid var(--border-med);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.vsp-color-title { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+
+.vsp-color-slots { display: flex; gap: 12px; }
+.vsp-color-slot  { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.vsp-color-slot label { font-size: 10px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+
+.vsp-color-input-row { display: flex; align-items: center; gap: 8px; }
+.vsp-color-input {
+    width: 44px;
+    height: 34px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-med);
+    padding: 2px;
+    background: var(--card-bg);
+    cursor: pointer;
+}
+.vsp-color-hex { font-size: 11px; color: var(--text-dim); font-family: var(--te-font-mono); }
+
+.vsp-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+.vsp-preset {
+    width: 20px;
+    height: 20px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: border-color var(--te-base) ease, transform var(--te-base) ease;
+    flex-shrink: 0;
+}
+.vsp-preset:hover         { transform: scale(1.2); }
+.vsp-preset.vsp-preset--active { border-color: var(--te-fg); }
+
+.vsp-color-btns { display: flex; gap: 8px; }
+.vsp-btn-cancel, .vsp-btn-apply {
+    flex: 1;
+    padding: 8px;
+    border-radius: var(--radius-xs);
+    border: none;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity var(--te-base) ease;
+}
+.vsp-btn-cancel { background: var(--card-bg); color: var(--text-dim); border: 1px solid var(--border); }
+.vsp-btn-apply  { background: var(--accent-solid); color: var(--accent-ink); }
+.vsp-btn-cancel:hover { background: var(--card-hover); }
+.vsp-btn-apply:hover  { opacity: 0.85; }
+
+/* ============================================
+   Quick Menu — selected player (red)
+   ============================================ */
+
+.qm-selected-player {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 5px 8px;
+    background: var(--te-danger-wash);
+    border: 1px solid var(--te-danger-edge);
+    border-radius: var(--radius-sm);
+}
+.qm-selected-id   { font-size: 11px; font-weight: 700; color: var(--te-danger-ink); }
+.qm-selected-name { font-size: 12px; font-weight: 600; color: var(--te-danger-ink); }
+
+/* ============================================
+   Quick Menu — Panel Farbanpassung
+   ============================================ */
+
+#quick-menu {
+    background: var(--panel-bg-a);
+    border: 1px solid var(--border);
+    border-top: 1px solid var(--border-med);
+}
+
+/* ============================================
+   Dev Laser Panel
+   ============================================ */
+
+.devlaser-panel {
+    position: fixed;
+    left: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 400px;
+    background: var(--panel-bg-a);
+    border: 1px solid var(--accent-border);
+    border-top: 2px solid var(--accent);
+    border-radius: var(--radius-sm);
+    padding: 16px 20px 14px;
+    z-index: 180;
+    pointer-events: none;
+}
+.dl-title {
+    font-family: var(--te-font-display);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 2.5px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    padding-bottom: 9px;
+    border-bottom: 1px solid var(--te-hairline);
+}
+.dl-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 5px;
+}
+.dl-key {
+    font-size: 12px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+    min-width: 110px;
+}
+.dl-val {
+    font-size: 12px;
+    color: var(--text-dim);
+    text-align: right;
+    word-break: break-all;
+}
+.dl-val--mono   { font-family: var(--te-font-mono); font-size: 11.5px; }
+.dl-val--name   { color: var(--accent); font-weight: 600; font-size: 13px; }
+.dl-val--accent { color: var(--accent); }
+.dl-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--te-hairline);
+}
+.dl-hint {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 7px 6px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--te-hairline-hard);
+    background: var(--te-overlay-2);
+    color: var(--text-dim);
+    font-size: 12px;
+    font-weight: 600;
+}
+.dl-hint--danger { border-color: var(--te-danger-edge); color: var(--te-danger-ink); }
+.dl-hint--log    { border-color: var(--te-info); color: var(--accent); }
+.dl-key-hint {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 5px;
+    background: var(--te-overlay-4);
+    border: 1px solid var(--te-hairline-hard);
+    border-radius: var(--radius-sm);
+    font-family: var(--te-font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+/* ============================================
+   Read-Only Inventar Overlay
+   ============================================ */
+
+.ro-inv-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: fadeIn var(--te-enter) ease;
+    /* no background — renders over the transparent game background */
+}
+.ro-inv-panel {
+    width: 680px;
+    max-height: 70vh;
+    background: var(--panel-bg-a);
+    border: 1px solid var(--accent-border);
+    border-top: 1px solid var(--accent-border);
+    border-radius: var(--radius-sm);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.ro-inv-header {
+    font-family: var(--te-font-display);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--te-hairline);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+.ro-inv-close {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 16px;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    transition: color var(--te-fast) ease;
+}
+.ro-inv-close:hover { color: var(--te-danger-ink); }
+.ro-inv-loading { padding: 40px; text-align: center; color: var(--text-muted); font-size: 13px; }
+.ro-inv-empty   { padding: 40px; text-align: center; color: var(--text-muted); font-size: 13px; }
+.ro-inv-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+    gap: 8px;
+    padding: 16px;
+    overflow-y: auto;
+}
+.ro-inv-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    background: var(--te-overlay-2);
+    border: 1px solid var(--te-hairline);
+    border-radius: var(--radius-sm);
+    padding: 8px 6px;
+    text-align: center;
+    position: relative;
+}
+.ro-inv-img  { width: 56px; height: 56px; object-fit: contain; }
+.ro-inv-name { font-size: 10px; color: var(--text-dim); word-break: break-word; }
+.ro-inv-count{ font-size: 11px; font-weight: 700; color: var(--accent-text); }
+
+/* Deletable RO-Inventar Items */
+.ro-inv-item--deletable {
+    cursor: pointer;
+    transition: border-color     var(--te-fast) ease,
+                background-color var(--te-fast) ease;
+    position: relative;
+}
+.ro-inv-item--deletable:hover {
+    border-color: var(--te-danger);
+    background: var(--te-danger-wash);
+}
+.ro-inv-del-hint {
+    font-size: 12px;
+    opacity: 0;
+    transition: opacity var(--te-fast) ease;
+    color: var(--te-danger-ink);
+    position: absolute;
+    top: 4px;
+    right: 5px;
+}
+.ro-inv-item--deletable:hover .ro-inv-del-hint { opacity: 1; }
+/* Placeholder when the item image source has no image -- otherwise there would be a gap */
+.ro-inv-placeholder { padding: 12px; color: var(--text-muted); }
+
+/* ============================================
+   Item picker (giveitem / deleteitem / giveitemself)
+   Same frame as the prompt modals (.prompt-overlay/.prompt-box), tiles in the style of the inventory
+   tiles. Selection is NEUTRAL (--raised), never the accent -- that is reserved for the primary button
+   and focus ring.
+   ============================================ */
+.item-pick-box {
+    width: 680px;
+    max-width: 92vw;
+    max-height: 80vh;
+}
+.item-pick-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.item-pick-list {
+    flex: 1;
+    min-height: 160px;
+    overflow-y: auto;
+}
+.item-pick-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 8px;
+    align-content: start;
+}
+.item-pick-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    position: relative;
+    padding: 8px 6px;
+    background: var(--te-overlay-2);
+    border: 1px solid var(--te-hairline);
+    border-radius: var(--radius-sm);
+    text-align: center;
+    cursor: pointer;
+    transition: background-color var(--te-fast) ease,
+                border-color var(--te-fast) ease;
+}
+.item-pick-card:hover { background: var(--card-hover); border-color: var(--border-med); }
+.item-pick-card--selected,
+.item-pick-card--selected:hover { background: var(--raised); border-color: var(--raised-border); }
+.item-pick-img-wrap {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.item-pick-img         { width: 48px; height: 48px; object-fit: contain; }
+.item-pick-placeholder { width: 28px; height: 28px; color: var(--text-muted); }
+.item-pick-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-primary);
+    word-break: break-word;
+    line-height: 1.3;
+}
+.item-pick-name {
+    font-family: var(--te-font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    word-break: break-all;
+    line-height: 1.3;
+}
+.item-pick-owned {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    font-family: var(--te-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+.item-pick-empty,
+.item-pick-more {
+    padding: 18px 8px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+.item-pick-foot {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    border-top: 1px solid var(--te-hairline);
+    padding-top: 12px;
+}
+.item-pick-choice {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.item-pick-count { width: 96px; }
+.item-pick-foot .prompt-actions { margin-left: auto; }
+
+/* Job picker (changejob): frame of the item picker, two columns job | grade. Selection NEUTRAL
+   (--raised) like the item tiles. */
+.jp-box { width: 760px; }
+.jp-cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+}
+.jp-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+}
+.jp-col-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-dim);
+    padding: 8px 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.jp-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    height: 44vh;
+    min-height: 160px;
+    overflow-y: auto;
+}
+.jp-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+    padding: 7px 10px;
+    background: var(--te-overlay-2);
+    border: 1px solid var(--te-hairline);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background-color var(--te-fast) ease,
+                border-color var(--te-fast) ease;
+}
+.jp-row:hover { background: var(--card-hover); border-color: var(--border-med); }
+.jp-row--selected,
+.jp-row--selected:hover { background: var(--raised); border-color: var(--raised-border); }
+.jp-row-text {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+}
+.jp-row-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.jp-row-name {
+    font-family: var(--te-font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.jp-grade-nr,
+.jp-salary {
+    font-family: var(--te-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    color: var(--text-dim);
+}
+.jp-grade-nr { min-width: 18px; text-align: right; }
+
+/* ============================================
+   Tab "Items" (page-items)
+   Catalog on the left in the item picker tiles, giving on the right. Selection and active option are
+   NEUTRAL (--raised); the accent belongs only to the "Give" button. Status uses warn/danger, never
+   green.
+   ============================================ */
+.ig-layout {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 390px;
+    gap: 20px;
+    padding: 16px 26px 18px;
+    overflow: hidden;
+}
+.ig-catalog {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+}
+.ig-catalog-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+.ig-picked {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 16px;
+    height: 16px;
+    color: var(--text-primary);
+}
+.ig-pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.ig-pager-info {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+.action-btn-small:disabled,
+.action-btn-small:disabled:hover {
+    opacity: 0.4;
+    cursor: not-allowed;
+    background: var(--card-bg);
+    border-color: var(--border);
+    color: var(--text-dim);
+}
+.ig-side {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+.ig-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--te-hairline);
+}
+.ig-block:first-child { padding-top: 0; border-top: none; }
+.ig-block .sc-section-title { margin-bottom: 0; }
+.ig-block-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 28px;
+}
+.ig-hint {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text-muted);
+}
+.ig-hint--pad { padding: 10px; }
+.ig-sel-list,
+.bundle-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.ig-sel-row,
+.bundle-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+.ig-sel-img {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.ig-sel-img img   { width: 32px; height: 32px; object-fit: contain; }
+.ig-sel-img .icon { width: 22px; height: 22px; color: var(--text-muted); }
+.ig-sel-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+.ig-sel-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.ig-sel-name {
+    font-family: var(--te-font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.prompt-input.ig-count {
+    width: 84px;
+    flex-shrink: 0;
+    padding: 6px 8px;
+    font-variant-numeric: tabular-nums;
+}
+.ig-icon-btn {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: background-color var(--te-base) ease,
+                color var(--te-base) ease;
+}
+.ig-icon-btn:hover { background: var(--te-overlay-3); color: var(--text-primary); }
+.ig-seg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.ig-seg-btn {
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-dim);
+    text-align: center;
+    background: var(--te-overlay-2);
+    border: 1px solid var(--te-hairline);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background-color var(--te-base) ease,
+                border-color var(--te-base) ease,
+                color var(--te-base) ease;
+}
+.ig-seg-btn:hover { background: var(--card-hover); border-color: var(--border-med); color: var(--text-primary); }
+.ig-seg-btn--active,
+.ig-seg-btn--active:hover {
+    background: var(--raised);
+    border-color: var(--raised-border);
+    color: var(--text-primary);
+}
+.ig-target-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.ig-target-tools .player-search-wrap { flex: 1; min-width: 0; }
+.ig-target-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 4px;
+    background: var(--te-inset);
+    border: 1px solid var(--te-hairline);
+    border-radius: var(--radius-sm);
+}
+.ig-target-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    color: var(--text-dim);
+    cursor: pointer;
+}
+.ig-target-row:hover { background: var(--te-overlay-2); }
+.ig-target-row input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+.ig-target-name {
+    flex: 1;
+    min-width: 0;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.ig-target-sub {
+    max-width: 40%;
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.ig-target-foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.ig-target-count {
+    flex: 1;
+    font-size: 12px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+.ig-radius {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text-dim);
+}
+.prompt-btn.ig-submit {
+    width: 100%;
+    padding: 11px 20px;
+}
+.ig-summary {
+    font-size: 12px;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+}
+.ig-progress-list {
+    display: flex;
+    flex-direction: column;
+    max-height: 260px;
+    overflow-y: auto;
+}
+.ig-progress-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 6px 8px;
+    font-size: 12px;
+    border-bottom: 1px solid var(--te-hairline-soft);
+}
+.ig-progress-detail {
+    flex-basis: 100%;
+    font-size: 11px;
+    color: var(--text-muted);
+}
+.ig-status {
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--text-dim);
+    background: var(--te-overlay-2);
+    border: 1px solid var(--te-hairline);
+    border-radius: var(--radius-xs);
+}
+.ig-status--warn {
+    color: var(--te-warn);
+    background: var(--te-warn-wash);
+    border-color: var(--te-warn-edge);
+}
+.ig-status--danger {
+    color: var(--te-danger-ink);
+    background: var(--te-danger-wash);
+    border-color: var(--te-danger-edge);
+}
+@media (max-width: 1100px) {
+    .ig-layout { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+    .ig-side   { overflow: visible; }
+}
+
+/* ============================================
+   Bundle window (te_bundle)
+   Frame of the prompt modals; lives outside #admin-panel because normal players open it. Destroy is
+   the only destructive action and therefore gets rust instead of the accent.
+   ============================================ */
+.bundle-box {
+    width: 580px;
+    max-width: 92vw;
+    max-height: 80vh;
+}
+.bundle-meta {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+.bundle-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+.bundle-count {
+    flex-shrink: 0;
+    font-family: var(--te-font-mono);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-dim);
+}
+.bundle-notice {
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-dim);
+    background: var(--te-overlay-2);
+    border: 1px solid var(--te-hairline);
+    border-radius: var(--radius-sm);
+}
+.bundle-notice--error {
+    color: var(--te-danger-ink);
+    background: var(--te-danger-wash);
+    border-color: var(--te-danger-edge);
+}
+.bundle-notice--warning {
+    color: var(--te-warn);
+    background: var(--te-warn-wash);
+    border-color: var(--te-warn-edge);
+}
+.bundle-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--te-hairline);
+}
+.bundle-confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    background: var(--te-danger-wash);
+    border: 1px solid var(--te-danger-edge);
+    border-radius: var(--radius-sm);
+}
+.bundle-confirm-text {
+    font-size: 13px;
+    color: var(--text-primary);
+}
+.prompt-btn.bundle-destroy-confirm {
+    background: var(--te-danger-wash);
+    border-color: var(--te-danger-edge);
+    color: var(--te-danger-ink);
+}
+.prompt-btn.bundle-destroy-confirm:hover { background: var(--te-danger-edge); }
+.prompt-btn.bundle-destroy-confirm:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ============================================
+   Fahrzeuge-Tab — Status
+   ============================================ */
+
+.veh-loc-impound {
+    background: var(--te-danger-wash);
+    border-color: var(--te-danger-edge);
+    color: var(--te-danger-ink);
+}
+.veh-delete-btn, .veh-store-btn, .veh-wp-btn, .veh-tp-btn {
+    background: var(--te-overlay-2);
+    border: 1px solid var(--te-hairline-hard);
+    color: var(--text-primary);
+    font-size: 11px;
+    font-family: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    padding: 3px 9px;
+    border-radius: var(--radius-sm);
+    transition: background-color var(--te-fast) ease,
+                border-color     var(--te-fast) ease,
+                color            var(--te-fast) ease;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+.veh-delete-btn:hover { background: var(--te-danger-wash); border-color: var(--te-danger); color: var(--te-danger-ink); }
+.veh-store-btn:hover  { background: var(--te-overlay-3); border-color: var(--te-overlay-5); color: var(--text-primary); }
+.veh-wp-btn:hover     { background: var(--te-warn-wash);  border-color: var(--te-warn-edge);  color: var(--te-warn); }
+.veh-tp-btn:hover     { background: var(--te-info-wash); border-color: var(--te-info); color: var(--accent); }
+
+/* ============================================
+   Staff Center — job count
+   ============================================ */
+
+/* Groups state / companies / crime from te_jobs; the card is one row (name left, count right) so even
+   20+ companies fit into a few rows. */
+.sc-jobs { margin: 0 0 18px 0; }
+.sc-jobs-error { font-size: 12px; color: var(--te-danger-ink); margin-bottom: 8px; }
+.sc-job-group + .sc-job-group { margin-top: 12px; }
+.sc-job-group-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 6px 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+.sc-job-group-total {
+    margin-left: auto;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+.sc-jobs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 6px;
+}
+.sc-job-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 7px 10px;
+    min-width: 0;
+    cursor: pointer;
+    text-align: left;
+}
+.sc-job-card:hover { background: var(--raised); border-color: var(--raised-border); }
+.sc-job-label {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.sc-job-count {
+    font-family: var(--te-font-display);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--accent-text);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+.sc-job-card.is-empty .sc-job-label,
+.sc-job-card.is-empty .sc-job-count { color: var(--text-muted); }
+
+/* ============================================
+   Einstellungen-Seite
+   ============================================ */
+
+/* ============================================
+   Settings
+
+   Before: seven equally sized cards of icon, title and description, stacked. "Quick Menu position"
+   (one button) had the same weight as "Player list" (nine controls), and the page had no hierarchy —
+   only boxes.
+
+   Now: groups separated by a hairline, and per setting ONE row with the label on the left and the
+   control on the right. The controls thereby stand in one column; you find the switch you are looking
+   for without reading every row. That is the layout every system settings page uses, and it is right
+   here because this page has one task: change a preference and get back to work.
+   ============================================ */
+
+/* Columns, not rows across the full panel width. Label left / control right only works while the eye
+   connects both without moving the head. Stretched over 1700 px it is no longer clear which switch
+   belongs to which row — the layout tips from "clear" to "unreadable". The column is therefore capped
+   at 460 px; the remaining width carries further groups side by side instead of emptiness.
+
+   The side indent is the same as in .content-header (26 px), otherwise the content sticks to the panel
+   edge while the heading is indented. */
+.settings-page {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 460px));
+    justify-content: start;
+    align-content: start;
+    gap: 30px 44px;
+    overflow-y: auto;
+    flex: 1;
+    padding: 22px 26px 28px;
+}
+
+.set-group { min-width: 0; }
+
+/* Capitals and wide tracking: the group heading is a mark at the edge, not text to read. It should
+   stand out when skimming and step back when reading. */
+/* The hairline now separates BELOW the title instead of between groups: in the column grid there is no
+   "before" and "after" to hang a divider on. */
+.set-group__title {
+    /* 11px is the floor from v4 — the panel is read in passing over a running game scene. Below that,
+       guessing starts. */
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    padding-bottom: 7px;
+    margin-bottom: 7px;
+    border-bottom: 1px solid var(--te-hairline);
+}
+
+/* Fixed height of two lines. The descriptions differ in length and wrap to one or two lines — and then
+   the first setting in each column starts at a different height. That reads as unrest even though each
+   column is clean on its own. */
+.set-group__desc {
+    font-size: 11px;
+    line-height: 1.45;
+    min-height: 2.9em;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+}
+
+/* The row. min-height keeps the rhythm even where there is only a switch on the right and a single
+   word on the left. */
+/* Every row exactly one line high. The negative margin pulls the hover surface outwards so the content
+   sits flush under the group title's divider instead of six pixels indented. */
+.set-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 32px;
+    padding: 2px 6px;
+    margin: 0 -6px;
+    border-radius: var(--radius-xs);
+}
+
+label.set-row {
+    cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    label.set-row:hover { background: var(--te-overlay-1); }
+    label.set-row:hover .set-row__label { color: var(--text-primary); }
+}
+
+.set-row__label {
+    font-size: 12px;
+    color: var(--text-dim);
+    user-select: none;
+    min-width: 0;
+    transition: color var(--te-base) var(--te-ease-out);
+}
+
+/* ---- Switch ----
+   A drawn switch instead of a checkbox: in a list of twelve yes/no preferences you see at a glance on
+   the switch what is on, without checking the ticks one by one.
+
+   The <input> stays underneath — it brings keyboard, Space and the right announcement, and the pill
+   shape comes from styling alone. The round shape is fixed here and does NOT follow the corner
+   setting: a switch is a pill, just as a dot is a dot. */
+.set-switch {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    width: 30px;
+    height: 17px;
+    flex-shrink: 0;
+    border-radius: 999px;
+    border: 1px solid var(--te-hairline-hard);
+    background: var(--te-overlay-2);
+    cursor: pointer;
+    transition: background-color var(--te-base) var(--te-ease-out),
+                border-color var(--te-base) var(--te-ease-out);
+}
+
+.set-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    transition: transform var(--te-base) var(--te-ease-out),
+                background-color var(--te-base) var(--te-ease-out);
+}
+
+/* On is NEUTRAL, not accent coloured. Twelve accent-filled pills on top of each other were a wall of
+   red and dominated the whole page — exactly the conflict rule 1 is meant to prevent: the accent
+   belongs to the primary action, active dot, word mark and focus ring, not to twelve preferences at
+   once. It is the same decision as for the selection in the player list, which uses --raised for that
+   reason.
+
+   The state stays recognisable by the knob position — the unambiguous signal — and additionally by the
+   brightness of track and knob. */
+.set-switch:checked {
+    background: var(--text-muted);
+    border-color: var(--text-muted);
+}
+
+/* Light track, dark knob — the inversion is the signal. A only slightly lighter track with a light
+   knob gave 1.59:1 between on and off and would have left everything to the knob position. This way it
+   is 4.72 to 5.43:1 in all three themes, and the knob stands out from its track with 5.24 to 6.07:1.
+   Without a gram of accent. */
+.set-switch:checked::after {
+    transform: translateX(13px);
+    background: var(--card-bg);
+}
+
+/* ---- Toggle with two fields (list / tiles) ---- */
+.set-seg {
+    display: inline-flex;
+    flex-shrink: 0;
+    border: 1px solid var(--te-hairline-hard);
+    border-radius: var(--radius-xs);
+    overflow: hidden;
+}
+
+.set-seg__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: color var(--te-base) var(--te-ease-out),
+                background-color var(--te-base) var(--te-ease-out);
+}
+
+.set-seg__btn + .set-seg__btn {
+    border-left: 1px solid var(--te-hairline-hard);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .set-seg__btn:hover { color: var(--text-dim); background: var(--te-overlay-1); }
+}
+
+.set-seg__btn.active {
+    color: var(--accent-ink);
+    background: var(--accent-solid);
+}
+
+.set-seg__btn .icon { width: 13px; height: 13px; }
+
+/* ---- Schieberegler ---- */
+.set-slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+/* Mono with tabular figures: the value changes while dragging, and without fixed digit width the row
+   wobbles at every step. Neutral, not accent coloured: a figure is not a control. On this page the
+   accent stays with the active field of the toggle and the two slider thumbs — three places, not
+   fifteen. */
+.set-slider-value {
+    font-family: var(--te-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-primary);
+    min-width: 42px;
+    text-align: right;
+    flex-shrink: 0;
+}
+
+/* The native slider is drawn completely. Without that CEF shows its own widget — the place where a UI
+   most clearly shows it was assembled. */
+.set-slider {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 96px;
+    height: 16px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.set-slider::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: 999px;
+    background: var(--te-overlay-3);
+}
+
+.set-slider::-webkit-slider-thumb {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 12px;
+    height: 12px;
+    margin-top: -4.5px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: none;
+    transition: transform var(--te-fast) var(--te-ease-out);
+}
+
+.set-slider::-moz-range-track {
+    height: 3px;
+    border-radius: 999px;
+    background: var(--te-overlay-3);
+}
+
+.set-slider::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: none;
+}
+
+.set-slider:active::-webkit-slider-thumb { transform: scale(1.15); }
+
+.set-reset {
+    font-size: 11px;
+    color: var(--text-muted);
+    background: transparent;
+    border: 1px solid var(--te-hairline-hard);
+    border-radius: var(--radius-xs);
+    padding: 3px 8px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color var(--te-base) var(--te-ease-out),
+                border-color var(--te-base) var(--te-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .set-reset:hover { color: var(--text-primary); border-color: var(--border-med); }
+}
+
+/* ============================================
+   Team Chat
+   ============================================ */
+
+.tc-type-tabs {
+    display: flex;
+    gap: 1px;
+    background: var(--border);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+.tc-type-tab {
+    flex: 1;
+    padding: 8px 4px;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+    color: var(--text-muted);
+    background: var(--panel-bg-a);
+    cursor: pointer;
+    transition: color var(--te-base) ease, background-color var(--te-base) ease;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+.tc-type-tab:hover { color: var(--text-dim); background: var(--card-bg); }
+.tc-type-tab.active { color: var(--accent); background: var(--card-bg); border-bottom: 2px solid var(--accent); }
+
+.tc-retention-info {
+    padding: 5px 12px;
+    font-size: 10px;
+    color: var(--text-muted);
+    background: var(--panel-bg-a);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    letter-spacing: 0.02em;
+}
+
+.tc-message-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+}
+
+.tc-message {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    padding: 7px 10px;
+}
+
+.tc-reply-quote {
+    display: flex;
+    gap: 6px;
+    padding: 4px 8px;
+    margin-bottom: 5px;
+    border-left: 2px solid var(--accent);
+    background: var(--accent-dim);
+    font-size: 11px;
+    overflow: hidden;
+}
+.tc-rq-sender {
+    color: var(--accent-text);
+    font-weight: 700;
+    flex-shrink: 0;
+}
+.tc-rq-text {
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tc-msg-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 2px;
+}
+.tc-msg-meta {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+}
+.tc-msg-sender {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+.tc-msg-time {
+    font-size: 10px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+.tc-msg-body {
+    font-size: 12px;
+    color: var(--text-dim);
+    word-break: break-word;
+    white-space: pre-wrap;
+    line-height: 1.45;
+}
+.tc-reply-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 13px;
+    cursor: pointer;
+    padding: 0 2px;
+    flex-shrink: 0;
+    transition: color var(--te-base) ease;
+}
+.tc-reply-btn:hover { color: var(--accent); }
+
+.tc-empty {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+/* Sending failed: shown as a band right above the input that still holds the text — not as a toast
+   that disappears again. */
+.tc-send-error {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    padding: 7px 12px;
+    background: var(--te-danger-wash);
+    border-top: 1px solid var(--te-danger-edge);
+}
+.tc-send-error .state-error-icon { width: 16px; height: 16px; }
+.tc-send-error .state-error-text { flex: 1; text-align: left; max-width: none; }
+.tc-send-error .state-retry      { padding: 5px 12px; flex-shrink: 0; }
+
+.tc-reply-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    background: var(--accent-dim);
+    border-top: 1px solid var(--accent-border);
+    flex-shrink: 0;
+}
+.tc-reply-bar-info {
+    flex: 1;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+    font-size: 11px;
+    overflow: hidden;
+}
+.tc-reply-bar-label { color: var(--text-muted); flex-shrink: 0; }
+.tc-reply-bar-name  { color: var(--accent-text); font-weight: 700; flex-shrink: 0; }
+.tc-reply-bar-preview {
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.tc-reply-bar-close {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 13px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color var(--te-base) ease;
+}
+.tc-reply-bar-close:hover { color: var(--text-primary); }
+
+.tc-input-row {
+    display: flex;
+    gap: 6px;
+    padding: 8px 12px;
+    border-top: 1px solid var(--border);
+    background: var(--panel-bg-a);
+    flex-shrink: 0;
+    position: relative;
+}
+.tc-input {
+    flex: 1;
+    background: var(--input-bg);
+    border: 1px solid var(--border-med);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12px;
+    padding: 6px 10px;
+    outline: none;
+    transition: border-color var(--te-base) ease;
+}
+.tc-input:focus { border-color: var(--accent-border); }
+.tc-input::placeholder { color: var(--text-muted); }
+.tc-send-btn {
+    background: var(--accent-solid);
+    border: none;
+    color: var(--accent-ink);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 6px 14px;
+    cursor: pointer;
+    transition: opacity var(--te-base) ease;
+}
+.tc-send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.tc-send-btn:hover:not(:disabled) { opacity: 0.85; }
+
+/* Mention autocomplete dropdown */
+.tc-mention-dropdown {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    right: 0;
+    background: var(--card-bg);
+    border: 1px solid var(--border-med);
+    border-bottom: none;
+    max-height: 210px;
+    overflow-y: auto;
+    z-index: 20;
+}
+.tc-mention-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    cursor: pointer;
+    font-size: 12px;
+    transition: background-color var(--te-base) ease;
+}
+.tc-mention-item:hover,
+.tc-mention-item.active { background: var(--card-hover); }
+.tc-mention-id {
+    color: var(--accent-text);
+    font-weight: 700;
+    font-family: var(--te-font-mono);
+    font-size: 11px;
+    flex-shrink: 0;
+    min-width: 36px;
+}
+.tc-mention-name { color: var(--text-primary); font-weight: 600; }
+.tc-mention-char { color: var(--text-muted); font-size: 11px; }
+
+/* Inline mention chip */
+.tc-mention {
+    color: var(--accent-text);
+    font-weight: 600;
+    cursor: pointer;
+    padding: 1px 5px;
+    background: var(--accent-dim);
+    border-radius: var(--radius-xs);
+    transition: background-color var(--te-base) ease;
+    display: inline;
+}
+.tc-mention:hover { background: var(--accent-border); }
+.tc-mention--inline { font-size: inherit; }
+
+/* ============================================
+   Sanction Presenter (non-blocking overlay)
+   ============================================ */
+/* The gradient is fixed and only faded out. Before, the loop animated `background` on a full-screen
+   surface — a recomputed gradient every frame while the player is driving. */
+.sp-vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 99998;
+    background: radial-gradient(ellipse at center, transparent 35%, var(--te-vignette) 100%);
+    animation: sp-vignette-fade 1.2s var(--te-ease-out) forwards;
+}
+@keyframes sp-vignette-fade {
+    0%   { opacity: 1; }
+    55%  { opacity: 0.38; }
+    100% { opacity: 0; }
+}
+/* No sp-glow any more: the loop animated box-shadow with 90 px blur for 20 s, i.e. paint every frame
+   next to the running game — and a shadow without offset is no light anyway but decoration. Colour,
+   stripe and countdown carry the message. */
+.sanction-presenter {
+    position: fixed;
+    left: 50%;
+    top: 22%;
+    transform: translateX(-50%);
+    width: 500px;
+    background: var(--te-hud);
+    border: 1px solid var(--te-danger-edge);
+    box-shadow: var(--te-shadow-pop);
+    animation: sp-enter var(--te-enter) var(--te-ease-out);
+    z-index: 99999;
+    pointer-events: none;
+    font-family: var(--te-font-ui);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+}
+/* Never from scale(0): the start value is .96, otherwise the window appears out of nowhere. */
+@keyframes sp-enter {
+    from { opacity: 0; transform: translateX(-50%) scale(0.96); }
+    to   { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+/* Animating background-position means paint every frame. The light stripe moves as its own element via
+   translateX instead. */
+.sp-stripe {
+    position: relative;
+    height: 4px;
+    width: 100%;
+    overflow: hidden;
+    background: var(--te-gauge-crit);
+}
+.sp-stripe::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0%, var(--te-overlay-5) 50%, transparent 100%);
+    animation: sp-stripe-shimmer 2s linear infinite;
+}
+@keyframes sp-stripe-shimmer {
+    from { transform: translateX(-100%); }
+    to   { transform: translateX(100%); }
+}
+.sp-content {
+    padding: 18px 22px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.sp-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+/* The pulse animated filter: drop-shadow() — a blur recomputed every frame for 20 s. Dropped without
+   replacement. */
+.sp-icon {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    color: var(--te-danger-ink);
+}
+.sp-title {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--te-danger-ink);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    flex: 1;
+}
+.sp-countdown {
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--te-danger-ink);
+    font-family: var(--te-font-mono);
+    flex-shrink: 0;
+    min-width: 48px;
+    text-align: right;
+}
+.sp-divider {
+    height: 1px;
+    background: var(--te-danger-wash);
+    margin: -2px 0;
+}
+.sp-reason-box {
+    background: var(--te-danger-wash);
+    border: 1px solid var(--te-danger-edge);
+    border-radius: var(--radius-xs);
+    padding: 10px 14px;
+}
+.sp-reason-label {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--te-danger);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 5px;
+}
+.sp-reason {
+    font-size: 14px;
+    color: var(--te-fg);
+    line-height: 1.55;
+    word-break: break-word;
+    font-weight: 500;
+    white-space: pre-wrap;
+}
+.sp-meta {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+.sp-admin {
+    color: var(--te-danger-ink);
+    font-weight: 600;
+}
+.sp-bar-wrap {
+    height: 3px;
+    background: var(--te-danger-wash);
+    border-radius: var(--radius-xs);
+    overflow: hidden;
+}
+/* Same preparation as for the health bar, and no zero-offset glow any more: the countdown belongs on
+   transform, the fill still comes as `width` from the markup. */
+.sp-bar {
+    height: 100%;
+    background: var(--te-gauge-crit);
+    border-radius: var(--radius-xs);
+    transform-origin: left center;
+    transition: transform 1s linear;
+}
+
+/* ============================================
+   Prop Editor
+   Positioned on the right so it does not collide with the DevLaser panel (left). Colours only via
+   tokens, as in the whole panel.
+   ============================================ */
+.pe-panel {
+    position: fixed;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 420px;
+    background: var(--panel-bg-a);
+    border: 1px solid var(--accent-border);
+    border-top: 2px solid var(--accent);
+    border-radius: var(--radius-sm);
+    padding: 14px 18px 12px;
+    z-index: 180;
+    /* In nudge mode the focus is in the game: clicks must not be captured */
+    pointer-events: none;
+}
+.pe-panel--input {
+    pointer-events: auto;
+}
+
+.pe-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 11px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+}
+.pe-title {
+    font-family: var(--te-font-display);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 2.5px;
+    color: var(--accent);
+    text-transform: uppercase;
+}
+.pe-badge {
+    padding: 2px 8px;
+    border-radius: var(--radius-xs);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+}
+.pe-badge--nudge {
+    background: var(--accent-dim);
+    border: 1px solid var(--accent-border);
+    color: var(--accent);
+}
+/* NUDGE carries the accent, INPUT the neutral register. Since INPUT is no longer green, the special
+   case for the green accent is gone. */
+.pe-badge--input {
+    background: var(--raised);
+    border: 1px solid var(--raised-border);
+    color: var(--text-primary);
+}
+
+.pe-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 7px;
+}
+.pe-key {
+    min-width: 46px;
+    font-size: 11px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+}
+.pe-text,
+.pe-select {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 7px;
+    background: var(--panel-bg-b);
+    border: 1px solid var(--border-med);
+    border-radius: var(--radius-xs);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12px;
+}
+.pe-select--step {
+    flex: 0 0 122px;
+}
+.pe-text:disabled,
+.pe-select:disabled,
+.pe-field input:disabled {
+    opacity: 0.75;
+}
+
+.pe-mode {
+    padding: 4px 10px;
+    background: var(--panel-bg-b);
+    border: 1px solid var(--border-med);
+    border-radius: var(--radius-xs);
+    color: var(--text-dim);
+    font-family: inherit;
+    font-size: 11px;
+    cursor: pointer;
+}
+.pe-mode.active {
+    background: var(--raised);
+    border-color: var(--raised-border);
+    color: var(--text-primary);
+}
+
+.pe-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 10px;
+    margin: 10px 0;
+}
+.pe-field {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+.pe-field span {
+    min-width: 22px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+.pe-field input {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 6px;
+    background: var(--panel-bg-b);
+    border: 1px solid var(--border-med);
+    border-radius: var(--radius-xs);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12px;
+}
+
+.pe-snippet {
+    margin-bottom: 10px;
+    padding: 7px 9px;
+    background: var(--panel-bg-b);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    font-family: var(--te-font-mono);
+    font-size: 10.5px;
+    line-height: 1.45;
+    color: var(--accent);
+    word-break: break-all;
+}
+
+.pe-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.pe-btn {
+    flex: 1;
+    min-width: 74px;
+    padding: 5px 8px;
+    background: var(--panel-bg-b);
+    border: 1px solid var(--border-med);
+    border-radius: var(--radius-xs);
+    color: var(--text-dim);
+    font-family: inherit;
+    font-size: 11px;
+    cursor: pointer;
+}
+.pe-btn:hover:not(:disabled) {
+    border-color: var(--accent-border);
+    color: var(--accent);
+}
+.pe-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+.pe-btn--mini {
+    flex: 0 0 auto;
+    min-width: 0;
+}
+.pe-btn--stop {
+    border-color: var(--accent-border);
+    color: var(--accent);
+}
+.pe-btn--ok {
+    background: var(--raised);
+    border-color: var(--raised-border);
+    color: var(--text-primary);
+}
+
+.pe-keys {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px 10px;
+    margin-top: 11px;
+    padding-top: 9px;
+    border-top: 1px solid var(--border);
+}
+.pe-key-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    color: var(--text-muted);
+}
+.pe-key-row kbd {
+    display: inline-block;
+    min-width: 58px;
+    padding: 1px 5px;
+    background: var(--panel-bg-b);
+    border: 1px solid var(--border-med);
+    border-radius: var(--radius-xs);
+    font-family: inherit;
+    font-size: 10px;
+    color: var(--text-dim);
+    text-align: center;
+}
+
+/* ============================================
+   Reduced motion
+
+   Reduced motion means gentler, not nothing. A blanket rule of 0.01ms also removes the opacity and
+   colour changes that help understanding: a selection that switches without transition is harder to
+   follow, not easier.
+
+   Movement in space goes — translating, scaling, endless loops. Opacity and colour stay.
+   ============================================ */
+@media (prefers-reduced-motion: reduce) {
+    /* Endless loop off: the light stripe of the sanction window. */
+    .sp-stripe::after { animation: none; }
+
+    /* No lifting, no scaling — not on press either. */
+    .player-row:hover,
+    .player-tile:hover,
+    .action-tile:hover,
+    .action-tile:active,
+    .veh-action-btn:hover,
+    .money-btn:hover,
+    .ped-card:hover,
+    .devtool-card:hover,
+    .vsp-action-card:hover,
+    .vsp-preset:hover { transform: none; }
+
+    .toast,
+    #quick-menu,
+    .prompt-box,
+    .sanction-presenter { animation-name: fadeIn; }
+}
+
+
+/* ── Tab "Jobs" (te_jobs) — builds on the ig-* components of the items page ─────────── */
+.jb-head-actions { display: flex; gap: 8px; }
+.jb-layout { grid-template-columns: 300px minmax(0, 1fr); }
+.jb-list { display: flex; flex-direction: column; gap: 4px; }
+.jb-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    padding: 8px 10px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    cursor: pointer;
+    text-align: left;
+}
+.jb-row:hover { background: var(--te-overlay-3); }
+/* Selection neutral, not accent (green is rationed). */
+.jb-row--active { background: var(--raised); border-color: var(--raised-border); }
+.jb-row-label { font-size: 13px; font-weight: 600; }
+.jb-row-sub, .jb-muted { font-size: 12px; color: var(--text-muted); font-family: var(--te-font-mono); }
+.jb-point {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+.jb-point-kind { min-width: 84px; font-size: 12px; font-weight: 600; }
+/* Fahrstuhl-Etage: Punktzeile + Zusatzfelder (Beschreibung, Jobsperre, Nur Ankunft) darunter */
+.jb-floor { display: flex; flex-direction: column; gap: 6px; }
+.jb-floor + .jb-floor { margin-top: 4px; }
+.jb-floor-extra { padding: 0 8px; align-items: end; }
+.jb-point-coords { flex: 1; min-width: 0; font-size: 12px; color: var(--text-muted); font-family: var(--te-font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jb-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-muted); }
+.jb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+.jb-create { padding-bottom: 8px; }
+
+/* Header of the selected job: title, internal name, whether te_jobs manages it (neutral, green is
+   rationed) */
+.jb-head { display: flex; flex-direction: column; gap: 4px; }
+.jb-head-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.jb-title { margin: 0; font-size: 18px; font-weight: 700; color: var(--text-primary); }
+.jb-badge {
+    align-self: center; padding: 2px 8px; font-size: 11px; font-weight: 600; color: var(--text-muted);
+    border: 1px solid var(--border); border-radius: var(--radius-xs, 4px);
+}
+.jb-badge--ok { color: var(--text-primary); background: var(--raised); border-color: var(--raised-border); }
+/* Legacy: job name with capitals (te_jobs validName = false). Status uses --te-warn, not the accent. */
+.jb-badge--warn { align-self: flex-start; color: var(--te-warn); border-color: var(--te-warn-edge); background: var(--te-warn-wash); }
+.jb-name-warn {
+    padding: 8px 10px; font-size: 12px; line-height: 1.45; color: var(--text-primary);
+    border: 1px solid var(--te-warn-edge); border-left: 3px solid var(--te-warn); background: var(--te-warn-wash);
+    border-radius: var(--radius-xs, 4px);
+}
+/* Preview below the name field "New job": what the name becomes */
+.jb-name-preview { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; font-size: 12px; }
+.jb-name-preview dt { color: var(--text-muted); }
+.jb-name-preview dd { margin: 0; font-family: var(--te-font-mono); color: var(--text-primary); overflow-wrap: anywhere; }
+
+/* Cards like on the job page in the web panel: two columns, equal height per row. One column below
+   1300px. */
+.jb-cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: stretch; }
+@media (max-width: 1300px) { .jb-cards { grid-template-columns: minmax(0, 1fr); } }
+.jb-card {
+    display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px;
+    background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.jb-card-title { margin: 0; font-size: 14px; font-weight: 700; color: var(--text-primary); display: flex; align-items: baseline; gap: 8px; }
+.jb-card-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
+.jb-card-foot--start { justify-content: flex-start; }
+.jb-save-bar { display: flex; justify-content: flex-end; padding-bottom: 4px; }
+
+/* Figures in the overview (read only) */
+.jb-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px 16px; margin: 0; }
+.jb-stats dt { font-size: 12px; color: var(--text-muted); }
+.jb-stats dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; color: var(--text-primary); font-family: var(--te-font-mono); font-variant-numeric: tabular-nums; }
+.jb-stats dd.jb-stat-text { font-family: inherit; font-size: 15px; }
+
+/* Switch with text to its right, in normal text size (set-row is built for the settings page) */
+.jb-check { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-primary); cursor: pointer; }
+.jb-num { font-family: var(--te-font-mono); font-variant-numeric: tabular-nums; }
+
+/* Rangtabelle: Griff | Nr | Name | Anzeigename | Gehalt | Mitglieder | Boss | Aktionen */
+.jb-gtable { display: flex; flex-direction: column; gap: 6px; }
+.jb-grow {
+    display: grid; align-items: center; gap: 8px;
+    grid-template-columns: 16px 22px minmax(90px, 1fr) minmax(120px, 1.6fr) 96px 78px 44px 116px;
+}
+.jb-grow--head span { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
+.jb-grow.is-dragging { opacity: .5; }
+.jb-members { text-align: right; padding-right: 8px; font-size: 13px; }
+.jb-boss { display: flex; justify-content: center; }
+.jb-grade-actions { display: flex; gap: 4px; }
+.jb-grade-handle { cursor: grab; color: var(--text-muted); user-select: none; text-align: center; }
+.jb-grade-nr { font-size: 12px; color: var(--text-muted); font-family: var(--te-font-mono); }
+
+/* Edit: highlight row and form neutrally (selection is neutral, never the accent). */
+.jb-point--editing { background: var(--raised); border-color: var(--raised-border); }
+.jb-card.jb-form--editing { background: var(--raised); border-color: var(--raised-border); }
+
+/* Dreispaltige Feldreihe (Welt-Dialoge) */
+.jb-grid--3 { grid-template-columns: 1fr 1fr 1fr; }
+
+/* Farben: Blip-Palette */
+.jb-color-btn {
+    display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; cursor: pointer; text-align: left;
+    color: var(--text-primary); background: var(--te-overlay-2); border: 1.5px solid var(--te-hairline-hard); border-radius: var(--radius-sm);
+    font: inherit; font-size: 13px;
+}
+.jb-swatch { width: 14px; height: 14px; flex-shrink: 0; border-radius: 50%; border: 1px solid var(--te-hairline-hard); }
+.jb-palette { display: grid; grid-template-columns: repeat(auto-fill, 22px); gap: 5px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.jb-palette-swatch { width: 22px; height: 22px; padding: 0; cursor: pointer; border-radius: 50%; border: 1px solid var(--te-hairline-hard); }
+.jb-palette-swatch[aria-pressed="true"] { outline: 2px solid var(--text-primary); outline-offset: 1px; }
+
+/* Blip icon (Jobs tab): sprite sheet img/blip-sprites.png, 30 × 27 cells, cell via --c/--r from
+   js/blip-sprites.js. Tinted like in game by multiplying (white → blip colour, black outline stays),
+   the same image as mask. Same technique as in the web panel (users.css .blip-icon). */
+.blip-icon {
+    --s: 22px;
+    display: inline-block; flex-shrink: 0; width: var(--s); height: var(--s);
+    background-color: var(--blip-color, #fff);
+    background-image: url('../img/blip-sprites.png');
+    background-repeat: no-repeat;
+    background-size: calc(30 * var(--s)) calc(27 * var(--s));
+    background-position: calc(var(--c) * var(--s) * -1) calc(var(--r) * var(--s) * -1);
+    background-blend-mode: multiply;
+    -webkit-mask-image: url('../img/blip-sprites.png');
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-size: calc(30 * var(--s)) calc(27 * var(--s));
+    -webkit-mask-position: calc(var(--c) * var(--s) * -1) calc(var(--r) * var(--s) * -1);
+}
+.blip-icon.is-unknown { background: none; -webkit-mask: none; border: 1px dashed var(--te-hairline-hard); border-radius: 4px; }
+.jb-sprite-btn {
+    display: flex; align-items: center; gap: 6px; width: 100%; padding: 5px 8px; cursor: pointer;
+    color: var(--text-primary); font: inherit; font-size: 13px; font-family: var(--te-font-mono);
+    background: var(--te-overlay-2); border: 1.5px solid var(--te-hairline-hard); border-radius: var(--radius-sm);
+}
+.jb-sprite-picker { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.jb-sprite-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 4px; max-height: 260px; overflow-y: auto; }
+.jb-sprite-opt {
+    display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px 4px; cursor: pointer;
+    font: inherit; font-size: 11px; font-family: var(--te-font-mono); color: var(--text-muted);
+    background: var(--te-overlay-2); border: 1px solid transparent; border-radius: var(--radius-sm);
+}
+.jb-sprite-opt .blip-icon { --s: 26px; }
+.jb-sprite-opt:hover { border-color: var(--te-hairline-hard); color: var(--text-primary); }
+.jb-sprite-opt[aria-pressed="true"] { border-color: var(--text-primary); color: var(--text-primary); }
+
+/* Tab "World": icon before the blip title in the list */
+.jb-row-label .blip-icon { --s: 18px; vertical-align: -4px; margin-right: 6px; }

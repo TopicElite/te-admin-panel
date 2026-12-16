@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<body>
+
+<!--
+  Action bar and restart of the inventory pages (items, shops, buy-back, crafting) and of script module pages.
+  The server behind it is the workshop server (ServerRole.WORKSHOP); its name is in the buttons,
+  without a configured server the name of the role.
+
+  workflow-actions(action, back, mode, target) — test cycle and publishing, inside a `.page-actions`:
+      <div class="page-actions">
+          <th:block th:replace="~{fragments/devserver :: workflow-actions(@{/fivem/regenerate}, '/fivem/shops', 'server', null)}"></th:block>
+      </div>
+  restart-button(mode, origin, target):
+  - server   : full FXServer restart (items/shops write to ox_inventory, whose data is only read at
+               start). Shows the players currently on the server.
+  - resource : restart a single script (buy-back, crafting, script modules via DevRestartTarget) — nobody is kicked.
+-->
+<th:block th:fragment="workflow-actions(action, back, mode, target)"
+          th:with="workshop=${@gameServerRoles.serverName('WORKSHOP') ?: #messages.msg('server.role.workshop')},
+                   deployTarget=${@gameServerRoles.serverName('DEPLOY_TARGET') ?: #messages.msg('server.role.deploy-target')}">
+    <form th:action="${action}" method="post">
+        <input th:if="${back}" type="hidden" name="back" th:value="${back}"/>
+        <button type="submit" class="btn" th:text="#{inventory.actions.generate(${workshop})}"
+                th:title="#{inventory.actions.generate.title(${workshop})}"></button>
+    </form>
+    <th:block th:replace="~{fragments/devserver :: restart-button(${mode}, ${back}, ${target})}"></th:block>
+    <span class="page-actions__sep" aria-hidden="true"></span>
+    <button type="button" class="btn btn-primary" data-open-modal="publishModal"
+            th:text="#{inventory.actions.publish}" th:title="#{inventory.actions.publish.title(${deployTarget})}"></button>
+</th:block>
+
+<th:block th:fragment="restart-button(mode, origin, target)">
+    <button th:if="${webUser.permissions.canRestartTestServer or webUser.administrator}"
+            th:with="workshop=${@gameServerRoles.serverName('WORKSHOP') ?: #messages.msg('server.role.workshop')}"
+            type="button" class="btn btn-danger"
+            th:attr="data-mode=${mode}, data-origin=${origin}, data-target=${target}"
+            data-action="openDevRestartModal"
+            th:text="${mode == 'server'} ? #{inventory.restart.server(${workshop})} : #{inventory.restart.resource}">
+    </button>
+</th:block>
+
+<!-- The dialog itself — include once per page. Texts for the script are data-* on the dialog. -->
+<th:block th:fragment="restart-modal">
+    <div th:if="${webUser.permissions.canRestartTestServer or webUser.administrator}"
+         th:with="workshop=${@gameServerRoles.serverName('WORKSHOP') ?: #messages.msg('server.role.workshop')}"
+         id="devRestartModal" class="modal-overlay"
+         th:data-title-server="#{inventory.restart.server.title(${workshop})}"
+         th:data-text-server="#{inventory.restart.server.text(${workshop})}"
+         th:data-title-resource="#{inventory.restart.resource.title}"
+         th:data-text-resource="#{inventory.restart.resource.text}"
+         th:data-loading="#{inventory.restart.players.loading}"
+         th:data-none="#{inventory.restart.players.none}"
+         th:data-hidden="#{inventory.restart.players.hidden}"
+         th:data-failed="#{inventory.restart.players.failed}">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" id="devRestartTitle"></h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="devRestartModal">&times;</button>
+            </div>
+            <div class="modal-body" style="display: flex; flex-direction: column; gap: 14px;">
+                <p id="devRestartText" style="margin: 0;"></p>
+
+                <div id="devRestartPlayers" style="display: none;">
+                    <div class="t-body t-muted" style="margin-bottom: 6px;" th:text="#{inventory.restart.players.heading(${workshop})}"></div>
+                    <div class="t-ui" id="devRestartPlayerList"
+                         style="max-height: 180px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px;"></div>
+                    <div class="warn-banner t-body" id="devRestartAskHint" style="margin: 10px 0 0;"
+                         th:text="#{inventory.restart.players.ask}"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="devRestartModal" th:text="#{common.cancel}"></button>
+                <form id="devRestartForm" method="post" style="display: inline;">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <input type="hidden" name="origin" id="devRestartOrigin"/>
+                    <input type="hidden" name="target" id="devRestartTarget"/>
+                    <button type="submit" class="btn btn-danger" id="devRestartConfirm" th:text="#{inventory.restart.confirm}"></button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script th:nonce="${cspNonce}" th:if="${webUser.permissions.canRestartTestServer or webUser.administrator}">
+        function openDevRestartModal(btn) {
+            const mode = btn.dataset.mode;
+            const modal = document.getElementById('devRestartModal');
+            const form = document.getElementById('devRestartForm');
+            const players = document.getElementById('devRestartPlayers');
+
+            document.getElementById('devRestartOrigin').value = btn.dataset.origin;
+            document.getElementById('devRestartTarget').value = btn.dataset.target || '';
+
+            if (mode === 'server') {
+                form.action = '/fivem/devserver/restart';
+                document.getElementById('devRestartTitle').textContent = modal.dataset.titleServer;
+                document.getElementById('devRestartText').textContent = modal.dataset.textServer;
+                players.style.display = 'block';
+                loadDevPlayers();
+            } else {
+                form.action = '/fivem/devserver/restart-resource';
+                document.getElementById('devRestartTitle').textContent = modal.dataset.titleResource;
+                document.getElementById('devRestartText').textContent = modal.dataset.textResource;
+                players.style.display = 'none';
+            }
+            openModal('devRestartModal');
+        }
+
+        TEActions.register({ openDevRestartModal: openDevRestartModal });
+
+        async function loadDevPlayers() {
+            const texts = document.getElementById('devRestartModal').dataset;
+            const list = document.getElementById('devRestartPlayerList');
+            const hint = document.getElementById('devRestartAskHint');
+            list.textContent = texts.loading;
+            try {
+                // {players, count, namesHidden, source} — see TxAdminService.onlinePlayers
+                const data = await (await fetch('/fivem/devserver/players')).json();
+                if (!data.count) {
+                    list.textContent = texts.none;
+                    hint.style.display = 'none';
+                    return;
+                }
+                hint.style.display = '';
+                if (data.namesHidden) {
+                    // players.json is anonymised — only the count is right.
+                    list.textContent = texts.hidden.replace('{0}', data.count);
+                    return;
+                }
+                list.innerHTML = '';
+                data.players.forEach(p => {
+                    const row = document.createElement('div');
+                    row.style.cssText = 'padding: 3px 0;';
+                    row.textContent = `#${p.id}  ${p.name}`;
+                    list.appendChild(row);
+                });
+            } catch (e) {
+                // The restart must not fail because the list cannot be loaded.
+                list.textContent = texts.failed;
+                hint.style.display = '';
+            }
+        }
+    </script>
+</th:block>
+
+</body>
+</html>

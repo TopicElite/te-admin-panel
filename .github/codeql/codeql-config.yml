@@ -1,0 +1,17 @@
+# CodeQL configuration of .github/workflows/codeql.yml.
+
+name: TE Admin Panel
+
+queries:
+  - uses: security-extended
+
+query-filters:
+  # Log injection (CWE-117) is handled once, in the log layout: the panel replaces logback's message
+  # converters (%m, %msg, %message) and the exception word (%safeWEx) with ones that escape line breaks
+  # for its own loggers (src/main/kotlin/.../configs/SafeLogConverters.kt, covered by SafeLoggingTest).
+  # CodeQL only looks at the values handed to the logger and cannot see a sanitizer inside the logging
+  # backend, so it would report every logged value from outside (77 findings).
+  # See docs/security.md, section "Logging". Do not log through anything but logback (for example
+  # System.out), or this exclusion no longer holds.
+  - exclude:
+      id: java/log-injection

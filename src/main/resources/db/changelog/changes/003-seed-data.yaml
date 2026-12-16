@@ -1,0 +1,16 @@
+# Start data of a fresh panel database;
+# runs exactly once per database.
+databaseChangeLog:
+  - changeSet:
+      id: 003-quick-links
+      author: te-admin-panel
+      comment: Global dashboard quick link to the built-in manual
+      changes:
+        - insert:
+            tableName: quick_link
+            columns:
+              - column: { name: label, value: Admin Panel Anleitung }
+              - column: { name: url, value: /docs }
+              - column: { name: icon, value: "📖" }
+              - column: { name: sort_order, valueNumeric: 10 }
+              - column: { name: visible_to_all, valueBoolean: true }

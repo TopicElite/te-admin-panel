@@ -1,0 +1,4 @@
+[
+  { "$schema": 1, "name": "Mod Max", "master": false, "password_hash": "$2b$11$synthetic", "providers": { "discord": { "id": "100000000000000099", "identifier": "discord:100000000000000099" } }, "permissions": ["players.ban"] },
+  { "$schema": 1, "name": "Ohne Discord", "master": true, "providers": {}, "permissions": ["all_permissions"] }
+]

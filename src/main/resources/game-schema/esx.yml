@@ -1,0 +1,67 @@
+# ESX Legacy (es_extended, esx_multicharacter). Tables from es_extended/[SQL]/legacy.sql.
+# The character key is users.identifier: "charN:<license hash>" with multicharacter, the plain license without it.
+key: esx
+label: ESX Legacy
+kind: framework
+resources: [es_extended]
+description: es_extended mit Multicharacter; Geld als JSON in users.accounts.
+detect: [users.identifier, users.accounts, job_grades.job_name]
+# Without multicharacter the key is the bare license hash: set "{license}" on the database page (or let the
+# panel suggest it from the rows). Another multicharacter prefix: e.g. "Char{slot}-{license}".
+characterId: "char{slot}:{license}"
+entities:
+  character:
+    table: users
+    fields:
+      id: identifier
+      license: ~
+      firstName: firstname
+      lastName: lastname
+      dateOfBirth: { column: dateofbirth, format: dd/MM/yyyy }
+      job: job
+      jobGrade: job_grade
+      cash: { column: accounts, json: $.money }
+      bank: { column: accounts, json: $.bank }
+      blackMoney: { column: accounts, json: $.black_money }
+      inventory: inventory
+      metadata: metadata
+      lastSeen: last_seen
+      slot: ~
+  job:
+    table: jobs
+    fields:
+      name: name
+      label: label
+  jobGrade:
+    table: job_grades
+    fields:
+      job: job_name
+      grade: grade
+      label: label
+  item:
+    table: items
+    fields:
+      name: name
+      label: label
+  vehicle:
+    table: owned_vehicles
+    fields:
+      plate: plate
+      owner: owner
+      # ESX keeps the model only in the props JSON, mostly as a hash; the panel names it from the vehicleModel
+      # entity (esx_vehicleshop profile) or shows the hash. A garage script with a name column overrides this.
+      model: { column: vehicle, json: $.model }
+      modelFallback: ~
+      props: vehicle
+      type: type
+      stored: stored
+      garage: parking
+      body: ~
+      engine: ~
+      fuel: ~
+references:
+  - { kind: PLATE, table: owned_vehicles, column: plate, match: exact, role: record }
+  - { kind: PLATE, table: owned_vehicles, column: vehicle, match: embedded, role: record, note: "props JSON, ESX sets the plate from it when spawning" }
+  - { kind: CHARACTER_ID, table: users, column: identifier, role: record }
+  - { kind: CHARACTER_ID, table: owned_vehicles, column: owner }
+  - { kind: PHONE_NUMBER, table: users, column: phone_number, role: ignored, note: "not kept up by ESX in this setup" }

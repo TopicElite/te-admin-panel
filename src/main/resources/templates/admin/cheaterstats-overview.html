@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{cheaterstats.overview.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <main class="container" id="content">
+        <!-- Success/Error Banners -->
+        <div th:if="${param.whitelisted != null}" class="success-banner">
+            <span class="icon">&#10003;</span>
+            <span th:text="#{cheaterstats.overview.whitelisted}">User wurde zur Security Whitelist hinzugefügt.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.error == 'alreadyWhitelisted'}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{cheaterstats.overview.already-whitelisted}">User ist bereits auf der Whitelist.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+
+        <!-- Page Header -->
+        <div class="page-header">
+            <h1 th:text="#{cheaterstats.overview.title}">CheaterStats-Aktivitäten</h1>
+            <div class="page-actions">
+                <span class="status-badge" th:text="#{cheaterstats.overview.count(${#lists.size(entries)})}">0 Einträge</span>
+                <a href="/admin/security/whitelist" class="btn" th:text="#{cheaterstats.overview.whitelist}">Security Whitelist</a>
+            </div>
+        </div>
+
+        <!-- Entries Table -->
+        <div class="user-table-container">
+            <table class="user-table" id="userTable">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{cheaterstats.overview.col.user}">User</th>
+                        <th scope="col" th:text="#{cheaterstats.overview.col.discord-id}">Discord ID</th>
+                        <th scope="col" th:text="#{cheaterstats.overview.col.server}">Server</th>
+                        <th scope="col" th:text="#{cheaterstats.overview.col.roles}">Rollen</th>
+                        <th scope="col" th:text="#{cheaterstats.overview.col.detected}">Erkannt am</th>
+                        <th scope="col" th:text="#{cheaterstats.overview.col.last-check}">Letzte Prüfung</th>
+                        <th scope="col" th:if="${canEdit}" th:text="#{cheaterstats.action}">Aktion</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="entry : ${entries}" class="user-row">
+                        <td>
+                            <a th:href="@{'/user/' + ${entry.user.discordIdLong} + '/view'}" th:text="${entry.user.username}">Username</a>
+                        </td>
+                        <td th:text="${entry.user.discordIdLong}">Discord ID</td>
+                        <td>
+                            <div th:text="${entry.serverName}" style="font-weight: 500;">Server Name</div>
+                            <div class="t-meta t-muted" th:if="${entry.joinedAt != null}"
+                                 style="font-family: 'DM Mono', monospace; margin-top: 2px;"
+                                 th:text="#{cheaterstats.overview.joined(${#times.format(entry.joinedAt, #messages.msg('format.date-time'))})}">
+                            </div>
+                        </td>
+                        <td>
+                            <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+                                <span th:each="role : ${entry.roles}"
+                                      class="status-badge cs-role-badge t-bad"
+                                      style="background: color-mix(in srgb, var(--danger) 15%, transparent);"
+                                      th:text="${role.roleName}"
+                                      th:data-tooltip="#{cheaterstats.overview.role-detected(${#times.format(role.roleDetected, #messages.msg('format.date-time'))})}">
+                                </span>
+                            </div>
+                        </td>
+                        <td th:text="${#times.format(entry.detectedAt, #messages.msg('format.date-time'))}">Datum</td>
+                        <td th:text="${#times.format(entry.lastChecked, #messages.msg('format.date-time'))}">Datum</td>
+                        <td th:if="${canEdit}">
+                            <button class="btn"
+                                    th:data-open-modal="${'whitelistModal-' + entry.id}"
+                                    th:text="#{cheaterstats.overview.whitelist-button}">Whitelisten</button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div th:if="${#lists.isEmpty(entries)}" class="no-results">
+                <p th:text="#{cheaterstats.overview.empty}">Keine CheaterStats Einträge gefunden.</p>
+            </div>
+        </div>
+
+        <!-- Pagination -->
+        <div th:if="${totalPages > 1}" class="pagination">
+            <a th:if="${currentPage > 0}"
+               th:href="@{/activity/cheaterstats(page=${currentPage - 1})}"
+               class="pagination-btn" th:text="#{cheaterstats.page.previous}">&laquo; Zurück</a>
+            <span class="pagination-info" th:text="#{cheaterstats.page.of(${currentPage + 1}, ${totalPages})}">Seite 1 von 1</span>
+            <a th:if="${currentPage < totalPages - 1}"
+               th:href="@{/activity/cheaterstats(page=${currentPage + 1})}"
+               class="pagination-btn" th:text="#{cheaterstats.page.next}">Weiter &raquo;</a>
+        </div>
+    </main>
+
+    <!-- Whitelist Modals (one per entry) -->
+    <div th:each="entry : ${entries}">
+        <div th:id="'whitelistModal-' + ${entry.id}" class="modal-overlay">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 class="modal-title">
+                        <span class="icon">&#128274;</span>
+                        <span th:text="#{cheaterstats.overview.modal.title}">User whitelisten</span>
+                    </h2>
+                    <button th:aria-label="#{common.close-dialog}" class="modal-close" th:data-close-modal="${'whitelistModal-' + entry.id}">&times;</button>
+                </div>
+                <form th:action="@{'/activity/cheaterstats/' + ${entry.user.id} + '/whitelist'}" method="post">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label th:text="#{cheaterstats.overview.modal.user}">User</label>
+                            <p th:text="${entry.user.username + ' (' + entry.user.discordIdLong + ')'}">Username</p>
+                        </div>
+
+                        <div class="form-group">
+                            <label th:text="#{cheaterstats.overview.modal.server}">CheaterStats Server</label>
+                            <p th:text="${entry.serverName}">Server</p>
+                        </div>
+
+                        <div class="form-group">
+                            <!-- id/for per entry because this modal sits in th:each: a static id="reason" would exist N times
+                                 and every label would point to the first entry's text field. -->
+                            <label th:for="'whitelistReason-' + ${entry.id}" th:text="#{cheaterstats.overview.modal.reason}">Grund für Whitelist *</label>
+                            <textarea th:id="'whitelistReason-' + ${entry.id}"
+                                      name="reason"
+                                      class="form-textarea"
+                                      th:placeholder="#{cheaterstats.overview.modal.reason.placeholder}"
+                                      required></textarea>
+                        </div>
+
+                        <p class="hint" th:text="#{cheaterstats.overview.modal.hint}">
+                            Der User wird zur Security Whitelist hinzugefügt mit aktiviertem "CheaterStats ignorieren".
+                        </p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn" th:data-close-modal="${'whitelistModal-' + entry.id}" th:text="#{common.cancel}">Abbrechen</button>
+                        <button type="submit" class="btn btn-danger btn-lg" th:text="#{cheaterstats.overview.modal.submit}">Zur Whitelist hinzufügen</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/paged-list.js}"></script>
+    <script th:src="@{/js/users.js}"></script>
+</body>
+</html>

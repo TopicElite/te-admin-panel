@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{inventory.items.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: success}"></th:block>
+        <div th:if="${warning}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="${warning}"></span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <th:block th:replace="~{fragments/flash :: error}"></th:block>
+
+        <!-- Values for static/js/item-editor.js. savedItemId is only set right after a successful save (flash) —
+             that tells the script the draft is done. -->
+        <div id="itemsPageConfig" hidden th:data-saved-item-id="${savedItemId}"></div>
+        <!-- Defaults for food/drink, source: services/fivem/ConsumeDefaults.kt (also the generator default) -->
+        <div id="consumeDefaults" hidden
+             th:data-food-status="${consumeDefaults.food.status}"
+             th:data-food-prop="${consumeDefaults.food.prop}"
+             th:data-food-anim="${consumeDefaults.food.animLua}"
+             th:data-drink-status="${consumeDefaults.drink.status}"
+             th:data-drink-prop="${consumeDefaults.drink.prop}"
+             th:data-drink-anim="${consumeDefaults.drink.animLua}"></div>
+        <!-- devcore_smoke templates per kind/category, source: services/fivem/SmokeDefaults.kt (also the generator default) -->
+        <div id="smokeDefaults" hidden th:data-presets="${smokeDefaultsJson}"></div>
+
+        <div class="page-header page-header--top">
+            <div>
+                <h1 th:text="#{inventory.items.title}"></h1>
+                <p class="page-desc" th:with="workshop=${@gameServerRoles.serverName('WORKSHOP') ?: #messages.msg('server.role.workshop')},
+                                              deployTarget=${@gameServerRoles.serverName('DEPLOY_TARGET') ?: #messages.msg('server.role.deploy-target')}">
+                    <span th:text="#{inventory.items.desc}"></span>
+                    <span th:text="#{inventory.workflow.hint(${workshop}, ${deployTarget})}"></span>
+                    <span th:text="#{inventory.items.restart-hint(${workshop}, ${deployTarget})}"></span>
+                </p>
+            </div>
+            <div class="page-actions">
+                <a href="/fivem/items/database" class="btn" th:text="#{inventory.items.database-link}"></a>
+                <span class="page-actions__sep" aria-hidden="true"></span>
+                <th:block th:replace="~{fragments/devserver :: workflow-actions(@{/fivem/items/regenerate}, '/fivem/items', 'server', null)}"></th:block>
+            </div>
+        </div>
+
+        <div class="list-editor">
+
+            <div class="panel-card filterlist" data-key="items" data-filter="all">
+                <div class="panel-card__head panel-card__head--block">
+                    <div class="fl-title flex-between">
+                        <h2 class="panel-card__label"><span th:text="#{inventory.items.list.title}">Items</span> <span class="fl-count"></span></h2>
+                        <button class="btn btn-primary btn-sm" data-open-modal="createItemModal" th:text="#{inventory.common.new}">+ Neu</button>
+                    </div>
+                    <input type="text" th:aria-label="#{inventory.items.search.label}" class="fl-search form-input" th:placeholder="#{inventory.items.search.placeholder}" />
+                    <select th:aria-label="#{inventory.items.sort.label}" class="fl-sort form-input">
+                        <option value="name" th:text="#{inventory.common.sort.name}">Name A–Z</option>
+                        <option value="name-desc" th:text="#{inventory.common.sort.name-desc}">Name Z–A</option>
+                        <option value="label" th:text="#{inventory.common.sort.label}">Label A–Z</option>
+                        <option value="state" th:text="#{inventory.common.sort.state}">Status (Draft zuerst)</option>
+                    </select>
+                    <div class="fl-filters">
+                        <button aria-pressed="false" type="button" class="fl-filter" data-filter="all" th:text="#{inventory.common.filter.all}">Alle</button>
+                        <button aria-pressed="false" type="button" class="fl-filter" data-filter="consumable" th:text="#{inventory.items.filter.consumable}">Konsum</button>
+                        <button aria-pressed="false" type="button" class="fl-filter" data-filter="devcore" th:text="#{inventory.items.filter.alcohol}">Alkohol</button>
+                        <button aria-pressed="false" type="button" class="fl-filter" data-filter="smoke" th:text="#{inventory.items.filter.smoke}">Rauchen</button>
+                        <button aria-pressed="false" type="button" class="fl-filter" data-filter="draft" th:text="#{inventory.state.draft}">Entwurf</button>
+                        <button aria-pressed="false" type="button" class="fl-filter" data-filter="testing" th:text="#{inventory.state.testing}">Testing</button>
+                        <button aria-pressed="false" type="button" class="fl-filter" data-filter="review" th:text="#{inventory.state.review}">Review</button>
+                        <button aria-pressed="false" type="button" class="fl-filter" data-filter="published" th:text="#{inventory.state.published}">Published</button>
+                    </div>
+                </div>
+                <div class="fl-list">
+                    <a class="fl-item side-list-item" th:each="item : ${items}"
+                       th:href="@{/fivem/items(selectedId=${item.id})}"
+                       th:attr="data-item-id=${item.id},data-name=${item.name},data-label=${item.label},data-state=${item.publishState.name().toLowerCase()},data-tags=${(item.consumable ? 'consumable ' : '') + (item.devcoreEnabled ? 'devcore ' : '') + (item.smokeCategory != null ? 'smoke ' : '') + item.publishState.name().toLowerCase()}"
+                       th:with="isSelected=${selectedItem != null and selectedItem.id == item.id}"
+                       th:classappend="${isSelected} ? 'is-selected'" th:aria-current="${isSelected} ? 'page'">
+                        <span class="dot" th:style="'--state-color:' + ${item.publishState.color}" th:title="#{${item.publishState.labelKey}}"></span>
+                        <span class="side-list-item__text">
+                            <span class="side-list-item__title side-list-item__title--clip" th:text="${item.label}"></span>
+                            <span class="side-list-item__key t-meta t-muted" th:text="${item.name}"></span>
+                        </span>
+                        <span class="t-meta" style="margin-left: auto; white-space: nowrap;">
+                            <span class="item-draft-dot" hidden th:data-unsaved-label="#{inventory.items.unsaved}"></span>
+                            <span th:if="${item.consumable}" th:title="#{inventory.items.badge.consumable}">🍔</span>
+                            <span th:if="${item.devcoreEnabled}" th:title="#{inventory.items.badge.alcohol}">🍺</span>
+                            <span th:if="${item.smokeCategory != null}" th:with="smokeLabel=#{${item.smokeCategory.labelKey}}" th:title="'devcore_smoke / ' + ${smokeLabel}">🚬</span>
+                        </span>
+                    </a>
+                    <div th:if="${items.empty}" class="side-list-empty t-ui t-muted t-center" th:text="#{inventory.items.empty}">Keine Items vorhanden</div>
+                </div>
+            </div>
+
+            <div th:if="${selectedItem != null}">
+                <!-- Item image (above editor / consumption): preview + file picker + upload as one row -->
+                <div class="panel-card panel-card--padded" style="margin: 0 0 20px;">
+                    <h2 class="t-h3" style="margin: 0 0 12px;" th:text="#{inventory.items.image.heading}">Item-Bild</h2>
+                    <div th:with="imgFile=${selectedItem.image != null and !#strings.isEmpty(selectedItem.image) ? selectedItem.image : selectedItem.name + '.png'}"
+                         style="display: flex; align-items: center; gap: 16px; min-width: 0;">
+                        <!-- Without an override ox_inventory uses the convention <name>.png; the preview falls back to it.
+                             Address from the configured source (ItemImages, Settings → Item images). Without an image the placeholder stays. -->
+                        <th:block th:replace="~{fragments/file-input :: thumb(${itemImageBase + imgFile + '?v=' + itemImageVersion})}"></th:block>
+                        <div style="flex: 1 1 auto; min-width: 0;">
+                            <p th:if="${itemImageUploadProblem != null}" class="t-meta t-muted" style="margin: 0;" th:text="${itemImageUploadProblem}">Hochladen ist aus.</p>
+                            <form th:if="${itemImageUploadProblem == null}" th:action="@{'/fivem/items/' + ${selectedItem.id} + '/image'}" method="post" enctype="multipart/form-data" class="te-upload" style="margin: 0;">
+                                <th:block th:replace="~{fragments/file-input :: picker(id='item-image-file', name='image', accept='image/png', required=true)}"></th:block>
+                                <button type="submit" class="btn btn-primary" th:text="#{inventory.items.image.upload}">Hochladen</button>
+                            </form>
+                            <p th:if="${itemImageUploadProblem == null}" class="t-meta t-muted" style="margin: 6px 0 0;" th:text="#{inventory.items.image.hint(${imgFile})}"></p>
+                        </div>
+                    </div>
+                </div>
+                <form th:action="@{'/fivem/items/' + ${selectedItem.id} + '/edit'}" method="post"
+                      data-item-draft th:data-item-id="${selectedItem.id}">
+                    <div class="panel-card">
+                        <div class="panel-card__head">
+                            <h2 class="t-h2" th:text="${selectedItem.label}"></h2>
+                            <span class="status-badge badge--state badge--pill" th:style="'--state-color:' + ${selectedItem.publishState.color}" th:text="#{${selectedItem.publishState.labelKey}}"></span>
+                            <div style="margin-left: auto; display: flex; gap: 8px;">
+                                <button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button>
+                                <!-- data-te-form instead of form.submit(): a click handler from te-dialog.js asks first;
+                                     form.submit() does not fire the submit event. -->
+                                <button type="button" class="btn btn-danger"
+                                        data-te-form="deleteForm"
+                                        th:data-te-confirm-title="#{inventory.items.delete.title}"
+                                        th:data-te-confirm="#{inventory.items.delete.confirm}"
+                                        th:data-te-confirm-label="#{inventory.common.delete}" th:text="#{inventory.common.delete}">Löschen</button>
+                            </div>
+                        </div>
+
+                        <!-- Draft restored from this tab (static/js/item-editor.js) -->
+                        <!-- Texts only while shown (item-editor.js), so reading the page text finds none without a draft -->
+                        <div class="item-draft-hint" data-draft-hint hidden
+                             th:data-restored-label="#{inventory.items.draft.restored}" th:data-discard-label="#{inventory.items.draft.discard}">
+                            <span class="t-body" data-draft-text></span>
+                            <button type="button" class="btn btn-sm" data-draft-discard></button>
+                        </div>
+
+                        <div class="panel-card__body" style="display: flex; flex-direction: column; gap: 24px;">
+
+                            <!-- Basisfelder -->
+                            <div class="permission-section">
+                                <h3 th:text="#{inventory.items.basic}">Basis</h3>
+                                <div class="form-grid">
+                                    <div>
+                                        <label for="items-name" class="form-label" th:text="#{inventory.items.field.name}">Name (Schlüssel)</label>
+                                        <input id="items-name" type="text" name="name" class="form-input" th:value="${selectedItem.name}" required />
+                                    </div>
+                                    <div>
+                                        <label for="items-label" class="form-label" th:text="#{inventory.items.field.label}">Label</label>
+                                        <input id="items-label" type="text" name="label" class="form-input" th:value="${selectedItem.label}" required />
+                                    </div>
+                                    <div>
+                                        <label for="weight" class="form-label" th:text="#{inventory.items.field.weight}">Gewicht</label>
+                                        <input id="weight" type="number" name="weight" class="form-input" th:value="${selectedItem.weight}" min="0" />
+                                    </div>
+                                    <div>
+                                        <label for="degrade-minutes" class="form-label" th:text="#{inventory.items.field.degrade}">Verfall (Minuten, optional)</label>
+                                        <input id="degrade-minutes" type="number" name="degradeMinutes" class="form-input" th:value="${selectedItem.degradeMinutes}" min="0" />
+                                    </div>
+                                    <div style="grid-column: 1 / -1;">
+                                        <label for="items-description" class="form-label" th:text="#{inventory.items.field.description}">Beschreibung (optional)</label>
+                                        <input id="items-description" type="text" name="description" class="form-input" th:value="${selectedItem.description}" />
+                                    </div>
+                                    <label class="permission-item" style="cursor: pointer;">
+                                        <input type="checkbox" name="stackable" value="true" th:checked="${selectedItem.stackable}" />
+                                        <span class="permission-label" th:text="#{inventory.items.field.stackable}">Stapelbar</span>
+                                    </label>
+                                    <label class="permission-item" style="cursor: pointer;">
+                                        <input type="checkbox" name="closeOnUse" value="true" th:checked="${selectedItem.closeOnUse}" />
+                                        <span class="permission-label" th:text="#{inventory.items.field.close-on-use}">Inventar schließen bei Nutzung</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <p class="t-meta t-muted" th:if="${sectionsHidden}" th:text="#{item.editor.extensions.hidden}"></p>
+
+                            <!-- Consumption: sections per item extension of the workshop and target server
+                                 (inventory/extensions/, Settings → Servers → Inventory) -->
+                            <div class="permission-section" th:if="${#sets.contains(editorSections, 'CONSUME')}">
+                                <h3 th:text="${consumeViaBasicneeds} ? #{item.editor.consume.basicneeds} : #{item.editor.consume.ox}">Konsum</h3>
+                                <label class="permission-item" style="cursor: pointer;">
+                                    <input type="checkbox" id="consumableToggle" name="consumable" value="true" th:checked="${selectedItem.consumable}" data-action-change="toggleConsume" />
+                                    <span class="permission-label" th:text="#{inventory.items.consume.toggle}">Konsumierbar (Essen/Trinken)</span>
+                                </label>
+                                <div class="form-grid" id="consumeSection" style="margin-top: 14px;">
+                                    <div>
+                                        <label for="consume-type" class="form-label" th:text="#{inventory.items.consume.type}">Typ</label>
+                                        <select id="consume-type" name="consumeType" class="form-input">
+                                            <option value="FOOD" th:selected="${selectedItem.consumeType != null and selectedItem.consumeType.name() == 'FOOD'}" th:text="#{inventory.items.consume.food}">Essen</option>
+                                            <option value="DRINK" th:selected="${selectedItem.consumeType != null and selectedItem.consumeType.name() == 'DRINK'}" th:text="#{inventory.items.consume.drink}">Trinken</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label for="consume-status-pct" class="form-label" th:text="#{inventory.items.consume.status}">Status-Wert in % (Hunger/Durst)</label>
+                                        <input id="consume-status-pct" type="number" min="0" max="100" step="0.1" class="form-input" data-status-percent="consume-status" />
+                                        <input id="consume-status" type="number" name="consumeStatus" th:value="${selectedItem.consumeStatus}" hidden />
+                                        <p class="text-hint" style="margin:4px 0 0;" data-status-raw-hint="consume-status" hidden></p>
+                                    </div>
+                                    <div>
+                                        <label for="consume-prop" class="form-label" th:text="#{inventory.items.consume.prop}">Prop (optional)</label>
+                                        <input id="consume-prop" type="text" name="consumeProp" class="form-input" th:value="${selectedItem.consumeProp}" />
+                                    </div>
+                                    <label class="permission-item" style="cursor: pointer; align-self: end;">
+                                        <input type="checkbox" name="consumeRemove" value="true" th:checked="${selectedItem.consumeRemove}" />
+                                        <span class="permission-label" th:text="#{inventory.items.consume.remove}">Item nach Konsum entfernen</span>
+                                    </label>
+                                    <div style="grid-column: 1 / -1;" th:if="${#sets.contains(editorSections, 'CONSUME_ANIM')}">
+                                        <label for="consume-anim-override" class="form-label" th:text="#{inventory.items.consume.anim}">Anim/Pos/Rot-Override (Raw-Lua, optional — leer = Standard)</label>
+                                        <textarea id="consume-anim-override" name="consumeAnimOverride" class="form-input lua-editor" rows="4" th:text="${selectedItem.consumeAnimOverride}"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- devcore_needs (Alkohol/Essen/Trinken) -->
+                            <div class="permission-section" th:if="${#sets.contains(editorSections, 'ALCOHOL')}">
+                                <h3 th:text="#{item.editor.alcohol}">Alkohol</h3>
+                                <label class="permission-item" style="cursor: pointer;">
+                                    <input type="checkbox" id="devcoreToggle" name="devcoreEnabled" value="true" th:checked="${selectedItem.devcoreEnabled}" data-action-change="toggleDevcore" />
+                                    <span class="permission-label" th:text="#{inventory.items.devcore.toggle}">Über devcore_needs konsumierbar</span>
+                                </label>
+                                <div id="devcoreSection" style="margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px;">
+                                    <div>
+                                        <label for="devcore-type" class="form-label" th:text="#{inventory.items.consume.type}">Typ</label>
+                                        <select id="devcore-type" name="devcoreType" class="form-input">
+                                            <option value="DRINK" th:selected="${selectedItem.devcoreType == 'DRINK'}" th:text="#{inventory.items.consume.drink}">Trinken</option>
+                                            <option value="FOOD" th:selected="${selectedItem.devcoreType == 'FOOD'}" th:text="#{inventory.items.consume.food}">Essen</option>
+                                            <option value="GLASS" th:selected="${selectedItem.devcoreType == 'GLASS'}" th:text="#{inventory.items.devcore.glass}">Glas</option>
+                                        </select>
+                                    </div>
+                                    <div><label for="devcore-size" class="form-label" th:text="#{inventory.items.devcore.size}">Size (ml/g)</label><input id="devcore-size" type="number" name="devcoreSize" class="form-input" th:value="${selectedItem.devcoreSize}"/></div>
+                                    <div>
+                                        <label for="devcore-status-pct" class="form-label" th:text="#{inventory.items.devcore.status}">Status in % je Schluck/Bissen (+Hunger/Durst)</label>
+                                        <input id="devcore-status-pct" type="number" min="0" max="100" step="0.1" class="form-input" data-status-percent="devcore-status" />
+                                        <input id="devcore-status" type="number" name="devcoreStatus" th:value="${selectedItem.devcoreStatus}" hidden />
+                                        <p class="text-hint" style="margin:4px 0 0;" data-status-raw-hint="devcore-status" hidden></p>
+                                    </div>
+                                    <div><label for="devcore-alcohol" class="form-label" th:text="#{inventory.items.devcore.alcohol}">Alkohol (z. B. 0.3)</label><input id="devcore-alcohol" type="number" step="any" name="devcoreAlcohol" class="form-input" th:value="${selectedItem.devcoreAlcohol}"/></div>
+                                    <div><label for="devcore-stress" class="form-label" th:text="#{inventory.items.devcore.stress}">Stress (optional)</label><input id="devcore-stress" type="number" name="devcoreStress" class="form-input" th:value="${selectedItem.devcoreStress}"/></div>
+                                    <div></div>
+                                    <div><label for="devcore-bite-min" class="form-label">Bite/Sip min</label><input id="devcore-bite-min" type="number" name="devcoreBiteMin" class="form-input" th:value="${selectedItem.devcoreBiteMin}"/></div>
+                                    <div><label for="devcore-bite-max" class="form-label">Bite/Sip max</label><input id="devcore-bite-max" type="number" name="devcoreBiteMax" class="form-input" th:value="${selectedItem.devcoreBiteMax}"/></div>
+                                    <div></div>
+                                    <div style="grid-column: 1 / -1;">
+                                        <label for="devcore-prop-anim-lua" class="form-label" th:text="#{inventory.items.devcore.prop-anim}">Prop &amp; Anim (Lua — Modell/Bone/Offset/Rot, Hold/Use-Animation)</label>
+                                        <textarea id="devcore-prop-anim-lua" name="devcorePropAnimLua" class="form-input lua-editor" rows="8" th:text="${selectedItem.devcorePropAnimLua}"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- devcore_smoke (smoking) — visibility/labels per category and kind:
+                                 static/js/item-editor.js (data-smoke-show, data-smoke-label-*) -->
+                            <div class="permission-section" th:if="${#sets.contains(editorSections, 'SMOKE')}">
+                                <h3 th:text="#{item.editor.smoke}">Rauchen</h3>
+                                <div class="smoke-grid">
+                                    <div>
+                                        <label for="smoke-category" class="form-label" th:text="#{inventory.smoke.category}">Kategorie</label>
+                                        <select id="smoke-category" name="smokeCategory" class="form-input">
+                                            <option value="" th:text="#{inventory.smoke.category.none}">Nicht rauchbar</option>
+                                            <option th:each="c : ${smokeCategories}" th:value="${c.name()}" th:text="#{${c.labelKey}}"
+                                                    th:selected="${selectedItem.smokeCategory == c}"></option>
+                                        </select>
+                                    </div>
+                                    <div data-smoke-show="SMOKING_ITEM">
+                                        <label for="smoke-type" class="form-label" th:text="#{inventory.smoke.type}">Art</label>
+                                        <select id="smoke-type" name="smokeType" class="form-input">
+                                            <option value="NEED_LIGHTER" th:selected="${selectedItem.smokeType == 'NEED_LIGHTER'}" th:text="#{inventory.smoke.type.need-lighter}">Zum Anzünden (Zigarette, Joint, Zigarre)</option>
+                                            <option value="BONG" th:selected="${selectedItem.smokeType == 'BONG'}" th:text="#{inventory.smoke.type.bong}">Bong (mit Knospen befüllen)</option>
+                                            <option value="VAPE" th:selected="${selectedItem.smokeType == 'VAPE'}" th:text="#{inventory.smoke.type.vape}">Vape (mit Liquid befüllen)</option>
+                                            <option value="VAPE-PUFF" th:selected="${selectedItem.smokeType == 'VAPE-PUFF'}" th:text="#{inventory.smoke.type.vape-puff}">Einweg-Vape (feste Anzahl Züge)</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div id="smokeSection" hidden>
+                                    <p class="t-meta t-muted smoke-hint" data-smoke-preset-hint></p>
+
+                                    <div class="smoke-group">
+                                        <div class="t-caps t-muted smoke-group-title" th:text="#{inventory.smoke.group.look}">Aussehen</div>
+                                        <div class="smoke-grid">
+                                            <div>
+                                                <label for="smoke-prop" class="form-label" th:data-smoke-label-default="#{inventory.smoke.prop}"
+                                                       th:data-smoke-label-NEED_LIGHTER="#{inventory.smoke.prop.need-lighter}"
+                                                       th:data-smoke-label-CIGARETTE_PACK="#{inventory.smoke.prop.pack}"
+                                                       th:data-smoke-label-LIGHTER="#{inventory.smoke.prop.lighter}"
+                                                       th:data-smoke-label-ROLLING_PAPER="#{inventory.smoke.prop.paper}" th:text="#{inventory.smoke.prop}">Prop (Modell)</label>
+                                                <input id="smoke-prop" type="text" name="smokeProp" class="form-input" data-smoke-field="prop" th:value="${selectedItem.smokeProp}" />
+                                            </div>
+                                            <div data-smoke-show="NEED_LIGHTER ROLLING_PAPER">
+                                                <label for="smoke-prop-alt" class="form-label" th:data-smoke-label-default="#{inventory.smoke.prop-alt}"
+                                                       th:data-smoke-label-NEED_LIGHTER="#{inventory.smoke.prop-alt.need-lighter}"
+                                                       th:data-smoke-label-ROLLING_PAPER="#{inventory.smoke.prop-alt.paper}" th:text="#{inventory.smoke.prop-alt}">Prop angezündet</label>
+                                                <input id="smoke-prop-alt" type="text" name="smokePropAlt" class="form-input" data-smoke-field="propAlt" th:value="${selectedItem.smokePropAlt}" />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Rauchware -->
+                                    <div class="smoke-group" data-smoke-show="SMOKING_ITEM">
+                                        <div class="t-caps t-muted smoke-group-title" th:text="#{inventory.smoke.group.usage}">Verbrauch</div>
+                                        <div class="smoke-grid smoke-grid-3">
+                                            <div>
+                                                <label for="smoke-size" class="form-label" th:data-smoke-label-default="#{inventory.smoke.size}"
+                                                       th:data-smoke-label-NEED_LIGHTER="#{inventory.smoke.size.need-lighter}"
+                                                       th:data-smoke-label-BONG="#{inventory.smoke.size.bong}"
+                                                       th:data-smoke-label-VAPE="#{inventory.smoke.size.vape}"
+                                                       th:data-smoke-label-VAPE-PUFF="#{inventory.smoke.size.vape-puff}" th:text="#{inventory.smoke.size}">Größe</label>
+                                                <input id="smoke-size" type="number" step="any" min="0" name="smokeSize" class="form-input" data-smoke-field="size" th:value="${selectedItem.smokeSize}" />
+                                            </div>
+                                            <div>
+                                                <label for="smoke-exhale-amount" class="form-label" th:text="#{inventory.smoke.exhale-amount}">Verbrauch je Zug</label>
+                                                <input id="smoke-exhale-amount" type="number" step="any" min="0" name="smokeExhaleAmount" class="form-input" data-smoke-field="exhaleAmount" th:value="${selectedItem.smokeExhaleAmount}" />
+                                            </div>
+                                            <div></div>
+                                            <div data-smoke-show="NEED_LIGHTER">
+                                                <label for="smoke-burn-amount" class="form-label" th:text="#{inventory.smoke.burn-amount}">Abbrand nebenbei</label>
+                                                <input id="smoke-burn-amount" type="number" step="any" min="0" name="smokeBurnAmount" class="form-input" data-smoke-field="burnAmount" th:value="${selectedItem.smokeBurnAmount}" />
+                                            </div>
+                                            <div data-smoke-show="NEED_LIGHTER">
+                                                <label for="smoke-burn-seconds" class="form-label" th:text="#{inventory.smoke.burn-seconds}">… alle (Sekunden)</label>
+                                                <input id="smoke-burn-seconds" type="number" step="1" min="1" name="smokeBurnSeconds" class="form-input" data-smoke-field="burnSeconds" th:value="${selectedItem.smokeBurnSeconds}" />
+                                            </div>
+                                        </div>
+                                        <p class="t-meta t-muted smoke-hint" data-smoke-show="NEED_LIGHTER" th:text="#{inventory.smoke.hint.need-lighter}"></p>
+                                        <p class="t-meta t-muted smoke-hint" data-smoke-show="BONG VAPE" th:text="#{inventory.smoke.hint.refill}"></p>
+                                    </div>
+
+                                    <div class="smoke-group" data-smoke-show="SMOKING_ITEM">
+                                        <div class="t-caps t-muted smoke-group-title"><span th:text="#{inventory.smoke.group.effect}">Wirkung je Zug</span> <span class="smoke-optional" th:text="#{inventory.smoke.group.effect.empty}">leer = keine</span></div>
+                                        <div class="smoke-grid smoke-grid-3">
+                                            <div>
+                                                <label for="smoke-stress" class="form-label" th:text="#{inventory.smoke.stress}">Stress abbauen</label>
+                                                <input id="smoke-stress" type="number" step="1" min="0" name="smokeStress" class="form-input" data-smoke-field="stress" th:value="${selectedItem.smokeStress}" />
+                                            </div>
+                                            <div>
+                                                <label for="smoke-high" class="form-label" th:text="#{inventory.smoke.high}">High</label>
+                                                <input id="smoke-high" type="number" step="1" min="0" name="smokeHigh" class="form-input" data-smoke-field="high" th:value="${selectedItem.smokeHigh}" />
+                                            </div>
+                                            <div>
+                                                <label for="smoke-armor" class="form-label" th:text="#{inventory.smoke.armor}">Rüstung</label>
+                                                <input id="smoke-armor" type="number" step="1" min="0" name="smokeArmor" class="form-input" data-smoke-field="armor" th:value="${selectedItem.smokeArmor}" />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="smoke-group" data-smoke-show="SMOKING_ITEM">
+                                        <div class="t-caps t-muted smoke-group-title" th:text="#{inventory.smoke.group.exhale}">Ausatmen</div>
+                                        <div class="smoke-grid smoke-grid-3">
+                                            <div>
+                                                <label for="smoke-exhale-min" class="form-label" th:text="#{inventory.smoke.exhale-min}">Dauer min. (Sek.)</label>
+                                                <input id="smoke-exhale-min" type="number" step="1" min="0" name="smokeExhaleMin" class="form-input" data-smoke-field="exhaleMin" th:value="${selectedItem.smokeExhaleMin}" />
+                                            </div>
+                                            <div>
+                                                <label for="smoke-exhale-max" class="form-label" th:text="#{inventory.smoke.exhale-max}">Dauer max. (Sek.)</label>
+                                                <input id="smoke-exhale-max" type="number" step="1" min="0" name="smokeExhaleMax" class="form-input" data-smoke-field="exhaleMax" th:value="${selectedItem.smokeExhaleMax}" />
+                                            </div>
+                                            <div>
+                                                <label for="smoke-cough" class="form-label" th:text="#{inventory.smoke.cough}">Husten: 1 zu … (leer = nie)</label>
+                                                <input id="smoke-cough" type="number" step="1" min="1" name="smokeCoughChance" class="form-input" th:value="${selectedItem.smokeCoughChance}" />
+                                            </div>
+                                            <label class="permission-item" style="cursor: pointer;">
+                                                <input type="checkbox" name="smokeScreenEffect" value="true" th:checked="${selectedItem.smokeScreenEffect}" />
+                                                <span class="permission-label" th:text="#{inventory.smoke.screen-effect}">Bildschirm abdunkeln</span>
+                                            </label>
+                                            <div>
+                                                <label for="smoke-screen-intensity" class="form-label" th:text="#{inventory.smoke.screen-intensity}">Stärke (0–100)</label>
+                                                <input id="smoke-screen-intensity" type="number" step="1" min="0" max="100" name="smokeScreenIntensity" class="form-input" data-smoke-field="screenIntensity" th:value="${selectedItem.smokeScreenIntensity}" />
+                                            </div>
+                                            <div>
+                                                <label for="smoke-screen-fx" class="form-label" th:text="#{inventory.smoke.screen-fx}">Bildeffekt (Animpostfx, optional)</label>
+                                                <input id="smoke-screen-fx" type="text" name="smokeScreenFx" class="form-input" th:placeholder="#{inventory.smoke.screen-fx.placeholder}" th:value="${selectedItem.smokeScreenFx}" />
+                                            </div>
+                                            <label class="permission-item" style="cursor: pointer;">
+                                                <input type="checkbox" name="smokeShakeCam" value="true" th:checked="${selectedItem.smokeShakeCam}" />
+                                                <span class="permission-label" th:text="#{inventory.smoke.shake-cam}">Kamera wackelt</span>
+                                            </label>
+                                        </div>
+                                    </div>
+
+                                    <div class="smoke-group" data-smoke-show="BONG VAPE">
+                                        <div class="t-caps t-muted smoke-group-title" th:data-smoke-label-default="#{inventory.smoke.allowed}"
+                                             th:data-smoke-label-BONG="#{inventory.smoke.allowed.bong}"
+                                             th:data-smoke-label-VAPE="#{inventory.smoke.allowed.vape}" th:text="#{inventory.smoke.allowed}">Befüllbar mit</div>
+                                        <p class="t-meta t-muted smoke-hint" th:text="#{inventory.smoke.allowed.hint}">Anzeigename leer = Label des Items.</p>
+                                        <div id="smokeAllowedRows"></div>
+                                        <button type="button" id="smokeAllowedAdd" class="btn btn-sm" th:text="#{inventory.common.add-item}">+ Item</button>
+                                        <textarea name="smokeAllowedItems" id="smokeAllowedText" th:text="${selectedItem.smokeAllowedItems}" hidden></textarea>
+                                    </div>
+
+                                    <div class="smoke-group" data-smoke-show="CIGARETTE_PACK ROLLING_PAPER LIGHTER">
+                                        <div class="t-caps t-muted smoke-group-title" th:text="#{inventory.smoke.group.content}">Inhalt</div>
+                                        <div class="smoke-grid">
+                                            <div data-smoke-show="CIGARETTE_PACK ROLLING_PAPER">
+                                                <label for="smoke-quantity" class="form-label" th:data-smoke-label-default="#{inventory.smoke.quantity}"
+                                                       th:data-smoke-label-CIGARETTE_PACK="#{inventory.smoke.quantity.pack}"
+                                                       th:data-smoke-label-ROLLING_PAPER="#{inventory.smoke.quantity.paper}" th:text="#{inventory.smoke.quantity}">Anzahl</label>
+                                                <input id="smoke-quantity" type="number" step="1" min="1" name="smokeQuantity" class="form-input" data-smoke-field="quantity" th:value="${selectedItem.smokeQuantity}" />
+                                            </div>
+                                            <div data-smoke-show="CIGARETTE_PACK">
+                                                <label for="smoke-item-in-pack" class="form-label" th:text="#{inventory.smoke.item-in-pack}">Inhalt (Item)</label>
+                                                <input id="smoke-item-in-pack" type="text" name="smokeItemInPack" class="form-input" list="invItemNames" autocomplete="off" th:placeholder="#{inventory.common.search-item}" th:value="${selectedItem.smokeItemInPack}" />
+                                            </div>
+                                            <div data-smoke-show="LIGHTER">
+                                                <label for="smoke-durability-min" class="form-label" th:text="#{inventory.smoke.durability-min}">Verschleiß je Benutzung min.</label>
+                                                <input id="smoke-durability-min" type="number" step="1" min="0" name="smokeDurabilityMin" class="form-input" data-smoke-field="durabilityMin" th:value="${selectedItem.smokeDurabilityMin}" />
+                                            </div>
+                                            <div data-smoke-show="LIGHTER">
+                                                <label for="smoke-durability-max" class="form-label" th:text="#{inventory.smoke.durability-max}">Verschleiß je Benutzung max.</label>
+                                                <input id="smoke-durability-max" type="number" step="1" min="0" name="smokeDurabilityMax" class="form-input" data-smoke-field="durabilityMax" th:value="${selectedItem.smokeDurabilityMax}" />
+                                            </div>
+                                        </div>
+                                        <div data-smoke-show="ROLLING_PAPER" style="margin-top: 14px;">
+                                            <div class="t-caps t-muted smoke-group-title" th:text="#{inventory.smoke.rolling}">Drehbar: Knospe → Joint</div>
+                                            <div id="smokeRollingRows"></div>
+                                            <button type="button" id="smokeRollingAdd" class="btn btn-sm" th:text="#{inventory.smoke.rolling.add}">+ Knospe</button>
+                                            <textarea name="smokeRollingItems" id="smokeRollingText" th:text="${selectedItem.smokeRollingItems}" hidden></textarea>
+                                        </div>
+                                    </div>
+
+                                    <div class="smoke-group">
+                                        <div class="smoke-lua-head">
+                                            <label for="smoke-lua" class="form-label" style="margin: 0;" th:text="#{inventory.smoke.lua}">Positionen, Partikel &amp; Animationen (Lua)</label>
+                                            <button type="button" class="btn btn-sm" data-smoke-insert-preset th:text="#{inventory.smoke.lua.insert}">Vorlage einsetzen</button>
+                                        </div>
+                                        <p class="t-meta t-muted smoke-hint" th:text="#{inventory.smoke.lua.hint}">Leer = Vorlage.</p>
+                                        <textarea id="smoke-lua" name="smokeLua" class="form-input lua-editor" rows="12" data-smoke-field="lua" th:text="${selectedItem.smokeLua}"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Raw-Lua (Recht canEditItemRawLua) -->
+                            <div class="permission-section" th:if="${canEditRawLua}">
+                                <h3 th:text="#{item.editor.raw.heading}">Raw-Lua</h3>
+                                <p class="t-meta t-muted" style="margin: 0 0 4px;" th:text="#{item.editor.raw.hint}"></p>
+                                <p class="t-meta t-muted" style="margin: 0 0 8px;"
+                                   th:text="${#strings.isEmpty(codeServers)} ? #{item.editor.raw.code-off} : #{item.editor.raw.code-allowed(${codeServers})}"></p>
+                                <textarea name="rawLua" class="form-input lua-editor" rows="6" th:text="${selectedItem.rawLua}"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+
+                <form id="deleteForm" th:action="@{'/fivem/items/' + ${selectedItem.id} + '/delete'}" method="post" style="display: none;"></form>
+            </div>
+
+            <div th:if="${selectedItem == null}" class="panel-card panel-card--padded t-muted" style="display: flex; align-items: center; justify-content: center; min-height: 200px;"
+                 th:text="#{inventory.items.select}">
+                Item links auswählen oder neu anlegen.
+            </div>
+        </div>
+    </main>
+
+    <!-- Create-Modal -->
+    <div id="createItemModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{inventory.items.create.title}">Neues Item</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="createItemModal">&times;</button>
+            </div>
+            <form th:action="@{/fivem/items}" method="post">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="items-name-2" th:text="#{inventory.items.create.name('brot')}">Name (Schlüssel, z. B. brot)</label>
+                        <input id="items-name-2" type="text" name="name" class="form-input" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="items-label-2" th:text="#{inventory.items.create.label}">Label (Anzeigename)</label>
+                        <input id="items-label-2" type="text" name="label" class="form-input" required />
+                    </div>
+                    <p class="t-meta t-muted" style="margin: 0;" th:text="#{inventory.items.create.hint}">
+                        Details (Gewicht, Konsum, Raw-Lua, Bild) im Editor nach dem Anlegen.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" data-close-modal="createItemModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn-submit" th:text="#{inventory.common.create}">Anlegen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Publish-Modal -->
+    <div id="publishModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{inventory.actions.publish}">Veröffentlichen</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="publishModal">&times;</button>
+            </div>
+            <form th:action="@{/fivem/items/publish}" method="post">
+                <div class="modal-body">
+                    <p class="t-body t-muted" style="margin: 0 0 12px;" th:text="#{inventory.items.publish.intro}">
+                        Es werden nur Items veröffentlicht, die auf Testing stehen.
+                    </p>
+                    <div style="margin:0 0 14px;padding:10px 12px;background:color-mix(in srgb, var(--overlay-base) 4%, transparent);border-radius: var(--radius-md);max-height:160px;overflow-y:auto;">
+                        <div class="t-meta t-muted" style="margin-bottom:6px;" th:text="${testingRemovals.empty} ? #{inventory.items.publish.list(${testingItems.size()})} : #{inventory.items.publish.list-removed(${testingItems.size()}, ${testingRemovals.size()})}"></div>
+                        <div th:if="${testingItems.empty and testingRemovals.empty}" class="t-body" style="color:var(--te-warn-text);" th:text="#{inventory.publish.nothing(${@gameServerRoles.serverName('WORKSHOP') ?: #messages.msg('server.role.workshop')})}"></div>
+                        <div th:each="ti : ${testingItems}" class="t-body">
+                            <span th:text="${ti.label != '' ? ti.label : ti.name}" style="font-weight:500;"></span>
+                            <span class="mono" style="font-family:monospace;" th:text="' · ' + ${ti.name}"></span>
+                        </div>
+                        <div th:each="rm : ${testingRemovals}" class="t-body" style="color:var(--accent-red);"><span th:text="#{inventory.publish.deleted}">🗑 Gelöscht:</span> <span th:text="${rm.entryKey}" style="font-family:monospace;"></span></div>
+                    </div>
+                    <div class="form-group">
+                        <label for="changelog-message" th:text="#{inventory.publish.changelog}">Changelog (was wurde geändert?)</label>
+                        <textarea id="changelog-message" name="changelogMessage" class="form-input" rows="3" required maxlength="2100" data-changelog-points data-type-emoji="✏️" th:placeholder="#{inventory.items.publish.changelog.placeholder}"></textarea>
+                        <th:block th:replace="~{fragments/changelog-visibility :: toggle}"></th:block>
+                    </div>
+                    <div class="form-group">
+                        <label for="dev-note" th:text="#{inventory.publish.dev-note}">Notiz für Deploy-Team (optional)</label>
+                        <textarea id="dev-note" name="devNote" class="form-input" rows="2" th:placeholder="#{inventory.publish.dev-note.placeholder('ox_inventory & esx_basicneeds')}"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" data-close-modal="publishModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn-submit" th:text="#{inventory.publish.submit}">Veröffentlichen &amp; Anfrage erstellen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Item names for references (box content, refillable with, bud → joint) -->
+    <datalist id="invItemNames"><option th:each="n : ${items}" th:value="${n.name}" th:label="${#strings.isEmpty(n.label) ? n.name : n.label + ' (' + n.name + ')'}"></option></datalist>
+
+    <link rel="stylesheet" th:href="@{/vendor/codemirror/codemirror.min.css}"/>
+    <link rel="stylesheet" th:href="@{/vendor/codemirror/material-darker.min.css}"/>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/changelog-points.js}"></script>
+    <script th:src="@{/vendor/codemirror/codemirror.min.js}"></script>
+    <script th:src="@{/vendor/codemirror/lua.min.js}"></script>
+    <script th:src="@{/js/lua-editor.js}"></script>
+    <script th:src="@{/js/list-filter.js}"></script>
+    <script th:src="@{/js/inventory-rows.js}"></script>
+    <script th:nonce="${cspNonce}">
+        // Before item-editor.js: its snapshot (drafts) must see the rows already built.
+        invRowsInit({container:'smokeAllowedRows',hidden:'smokeAllowedText',addBtn:'smokeAllowedAdd',columns:[{ph:TEI18n.t('js.inventory.ph.search-item'),list:'invItemNames',flex:true},{ph:TEI18n.t('js.inventory.ph.display-name'),flex:true}]});
+        invRowsInit({container:'smokeRollingRows',hidden:'smokeRollingText',addBtn:'smokeRollingAdd',columns:[{ph:TEI18n.t('js.inventory.ph.search-bud'),list:'invItemNames',flex:true},{ph:TEI18n.t('js.inventory.ph.search-joint'),list:'invItemNames',flex:true}]});
+    </script>
+    <script th:src="@{/js/item-editor.js}"></script>
+    <script th:nonce="${cspNonce}">
+        // Without a selected item there is no editor — do nothing then (TypeError on load otherwise).
+        function toggleSection(toggleId, sectionId) {
+            const toggle = document.getElementById(toggleId);
+            const section = document.getElementById(sectionId);
+            if (!toggle || !section) return;
+            section.style.display = toggle.checked ? 'grid' : 'none';
+            if (toggle.checked) section.querySelectorAll('.CodeMirror').forEach(function (el) { if (el.CodeMirror) el.CodeMirror.refresh(); });
+        }
+        function toggleConsume() { toggleSection('consumableToggle', 'consumeSection'); }
+        function toggleDevcore() { toggleSection('devcoreToggle', 'devcoreSection'); }
+        document.addEventListener('DOMContentLoaded', toggleConsume);
+        document.addEventListener('DOMContentLoaded', toggleDevcore);
+        // Switches carry data-action-* (CSP: no inline handlers).
+        TEActions.register({
+            toggleConsume: function () { toggleConsume(); },
+            toggleDevcore: function () { toggleDevcore(); }
+        });
+    </script>
+<th:block th:replace="~{fragments/devserver :: restart-modal}"></th:block>
+</body>
+</html>

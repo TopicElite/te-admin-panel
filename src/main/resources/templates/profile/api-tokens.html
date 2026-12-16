@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-users(#{nav.profile.api-tokens})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <div id="csrf-holder" th:data-token="${_csrf.token}" th:data-header="${_csrf.headerName}" style="display:none"></div>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{profile.api-tokens.heading}">Persönliche API-Tokens</h1>
+                <p class="page-desc" th:text="#{profile.api-tokens.intro}"></p>
+            </div>
+            <button th:if="${canCreate}" class="btn btn-primary" data-open-modal="tokenModal" th:text="#{profile.api-tokens.new}">+ Neuer Token</button>
+        </div>
+
+        <div class="user-table-container">
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{profile.api-tokens.col.name}">Name</th>
+                        <th scope="col" th:text="#{profile.api-tokens.col.token}">Token</th>
+                        <th scope="col" th:text="#{profile.api-tokens.col.scopes}">Berechtigungen</th>
+                        <th scope="col" th:text="#{profile.api-tokens.col.state}">Status</th>
+                        <th scope="col" th:text="#{profile.api-tokens.col.expires}">Läuft ab</th>
+                        <th scope="col" th:text="#{profile.api-tokens.col.last-used}">Zuletzt genutzt</th>
+                        <th class="t-center" scope="col" th:text="#{profile.api-tokens.col.actions}">Aktionen</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${rows}" th:with="t=${row.token}">
+                        <td>
+                            <span th:text="${t.name}"></span>
+                            <div th:if="${t.allowedIps != null}" class="t-muted t-meta"><span th:text="#{profile.api-tokens.only-from}">nur von</span> <span th:text="${#strings.replace(t.allowedIps, ',', ', ')}"></span></div>
+                        </td>
+                        <td style="font-family: monospace;" th:text="${t.displayPrefix} + '…'"></td>
+                        <td>
+                            <div th:each="s : ${t.scopes}" th:text="#{${s.labelKey}}"></div>
+                        </td>
+                        <td>
+                            <span class="status-badge"
+                                  th:classappend="${row.state.name() == 'ACTIVE' ? 'active' : (row.state.name() == 'DORMANT' ? 'warning' : 'inactive')}"
+                                  th:text="#{${row.state.labelKey}}"></span>
+                            <div th:if="${t.revokeReason != null}" class="t-muted t-meta" th:text="${t.revokeReason}"></div>
+                        </td>
+                        <td th:text="${#times.format(t.expiresAt, #messages.msg('format.date-time'))}"></td>
+                        <td>
+                            <span th:if="${t.lastUsedAt != null}" th:text="${#times.format(t.lastUsedAt, #messages.msg('format.date-time'))}"></span>
+                            <span th:if="${t.lastUsedAt == null}" class="t-muted" th:text="#{profile.api-tokens.never-used}">noch nie</span>
+                            <div th:if="${t.lastUsedIp != null}" class="t-muted t-meta" th:text="${t.lastUsedIp}"></div>
+                        </td>
+                        <td class="t-center" style="white-space: nowrap;">
+                            <a class="btn" th:href="@{/profile/api-tokens(usage=${t.id})}" th:text="#{profile.api-tokens.log}">Protokoll</a>
+                            <button th:if="${row.editable}" type="button" class="btn" data-edit-token
+                                    th:data-id="${t.id}" th:data-name="${t.name}" th:data-scopes="${row.scopeNames}"
+                                    th:data-ips="${t.allowedIps}"
+                                    th:data-dropped="${row.notAllowedNames}" th:text="#{profile.api-tokens.edit}">Bearbeiten</button>
+                            <form th:if="${t.revokedAt == null}" th:action="@{'/profile/api-tokens/' + ${t.id} + '/revoke'}" method="post" style="display: inline;"
+                                  th:data-te-confirm-title="#{profile.api-tokens.revoke.confirm-title}"
+                                  th:data-te-confirm="#{profile.api-tokens.revoke.confirm}"
+                                  th:data-te-confirm-label="#{profile.api-tokens.revoke}">
+                                <button type="submit" class="btn btn-danger" th:text="#{profile.api-tokens.revoke}">Widerrufen</button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr th:if="${rows.empty}">
+                        <td colspan="7" class="empty-state" th:text="#{profile.api-tokens.none}">Du hast noch keinen Token.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div th:if="${usageToken != null}" class="user-table-container" style="margin-top: 24px;">
+            <h2 style="margin: 0 0 12px;" th:text="#{profile.api-tokens.usage.heading(${usageToken.name})}">Letzte Nutzungen</h2>
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{profile.api-tokens.usage.col.time}">Zeit</th>
+                        <th scope="col" th:text="#{profile.api-tokens.usage.col.request}">Anfrage</th>
+                        <th scope="col" th:text="#{profile.api-tokens.usage.col.result}">Ergebnis</th>
+                        <th scope="col" th:text="#{profile.api-tokens.usage.col.ip}">IP</th>
+                        <th scope="col" th:text="#{profile.api-tokens.usage.col.note}">Hinweis</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="u : ${usage}">
+                        <td th:text="${#times.format(u.createdAt, #messages.msg('format.date-time-seconds'))}"></td>
+                        <td style="font-family: monospace;" th:text="${u.method} + ' ' + ${u.path}"></td>
+                        <td th:text="${u.statusCode == 0 ? '–' : u.statusCode}"></td>
+                        <td th:text="${u.ip}"></td>
+                        <td>
+                            <span th:text="${u.detail}"></span>
+                            <span th:if="${u.targetId != null}" th:text="#{profile.api-tokens.usage.request-id(${u.targetId.toString()})}">Anfrage #1</span>
+                        </td>
+                    </tr>
+                    <tr th:if="${usage.empty}">
+                        <td colspan="5" class="empty-state" th:text="#{profile.api-tokens.usage.none}">Noch keine Nutzung.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div th:if="${usageToken != null}" class="user-table-container" style="margin-top: 24px;">
+            <h2 style="margin: 0 0 12px;" th:text="#{profile.api-tokens.changes.heading(${usageToken.name})}">Änderungen</h2>
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{profile.api-tokens.usage.col.time}">Zeit</th>
+                        <th scope="col" th:text="#{profile.api-tokens.changes.col.by}">Von</th>
+                        <th scope="col" th:text="#{profile.api-tokens.changes.col.scopes}">Berechtigungen vorher → nachher</th>
+                        <th scope="col" th:text="#{profile.api-tokens.changes.col.ips}">IP-Bindung vorher → nachher</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="c : ${changes}">
+                        <td th:text="${#times.format(c.changedAt, #messages.msg('format.date-time-seconds'))}"></td>
+                        <td>
+                            <span th:text="${c.changedBy.username}"></span>
+                            <div th:if="${c.ip != null}" class="t-muted t-meta" th:text="${c.ip}"></div>
+                        </td>
+                        <td style="font-family: monospace;">
+                            <div th:text="${#strings.replace(c.oldScopes, ',', ', ')}"></div>
+                            <div th:if="${c.oldScopes != c.newScopes}" th:text="'→ ' + ${#strings.replace(c.newScopes, ',', ', ')}"></div>
+                            <div th:if="${c.oldScopes == c.newScopes}" class="t-muted" th:text="#{profile.api-tokens.changes.unchanged}">unverändert</div>
+                        </td>
+                        <td style="font-family: monospace;">
+                            <div th:text="${c.oldIps == null ? #messages.msg('profile.api-tokens.changes.no-ips') : #strings.replace(c.oldIps, ',', ', ')}"></div>
+                            <div th:if="${c.oldIps != c.newIps}" th:text="'→ ' + ${c.newIps == null ? #messages.msg('profile.api-tokens.changes.no-ips') : #strings.replace(c.newIps, ',', ', ')}"></div>
+                            <div th:if="${c.oldIps == c.newIps}" class="t-muted" th:text="#{profile.api-tokens.changes.unchanged}">unverändert</div>
+                        </td>
+                    </tr>
+                    <tr th:if="${changes.empty}">
+                        <td colspan="4" class="empty-state" th:text="#{profile.api-tokens.changes.none}">Seit dem Erstellen nicht geändert.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="user-table-container" style="margin-top: 24px; padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 8px;">
+                <h2 style="margin: 0;" th:text="#{profile.api-tokens.howto.heading}">So nutzt du den Token</h2>
+                <a class="btn" href="/profile/api-tokens/guide.md" download th:text="#{profile.api-tokens.howto.download}">Anleitung für KI herunterladen (.md)</a>
+            </div>
+            <p class="t-muted" style="margin: 0 0 8px;">
+                <span th:text="#{profile.api-tokens.howto.guide}"></span>
+            </p>
+            <p class="t-muted" style="margin: 0 0 8px;">
+                <span th:text="#{profile.api-tokens.howto.env.before}"></span> <code>PANEL_TOKEN</code><span th:text="#{profile.api-tokens.howto.env.after}"></span>
+            </p>
+            <pre style="white-space: pre-wrap; overflow-wrap: anywhere; margin: 0;"><code>curl -X POST <span th:text="${apiBase}">/api/v1</span>/deploy-requests \
+  -H "Authorization: Bearer $PANEL_TOKEN" -H "Content-Type: application/json" \
+  -d '{"filePaths":["[scripts]/my_jobs"],"changelogMessage":"Jobs: Ränge lassen sich umsortieren","category":"SCRIPT","changeType":"CHANGED"}'</code></pre>
+            <p class="t-muted" style="margin: 8px 0 0;">
+                <span th:text="#{profile.api-tokens.howto.me.before}"></span> <code>GET /api/v1/me</code>
+                <span th:text="#{profile.api-tokens.howto.me.after}"></span>
+                <a href="/docs/api-tokens" th:text="#{profile.api-tokens.howto.me.link}">Werkzeuge → API-Tokens</a>.
+            </p>
+        </div>
+    </main>
+
+    <!-- Modal: create a token. The plain token appears exactly once in this dialog. -->
+    <div th:if="${canCreate}" id="tokenModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" id="tokenModalTitle" th:text="#{profile.api-tokens.create.title}">Neuer API-Token</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="tokenModal">&times;</button>
+            </div>
+            <form id="tokenForm">
+                <div class="modal-body" style="display: flex; flex-direction: column; gap: 16px;">
+                    <div class="form-group">
+                        <label for="token-name" th:text="#{profile.api-tokens.col.name}">Name</label>
+                        <input id="token-name" type="text" name="name" class="form-input" maxlength="60" required
+                               th:placeholder="#{profile.api-tokens.form.name.placeholder}" />
+                        <small class="t-muted" th:text="#{profile.api-tokens.form.name.hint}">Damit du den Token später wiedererkennst, etwa nach Gerät oder Werkzeug.</small>
+                    </div>
+                    <div class="form-group">
+                        <label th:text="#{profile.api-tokens.col.scopes}">Berechtigungen</label>
+                        <div th:each="g : ${scopeGroups}" style="margin-bottom: 12px;">
+                            <div class="t-muted t-strong" style="margin-bottom: 6px;" th:text="#{${g.key.labelKey}}"></div>
+                            <div class="permission-grid">
+                                <label class="permission-item" th:each="s : ${g.value}">
+                                    <input type="checkbox" name="scopes" th:value="${s.name()}" th:checked="${s.group.name() == 'DEPLOY' && !s.serverAction}"
+                                           th:attr="data-server-action=${s.serverAction}" />
+                                    <span class="permission-label">
+                                        <span th:text="#{${s.labelKey}}"></span>
+                                        <span th:if="${s.serverAction}" class="status-badge warning" style="margin-left: 4px;" th:text="#{profile.api-tokens.badge.server-action}">führt Befehle aus</span>
+                                        <span th:if="${s.live}" class="status-badge danger" style="margin-left: 4px;" th:text="#{profile.api-tokens.badge.live}">Live-Server</span>
+                                        <small class="t-muted" style="display: block;" th:text="#{${s.descriptionKey}}"></small>
+                                        <small class="t-muted" style="display: block;"><span th:text="#{profile.api-tokens.form.right}">Recht:</span> <span th:text="#{${s.requiredRightKey}}"></span></small>
+                                    </span>
+                                </label>
+                            </div>
+                        </div>
+                        <small class="t-muted" th:if="${scopes.empty}" th:text="#{profile.api-tokens.form.no-scopes}">Dir fehlt ein Recht, das ein Token nutzen könnte.</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="token-ips" th:text="#{profile.api-tokens.form.ips}">Nur von diesen IP-Adressen (Pflicht)</label>
+                        <div style="display: flex; gap: 8px;">
+                            <input id="token-ips" type="text" name="allowedIps" class="form-input" maxlength="400" required th:value="${clientIp}"
+                                   th:placeholder="#{profile.api-tokens.form.ips.placeholder}" />
+                            <button type="button" class="btn" id="token-my-ip" th:attr="data-ip=${clientIp}" th:text="#{profile.api-tokens.form.my-ip}">Meine IP eintragen</button>
+                        </div>
+                        <small class="t-muted"><span th:text="#{profile.api-tokens.form.ips.hint(${maxIps})}"></span>
+                            <span th:text="#{profile.api-tokens.form.current-ip}">Deine aktuelle IP:</span> <code th:text="${clientIp}"></code></small>
+                        <div id="token-ip-required" class="error-banner" style="display: none; margin-top: 8px;">
+                            <span class="icon">&#9888;</span>
+                            <span th:text="#{profile.api-tokens.form.ips.required}">Ohne IP-Adresse lässt sich kein Token erstellen.</span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="token-validity" th:text="#{profile.api-tokens.form.validity}">Gültig für</label>
+                        <select id="token-validity" name="validityDays" class="form-input">
+                            <option th:each="d : ${validityDays}" th:value="${d}" th:text="#{profile.api-tokens.form.validity-days(${d})}" th:selected="${d == defaultValidity}"></option>
+                        </select>
+                        <small class="t-muted" th:text="#{profile.api-tokens.form.max-active(${maxActive})}">Höchstens 5 aktive Tokens gleichzeitig.</small>
+                    </div>
+                    <div id="token-error" class="error-banner" style="display: none;"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="tokenModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn-primary" id="token-submit" th:text="#{profile.api-tokens.create}">Erstellen</button>
+                </div>
+            </form>
+            <div id="tokenResult" style="display: none;">
+                <div class="modal-body" style="display: flex; flex-direction: column; gap: 12px;">
+                    <p style="margin: 0;"><strong th:text="#{profile.api-tokens.created.copy-now}">Kopiere den Token jetzt.</strong> <span th:text="#{profile.api-tokens.created.once}"></span></p>
+                    <input id="token-value" type="text" class="form-input" readonly style="font-family: monospace;" th:aria-label="#{profile.api-tokens.col.token}" />
+                    <button type="button" class="btn" id="token-copy" th:text="#{profile.api-tokens.created.copy}">In die Zwischenablage</button>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" id="token-done" th:text="#{profile.api-tokens.created.done}">Fertig</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: change scopes and IP binding. The token itself stays and is never shown again. -->
+    <div th:if="${canCreate}" id="editModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" id="editModalTitle" th:text="#{profile.api-tokens.edit.title}">Token bearbeiten</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="editModal">&times;</button>
+            </div>
+            <form id="editForm">
+                <div class="modal-body" style="display: flex; flex-direction: column; gap: 16px;">
+                    <p class="t-muted" style="margin: 0;" th:text="#{profile.api-tokens.edit.intro}"></p>
+                    <div class="form-group">
+                        <label th:text="#{profile.api-tokens.col.scopes}">Berechtigungen</label>
+                        <div th:each="g : ${scopeGroups}" style="margin-bottom: 12px;">
+                            <div class="t-muted t-strong" style="margin-bottom: 6px;" th:text="#{${g.key.labelKey}}"></div>
+                            <div class="permission-grid">
+                                <label class="permission-item" th:each="s : ${g.value}">
+                                    <input type="checkbox" name="editScopes" th:value="${s.name()}" />
+                                    <span class="permission-label">
+                                        <span th:text="#{${s.labelKey}}"></span>
+                                        <span th:if="${s.serverAction}" class="status-badge warning" style="margin-left: 4px;" th:text="#{profile.api-tokens.badge.server-action}">führt Befehle aus</span>
+                                        <span th:if="${s.live}" class="status-badge danger" style="margin-left: 4px;" th:text="#{profile.api-tokens.badge.live}">Live-Server</span>
+                                        <small class="t-muted" style="display: block;" th:text="#{${s.descriptionKey}}"></small>
+                                    </span>
+                                </label>
+                            </div>
+                        </div>
+                        <div id="edit-dropped" class="error-banner" style="display: none; margin-top: 8px;">
+                            <span class="icon">&#9888;</span>
+                            <span><span th:text="#{profile.api-tokens.edit.dropped.before}">Dir fehlt gerade das Recht für</span> <strong id="edit-dropped-list"></strong><span th:text="#{profile.api-tokens.edit.dropped.after}">. Beim Speichern fällt das aus dem Token heraus.</span></span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-ips" th:text="#{profile.api-tokens.form.ips}">Nur von diesen IP-Adressen (Pflicht)</label>
+                        <div style="display: flex; gap: 8px;">
+                            <input id="edit-ips" type="text" name="allowedIps" class="form-input" maxlength="400" required
+                                   th:placeholder="#{profile.api-tokens.form.ips.placeholder}" />
+                            <button type="button" class="btn" id="edit-my-ip" th:attr="data-ip=${clientIp}" th:text="#{profile.api-tokens.form.my-ip}">Meine IP eintragen</button>
+                        </div>
+                        <small class="t-muted"><span th:text="#{profile.api-tokens.edit.ips.hint(${maxIps})}"></span>
+                            <span th:text="#{profile.api-tokens.form.current-ip}">Deine aktuelle IP:</span> <code th:text="${clientIp}"></code></small>
+                        <div id="edit-ip-required" class="error-banner" style="display: none; margin-top: 8px;">
+                            <span class="icon">&#9888;</span>
+                            <span th:text="#{profile.api-tokens.edit.ips.required}">Ohne IP-Adresse lässt sich nicht speichern.</span>
+                        </div>
+                    </div>
+                    <div id="edit-error" class="error-banner" style="display: none;"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="editModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn-primary" id="edit-submit" th:text="#{common.save}">Speichern</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:nonce="${cspNonce}">
+        (function () {
+            const form = document.getElementById('tokenForm');
+            if (!form) return;
+            const errorBox = document.getElementById('token-error');
+            const submit = document.getElementById('token-submit');
+            const result = document.getElementById('tokenResult');
+            const value = document.getElementById('token-value');
+            let created = false;
+            const ips = document.getElementById('token-ips');
+            const ipHint = document.getElementById('token-ip-required');
+            function updateIpHint() {
+                ipHint.style.display = ips.value.trim() ? 'none' : '';
+            }
+            form.querySelectorAll('input[name="scopes"]').forEach(b => b.addEventListener('change', updateIpHint));
+            ips.addEventListener('input', updateIpHint);
+            document.getElementById('token-my-ip').addEventListener('click', function () {
+                const ip = this.dataset.ip;
+                if (!ip) return;
+                const current = ips.value.split(/[\s,;]+/).filter(Boolean);
+                if (!current.includes(ip)) current.push(ip);
+                ips.value = current.join(', ');
+                updateIpHint();
+            });
+
+            form.addEventListener('submit', async function (event) {
+                event.preventDefault();
+                errorBox.style.display = 'none';
+                submit.disabled = true;
+                const params = new URLSearchParams();
+                params.append('name', form.elements.name.value);
+                params.append('validityDays', form.elements.validityDays.value);
+                params.append('allowedIps', form.elements.allowedIps.value);
+                form.querySelectorAll('input[name="scopes"]:checked').forEach(box => params.append('scopes', box.value));
+                try {
+                    const response = await tePost('/profile/api-tokens', params);
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok || !data.success) {
+                        errorBox.textContent = data.error || TEI18n.t('js.api-tokens.create-failed');
+                        errorBox.style.display = '';
+                        return;
+                    }
+                    created = true;
+                    value.value = data.token;
+                    form.style.display = 'none';
+                    result.style.display = '';
+                    document.getElementById('tokenModalTitle').textContent = TEI18n.t('js.api-tokens.created-title', data.name);
+                    value.select();
+                } catch (e) {
+                    errorBox.textContent = TEI18n.t('js.api-tokens.connection-failed');
+                    errorBox.style.display = '';
+                } finally {
+                    submit.disabled = false;
+                }
+            });
+
+            document.getElementById('token-copy').addEventListener('click', async function () {
+                try {
+                    await navigator.clipboard.writeText(value.value);
+                    teToast(TEI18n.t('js.api-tokens.copied'));
+                } catch (e) {
+                    value.select();
+                    document.execCommand('copy');
+                }
+            });
+
+            // Reload after creating: refreshes the list and drops the plain token from the DOM
+            function finish() { if (created) { value.value = ''; location.reload(); } }
+            document.getElementById('token-done').addEventListener('click', finish);
+            document.querySelectorAll('#tokenModal [data-close-modal]').forEach(el => el.addEventListener('click', finish));
+        })();
+
+        // Edit: scopes and IP binding. The response never contains the token.
+        (function () {
+            const form = document.getElementById('editForm');
+            if (!form) return;
+            const errorBox = document.getElementById('edit-error');
+            const submit = document.getElementById('edit-submit');
+            const ips = document.getElementById('edit-ips');
+            const ipHint = document.getElementById('edit-ip-required');
+            const dropped = document.getElementById('edit-dropped');
+            let tokenId = null;
+            function updateIpHint() { ipHint.style.display = ips.value.trim() ? 'none' : ''; }
+            ips.addEventListener('input', updateIpHint);
+
+            document.querySelectorAll('[data-edit-token]').forEach(btn => btn.addEventListener('click', function () {
+                tokenId = this.dataset.id;
+                const current = (this.dataset.scopes || '').split(',').filter(Boolean);
+                form.querySelectorAll('input[name="editScopes"]').forEach(box => { box.checked = current.includes(box.value); });
+                ips.value = (this.dataset.ips || '').split(',').filter(Boolean).join(', ');
+                document.getElementById('editModalTitle').textContent = TEI18n.t('js.api-tokens.edit-title', this.dataset.name);
+                document.getElementById('edit-dropped-list').textContent = this.dataset.dropped || '';
+                dropped.style.display = this.dataset.dropped ? '' : 'none';
+                errorBox.style.display = 'none';
+                updateIpHint();
+                openModal('editModal');
+            }));
+
+            document.getElementById('edit-my-ip').addEventListener('click', function () {
+                const ip = this.dataset.ip;
+                if (!ip) return;
+                const current = ips.value.split(/[\s,;]+/).filter(Boolean);
+                if (!current.includes(ip)) current.push(ip);
+                ips.value = current.join(', ');
+                updateIpHint();
+            });
+
+            form.addEventListener('submit', async function (event) {
+                event.preventDefault();
+                if (!tokenId) return;
+                errorBox.style.display = 'none';
+                submit.disabled = true;
+                const params = new URLSearchParams();
+                params.append('allowedIps', ips.value);
+                form.querySelectorAll('input[name="editScopes"]:checked').forEach(box => params.append('scopes', box.value));
+                try {
+                    const response = await tePost('/profile/api-tokens/' + encodeURIComponent(tokenId) + '/edit', params);
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok || !data.success) {
+                        errorBox.textContent = data.error || TEI18n.t('js.api-tokens.edit-failed');
+                        errorBox.style.display = '';
+                        return;
+                    }
+                    if (!data.changed) {
+                        teToast(TEI18n.t('js.api-tokens.nothing-changed'));
+                        closeModal('editModal');
+                        return;
+                    }
+                    location.reload();
+                } catch (e) {
+                    errorBox.textContent = TEI18n.t('js.api-tokens.connection-failed');
+                    errorBox.style.display = '';
+                } finally {
+                    submit.disabled = false;
+                }
+            });
+        })();
+    </script>
+</body>
+</html>

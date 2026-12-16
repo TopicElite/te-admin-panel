@@ -1,0 +1,197 @@
+name: Release
+
+# Publishing a GitHub release with a tag vX.Y.Z (or vX.Y.Z-rc1 …) builds and tests that version,
+# attaches the JAR with checksum and SBOM and the FiveM resources (te_bridge, te_staff, te_jobs, te_world, one zip
+# each with checksum) to the release, and pushes the signed multi-arch image
+# to ghcr.io/topicelite/te-admin-panel (docs/installation.md#verifying-a-release).
+#
+# Runs only in the public repository: every job is guarded by the repository name, so a copy of
+# this file in any other repository (a fork, the development repository) never publishes.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/topicelite/te-admin-panel
+
+jobs:
+  version:
+    name: Version
+    if: github.repository == 'TopicElite/te-admin-panel'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - id: v
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "::error::Tag '$TAG' is not vX.Y.Z or vX.Y.Z-suffix"
+            exit 1
+          fi
+          version="${TAG#v}"
+          prerelease=false
+          case "$version" in *-*) prerelease=true ;; esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+  jar:
+    name: JAR
+    needs: version
+    if: github.repository == 'TopicElite/te-admin-panel'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # upload release assets
+      id-token: write        # build provenance
+      attestations: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # Build and test exactly the released version (tests include all three panel databases).
+      - name: Build
+        run: ./gradlew build -Pversion="$VERSION"
+
+      - name: Collect
+        run: |
+          mkdir dist
+          cp build/libs/te-admin-panel.jar "dist/te-admin-panel-$VERSION.jar"
+          cd dist && sha256sum "te-admin-panel-$VERSION.jar" > "te-admin-panel-$VERSION.jar.sha256"
+
+      # The FiveM resources of this version, one archive each (docs/bridge.md#install): te_bridge is
+      # needed on every game server, te_staff for the in-game staff menu, te_jobs/te_world only for the modules
+      # jobs and world. Only tracked files (git archive), so no local config.lua or generated file can slip in; the
+      # archive holds the folder itself, ready to unpack into resources/. The manifest inside the archive carries the
+      # version of the release (one number for panel and resources), whatever the working tree says.
+      - name: Resources
+        run: |
+          for resource in te_bridge te_staff te_jobs te_world; do
+            work="$(mktemp -d)"
+            git archive --format=tar --prefix="$resource/" "HEAD:$resource" | tar -x -C "$work"
+            sed -i -E "s/^version '[^']*'/version '$VERSION'/" "$work/$resource/fxmanifest.lua"
+            grep -q "^version '$VERSION'$" "$work/$resource/fxmanifest.lua" \
+              || { echo "::error::$resource/fxmanifest.lua has no version line"; exit 1; }
+            (cd "$work" && zip -qrX "$GITHUB_WORKSPACE/dist/$resource-$VERSION.zip" "$resource")
+            (cd dist && sha256sum "$resource-$VERSION.zip" > "$resource-$VERSION.zip.sha256")
+          done
+
+      - name: SBOM (CycloneDX)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          file: dist/te-admin-panel-${{ env.VERSION }}.jar
+          format: cyclonedx-json
+          output-file: dist/te-admin-panel-${{ env.VERSION }}.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            dist/te-admin-panel-${{ env.VERSION }}.jar
+            dist/*-${{ env.VERSION }}.zip
+
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+
+  image:
+    name: Image
+    needs: [version, jar]
+    if: github.repository == 'TopicElite/te-admin-panel'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write        # push to ghcr.io
+      id-token: write        # cosign keyless signing, provenance
+      attestations: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: latest=false
+          # x.y.z always; x.y and latest only for final releases (semver skips {{major}}.{{minor}}
+          # for pre-releases by itself).
+          tags: |
+            type=semver,pattern={{version}},value=${{ env.VERSION }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.VERSION }}
+            type=raw,value=latest,enable=${{ needs.version.outputs.prerelease == 'false' && !github.event.release.prerelease }}
+
+      # 1. Build for amd64 into the local Docker and scan it before anything is pushed.
+      - name: Build for scan
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: te-admin-panel:scan
+          build-args: PANEL_VERSION=${{ env.VERSION }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Trivy (critical findings stop the release)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.76.2
+          image-ref: te-admin-panel:scan
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+
+      # 2. Build and push both architectures.
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - id: push
+        name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: PANEL_VERSION=${{ env.VERSION }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha
+
+      # 3. Sign the pushed digest (keyless, identity of this workflow).
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"

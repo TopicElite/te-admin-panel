@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{team.security.config.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <main class="container" id="content">
+        <!-- Success/Error Banners -->
+        <div th:if="${param.saved != null}" class="success-banner">
+            <span class="icon">&#10003;</span>
+            <span th:text="#{team.security.config.saved}">Konfiguration wurde gespeichert.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.NoPermission != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{team.no-permission}">Du hast keine Berechtigung für diese Aktion.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+
+        <!-- Page Header -->
+        <div class="page-header">
+            <h1 th:text="#{team.security.config.title}">Security Konfiguration</h1>
+            <div class="page-actions">
+                <a th:if="${cheaterStatsEnabled}" href="/admin/config/cheaterstats" class="btn" th:text="#{team.security.config.cheaterstats}">CheaterStats Konfiguration</a>
+            </div>
+        </div>
+
+        <!-- Config Form -->
+        <div class="panel-card">
+            <form th:action="@{/admin/config/security}" method="post">
+                <!-- Account Age Section -->
+                <div class="panel-card__section">
+                    <h2 class="t-h3" th:text="#{team.security.config.account-age}">Discord Account Alter</h2>
+
+                    <div class="form-group">
+                        <label for="minAccountAgeDays" th:text="#{team.security.config.min-age}">Mindest-Alter (Tage)</label>
+                        <input type="number"
+                               id="minAccountAgeDays"
+                               name="minAccountAgeDays"
+                               class="form-input"
+                               th:value="${config.minAccountAgeDays}"
+                               min="0"
+                               max="365"
+                               th:disabled="${!canEdit}"
+                               required>
+                        <p class="hint" th:text="#{team.security.config.min-age.hint}">Discord Accounts müssen mindestens so viele Tage alt sein</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-checkbox">
+                            <input type="checkbox"
+                                   name="accountAgeCheckEnabled"
+                                   value="true"
+                                   th:checked="${config.accountAgeCheckEnabled}"
+                                   th:disabled="${!canEdit}">
+                            <span class="checkbox-toggle"></span>
+                            <div class="checkbox-label">
+                                <span th:text="#{team.security.config.check}">Account-Alter Check aktiviert</span>
+                                <span th:text="#{team.security.config.check.hint}">Prüft ob Discord Account alt genug ist</span>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-checkbox">
+                            <input type="checkbox"
+                                   name="accountAgeAutoBan"
+                                   value="true"
+                                   th:checked="${config.accountAgeAutoBan}"
+                                   th:disabled="${!canEdit}">
+                            <span class="checkbox-toggle"></span>
+                            <div class="checkbox-label">
+                                <span th:text="#{team.security.config.auto-ban}">Automatischer Ban bei zu jungem Account</span>
+                                <span th:text="#{team.security.config.auto-ban.hint}">Bannt Spieler automatisch wenn Account zu jung ist</span>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-checkbox">
+                            <input type="checkbox"
+                                   name="accountAgeDiscordBan"
+                                   value="true"
+                                   th:checked="${config.accountAgeDiscordBan}"
+                                   th:disabled="${!canEdit}">
+                            <span class="checkbox-toggle"></span>
+                            <div class="checkbox-label">
+                                <span th:text="#{team.security.config.discord-ban}">Discord-Bann bei zu jungem Account</span>
+                                <span th:text="#{team.security.config.discord-ban.hint}">Bannt beim Beitritt zum Discord-Server</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="modal-footer" th:if="${canEdit}">
+                    <button type="submit" class="btn btn-danger btn-lg" th:text="#{common.save}">Speichern</button>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

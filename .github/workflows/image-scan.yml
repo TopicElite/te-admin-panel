@@ -1,0 +1,98 @@
+name: Image scan
+
+# Builds the container image and scans it with Trivy: OS packages of the base image and every Java
+# library inside the JAR. Reports only — it does not fail the build while known findings are being
+# worked off. The release workflow has its own, blocking scan for critical findings.
+
+on:
+  push:
+    branches: [main, open-source-project]
+    paths:
+      - 'Dockerfile'
+      - 'docker/entrypoint.sh'
+      - 'build.gradle.kts'
+      - 'gradle/**'
+      - '.github/workflows/image-scan.yml'
+  pull_request:
+    paths:
+      - 'Dockerfile'
+      - 'docker/entrypoint.sh'
+      - 'build.gradle.kts'
+      - 'gradle/**'
+      - '.github/workflows/image-scan.yml'
+  schedule:
+    - cron: '41 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trivy:
+    name: Trivy
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: te-admin-panel:scan
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Scan (table)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.76.2
+          image-ref: te-admin-panel:scan
+          scanners: vuln
+          severity: CRITICAL,HIGH,MEDIUM
+          ignore-unfixed: true
+          format: table
+          output: trivy.txt
+          exit-code: '0'
+
+      - name: Scan (JSON, all severities)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.76.2
+          image-ref: te-admin-panel:scan
+          scanners: vuln
+          severity: CRITICAL,HIGH,MEDIUM,LOW
+          format: json
+          output: trivy.json
+          exit-code: '0'
+          skip-setup-trivy: true
+
+      - name: Summary
+        if: always()
+        run: |
+          [ -f trivy.json ] || exit 0
+          jq -r '[.Results[]? | .Vulnerabilities[]?] as $v
+            | "### Trivy: \($v | length) findings (all severities, incl. unfixed)\n",
+              "| Severity | Count | Fixable |", "|---|---|---|",
+              ($v | group_by(.Severity)[] | "| \(.[0].Severity) | \(length) | \(map(select(.FixedVersion != null and .FixedVersion != "")) | length) |")' \
+            trivy.json >> "$GITHUB_STEP_SUMMARY"
+          { echo; echo '```'; cat trivy.txt 2>/dev/null | head -n 400; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: trivy-report
+          path: |
+            trivy.txt
+            trivy.json
+          retention-days: 14
+          if-no-files-found: ignore

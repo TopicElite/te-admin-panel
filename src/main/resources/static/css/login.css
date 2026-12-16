@@ -1,0 +1,193 @@
+﻿/* =============================================
+   TE Admin Panel - Login Page Styles
+   Pure Black Minimal Design
+   ============================================= */
+
+/* The login has no sidebar — body centred */
+body {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding-left: 0 !important;
+    min-height: 100vh;
+}
+
+/* =============================================
+   Login Card
+   ============================================= */
+.login-container {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 44px 40px;
+    text-align: center;
+    max-width: 380px;
+    width: 90%;
+    position: relative;
+}
+
+/* accent stroke on top */
+.login-container::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent-glow);
+}
+
+/* =============================================
+   Logo
+   ============================================= */
+.login-banner-img {
+    width: calc(100% + 80px);
+    margin-left: -40px;
+    margin-right: -40px;
+    margin-top: -44px;
+    margin-bottom: 28px;
+    display: block;
+    border-radius: var(--radius-sm);
+}
+
+.login-container .logo {
+    font-size: var(--te-t-h1);
+    line-height: var(--te-lh-h1);
+    letter-spacing: var(--te-ls-h1);
+    font-weight: 700;
+    color: var(--te-fg);
+    overflow-wrap: anywhere;
+    margin-bottom: 6px;
+}
+
+/* =============================================
+   Subtitle
+   ============================================= */
+/* Token instead of a fixed grey: a literal #555 was below the floor on the dark surface. */
+.login-container .subtitle {
+    color: var(--te-fg-2);
+    margin-bottom: 32px;
+    font-size: var(--te-t-lead);
+    line-height: var(--te-lh-lead);
+    letter-spacing: var(--te-ls-lead);
+    font-weight: 400;
+}
+
+/* =============================================
+   Further login providers (OIDC/OAuth2)
+   ============================================= */
+.login-providers {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.login-container .btn-sso {
+    width: 100%;
+    justify-content: center;
+    background: transparent;
+    color: var(--te-fg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.login-container .btn-sso:hover {
+    border-color: var(--te-fg-2);
+    text-decoration: none;
+}
+
+.login-providers__hint {
+    margin: 0;
+    color: var(--te-fg-3);
+    font-size: var(--te-t-meta);
+}
+
+/* =============================================
+   Info Section
+   ============================================= */
+.login-container .info-section {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+}
+
+/* Token instead of a fixed grey: the literal was darker than the page is light — on the one page
+   everybody sees before logging in. */
+.login-container .info-section p {
+    color: var(--te-fg-3);
+}
+
+/* =============================================
+   Error Message
+   ============================================= */
+.login-container .message-error {
+    margin-bottom: 20px;
+}
+
+/* =============================================
+   Footer
+   ============================================= */
+.site-footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 10px 24px;
+}
+
+/* =============================================
+   Setup (/setup): same card, wider and left-aligned
+   ============================================= */
+.login-container.setup-container {
+    max-width: 640px;
+    margin: auto;
+    text-align: left;
+}
+
+.setup-container .setup-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+    font-weight: 600;
+    color: var(--te-fg-2);
+}
+
+/* The setup card can be taller than the window: the footer follows it instead of covering it */
+.setup-container ~ .site-footer {
+    position: static;
+    align-self: stretch;
+}
+
+.setup-container .setup-step {
+    margin-top: 24px;
+}
+
+/* /setup loads components.css after main.css, so .btn would turn the login button into a ghost button */
+.setup-container .btn-discord {
+    justify-content: center;
+    background: var(--te-fg);
+    color: var(--te-panel);
+    font-weight: 600;
+}
+
+.setup-container .btn-discord:hover {
+    background: var(--te-fg-2);
+    color: var(--te-panel);
+}
+
+.setup-container ol {
+    padding-left: 20px;
+    color: var(--te-fg-2);
+}
+
+.setup-container .setup-actions {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+}

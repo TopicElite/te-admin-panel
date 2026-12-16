@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-users(#{activity.report.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <div>
+                <p class="t-meta" style="margin: 0 0 4px;"><a href="/activity/reports" th:text="#{activity.report.back}">← Alle Reports</a></p>
+                <h1 th:text="#{activity.report.heading(${report.id.toString()})}">Report</h1>
+                <p class="page-desc" th:text="${report.topic}">Thema</p>
+            </div>
+        </div>
+
+        <div class="panel-card panel-card--padded" style="margin-bottom: 20px;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 20px;">
+                <div>
+                    <div class="t-meta t-muted" th:text="#{activity.report.reporter}">Melder</div>
+                    <div class="t-ui"><a th:href="@{/user/{d}/view(d=${report.reporterDiscordId})}" th:text="${reporterName}">Name</a>
+                        <span class="t-muted" th:text="#{activity.report.server-id(${report.reporterServerId.toString()})}"></span></div>
+                </div>
+                <div>
+                    <div class="t-meta t-muted" th:text="#{activity.report.time}">Zeitpunkt</div>
+                    <div class="t-ui" th:text="${#times.format(report.createdAt, #messages.msg('format.date-time-seconds'))} + ' · ' + (${#strings.isEmpty(report.server)} ? #{activity.report.server-unknown} : ${report.server})"></div>
+                </div>
+                <div>
+                    <div class="t-meta t-muted" th:text="#{activity.report.status}">Status</div>
+                    <div class="t-ui" th:switch="${report.status}">
+                        <span th:case="'TICKET'" th:text="#{activity.ratings.ticket-number(${#numbers.formatInteger(report.ticketNumber, 4)})}"></span>
+                        <span th:case="'SAVED'" th:text="#{activity.report.status.saved}">Gespeichert (kein Ticket, Panel sendet nicht an Discord)</span>
+                        <span class="t-bad" th:case="'TICKET_FAILED'" th:text="#{activity.reports.status.ticket-failed-reason(${report.rejectReason})}"></span>
+                        <span th:case="'REJECTED'" th:text="#{activity.reports.status.rejected-reason(${report.rejectReason})}"></span>
+                    </div>
+                </div>
+                <div>
+                    <div class="t-meta t-muted" th:text="#{activity.report.area}">Umkreis</div>
+                    <div class="t-ui" th:text="#{activity.report.area.value(${report.radius}, ${report.bucket.toString()})} + (${report.omittedCount > 0} ? #{activity.report.area.omitted(${report.omittedCount})} : '')"></div>
+                </div>
+                <div>
+                    <div class="t-meta t-muted" th:text="#{activity.report.position}">Ort</div>
+                    <div class="t-ui te-num" th:text="'x ' + ${#numbers.formatDecimal(report.posX, 1, 0)} + ' · y ' + ${#numbers.formatDecimal(report.posY, 1, 0)} + ' · z ' + ${#numbers.formatDecimal(report.posZ, 1, 0)}"></div>
+                </div>
+                <div th:if="${report.imagesDeletedAt != null}">
+                    <div class="t-meta t-muted" th:text="#{activity.report.images}">Bilder</div>
+                    <div class="t-ui" th:text="#{activity.report.images.deleted(${#times.format(report.imagesDeletedAt, #messages.msg('format.date'))})}"></div>
+                </div>
+            </div>
+            <div th:if="${canBlock}" style="margin-top: 14px; padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--overlay-base) 8%, transparent);">
+                <div th:if="${block != null}" style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+                    <span class="t-body" th:text="#{activity.report.block.since(${#times.format(block.blockedAt, #messages.msg('format.date'))}, ${block.blockedByName}, ${block.reason})}"></span>
+                    <form th:action="@{/activity/reports/ban/{d}/revoke(d=${report.reporterDiscordId})}" method="post" style="margin: 0;"
+                          th:data-te-confirm-title="#{activity.reports.blocks.revoke.title}"
+                          th:data-te-confirm="#{activity.reports.blocks.revoke.text}"
+                          th:data-te-confirm-label="#{activity.reports.blocks.revoke}">
+                        <input type="hidden" name="back" th:value="'/activity/reports/' + ${report.id}" />
+                        <button type="submit" class="btn btn-sm" th:text="#{activity.report.block.revoke}">Verbot aufheben</button>
+                    </form>
+                </div>
+                <form th:if="${block == null}" th:action="@{/activity/reports/ban}" method="post"
+                      style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin: 0;">
+                    <input type="hidden" name="discordId" th:value="${report.reporterDiscordId}" />
+                    <input type="hidden" name="back" th:value="'/activity/reports/' + ${report.id}" />
+                    <div class="form-group" style="flex: 1; min-width: 240px; margin: 0;">
+                        <label for="detail-block-reason" class="form-label" style="margin-bottom: 6px; display: block;" th:text="#{activity.report.block.reason}">Melder sperren (Report-Verbot), Grund</label>
+                        <input id="detail-block-reason" type="text" name="reason" maxlength="500" class="form-input" required />
+                    </div>
+                    <button type="submit" class="btn" style="flex-shrink: 0;" th:text="#{activity.report.block.set}">Report-Verbot setzen</button>
+                </form>
+            </div>
+        </div>
+
+        <h2 class="t-h3" style="margin: 0 0 12px;" th:text="#{activity.report.players(${#lists.size(players)})}">Erfasste Spieler</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px;">
+            <div th:each="p : ${players}" class="panel-card">
+                <a th:if="${p.screenshotStatus == 'OK'}" th:href="@{/activity/reports/{id}/image/{pid}(id=${report.id},pid=${p.id})}" target="_blank" rel="noopener"
+                   style="display: block; aspect-ratio: 16 / 9; background: var(--surface-2);">
+                    <img th:src="@{/activity/reports/{id}/image/{pid}(id=${report.id},pid=${p.id})}" loading="lazy"
+                         th:alt="#{activity.report.screenshot-of(${p.charName != '' ? p.charName : p.fivemName})}"
+                         style="width: 100%; height: 100%; object-fit: cover; display: block;" />
+                </a>
+                <div th:unless="${p.screenshotStatus == 'OK'}" class="t-body t-muted"
+                     style="aspect-ratio: 16 / 9; display: grid; place-items: center; background: color-mix(in srgb, var(--overlay-base) 5%, transparent);"
+                     th:with="shotKey=${'activity.report.shot.' + #strings.toLowerCase(p.screenshotStatus)}"
+                     th:text="#{activity.report.no-image(${#messages.msg(shotKey)})}"></div>
+                <div style="padding: 12px 14px;">
+                    <div class="t-ui t-fg t-strong">
+                        <span th:text="'#' + ${p.serverId} + ' ' + (${p.charName != ''} ? ${p.charName} : ${p.fivemName})"></span>
+                        <span th:if="${p.reporter}" class="t-meta" style="margin-left: 6px;" th:text="#{activity.report.player.reporter}">📣 Melder</span>
+                        <span th:if="${p.onDuty}" class="t-meta" style="margin-left: 6px;" th:text="#{activity.report.player.on-duty}">🛡️ Team im Dienst</span>
+                    </div>
+                    <dl class="t-body" style="display: grid; grid-template-columns: 96px 1fr; gap: 2px 10px; margin: 8px 0 0;">
+                        <dt class="t-muted" th:text="#{activity.report.player.distance}">Entfernung</dt>
+                        <dd style="margin: 0;" th:text="${p.reporter} ? '—' : ${texts.meters(p.distance)} + ' (' + ${texts.signedMeters(p.heightDiff)} + ')'"></dd>
+                        <dt class="t-muted" th:text="#{activity.report.player.fivem}">FiveM</dt>
+                        <dd style="margin: 0;" th:text="${p.fivemName != '' ? p.fivemName : '–'}"></dd>
+                        <dt class="t-muted" th:text="#{activity.report.player.discord}">Discord</dt>
+                        <dd style="margin: 0;">
+                            <a th:if="${p.discordId != null}" th:href="@{/user/{d}/view(d=${p.discordId})}"
+                               th:text="(${discordNames[p.discordId]} ?: #{activity.report.player.unknown}) + ' (' + ${p.discordId.toString()} + ')'"></a>
+                            <span th:if="${p.discordId == null}">–</span>
+                        </dd>
+                        <dt class="t-muted" th:text="#{activity.report.player.job}">Job</dt>
+                        <dd style="margin: 0;" th:text="${p.job != '' ? p.job + (p.jobGrade != '' ? ' · ' + p.jobGrade : '') : '–'}"></dd>
+                        <dt class="t-muted" th:text="#{activity.report.player.condition}">Zustand</dt>
+                        <dd style="margin: 0;" th:text="#{activity.report.player.condition.value(${p.health}, ${p.armour})} + (${p.dead} ? #{activity.report.player.downed} : '')"></dd>
+                        <dt class="t-muted" th:text="#{activity.report.player.vehicle}">Fahrzeug</dt>
+                        <dd style="margin: 0;" th:with="seat=${p.vehicleSeat == null ? '' : (p.vehicleSeat == -1 ? #messages.msg('activity.report.seat.driver') : (p.vehicleSeat == 0 ? #messages.msg('activity.report.seat.passenger') : #messages.msg('activity.report.seat.other', (p.vehicleSeat + 2).toString())))}"
+                            th:text="${p.vehicleSeat != null} ? ((${p.vehicleModel} ?: #{activity.report.player.unknown}) + (${p.vehiclePlate != null and p.vehiclePlate != ''} ? ' · ' + ${p.vehiclePlate} : '') + ' · ' + ${seat}) : #{activity.report.player.on-foot}"></dd>
+                        <dt class="t-muted" th:text="#{activity.report.player.weapon}">Waffe</dt>
+                        <dd style="margin: 0;" th:text="${p.weapon != null and p.weapon != ''} ? ${p.weapon} : #{activity.report.player.unarmed}"></dd>
+                        <dt class="t-muted" th:text="#{activity.report.player.character}">Charakter</dt>
+                        <dd style="margin: 0;">
+                            <a th:if="${texts.charPath(p.charIdentifier) != null}" th:href="${texts.charPath(p.charIdentifier)}" th:text="${p.charIdentifier}"></a>
+                            <span th:if="${texts.charPath(p.charIdentifier) == null}" th:text="${p.charIdentifier != '' ? p.charIdentifier : '–'}"></span>
+                        </dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+        <p th:if="${#lists.isEmpty(players)}" class="t-body t-muted" th:text="#{activity.report.players.empty}">Keine Spieler gespeichert (abgelehnte Reports speichern keinen Schnappschuss).</p>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

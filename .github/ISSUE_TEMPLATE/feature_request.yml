@@ -1,0 +1,38 @@
+name: Feature request
+description: Suggest a new feature or a change to an existing one.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the problem first, then your idea. A request that explains *why* is much easier to judge.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What do you or your team want to do, and what stops you today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: How could the panel solve it? Pages, settings, rights, Discord or in-game parts.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Workarounds you use today or other solutions you considered.
+  - type: input
+    id: module
+    attributes:
+      label: Module
+      description: Which module it belongs to, if any (docs/modules.md).
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to implement this myself.

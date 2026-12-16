@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{deploy.team-log.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{deploy.team-log.title}">Team-Log</h1>
+                <p class="page-desc" th:text="#{deploy.team-log.intro}">Interne Changelog-Zeilen („Nur intern“). Sie kommen nie in den Discord-Post und nie auf die Website.</p>
+            </div>
+            <a href="/deploy" class="btn" th:text="#{deploy.form.back}">Zurück zur Liste</a>
+        </div>
+
+        <form method="get" th:action="@{/deploy/team-log}" class="filter-container rm-filters">
+            <span class="filter-label" th:text="#{deploy.team-log.category}">Kategorie</span>
+            <select name="category" class="form-select rm-select" th:aria-label="#{deploy.team-log.category.filter}" data-action-change="submitForm">
+                <option value="" th:text="#{deploy.team-log.category.all}">Alle</option>
+                <option th:each="c : ${categories}" th:value="${c.name()}" th:text="${c.emoji} + ' ' + #{${c.labelKey}}" th:selected="${c == category}"></option>
+            </select>
+            <span class="filter-divider"></span>
+            <input type="search" name="q" th:value="${q}" class="form-input rm-search" th:placeholder="#{deploy.team-log.search.placeholder}" th:aria-label="#{deploy.team-log.search.label}">
+            <button type="submit" class="btn" th:text="#{deploy.team-log.search}">Suchen</button>
+        </form>
+
+        <div class="user-table-container">
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th scope="col" style="width: 130px;" th:text="#{deploy.team-log.col.date}">Datum</th>
+                        <th scope="col" th:text="#{deploy.team-log.col.change}">Änderung</th>
+                        <th scope="col" style="width: 150px;" th:text="#{deploy.team-log.col.type}">Typ</th>
+                        <th scope="col" style="width: 150px;" th:text="#{deploy.team-log.col.status}">Status</th>
+                        <th scope="col" style="width: 180px;" th:text="#{deploy.team-log.col.reference}">Bezug</th>
+                        <th scope="col" style="width: 150px;" th:text="#{deploy.team-log.col.by}">Von</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="e : ${entries}">
+                        <td class="t-meta t-muted" th:text="${#times.format(e.createdAt, #messages.msg('format.date-time'))}"></td>
+                        <td class="t-ui" th:with="points=${@changelogLines.points(e.text)}">
+                            <span th:if="${points.size() <= 1}" th:text="${e.text}"></span>
+                            <ul th:if="${points.size() > 1}" class="cl-point-list">
+                                <li th:each="p : ${points}" th:text="${p}"></li>
+                            </ul>
+                        </td>
+                        <td class="t-meta">
+                            <span th:text="${e.category.emoji} + ' ' + #{${e.category.labelKey}}"></span><br>
+                            <span class="t-muted" th:text="${e.changeType.emoji} + ' ' + #{${e.changeType.labelKey}}"></span>
+                        </td>
+                        <td><span class="status-badge" th:text="#{${e.status.labelKey}}"></span></td>
+                        <td class="t-meta">
+                            <a th:if="${e.deployRequestId != null}" th:href="@{'/deploy#req-' + ${e.deployRequestId}}" th:text="#{deploy.team-log.request(${e.deployRequestId.toString()})}"></a>
+                            <div th:each="t : ${e.tickets}">
+                                <a th:href="${planeBrowseBase + t + '/'}" target="_blank" rel="noopener" th:text="'🎫 ' + ${t}"></a>
+                            </div>
+                        </td>
+                        <td class="t-body" th:text="${e.createdBy != null ? e.createdBy : '—'}"></td>
+                    </tr>
+                    <tr th:if="${entries.empty}">
+                        <td colspan="6" class="empty-state" th:text="#{deploy.team-log.empty}">Keine internen Einträge.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

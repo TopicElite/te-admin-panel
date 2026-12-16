@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-dashboard(#{dashboard.shared-ids.page-title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <div class="page-header">
+            <a href="/dashboard" class="back-link">&larr; <span th:text="#{common.back-to-dashboard}">Zurück zum Dashboard</span></a>
+            <br>
+            <h1 th:text="#{dashboard.shared-ids.title}">User mit geteilten IDs</h1>
+            <span class="status-badge danger" id="userCount" th:text="#{dashboard.ids.loading}">Laden...</span>
+        </div>
+
+        <div class="user-table-container">
+            <!-- Skeleton instead of a spinner: it shows WHAT is coming (rows in the shape of the table), not only
+                 THAT something is loading. aria-hidden, the bars mean nothing; the announcement is in .sr-only next to it. -->
+            <div id="loadingIndicator" class="te-skeleton-list" aria-busy="true">
+                <span class="sr-only" th:text="#{dashboard.ids.loading-data}">Daten werden geladen …</span>
+                <div class="te-skeleton-row" aria-hidden="true" th:each="i : ${#numbers.sequence(1, 6)}">
+                    <span class="te-skeleton te-skeleton--w3"></span>
+                    <span class="te-skeleton te-skeleton--w2"></span>
+                    <span class="te-skeleton te-skeleton--w1"></span>
+                </div>
+            </div>
+
+            <table class="alert-table" id="dataTable" style="display: none;">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{js.dashboard.ids.col.user}">User</th>
+                        <th scope="col" th:text="#{js.dashboard.ids.col.discord-id}">Discord ID</th>
+                        <th scope="col" th:text="#{js.dashboard.ids.col.action}">Aktion</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                </tbody>
+            </table>
+
+            <!-- Pagination -->
+            <div id="pagination" class="pagination" style="display: none;">
+                <button id="prevPage" class="pagination-btn" disabled th:text="#{dashboard.ids.previous}">Zurück</button>
+                <span id="pageInfo" th:text="#{js.dashboard.ids.page(1, 1)}">Seite 1 von 1</span>
+                <button id="nextPage" class="pagination-btn" th:text="#{dashboard.ids.next}">Weiter</button>
+            </div>
+
+            <!-- No Results Message -->
+            <div id="noResults" class="no-results" style="display: none;">
+                <p th:text="#{dashboard.ids.none}">Keine User gefunden.</p>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/paged-list.js}"></script>
+    <script th:src="@{/js/dashboard-sharedids.js}"></script>
+</body>
+</html>

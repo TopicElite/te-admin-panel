@@ -1,0 +1,50 @@
+# Fixed versions for the "qbox" profile of docker/dev/compose.yml (docs/development.md).
+# Generated with `python docker/dev/frameworks/recipe.py pin docker/dev/frameworks/qbox.pins`, checked by hand.
+# Pinned on 2026-12-08.
+recipe  https://github.com/Qbox-project/txAdminRecipe  0a12aa7c3e023b9d22264db4fb200d5183321b56  qbox-lean.yaml
+github  https://github.com/citizenfx/cfx-server-data  bb4991a608977650e59c647961dcf39d7ea98599
+github  https://github.com/Bob74/bob74_ipl  037dd6c71f6894be771e9343008223d7a3305d79
+github  https://github.com/qbox-project/safecracker  9252ee803fbc7efd834e14d1b4334f6c3db084ee
+latest  https://github.com/itschip/screencapture  v0.17.3
+github  https://github.com/qbox-project/mhacking  3b7013a1063a5acce7f3a19b66fcd8451d007223
+github  https://github.com/Scullyy/scully_emotemenu  494cd18b8a381ff12fc603a0aae8a3968667177a
+github  https://github.com/ultrahacx/ultra-voltlab  f673755f710f6b1d3ef392979b0c71b98825de76
+latest  https://github.com/Renewed-Scripts/Renewed-Banking  v2.1.4
+latest  https://github.com/iLLeniumStudios/illenium-appearance  v5.7.0
+github  https://github.com/BaziForYou/MugShotBase64  9fac1e8783f447666710a6518d4adef08f9cf300
+latest  https://github.com/D4isDAVID/loadscreen  v2.2.1
+latest  https://github.com/Manason/mana_audio  v1.1.1
+github  https://github.com/Qbox-project/qbx_idcard  6462f332b939800c9c45855814b54af3529597ae
+github  https://github.com/AvarianKnight/pma-voice  6c9d96ed7a02e30912f1a0ce92629bf9afbbca8c
+github  https://github.com/qbox-project/qbx_radio  adca92617a13b25ec5197ab94751b0f09c86de2a
+latest  https://github.com/qbox-project/qbx_core  v1.24.1
+latest  https://github.com/qbox-project/qbx_vehicles  v1.4.2
+github  https://github.com/qbox-project/qbx_scoreboard  7fe041f64039ce5dd8baa3afea8d5424836ecc89
+latest  https://github.com/qbox-project/qbx_adminmenu  v0.1.0
+github  https://github.com/qbox-project/qbx_vehicleshop  9502c6494ccd5385d9043ff094973a3ccfeca96c
+latest  https://github.com/qbox-project/qbx_hud  v0.1.0
+github  https://github.com/qbox-project/qbx_seatbelt  05d4d47a23c92f594efba0d43b2b87777fbf7d73
+latest  https://github.com/qbox-project/qbx_management  v1.4.0
+latest  https://github.com/qbox-project/qbx_garages  v1.1.4
+github  https://github.com/qbox-project/qbx_ambulancejob  0c2ca3c291300f2d171049742dcf515df6b01415
+github  https://github.com/qbox-project/qbx_medical  b5649d28c9faa162bb4c524134688052ea6d8c15
+github  https://github.com/qbox-project/qbx_radialmenu  f7ef3aa8c069e5f060299d5317637c34f63511cc
+latest  https://github.com/Renewed-Scripts/Renewed-Weathersync  v1.1.8
+latest  https://github.com/xT-Development/xt-prison  v1.4.9
+latest  https://github.com/QuantumMalice/vehiclehandler  v1.4.7
+github  https://github.com/qbox-project/qbx_police  7fa438fc175443692e87739a9140f0c6b770f98f
+github  https://github.com/qbox-project/qbx_vehiclekeys  898783c67611a1ae529a3e2f6c850361aef7e4cb
+latest  https://github.com/qbox-project/qbx_smallresources  v0.2.0
+latest  https://github.com/Qbox-project/qbx_density  v1.0.1
+github  https://github.com/qbox-project/qbx_cityhall  9c1cd7aefdc65c844b3b97199398f0e73bdbc644
+latest  https://github.com/qbox-project/qbx_spawn  v0.1.1
+latest  https://github.com/qbox-project/qbx_customs  v0.1.0
+latest  https://github.com/overextended/ox_lib  v3.43.1
+latest  https://github.com/overextended/ox_target  v1.18.1
+latest  https://github.com/overextended/oxmysql  v2.14.4
+latest  https://github.com/overextended/ox_doorlock  v1.23.0
+latest  https://github.com/overextended/ox_inventory  v2.48.2
+github  https://github.com/overextended/ox_fuel  84f93ba2a3e24a663514c65cb9b3965c703ffed1
+github  https://github.com/Qbox-project/qbx_npwd  c0e54a8560b26256b55e010b6ea71dcf003192c7
+latest  https://github.com/Qbox-project/npwd_qbx_garages  v1.1.0
+latest  https://github.com/Qbox-project/npwd_qbx_mail  v1.0.0

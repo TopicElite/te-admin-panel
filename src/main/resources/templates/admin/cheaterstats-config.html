@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{cheaterstats.config.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <main class="container" id="content">
+        <!-- Success/Error Banners -->
+        <div th:if="${csConfigMessage != null}"
+             th:class="${csConfigMessageOk} ? 'success-banner' : 'error-banner'">
+            <span class="icon">&#9888;</span>
+            <span th:text="${csConfigMessage}">Meldung</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.saved != null}" class="success-banner">
+            <span class="icon">&#10003;</span>
+            <span th:text="#{cheaterstats.config.saved}">Konfiguration wurde gespeichert.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.serverAdded != null}" class="success-banner">
+            <span class="icon">&#10003;</span>
+            <span th:text="#{cheaterstats.config.server-added}">Server wurde zur Ignorierliste hinzugefügt.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${param.serverRemoved != null}" class="success-banner">
+            <span class="icon">&#10003;</span>
+            <span th:text="#{cheaterstats.config.server-removed}">Server wurde von der Ignorierliste entfernt.</span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+
+        <!-- Page Header -->
+        <div class="page-header">
+            <h1 th:text="#{cheaterstats.config.title}">CheaterStats Konfiguration</h1>
+            <div class="page-actions">
+                <a href="/admin/config/cheaterstats/errors" class="btn"
+                   th:classappend="${openErrorCount > 0} ? 'btn-danger' : ''">
+                    <span th:text="#{cheaterstats.config.api-errors}">API-Fehler</span><span th:if="${openErrorCount > 0}" th:text="' (' + ${openErrorCount} + ')'"></span>
+                </a>
+                <a href="/admin/config/security" class="btn" th:text="#{cheaterstats.config.security}">Security Konfiguration</a>
+            </div>
+        </div>
+
+        <!-- Token Status -->
+        <div class="panel-card">
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{cheaterstats.config.token.title}">Token Status</h2>
+                <div class="status-info" style="display: flex; gap: 16px; align-items: center;">
+                    <span th:if="${tokenStatus == 'OK'}" class="status-badge active" th:text="#{cheaterstats.config.token.ok}">Token gültig</span>
+                    <span th:if="${tokenStatus == 'WARNING'}" class="status-badge warn-type" th:text="#{cheaterstats.config.token.warning}">Token läuft bald ab</span>
+                    <span th:if="${tokenStatus == 'CRITICAL'}" class="status-badge ban-type" th:text="#{cheaterstats.config.token.critical}">Token läuft sehr bald ab!</span>
+                    <span th:if="${tokenStatus == 'EXPIRED'}" class="status-badge inactive" th:text="#{cheaterstats.config.token.expired}">Token abgelaufen!</span>
+                    <span th:if="${tokenStatus == 'NOT_SET'}" class="status-badge" th:text="#{cheaterstats.config.token.not-set}">Kein Ablaufdatum gesetzt</span>
+
+                    <span th:if="${effectiveExpiry != null}" class="text-muted">
+                        <span th:text="#{cheaterstats.config.token.valid-until}">Gültig bis:</span> <span th:text="${#times.format(effectiveExpiry, #messages.msg('format.date-time'))}"></span>
+                        <span th:if="${expiryFromApi}" class="text-hint" th:text="#{cheaterstats.config.token.from-api}">automatisch von CheaterStats</span>
+                        <span th:if="${!expiryFromApi}" class="text-hint" th:text="#{cheaterstats.config.token.manual}">von Hand gepflegt</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Config Form -->
+        <div class="panel-card">
+            <form th:action="@{/admin/config/cheaterstats}" method="post">
+                <!-- API Settings -->
+                <div class="panel-card__section">
+                    <h2 class="t-h3" th:text="#{cheaterstats.config.api.title}">API Einstellungen</h2>
+                    <p class="hint" th:text="#{cheaterstats.config.api.hint}">Adresse und API-Token stehen unter Einstellungen → Integrationen → CheaterStats (nur Admins).
+                        Ohne Token prüft das Panel nichts; ausgeschaltet wird über das Modul.</p>
+
+                    <div class="form-group">
+                        <label class="form-checkbox">
+                            <input type="checkbox"
+                                   name="autoBanEnabled"
+                                   value="true"
+                                   th:checked="${config.autoBanEnabled}"
+                                   th:disabled="${!canEdit}">
+                            <span class="checkbox-toggle"></span>
+                            <div class="checkbox-label">
+                                <span th:text="#{cheaterstats.config.auto-ban}">Automatischer Ban bei CheaterStats Einträgen</span>
+                                <span th:text="#{cheaterstats.config.auto-ban.hint}">Bannt Spieler automatisch wenn Einträge gefunden werden</span>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="tokenExpiresAt" th:text="#{cheaterstats.config.token-expiry}">Token Ablaufdatum</label>
+                        <input type="datetime-local"
+                               id="tokenExpiresAt"
+                               name="tokenExpiresAt"
+                               class="form-input"
+                               th:value="${config.tokenExpiresAt != null ? #times.input(config.tokenExpiresAt) : ''}"
+                               th:disabled="${!canEdit}">
+                        <p class="hint" th:text="#{cheaterstats.config.token-expiry.hint}">
+                            Nur noch als Notbehelf nötig: Das Ablaufdatum kommt automatisch von CheaterStats
+                            (Kontingent-Abruf alle 15 Minuten). Dieses Feld greift nur, wenn die API kein
+                            Datum liefert.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="modal-footer" th:if="${canEdit}">
+                    <button type="submit" class="btn btn-danger btn-lg" th:text="#{cheaterstats.config.save}">Speichern</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Endpoints: what runs automatically, what only by hand, what not at all -->
+        <div class="panel-card">
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{cheaterstats.config.endpoints.title}">Endpunkte</h2>
+                <p class="page-desc">
+                    <span th:text="#{cheaterstats.config.endpoints.intro}">Je Endpunkt einstellbar, ob er gar nicht, nur händisch oder automatisch beim Verbinden läuft — und was ein Treffer auslöst.</span>
+                    <br>
+                    <span th:text="#{cheaterstats.config.endpoints.stages}">Die drei Folgen haben eigene Schwellen.</span>
+                    <br>
+                    <span th:text="#{cheaterstats.config.endpoints.ban-blocks}">Ein Bann weist immer auch ab.</span>
+                </p>
+            </div>
+
+            <!-- One card per endpoint. Two separate form levels: the fetch settings on top, one form per stage
+                 below — so a POST can at most damage its own stage. -->
+            <div class="panel-card__section" th:each="p : ${policies}">
+                <div class="flex-between" style="gap: 14px; flex-wrap: wrap; margin-bottom: 10px;">
+                    <div>
+                        <h2 class="t-h3" style="margin: 0;" th:text="#{${p.endpoint.labelKey}}">Name</h2>
+                        <span class="text-hint" th:text="${p.endpoint.path}">pfad</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span class="status-badge"
+                              th:classappend="${p.endpoint.tokenCost > config.connectTokenBudget} ? 'ban-type' : ''"
+                              th:text="#{cheaterstats.tokens(${p.endpoint.tokenCost})}">3 Tokens</span>
+                        <span th:if="${p.hasAnyArmedStage}" class="status-badge active"
+                              th:with="armed=${#strings.listJoin(#messages.listMsg(p.armedStages.![labelKey]), ', ')}"
+                              th:text="#{cheaterstats.config.armed(${armed})}">scharf</span>
+                        <span th:if="${!p.hasAnyArmedStage and p.endpoint.isConfigurable}" class="status-badge"
+                              th:text="#{cheaterstats.config.no-consequence}">ohne Folge</span>
+                    </div>
+                </div>
+
+                <form th:action="@{'/admin/config/cheaterstats/endpoint/' + ${p.endpoint.name()}}" method="post">
+                    <div class="form-group">
+                        <label class="form-label" th:for="'cs-mode-'+${p.endpoint.name()}" th:text="#{cheaterstats.config.mode}">Wann abrufen</label>
+                        <select th:id="'cs-mode-'+${p.endpoint.name()}" name="mode" class="form-input" th:disabled="${!canEdit}">
+                            <option th:each="m : ${checkModes}"
+                                    th:value="${m.name()}"
+                                    th:text="#{${m.labelKey}}"
+                                    th:selected="${m == p.mode}"
+                                    th:disabled="${m.runsOnConnect and p.endpoint.tokenCost > config.connectTokenBudget}"
+                                    th:title="#{${m.descriptionKey}}"></option>
+                        </select>
+                        <span th:if="${p.endpoint.tokenCost > config.connectTokenBudget}" class="text-hint"
+                              th:text="#{cheaterstats.config.mode.over-budget(${config.connectTokenBudget})}">
+                            Die automatischen Stufen sind gesperrt: Die Kosten liegen über dem Connect-Budget.
+                        </span>
+                        <span class="text-hint" th:text="#{cheaterstats.config.mode.first-connect-hint}">
+                            „Nur beim ersten Connect" läuft einmal je Spieler.
+                        </span>
+                        <span th:if="${p.endpoint.name() == 'CHECK_USER'}" class="text-hint"
+                              th:text="#{cheaterstats.config.mode.check-user-warning}">
+                            Achtung: „Nicht verfügbar" und „Nur händisch" schalten die Server-Einträge-Prüfung beim Verbinden komplett ab.
+                        </span>
+                    </div>
+
+                    <div th:if="${p.endpoint.name() == 'CHECK_USER'}">
+                        <div class="form-group">
+                            <label class="form-label" th:for="'cs-flagged-roles-'+${p.endpoint.name()}" th:text="#{cheaterstats.config.flagged-roles}">Belastende Rollen (Komma-getrennt)</label>
+                            <input th:id="'cs-flagged-roles-'+${p.endpoint.name()}" type="text" name="flaggedRoleKeywords" class="form-input"
+                                   placeholder="customer, reseller, buyer, kunde"
+                                   th:value="${#strings.listJoin(p.flaggedRoleKeywords, ', ')}"
+                                   th:disabled="${!canEdit}">
+                            <span class="text-hint" th:text="#{cheaterstats.config.flagged-roles.hint}">
+                                Teiltreffer, Groß-/Kleinschreibung egal.
+                            </span>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" th:for="'cs-neutral-roles-'+${p.endpoint.name()}" th:text="#{cheaterstats.config.neutral-roles}">Rollen ohne Aussage (Komma-getrennt)</label>
+                            <input th:id="'cs-neutral-roles-'+${p.endpoint.name()}" type="text" name="neutralRoleKeywords" class="form-input"
+                                   placeholder="no roles, member, verified, user"
+                                   th:value="${#strings.listJoin(p.neutralRoleKeywords, ', ')}"
+                                   th:disabled="${!canEdit}">
+                            <span class="text-hint" th:text="#{cheaterstats.config.neutral-roles.hint}">
+                                Wirkt nur, solange oben nichts steht.
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="form-group" th:if="${p.endpoint.name() == 'CHECK_MESSAGES'}">
+                        <label class="form-label" th:for="'cs-message-keywords-'+${p.endpoint.name()}" th:text="#{cheaterstats.config.keywords}">Stichwörter (Komma-getrennt)</label>
+                        <input th:id="'cs-message-keywords-'+${p.endpoint.name()}" type="text" name="messageKeywords" class="form-input"
+                               th:value="${#strings.listJoin(p.messageKeywords, ', ')}"
+                               th:disabled="${!canEdit}">
+                        <span class="text-hint" th:text="#{cheaterstats.config.keywords.hint}">
+                            Gesucht wird mit dem ersten Stichwort.
+                        </span>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" th:for="'cs-notes-'+${p.endpoint.name()}" th:text="#{cheaterstats.config.notes}">Notiz</label>
+                        <input th:id="'cs-notes-'+${p.endpoint.name()}" type="text" name="notes" class="form-input" th:placeholder="#{cheaterstats.config.notes.placeholder}"
+                               th:value="${p.notes}" th:disabled="${!canEdit}">
+                    </div>
+
+                    <button th:if="${canEdit}" type="submit" class="btn btn-primary btn-sm" th:text="#{cheaterstats.config.save-fetch}">Abruf speichern</button>
+                </form>
+
+                <!-- Stages. `apikeystats` yields no figure about a player and therefore gets none. -->
+                <p th:if="${!p.endpoint.isConfigurable}" class="text-hint" style="margin-top: 12px;" th:text="#{cheaterstats.config.admin-only}">
+                    Reine Verwaltungsabfrage — sagt nichts über einen Spieler und kann deshalb nichts auslösen.
+                </p>
+
+                <div th:if="${p.endpoint.isConfigurable}"
+                     style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 16px;">
+                    <form th:each="stage : ${actionStages}"
+                          th:with="t=${p.threshold(stage)}"
+                          th:action="@{'/admin/config/cheaterstats/endpoint/' + ${p.endpoint.name()} + '/stage/' + ${stage.name()}}"
+                          method="post"
+                          style="border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px;">
+
+                        <div class="flex-between" style="margin-bottom: 8px;">
+                            <strong th:text="#{${stage.labelKey}}">Stufe</strong>
+                            <span th:if="${t != null and t.isArmed}" class="status-badge active" th:text="#{cheaterstats.config.armed-badge}">scharf</span>
+                            <span th:if="${t != null and t.enabled and !t.hasAnyThreshold}"
+                                  class="status-badge ban-type" th:text="#{cheaterstats.config.no-threshold}">ohne Schwelle</span>
+                        </div>
+                        <p class="text-hint" th:text="#{${stage.descriptionKey}}">Beschreibung</p>
+
+                        <label class="form-checkbox" style="margin: 8px 0;">
+                            <input type="checkbox" name="enabled" value="true"
+                                   th:checked="${t != null and t.enabled}" th:disabled="${!canEdit}">
+                            <span class="checkbox-toggle"></span>
+                            <div class="checkbox-label"><span th:text="#{cheaterstats.config.stage-armed}">Diese Folge ist scharf</span></div>
+                        </label>
+
+                        <!-- The fields come from `CheaterStatsEndpoint.metrics` — the same list the evaluator reads. A field
+                             shown here also takes effect. -->
+                        <div class="form-group" th:each="m : ${p.endpoint.metrics}">
+                            <label class="form-label" th:for="'cs-metric-'+${p.endpoint.name()}+'-'+${stage.name()}+'-'+${m.fieldName}" th:text="#{${m.labelKey}}">Kennzahl</label>
+
+                            <input th:id="'cs-metric-'+${p.endpoint.name()}+'-'+${stage.name()}+'-'+${m.fieldName}" th:if="${m.type.name() == 'INT'}"
+                                   type="number" min="0" class="form-input"
+                                   th:name="${m.fieldName}"
+                                   th:value="${t != null} ? ${t.numberFor(m)} : null"
+                                   th:disabled="${!canEdit}" th:placeholder="#{cheaterstats.config.never-triggers}">
+
+                            <input th:id="'cs-metric-'+${p.endpoint.name()}+'-'+${stage.name()}+'-'+${m.fieldName}" th:if="${m.type.name() == 'DOUBLE'}"
+                                   type="number" min="0" step="0.1" class="form-input"
+                                   th:name="${m.fieldName}"
+                                   th:value="${t != null} ? ${t.numberFor(m)} : null"
+                                   th:disabled="${!canEdit}" th:placeholder="#{cheaterstats.config.never-triggers}">
+
+                            <select th:id="'cs-metric-'+${p.endpoint.name()}+'-'+${stage.name()}+'-'+${m.fieldName}" th:if="${m.type.name() == 'LEVEL'}" class="form-input"
+                                    th:name="${m.fieldName}" th:disabled="${!canEdit}">
+                                <option value="" th:text="#{cheaterstats.config.no-level}">— keine —</option>
+                                <option th:each="r : ${riskLevels}"
+                                        th:value="${r.name()}" th:text="#{${r.labelKey}}"
+                                        th:selected="${t != null and r == t.levelFor(m)}"></option>
+                            </select>
+
+                            <label th:if="${m.type.name() == 'BOOLEAN'}" class="form-checkbox">
+                                <input type="checkbox" value="true"
+                                       th:name="${m.fieldName}"
+                                       th:checked="${t != null and t.flagFor(m)}" th:disabled="${!canEdit}">
+                                <span class="checkbox-toggle"></span>
+                                <div class="checkbox-label"><span th:text="#{cheaterstats.config.sufficient}">genügt als Grund</span></div>
+                            </label>
+
+                            <span class="text-hint" th:text="#{${m.hintKey}}">Hinweis</span>
+                        </div>
+
+                        <button th:if="${canEdit}" type="submit" class="btn btn-primary btn-sm"
+                                th:text="#{cheaterstats.config.save-stage(${#messages.msg(stage.labelKey)})}">Speichern</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel-card">
+            <form th:action="@{/admin/config/cheaterstats/budgets}" method="post">
+                <div class="panel-card__section">
+                    <h2 class="t-h3" th:text="#{cheaterstats.config.budgets.title}">Budgets &amp; Ban-Logik</h2>
+                    <p class="page-desc">
+                        <span th:text="#{cheaterstats.config.budgets.used-today}">Heute schon verbraucht:</span> <strong th:text="#{cheaterstats.tokens(${tokensUsedToday})}">0</strong>.
+                        <span th:if="${keyStatus != null and keyStatus.tokensRemaining != null}"
+                              th:text="#{cheaterstats.config.budgets.remaining(${keyStatus.tokensRemaining})}"></span>
+                        <a href="/admin/config/cheaterstats/usage" th:text="#{cheaterstats.config.budgets.usage-link}">Zur Verbrauchsübersicht</a>
+                    </p>
+
+                    <div class="form-group">
+                        <label for="connectTokenBudget" th:text="#{cheaterstats.config.connect-budget}">Connect-Budget je Endpunkt (Tokens)</label>
+                        <input type="number" id="connectTokenBudget" name="connectTokenBudget" min="0"
+                               class="form-input" th:value="${config.connectTokenBudget}" th:disabled="${!canEdit}">
+                        <p class="hint" th:text="#{cheaterstats.config.connect-budget.hint}">
+                            Teurere Endpunkte können nicht automatisch beim Verbinden laufen. Das ist der
+                            Schutz davor, dass ein 25-Token-Abruf versehentlich bei jedem Connect feuert.
+                        </p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="connectCheckBudgetMs" th:text="#{cheaterstats.config.connect-time}">Zeitbudget je Connect (ms)</label>
+                        <input type="number" id="connectCheckBudgetMs" name="connectCheckBudgetMs" min="500" max="30000"
+                               class="form-input" th:value="${config.connectCheckBudgetMs}" th:disabled="${!canEdit}">
+                        <p class="hint" th:text="#{cheaterstats.config.connect-time.hint}">Danach werden die restlichen Endpunkte übersprungen — der Spieler wartet im Verbindungsbildschirm.</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="dailyTokenBudget" th:text="#{cheaterstats.config.daily-budget}">Tagesbudget (Tokens, 0 = unbegrenzt)</label>
+                        <input type="number" id="dailyTokenBudget" name="dailyTokenBudget" min="0"
+                               class="form-input" th:value="${config.dailyTokenBudget}" th:disabled="${!canEdit}">
+                        <p class="hint" th:text="#{cheaterstats.config.daily-budget.hint}">Ist es aufgebraucht, entfallen die Prüfungen — Spieler werden dadurch nicht abgewiesen.</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="reserveTokens" th:text="#{cheaterstats.config.reserve}">Reserve (Tokens)</label>
+                        <input type="number" id="reserveTokens" name="reserveTokens" min="0"
+                               class="form-input" th:value="${config.reserveTokens}" th:disabled="${!canEdit}">
+                        <p class="hint" th:text="#{cheaterstats.config.reserve.hint}">Unterschreitet das Restkontingent diesen Wert, laufen nur noch händische Prüfungen.</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="minRequestIntervalMs" th:text="#{cheaterstats.config.interval}">Sendeabstand (ms, 0 = keine Drossel)</label>
+                        <input type="number" id="minRequestIntervalMs" name="minRequestIntervalMs" min="0" max="5000"
+                               class="form-input" th:value="${config.minRequestIntervalMs}" th:disabled="${!canEdit}">
+                        <p class="hint" th:text="#{cheaterstats.config.interval.hint}">
+                            Mindestabstand zwischen zwei Anfragen an CheaterStats.
+                        </p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="recheckCooldownMinutes" th:text="#{cheaterstats.config.reuse}">Ergebnis wiederverwenden (Minuten, 0 = aus)</label>
+                        <input type="number" id="recheckCooldownMinutes" name="recheckCooldownMinutes" min="0" max="1440"
+                               class="form-input" th:value="${config.recheckCooldownMinutes}" th:disabled="${!canEdit}">
+                        <p class="hint" th:text="#{cheaterstats.config.reuse.hint}">
+                            Betrifft nur Endpunkte auf „Automatisch beim Verbinden".
+                        </p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="banTriggerMode" th:text="#{cheaterstats.config.ban-trigger}">Wann wird gebannt</label>
+                        <select id="banTriggerMode" name="banTriggerMode" class="form-input" th:disabled="${!canEdit}">
+                            <option th:each="m : ${banTriggerModes}"
+                                    th:value="${m.name()}" th:text="#{${m.labelKey}}"
+                                    th:title="#{${m.descriptionKey}}"
+                                    th:selected="${m == config.banTriggerMode}"></option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="minSignalCount" th:text="#{cheaterstats.config.min-signals}">Nötige Treffer (nur bei „Mehrere Treffer nötig")</label>
+                        <input type="number" id="minSignalCount" name="minSignalCount" min="1"
+                               class="form-input" th:value="${config.minSignalCount}" th:disabled="${!canEdit}">
+                    </div>
+                </div>
+
+                <div class="modal-footer" th:if="${canEdit}">
+                    <button type="submit" class="btn btn-danger btn-lg" th:text="#{cheaterstats.config.save-budgets}">Budgets speichern</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Ignored Servers -->
+        <div class="panel-card">
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{cheaterstats.config.ignored.title}">Ignorierte Server</h2>
+                <p class="text-muted" th:text="#{cheaterstats.config.ignored.hint}">CheaterStats Einträge von diesen Servern werden ignoriert.</p>
+
+                <div th:if="${#sets.isEmpty(config.ignoredServerIds)}" class="no-results">
+                    <p th:text="#{cheaterstats.config.ignored.empty}">Keine Server auf der Ignorierliste.</p>
+                </div>
+
+                <table th:if="${!#sets.isEmpty(config.ignoredServerIds)}" class="user-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{cheaterstats.config.ignored.server-id}">Server ID</th>
+                            <th scope="col" th:if="${canEdit}" th:text="#{cheaterstats.action}">Aktion</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="serverId : ${config.ignoredServerIds}">
+                            <td th:text="${serverId}">Server ID</td>
+                            <td th:if="${canEdit}">
+                                <form th:action="@{/admin/config/cheaterstats/remove-ignored-server}" method="post" style="display: inline;">
+                                    <input type="hidden" name="serverId" th:value="${serverId}">
+                                    <button type="submit" class="btn btn-danger btn-sm" th:text="#{cheaterstats.config.ignored.remove}">Entfernen</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div th:if="${canEdit}" style="margin-top: 16px;">
+                    <form th:action="@{/admin/config/cheaterstats/add-ignored-server}" method="post" style="display: flex; gap: 8px;">
+                        <input th:aria-label="#{cheaterstats.config.ignored.discord-id}" type="text"
+                               name="serverId"
+                               class="form-input"
+                               th:placeholder="#{cheaterstats.config.ignored.discord-id}"
+                               required
+                               style="flex: 1;">
+                        <button type="submit" class="btn btn-primary" th:text="#{cheaterstats.config.ignored.add}">Hinzufügen</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

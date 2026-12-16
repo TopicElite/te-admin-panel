@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head-users(#{fivem.stash.detail.title})}"></head>
+<body>
+
+<th:block th:replace="~{fragments/layout :: navbar-user(${webUser})}"></th:block>
+
+<main class="container" id="content">
+    <!--/* Bean calls are forbidden inside fragment parameters (restricted mode): compute the value with th:with first. */-->
+    <th:block th:with="backToPage=${@gameDataServers.currentPage()} ?: '/fivem/stash'">
+        <div th:replace="~{fragments/game-feature :: other-server(${backToPage})}"></div>
+    </th:block>
+
+    <a href="/fivem/stash" class="back-link" th:text="#{fivem.stash.back}">&#8592; Lagersuche</a>
+
+    <!-- Result of the removal as flash attribute: the message names the path (live in the game or database).
+         Deliberately WITHOUT a static class attribute (reason: fivem/vehicle-detail.html). -->
+    <div th:if="${stashMessage}" th:class="${stashMessageOk} ? 'success-banner' : 'error-banner'"
+         style="margin-bottom:16px;">
+        <span class="icon" th:text="${stashMessageOk} ? '&#10003;' : '&#9888;'"></span>
+        <span th:text="${stashMessage}"></span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+    </div>
+
+    <!-- Page Header -->
+    <div class="page-header page-header--top">
+        <div>
+            <div class="page-header__title">
+                <h1 th:text="${stash.name}">police_stash_1_1</h1>
+            </div>
+            <div class="page-header__meta t-ui t-sub">
+                <span th:if="${stash.hasOwner}" th:text="#{fivem.stash.personal}">Persönliches Lager</span>
+                <span th:if="${!stash.hasOwner}" th:text="#{fivem.stash.shared}">Geteiltes Lager</span>
+            </div>
+            <div th:replace="~{fragments/game-feature :: source(null)}"></div>
+        </div>
+    </div>
+
+    <div id="stashConfig" style="display:none;"
+         th:data-can-remove-item="${webUser.permissions.canRemoveItemFromFiveMStash}">
+    </div>
+
+    <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;align-items:start;">
+
+        <div style="min-width:0;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                <span class="storage-label" style="margin-bottom:0;" th:text="#{fivem.stash.contents}">Inhalt</span>
+                <span class="t-body t-muted" id="invMeta"
+                      th:text="#{fivem.common.items(${#lists.size(stash.items)})}">0 Items</span>
+            </div>
+            <div style="margin-bottom:6px;" th:if="${!#lists.isEmpty(stash.items)}">
+                <input th:aria-label="#{fivem.common.search-items}" th:placeholder="#{fivem.common.search-items.placeholder}" class="search-input" style="width:100%;" data-action-input="filterInv">
+            </div>
+            <div class="inv-grid" id="invGrid" th:if="${!#lists.isEmpty(stash.items)}">
+                <div th:each="item : ${stash.items}"
+                     class="inv-slot"
+                     th:data-slot="${item.slot}"
+                     th:data-name="${item.name}"
+                     th:data-label="${item.label}"
+                     th:data-count="${item.count}">
+                </div>
+            </div>
+            <div th:if="${#lists.isEmpty(stash.items)}"
+                 class="t-sub t-center" style="padding:40px 0;">
+                <strong th:text="#{fivem.common.empty}">Leer</strong>
+            </div>
+        </div>
+
+        <!-- Rechts: Lagerdaten + Besitzer -->
+        <div style="min-width:0;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                <span class="storage-label" style="margin-bottom:0;" th:text="#{fivem.stash.data}">Lagerdaten</span>
+            </div>
+
+            <div class="panel-card">
+                <div class="info-fields">
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{fivem.common.name}">Name</span>
+                        <span class="f-val mono" th:text="${stash.name}">—</span>
+                        <span class="no-edit"></span>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{fivem.stash.saved}">Gespeichert</span>
+                        <span class="f-val" th:if="${stash.lastUpdated != null}"
+                              th:text="#{fivem.format.time-suffix(${#times.format(stash.lastUpdated, #messages.msg('format.date-time'))})}">—</span>
+                        <span class="f-val muted" th:if="${stash.lastUpdated == null}">—</span>
+                        <span class="no-edit"></span>
+                    </div>
+                </div>
+                <p class="text-hint" style="margin:10px 0 0;" th:text="#{fivem.stash.saved-hint}">
+                    Die Seite zeigt den zuletzt gespeicherten Stand. Wird das Lager gerade im Spiel benutzt,
+                    kann es dort schon anders aussehen — das Inventar-Skript speichert alle paar Minuten.
+                </p>
+            </div>
+
+            <div class="panel-card" style="margin-top: 14px;">
+                <div class="panel-card__head panel-card__head--caps" th:text="#{fivem.common.owner}">Besitzer</div>
+                <div class="info-fields" th:if="${stash.hasOwner}">
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{fivem.common.name}">Name</span>
+                        <span class="f-val" th:if="${stash.ownerName != null}" th:text="${stash.ownerName}">—</span>
+                        <span class="f-val muted" th:if="${stash.ownerName == null}">—</span>
+                        <span class="no-edit"></span>
+                    </div>
+                    <div class="info-field">
+                        <span class="f-label" th:text="#{fivem.common.identifier}">Identifier</span>
+                        <span class="f-val mono muted" th:text="${stash.owner}">—</span>
+                        <span class="no-edit"></span>
+                    </div>
+                </div>
+                <p class="text-hint" th:if="${!stash.hasOwner}" style="margin:4px 0;" th:text="#{fivem.stash.no-owner}">
+                    Kein Besitzer hinterlegt — das Lager wird geteilt (z. B. Fraktion oder Firma).
+                </p>
+                <div style="padding:10px 0 4px;"
+                     th:if="${stash.ownerPath != null and webUser.permissions.canViewFiveMCharacterDetails}">
+                    <a th:href="@{${stash.ownerPath}}"
+                       class="btn btn-sm" th:text="#{fivem.common.open-character}">
+                        Charakter öffnen
+                    </a>
+                </div>
+            </div>
+        </div>
+
+    </div><!-- /detail-layout -->
+</main>
+
+<!-- Remove item modal. The item name goes along: the server checks the slot still holds the same item. -->
+<div th:if="${webUser.permissions.canRemoveItemFromFiveMStash}" id="removeStashItemModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 class="modal-title" th:text="#{fivem.common.remove-item}">Item entfernen</h2>
+            <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="removeStashItemModal">&times;</button>
+        </div>
+        <form th:action="@{/fivem/stash/remove-item}" method="post">
+            <input type="hidden" name="name" th:value="${stash.name}"/>
+            <input type="hidden" name="owner" th:value="${stash.owner}"/>
+            <input type="hidden" id="removeStashItemSlot" name="slot" value="0"/>
+            <input type="hidden" id="removeStashItemName" name="item" value=""/>
+            <div class="modal-body">
+                <p id="removeStashItemLabel" class="t-sub" style="margin-bottom:12px;"></p>
+                <div class="form-group">
+                    <label for="removeStashItemCount" th:text="#{fivem.common.amount-required}">Anzahl *</label>
+                    <input type="number" id="removeStashItemCount" name="count" class="form-input" min="1" value="1" required>
+                </div>
+                <p class="text-hint" style="margin:10px 0 0;" th:text="#{fivem.stash.remove-hint}">
+                    Ist das Lager im Spiel geladen, wird live entfernt; sonst direkt in der Datenbank.
+                    Rückgängig machen lässt sich das nicht.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="removeStashItemModal" th:text="#{common.cancel}">Abbrechen</button>
+                <button type="submit" class="btn btn-danger btn-lg" th:text="#{fivem.common.remove}">Entfernen</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<th:block th:replace="~{fragments/layout :: footer}"></th:block>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<!-- Item images: address from the settings (ItemImages) and version number (ItemImageVersionService) -->
+<script th:nonce="${cspNonce}" th:inline="javascript">window.ITEM_IMAGE_BASE = /*[[${itemImageBase}]]*/ "/item-images/"; window.ITEM_IMAGE_VERSION = /*[[${itemImageVersion}]]*/ 0;</script>
+<script th:src="@{/js/fivem-char-shared.js}"></script>
+<script th:src="@{/js/fivem-stash-detail.js}"></script>
+</body>
+</html>

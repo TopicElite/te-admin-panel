@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-users(#{activity.ratings.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{activity.ratings.title}">Support-Bewertungen</h1>
+                <p class="page-desc" th:text="#{activity.ratings.intro}">Was Spieler nach einem Voice-Support oder einem Ticket vergeben haben. Beim Voice-Support zählt die Bewertung für alle Teamler im Kanal, beim Ticket für den Bearbeiter — oder für die Kategorie als Team.</p>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px;">
+            <div class="panel-card panel-card--padded t-center">
+                <div class="t-meta t-muted" style="margin-bottom: 4px;" th:text="#{activity.ratings.average}">Ø Sterne</div>
+                <div class="t-fg t-h1 te-num t-strong">
+                    <span th:if="${overview.average != null}" th:text="${#numbers.formatDecimal(overview.average, 1, 2)}">4,50</span>
+                    <span th:if="${overview.average == null}" class="t-muted">–</span>
+                </div>
+            </div>
+            <div class="panel-card panel-card--padded t-center">
+                <div class="t-meta t-muted" style="margin-bottom: 4px;" th:text="#{activity.ratings.count}">Bewertungen</div>
+                <div class="t-fg t-h1 te-num t-strong" th:text="${overview.count}">0</div>
+            </div>
+            <div class="panel-card panel-card--padded t-center"
+                 th:title="#{activity.ratings.response-rate.hint}">
+                <div class="t-meta t-muted" style="margin-bottom: 4px;" th:text="#{activity.ratings.response-rate}">Antwortquote</div>
+                <div class="t-fg t-h1 te-num t-strong">
+                    <span th:if="${overview.requested > 0}"
+                          th:text="#{activity.ratings.percent(${overview.answered * 100 / overview.requested})}">0 %</span>
+                    <span th:if="${overview.requested == 0}" class="t-muted">–</span>
+                </div>
+                <div class="t-meta t-muted" th:if="${overview.requested > 0}"
+                     th:text="#{activity.ratings.answered(${overview.answered}, ${overview.requested})}"></div>
+            </div>
+            <div class="panel-card panel-card--padded t-center"
+                 th:title="#{activity.ratings.resolved.hint}">
+                <div class="t-meta t-muted" style="margin-bottom: 4px;" th:text="#{activity.ratings.resolved}">Problem gelöst</div>
+                <div class="t-fg t-h1 te-num t-strong">
+                    <span th:if="${overview.resolvedPercent != null}" th:text="#{activity.ratings.percent(${overview.resolvedPercent})}">0 %</span>
+                    <span th:if="${overview.resolvedPercent == null}" class="t-muted">–</span>
+                </div>
+                <div class="t-meta t-muted" th:if="${overview.withDetails > 0}">
+                    <th:block th:each="entry, stat : ${overview.resolutionCounts}"><span th:text="#{${entry.key.labelKey}} + ' ' + ${entry.value}">Ja 0</span><span th:unless="${stat.last}"> · </span></th:block>
+                </div>
+            </div>
+        </div>
+
+        <div th:if="${!#lists.isEmpty(overview.tagCounts)}" class="panel-card panel-card--padded" style="margin-bottom: 20px;">
+            <div class="t-meta t-muted" style="margin-bottom: 8px;"
+                 th:text="#{activity.ratings.tags(${overview.withDetails})}">Stichworte</div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                <span th:each="tc : ${overview.tagCounts}" class="t-ui"
+                      th:with="tagColor=${tc.tag.positive ? 'var(--accent-green)' : 'var(--accent-red)'}"
+                      th:style="'color: ' + ${tagColor} + '; border: 1px solid ' + ${tagColor} + '; padding: 2px 10px; border-radius: 999px;'">
+                    <span th:text="#{${tc.tag.labelKey}}">Freundlich</span>
+                    <strong class="te-num" th:text="${tc.count}">0</strong>
+                </span>
+            </div>
+        </div>
+
+        <form method="get" action="/activity/ratings"
+              class="filter-bar">
+            <div class="form-group" style="min-width: 200px; margin: 0;">
+                <label for="ratings-supporter" class="form-label" style="margin-bottom: 6px; display: block;" th:text="#{activity.ratings.filter.supporter}">Teamler</label>
+                <select id="ratings-supporter" name="supporter" class="form-input">
+                    <option value="" th:selected="${selectedSupporterId == null}" th:text="#{activity.ratings.filter.all-supporters}">Alle Teamler</option>
+                    <option th:if="${selectedSupporter != null and !selectedSupporter.webUserActive}"
+                            th:value="${selectedSupporter.id}" selected
+                            th:text="#{activity.ratings.filter.inactive(${selectedSupporter.user.username})}"></option>
+                    <option th:each="member : ${teamMembers}"
+                            th:value="${member.id}"
+                            th:text="${member.user.username}"
+                            th:selected="${selectedSupporterId != null and selectedSupporterId == member.id}"></option>
+                </select>
+            </div>
+            <div class="form-group" style="min-width: 130px; margin: 0;">
+                <label for="ratings-source" class="form-label" style="margin-bottom: 6px; display: block;" th:text="#{activity.ratings.filter.source}">Art</label>
+                <select id="ratings-source" name="source" class="form-input">
+                    <option value="" th:selected="${selectedSource == ''}" th:text="#{activity.ratings.filter.all}">Alle</option>
+                    <option value="VOICE" th:selected="${selectedSource == 'VOICE'}" th:text="#{activity.ratings.source.voice}">Voice-Support</option>
+                    <option value="TICKET" th:selected="${selectedSource == 'TICKET'}" th:text="#{activity.ratings.source.ticket}">Ticket</option>
+                </select>
+            </div>
+            <div class="form-group" style="min-width: 130px; margin: 0;">
+                <label for="ratings-stars" class="form-label" style="margin-bottom: 6px; display: block;" th:text="#{activity.ratings.filter.stars}">Sterne</label>
+                <select id="ratings-stars" name="stars" class="form-input">
+                    <option value="" th:selected="${selectedStars == null}" th:text="#{activity.ratings.filter.all}">Alle</option>
+                    <option th:each="n : ${#numbers.sequence(5, 1, -1)}"
+                            th:value="${n}"
+                            th:text="#{activity.ratings.filter.star-count(${n})}"
+                            th:selected="${selectedStars != null and selectedStars == n}"></option>
+                </select>
+            </div>
+            <div class="form-group" style="margin: 0;">
+                <label for="ratings-from" class="form-label" style="margin-bottom: 6px; display: block;" th:text="#{activity.ratings.filter.from}">Von</label>
+                <input id="ratings-from" type="date" name="from" class="form-input" th:value="${from}" />
+            </div>
+            <div class="form-group" style="margin: 0;">
+                <label for="ratings-to" class="form-label" style="margin-bottom: 6px; display: block;" th:text="#{activity.ratings.filter.to}">Bis</label>
+                <input id="ratings-to" type="date" name="to" class="form-input" th:value="${to}" />
+            </div>
+            <label for="ratings-with-comment" style="display: flex; align-items: center; gap: 8px; align-self: flex-end; padding-bottom: 9px; cursor: pointer;">
+                <input id="ratings-with-comment" type="checkbox" name="withComment" value="true" th:checked="${withComment}" />
+                <span class="t-ui" th:text="#{activity.ratings.filter.with-comment}">Nur mit Rezension</span>
+            </label>
+            <div class="filter-bar__actions">
+                <button type="submit" class="btn btn-primary" th:text="#{activity.filter.apply}">Filtern</button>
+                <a href="/activity/ratings" class="btn" th:text="#{activity.filter.reset}">Zurücksetzen</a>
+            </div>
+        </form>
+
+        <div class="user-table-container">
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{activity.ratings.col.date}">Support am</th>
+                        <th scope="col" th:text="#{activity.ratings.col.source}">Art</th>
+                        <th scope="col" th:text="#{activity.ratings.col.player}">Spieler</th>
+                        <th scope="col" th:text="#{activity.ratings.col.supporter}">Teamler</th>
+                        <th scope="col" th:text="#{activity.ratings.col.stars}">Sterne</th>
+                        <th scope="col" th:text="#{activity.ratings.col.details}">Details &amp; Rezension</th>
+                        <th scope="col" th:if="${canDelete}" th:text="#{activity.ratings.col.action}">Aktion</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${rows}">
+                        <td class="t-body" style="white-space: nowrap;"
+                            th:text="${#times.format(row.rating.createdAt, #messages.msg('format.date-time'))}"></td>
+                        <td class="t-body" style="white-space: nowrap;">
+                            <span th:if="${row.rating.source.name() == 'VOICE'}" th:text="#{activity.ratings.voice}">Voice</span>
+                            <th:block th:if="${row.rating.source.name() == 'TICKET'}">
+                                <span th:text="#{activity.ratings.ticket-number(${#numbers.formatInteger(row.rating.ticketNumber ?: 0, 4)})}">Ticket #0001</span>
+                                <div class="t-meta t-muted" th:if="${row.rating.ticketCategory != null}" th:text="${row.rating.ticketCategory}"></div>
+                            </th:block>
+                        </td>
+                        <td>
+                            <a th:if="${row.playerKnown}" class="t-fg"
+                               th:href="@{/user/{id}/view(id=${row.rating.playerDiscordIdLong})}"
+                               style="text-decoration: none; font-weight: 500;"
+                               th:text="${row.rating.playerName}"></a>
+                            <span th:unless="${row.playerKnown}" th:text="${row.rating.playerName}"></span>
+                            <div class="t-meta t-muted te-num" th:text="${row.rating.playerDiscordIdLong}"></div>
+                        </td>
+                        <td>
+                            <th:block th:each="supporter, stat : ${row.supporters}">
+                                <a th:if="${supporter.webUserId != null}" class="t-fg"
+                                   th:href="@{/webuser/{id}/view(id=${supporter.webUserId},tab='ratings')}"
+                                   style="text-decoration: none;" th:text="${supporter.name}"></a>
+                                <span th:if="${supporter.webUserId == null}" th:text="${supporter.name}"></span><span th:unless="${stat.last}">, </span>
+                            </th:block>
+                            <span class="t-muted" th:if="${#lists.isEmpty(row.supporters) and row.rating.teamRating}"
+                                  th:title="#{activity.ratings.team.hint}" th:text="#{activity.ratings.team}">Team</span>
+                            <span class="t-muted" th:if="${#lists.isEmpty(row.supporters) and !row.rating.teamRating}">—</span>
+                        </td>
+                        <td style="white-space: nowrap;"
+                            th:aria-label="#{activity.ratings.stars-of-five(${row.rating.stars})}">
+                            <span style="color: var(--accent-yellow);" th:text="${#strings.repeat('★', row.rating.stars)}"></span><span class="t-muted" th:text="${#strings.repeat('★', 5 - row.rating.stars)}"></span>
+                        </td>
+                        <td class="t-body" style="max-width: 520px;">
+                            <th:block th:replace="~{fragments/support-rating :: details(${row})}"></th:block>
+                        </td>
+                        <td th:if="${canDelete}">
+                            <form th:action="@{'/activity/ratings/' + ${row.rating.id} + '/delete'}" method="post" style="display: inline;"
+                                  th:data-te-confirm-title="#{activity.ratings.delete.title}"
+                                  th:data-te-confirm="#{activity.ratings.delete.text}"
+                                  th:data-te-confirm-label="#{activity.delete}">
+                                <button type="submit" class="btn btn-danger" th:text="#{activity.delete}">Löschen</button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(rows)}">
+                        <td class="empty-state" th:colspan="${canDelete ? 7 : 6}" th:text="#{activity.ratings.empty}">
+                            Keine Bewertungen zu diesem Filter.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        <div th:if="${totalPages > 1}"
+             style="display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 20px; flex-wrap: wrap;">
+            <a th:if="${currentPage > 0}"
+               th:href="@{/activity/ratings(supporter=${selectedSupporterId},stars=${selectedStars},from=${from},to=${to},withComment=${withComment},source=${selectedSource},page=${currentPage - 1})}"
+               class="btn btn-sm" th:text="#{activity.page.back}">← Zurück</a>
+            <span class="t-body t-muted" th:text="#{activity.page.of(${currentPage + 1}, ${totalPages})}">Seite 1 von 1</span>
+            <a th:if="${currentPage < totalPages - 1}"
+               th:href="@{/activity/ratings(supporter=${selectedSupporterId},stars=${selectedStars},from=${from},to=${to},withComment=${withComment},source=${selectedSource},page=${currentPage + 1})}"
+               class="btn btn-sm" th:text="#{activity.page.next}">Weiter →</a>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

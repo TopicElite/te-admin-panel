@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{embed.admin.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content"
+         th:data-csrf-token="${_csrf.token}"
+         th:data-csrf-header="${_csrf.headerName}">
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{embed.admin.title}">Embed-Verwaltung</h1>
+                <p class="page-desc" th:text="#{embed.admin.intro}">
+                    Channel-Berechtigungen und Templates für den Embed Builder verwalten.
+                </p>
+            </div>
+            <a href="/embed" class="btn" th:text="#{embed.admin.open-builder}">Embed Builder öffnen</a>
+        </div>
+
+        <!-- Tab-Navigation -->
+        <div style="display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--border);">
+            <button class="tab-btn active" data-tab="permissions" data-action="switchTab" th:text="#{embed.admin.tab.permissions}">
+                Channel-Berechtigungen
+            </button>
+            <button class="tab-btn" data-tab="templates" data-action="switchTab">
+                <span th:text="#{embed.admin.tab.templates}">Templates</span> (<span th:text="${templates.size()}">0</span>)
+            </button>
+        </div>
+
+        <!-- Tab: Permissions -->
+        <div id="tab-permissions">
+            <div class="page-header" style="margin-bottom: 16px;">
+                <div></div>
+                <button class="btn btn-primary" data-open-modal="addPermModal" th:text="#{embed.admin.grant}">+ Berechtigung vergeben</button>
+            </div>
+
+            <div class="user-table-container">
+                <table class="user-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{embed.admin.col.user}">Benutzer</th>
+                            <th scope="col" th:text="#{embed.admin.col.channel}">Channel</th>
+                            <th class="t-center" scope="col" style="width: 100px;" th:text="#{embed.admin.col.action}">Aktion</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="perm : ${permissions}">
+                            <td>
+                                <img th:src="${perm.webUser.discordAvatarUrl}" alt="" style="width:24px;height:24px;border-radius:50%;vertical-align:middle;margin-right:8px;">
+                                <span th:text="${perm.webUser.user.username}"></span>
+                            </td>
+                            <td class="t-body" style="font-family: monospace;" th:text="${perm.channelName}"></td>
+                            <td class="t-center">
+                                <button class="btn btn-sm btn-danger"
+                                        th:data-id="${perm.id}"
+                                        data-action="removePermission" th:text="#{embed.admin.remove}">
+                                    Entfernen
+                                </button>
+                            </td>
+                        </tr>
+                        <tr th:if="${permissions.empty}">
+                            <td colspan="3" class="empty-state" th:text="#{embed.admin.permissions.empty}">
+                                Keine Berechtigungen vergeben. Klicke auf "+ Berechtigung vergeben".
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Tab: Templates -->
+        <div id="tab-templates" style="display: none;">
+            <div class="user-table-container">
+                <table class="user-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{embed.templates.col.name}">Name</th>
+                            <th scope="col" th:text="#{embed.admin.col.binding}">Channel-Bindung</th>
+                            <th scope="col" th:text="#{embed.templates.col.created-by}">Erstellt von</th>
+                            <th scope="col" th:text="#{embed.templates.col.color}">Farbe</th>
+                            <th class="t-center" scope="col" style="width: 140px;" th:text="#{embed.templates.col.actions}">Aktionen</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="tpl : ${templates}">
+                            <td class="t-strong" th:text="${tpl.name}"></td>
+                            <td class="t-body" style="font-family: monospace;">
+                                <span th:if="${tpl.channelName != null}" th:text="${tpl.channelName}"></span>
+                                <span class="t-muted" th:if="${tpl.channelName == null}" th:text="#{embed.templates.global}">Global</span>
+                            </td>
+                            <td class="t-body" th:text="${tpl.createdBy?.user?.username ?: '—'}"></td>
+                            <td>
+                                <span class="dot dot--xl" th:style="'--state-color:' + ${tpl.accentColor}">&nbsp;</span>
+                                <span class="t-meta" style="font-family:monospace; margin-left:6px;" th:text="${tpl.accentColor}"></span>
+                            </td>
+                            <td class="t-center">
+                                <a th:href="@{/embed(tplId=${tpl.id})}" class="btn btn-sm" th:text="#{embed.admin.open-in-builder}">Im Builder öffnen</a>
+                                <button class="btn btn-sm btn-danger"
+                                        th:data-id="${tpl.id}"
+                                        th:data-name="${tpl.name}"
+                                        data-action="deleteTemplate"
+                                        style="margin-left: 4px;" th:text="#{embed.templates.delete}">
+                                    Löschen
+                                </button>
+                            </td>
+                        </tr>
+                        <tr th:if="${templates.empty}">
+                            <td colspan="5" class="empty-state" th:text="#{embed.admin.templates.empty}">
+                                Keine Templates vorhanden. Erstelle Templates im Embed Builder.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal: Berechtigung vergeben -->
+    <div id="addPermModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{embed.admin.modal.title}">Channel-Berechtigung vergeben</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="addPermModal">&times;</button>
+            </div>
+            <div class="modal-body" style="display: flex; flex-direction: column; gap: 16px;">
+                <div class="form-group">
+                    <label for="permWebUser" th:text="#{embed.admin.modal.user}">Benutzer</label>
+                    <select id="permWebUser" class="form-input">
+                        <option value="" th:text="#{embed.admin.modal.user.choose}">Benutzer wählen...</option>
+                        <option th:each="wu : ${webUsers}" th:value="${wu.id}" th:text="${wu.user.username}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="permChannel" th:text="#{embed.admin.modal.channel}">Channel</label>
+                    <select id="permChannel" class="form-input">
+                        <option value="" th:text="#{embed.admin.modal.channel.choose}">Channel wählen...</option>
+                        <option th:each="ch : ${guildChannels}" th:value="${ch.id}" th:text="${ch.name}"
+                                th:data-name="${ch.name}"></option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="addPermModal" th:text="#{embed.admin.cancel}">Abbrechen</button>
+                <button type="button" class="btn btn-primary" data-action="addPermission" th:text="#{embed.admin.modal.grant}">Vergeben</button>
+            </div>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:nonce="${cspNonce}">
+        const cfg = document.getElementById('content');
+        const CSRF_TOKEN = cfg.dataset.csrfToken;
+        const CSRF_HEADER = cfg.dataset.csrfHeader;
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+            document.getElementById('tab-permissions').style.display = tab === 'permissions' ? '' : 'none';
+            document.getElementById('tab-templates').style.display = tab === 'templates' ? '' : 'none';
+        }
+
+        async function addPermission() {
+            const webUserId = document.getElementById('permWebUser').value;
+            const channelSel = document.getElementById('permChannel');
+            const channelId = channelSel.value;
+            const channelName = channelSel.selectedOptions[0]?.dataset?.name || channelSel.selectedOptions[0]?.text || '';
+            if (!webUserId || !channelId) { teToast(TEI18n.t('js.embed.admin.choose-both'), { level: 'error' }); return; }
+
+            const res = await fetch('/admin/embed/api/permissions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', [CSRF_HEADER]: CSRF_TOKEN },
+                body: JSON.stringify({ webUserId: parseInt(webUserId), channelId, channelName })
+            });
+            if (res.ok) { closeModal('addPermModal'); location.reload(); }
+            else teToast(TEI18n.t('js.embed.save-failed'), { level: 'error' });
+        }
+
+        async function removePermission(id) {
+            const ok = await teConfirm({
+                title: TEI18n.t('js.embed.admin.remove.title'),
+                body: TEI18n.t('js.embed.admin.remove.text'),
+                confirmLabel: TEI18n.t('js.embed.admin.remove'),
+                level: 'destructive'
+            });
+            if (!ok) return;
+            const res = await fetch(`/admin/embed/api/permissions/${id}`, {
+                method: 'DELETE',
+                headers: { [CSRF_HEADER]: CSRF_TOKEN }
+            });
+            if (res.ok) location.reload();
+            else teToast(TEI18n.t('js.embed.admin.remove-failed'), { level: 'error' });
+        }
+
+        async function deleteTemplate(id, name) {
+            const ok = await teConfirm({
+                title: TEI18n.t('js.embed.template.delete.title'),
+                body: TEI18n.t('js.embed.template.delete.text', name),
+                confirmLabel: TEI18n.t('js.embed.delete'),
+                level: 'destructive'
+            });
+            if (!ok) return;
+            const res = await fetch(`/embed/api/templates/${id}`, {
+                method: 'DELETE',
+                headers: { [CSRF_HEADER]: CSRF_TOKEN }
+            });
+            if (res.ok) location.reload();
+            else teToast(TEI18n.t('js.embed.delete-failed'), { level: 'error' });
+        }
+
+        TEActions.register({
+            switchTab: el => switchTab(el.dataset.tab),
+            addPermission,
+            removePermission: el => removePermission(el.dataset.id),
+            deleteTemplate: el => deleteTemplate(el.dataset.id, el.dataset.name),
+        });
+    </script>
+    <style>
+        .tab-btn {
+            padding: 8px 16px;
+            border: none;
+            background: none;
+            cursor: pointer;
+            font-size: 14px;
+            color: var(--text-muted);
+            border-bottom: 2px solid transparent;
+            margin-bottom: -1px;
+            font-weight: 500;
+        }
+        .tab-btn.active {
+            color: var(--text-primary);
+            border-bottom-color: var(--accent);
+        }
+    </style>
+</body>
+</html>

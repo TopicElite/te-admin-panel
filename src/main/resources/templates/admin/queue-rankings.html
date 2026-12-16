@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{team.queue.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{team.queue.title}">Warteschlangen Prioritäten</h1>
+                <p class="page-desc" th:text="#{team.queue.intro}">
+                    Discord-Rollen → Queue-Priorität Mapping. Niedrigerer Wert = höhere Priorität. Standard: 500000.
+                </p>
+                <p class="page-desc t-muted" th:text="#{team.queue.te-staff}">
+                    Die Warteschlange selbst wird in te_staff geschaltet.
+                </p>
+            </div>
+            <button th:if="${canEdit or webUser.administrator}" class="btn btn-primary" data-open-modal="createRankingModal" th:text="#{team.group.new}">+ Neu</button>
+        </div>
+
+        <div class="user-table-container">
+            <table class="user-table" id="rankingTable">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{team.quicklinks.label}">Bezeichnung</th>
+                        <th scope="col" th:text="#{team.queue.role-id}">Discord Rollen-ID</th>
+                        <th class="t-center" scope="col" th:text="#{team.fivem-group.priority}">Priorität</th>
+                        <th class="t-center" scope="col" th:if="${canEdit or webUser.administrator}" th:text="#{profile.api-tokens.col.actions}">Aktionen</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="ranking : ${rankings}">
+                        <td th:text="${ranking.label}"></td>
+                        <td style="font-family: monospace;" th:text="${ranking.discordRoleId.toString()}"></td>
+                        <td class="t-center">
+                            <strong th:text="${ranking.priority}"
+                                    th:classappend="${ranking.priority <= 10} ? 't-info' : (${ranking.priority <= 999} ? 't-ok' : '')">
+                            </strong>
+                        </td>
+                        <td class="t-center" th:if="${canEdit or webUser.administrator}">
+                            <button class="btn"
+                                    th:data-id="${ranking.id}"
+                                    th:data-discord-role-id="${ranking.discordRoleId}"
+                                    th:data-priority="${ranking.priority}"
+                                    th:data-label="${ranking.label}"
+                                    data-action="openEditModalFromBtn" th:text="#{team.edit}">
+                                Bearbeiten
+                            </button>
+                            <form th:action="@{'/admin/queue-rankings/' + ${ranking.id} + '/delete'}" method="post"
+                                  style="display: inline;"
+                                  th:data-te-confirm-title="#{team.queue.delete.title}"
+                                  th:data-te-confirm="#{team.queue.delete.text(${ranking.label})}"
+                                  th:data-te-confirm-label="#{team.delete}">
+                                <button type="submit" class="btn btn-danger" th:text="#{team.delete}">
+                                    Löschen
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr th:if="${rankings.empty}">
+                        <td colspan="4" class="empty-state" th:text="#{team.queue.none}">
+                            Keine Einträge vorhanden. Klicke auf "+ Neu" um einen Eintrag hinzuzufügen.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Info-Box -->
+        <div class="panel-card panel-card--padded" style="margin-top: 20px;">
+            <h2 class="t-body t-muted" style="text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 12px;" th:text="#{team.queue.hints}">Hinweise</h2>
+            <ul class="t-muted t-ui" style="margin: 0; padding-left: 20px; line-height: 1.8;">
+                <li><th:block th:text="#{team.queue.hint.priority}">Priorität</th:block> <strong class="t-fg">0–10</strong> <th:block th:text="#{team.queue.hint.instant}">→ sofortiger Zugang (Staff/Team)</th:block></li>
+                <li><th:block th:text="#{team.queue.hint.priority}">Priorität</th:block> <strong class="t-fg">100–999</strong> <th:block th:text="#{team.queue.hint.preferred}">→ bevorzugte Queue (z.B. Donator, VIP)</th:block></li>
+                <li><th:block th:text="#{team.queue.hint.priority}">Priorität</th:block> <strong class="t-fg">500000</strong> <th:block th:text="#{team.queue.hint.default}">→ Standard (kein Eintrag = automatisch)</th:block></li>
+                <li><th:block th:text="#{team.queue.hint.lowest.before}">Hat ein Spieler mehrere Rollen, wird die</th:block> <strong class="t-fg" th:text="#{team.queue.hint.lowest}">niedrigste</strong> <th:block th:text="#{team.queue.hint.lowest.after}">Priorität verwendet.</th:block></li>
+                <li><th:block th:text="#{team.queue.hint.order.before}">Bei gleicher Priorität entscheidet die</th:block> <strong class="t-fg" th:text="#{team.queue.hint.order}">Join-Reihenfolge</strong>.</li>
+            </ul>
+        </div>
+    </main>
+
+    <!-- Modal: Neuen Eintrag erstellen -->
+    <div id="createRankingModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{team.queue.create}">Neuen Eintrag erstellen</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="createRankingModal">&times;</button>
+            </div>
+            <form th:action="@{/admin/queue-rankings}" method="post">
+                <div class="modal-body" style="display: flex; flex-direction: column; gap: 16px;">
+                    <div class="form-group">
+                        <label for="queue-rankings-label" th:text="#{team.quicklinks.label}">Bezeichnung</label>
+                        <input id="queue-rankings-label" type="text" name="label" class="form-input" th:placeholder="#{team.queue.label.placeholder}" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="discord-role-id" th:text="#{team.queue.role-id}">Discord Rollen-ID</label>
+                        <input id="discord-role-id" type="number" name="discordRoleId" class="form-input" th:placeholder="#{team.discord-id.placeholder}" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="priority" th:text="#{team.fivem-group.priority}">Priorität</label>
+                        <input id="priority" type="number" name="priority" class="form-input" value="100" min="0" max="499999" required />
+                        <p class="t-meta t-muted" style="margin: 6px 0 0;" th:text="#{team.queue.priority.hint}">0 = höchste Priorität · 499999 = niedrigste (Standard = 500000)</p>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="createRankingModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn-danger btn-lg" th:text="#{team.create}">Erstellen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="editRankingModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{team.queue.edit}">Eintrag bearbeiten</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="editRankingModal">&times;</button>
+            </div>
+            <form id="editRankingForm" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <div class="modal-body" style="display: flex; flex-direction: column; gap: 16px;">
+                    <div class="form-group">
+                        <label for="editLabel" th:text="#{team.quicklinks.label}">Bezeichnung</label>
+                        <input type="text" id="editLabel" name="label" class="form-input" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="editDiscordRoleId" th:text="#{team.queue.role-id}">Discord Rollen-ID</label>
+                        <input type="number" id="editDiscordRoleId" name="discordRoleId" class="form-input" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="editPriority" th:text="#{team.fivem-group.priority}">Priorität</label>
+                        <input type="number" id="editPriority" name="priority" class="form-input" min="0" max="499999" required />
+                        <p class="t-meta t-muted" style="margin: 6px 0 0;" th:text="#{team.queue.priority.hint}">0 = höchste Priorität · 499999 = niedrigste (Standard = 500000)</p>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" data-close-modal="editRankingModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn btn-danger btn-lg" th:text="#{common.save}">Speichern</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:nonce="${cspNonce}">
+        function openEditModalFromBtn(btn) {
+            document.getElementById('editDiscordRoleId').value = btn.dataset.discordRoleId;
+            document.getElementById('editPriority').value = btn.dataset.priority;
+            document.getElementById('editLabel').value = btn.dataset.label;
+            document.getElementById('editRankingForm').action = '/admin/queue-rankings/' + btn.dataset.id + '/save';
+            openModal('editRankingModal');
+        }
+
+        TEActions.register({ openEditModalFromBtn: openEditModalFromBtn });
+    </script>
+</body>
+</html>

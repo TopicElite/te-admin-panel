@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<body>
+<!-- Tab "Configs" on /fivem/txadmin — loaded by txadmin.js (TxAdminConfigController GET /list).
+     Only files the user may see; the create dialog lives in fivem/txadmin.html. -->
+<th:block th:fragment="list">
+    <div class="error-banner" th:if="${listError}" style="align-items:flex-start;">
+        <span class="icon">&#9888;</span><span th:text="${listError}"></span>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+        <p class="t-body t-muted" style="margin:0;max-width:720px;" th:text="#{txadmin.configs.desc(${server.name})}"></p>
+        <button type="button" class="btn btn-primary" th:if="${canManage}" data-open-modal="txConfigCreateModal" th:text="#{txadmin.configs.new}"></button>
+    </div>
+    <div class="user-table-container">
+        <table class="user-table">
+            <thead><tr>
+                <th scope="col" th:text="#{txadmin.configs.col.file}"></th><th scope="col" th:text="#{txadmin.configs.col.purpose}"></th><th scope="col" th:text="#{txadmin.configs.col.size}"></th><th scope="col" th:text="#{txadmin.configs.col.modified}"></th>
+                <th scope="col" th:if="${canManage}" th:text="#{txadmin.configs.col.access}"></th>
+            </tr></thead>
+            <tbody>
+                <tr th:each="r : ${rows}">
+                    <td>
+                        <a th:href="@{/fivem/txadmin/configs/{id}(id=${r.file.id}, server=${server.key})}"><code th:text="${r.file.path}"></code></a>
+                        <span th:if="${r.missing}" class="status-badge inactive" th:text="#{txadmin.configs.missing}"></span>
+                    </td>
+                    <td class="t-body" th:text="${#stored.text(r.file.description)}"></td>
+                    <td class="t-body" th:text="${r.sizeKb != null} ? ${#numbers.formatDecimal(r.sizeKb, 1, 1)} + ' KB' : '—'"></td>
+                    <td class="t-body" th:text="${r.modified != null} ? ${#times.format(r.modified, #messages.msg('format.date-time'))} : '—'"></td>
+                    <td class="t-body" th:if="${canManage}">
+                        <th:block th:if="${#lists.isEmpty(r.groupNames) and #lists.isEmpty(r.roleNames)}"><span class="t-muted" th:text="#{txadmin.configs.managers-only}"></span></th:block>
+                        <span th:each="g : ${r.groupNames}" class="status-badge count" style="margin:0 4px 4px 0;" th:text="${g}"></span>
+                        <span th:each="ro : ${r.roleNames}" class="status-badge" style="margin:0 4px 4px 0;" th:text="'@' + ${@panelMessages.get(ro)}"></span>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(rows)}"><td th:colspan="${canManage} ? 5 : 4" class="t-muted" th:text="#{txadmin.configs.empty}"></td></tr>
+            </tbody>
+        </table>
+    </div>
+</th:block>
+</body>
+</html>

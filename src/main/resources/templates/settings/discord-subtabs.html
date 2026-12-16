@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<body>
+<!-- Sub-tabs of Settings → Discord: settings.html (tab discord), discord-templates.html, discord-template.html -->
+<nav th:fragment="subtabs(active)" class="ct-tabs dc-tabs" th:aria-label="#{settings.discord.subtabs}">
+    <a class="ct-tab" th:href="@{/settings/discord}" th:classappend="${active == 'bot'} ? 'active'"
+       th:aria-current="${active == 'bot'} ? 'page' : null" th:text="#{settings.discord.subtab.bot}">Bot und Zuordnung</a>
+    <a class="ct-tab" th:href="@{/settings/discord/templates}" th:classappend="${active == 'templates'} ? 'active'"
+       th:aria-current="${active == 'templates'} ? 'page' : null" th:text="#{settings.discord.subtab.templates}">Vorlagen</a>
+</nav>
+</body>
+</html>

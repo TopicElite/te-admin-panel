@@ -1,0 +1,29 @@
+# Discord templates and game texts per language (docs/discord.md): each kind may be
+# changed once per language; the panel sends the version in its system language (general.language).
+# Rows written before were German texts. The key becomes kind + language. 140–149 = i18n.
+databaseChangeLog:
+  - changeSet:
+      id: 141-discord_message_template-language
+      author: te-admin-panel
+      comment: Language of a stored template; existing rows are German
+      changes:
+        - addColumn:
+            tableName: discord_message_template
+            columns:
+              - column:
+                  name: language
+                  type: VARCHAR(10)
+                  defaultValue: de
+                  constraints:
+                    nullable: false
+        - dropDefaultValue:
+            tableName: discord_message_template
+            columnName: language
+            columnDataType: VARCHAR(10)
+        - dropPrimaryKey:
+            tableName: discord_message_template
+            constraintName: pk_discord_message_template
+        - addPrimaryKey:
+            tableName: discord_message_template
+            columnNames: kind, language
+            constraintName: pk_discord_message_template

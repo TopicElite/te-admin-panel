@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{settings.tab.servers})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${user})}"></nav>
+
+    <!-- Create or edit a server (GameServerController). Secrets never reach the HTML with their value. -->
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: success}"></th:block>
+        <div th:if="${errors != null}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span><th:block th:each="e, st : ${errors}"><span th:text="${e}"></span><br th:unless="${st.last}"></th:block></span>
+            <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+
+        <div class="page-header">
+            <p class="t-meta" style="margin-bottom:6px;">
+                <a th:if="${param.guide == null}" th:href="@{/settings/servers}" th:text="#{server.back}">&larr; Server</a>
+                <a th:if="${param.guide != null}" th:href="@{/settings/guide/servers}" th:text="#{server.back-to-guide}">&larr; Zurück zur Führung</a>
+            </p>
+            <h1 th:text="${server != null} ? ${server.name} : #{server.new}"></h1>
+        </div>
+
+        <nav class="ct-tabs dc-tabs" th:aria-label="#{settings.tabs}">
+            <a th:each="t : ${tabs}" class="ct-tab" th:href="@{'/settings/' + ${t.slug}}" th:text="#{${t.labelKey}}"
+               th:classappend="${t.slug == activeTab} ? 'active'"
+               th:aria-current="${t.slug == activeTab} ? 'page' : null"></a>
+        </nav>
+
+        <div th:if="${checks != null}" class="panel-card panel-card--padded">
+            <h2 class="t-h3" th:text="#{settings.integration.test.heading}">Verbindungstest</h2>
+            <p th:if="${#lists.isEmpty(checks)}" class="t-muted" th:text="#{server.check.none}">Es ist noch keine Verbindung eingetragen.</p>
+            <p th:each="c : ${checks}" class="t-body" style="margin:6px 0;">
+                <span class="status-badge" th:classappend="${c.success} ? 'active' : (${c.skipped} ? 'warning' : 'inactive')" th:text="${c.success} ? #{common.state.ok} : (${c.skipped} ? #{common.state.not-checked} : #{common.state.error})"></span>
+                <strong th:text="${c.label}"></strong> <span th:text="${c.message}"></span>
+            </p>
+        </div>
+
+        <!-- New bridge key: shown only in the answer to "Generate key" (GameServerController.generateBridgeKey) -->
+        <div th:if="${generatedBridgeKey != null}" class="panel-card panel-card--padded">
+            <h2 class="t-h3" th:text="#{server.bridge-key.new.heading}">Neuer Bridge-Schlüssel</h2>
+            <p class="t-body t-warn" th:text="#{server.bridge-key.new.once}">Nur jetzt sichtbar: das Panel speichert ihn verschlüsselt und zeigt ihn nie wieder.</p>
+            <p class="t-body" th:text="#{server.bridge-key.new.where}">In die server.cfg des Spielservers eintragen und te_bridge neu starten:</p>
+            <pre class="mono" style="user-select:all;white-space:pre-wrap;word-break:break-all;">set te_bridge_key "[[${generatedBridgeKey}]]"</pre>
+            <p class="t-body t-muted" th:text="#{server.bridge-key.new.also}">Dorthin gehören noch te_bridge_url und te_bridge_allowed_ips.</p>
+        </div>
+
+        <!-- What the panel last refused/admitted from this server's bridge (BridgeRefusals, memory only) -->
+        <div th:if="${server != null and (bridgeRefusal != null or bridgeAdmitted != null or bridgeUnknownKey != null)}" class="panel-card panel-card--padded" id="bridge-status">
+            <h2 class="t-h3" th:text="#{server.bridge-status.heading}">Anfragen der Bridge ans Panel</h2>
+            <p th:if="${bridgeAdmitted != null}" class="t-body">
+                <span class="status-badge active" th:text="#{common.state.ok}"></span>
+                <span th:text="#{server.bridge-status.admitted(${#times.format(bridgeAdmitted.at, #messages.msg('format.date-time-seconds'))}, ${bridgeAdmitted.address})}"></span>
+            </p>
+            <th:block th:if="${bridgeRefusal != null}">
+                <p class="t-body">
+                    <span class="status-badge" th:classappend="${bridgeRefusal.reason.name() == 'NOT_MAIN_SERVER'} ? 'active' : 'inactive'"
+                          th:text="${bridgeRefusal.reason.name() == 'NOT_MAIN_SERVER'} ? #{server.bridge-status.info} : #{server.bridge-status.refused}"></span>
+                    <span th:text="#{server.bridge-status.refusal(${#times.format(bridgeRefusal.at, #messages.msg('format.date-time-seconds'))}, ${bridgeRefusal.address}, ${bridgeRefusal.path})}"></span>
+                </p>
+                <p class="t-body t-muted" th:text="#{${bridgeRefusal.reason.labelKey}}"></p>
+                <p class="hint" th:text="#{server.bridge-status.path-hint}">Der Pfad ist nur die zuletzt abgelehnte Anfrage.</p>
+            </th:block>
+            <th:block th:if="${bridgeAllowable != null}">
+                <p class="t-body"><span th:text="#{server.bridge-status.allow.hint(${bridgeAllowable.address})}"></span></p>
+                <form th:action="@{/settings/servers/{key}/bridge/allow-sender(key=${server.key})}" method="post"
+                      th:data-te-confirm="#{server.bridge-status.allow.confirm(${bridgeAllowable.address})}"
+                      th:data-te-confirm-title="#{server.bridge-status.allow.title}" th:data-te-confirm-label="#{server.bridge-status.allow.button}">
+                    <input type="hidden" name="address" th:value="${bridgeAllowable.address}">
+                    <button type="submit" class="btn btn-primary" th:text="#{server.bridge-status.allow.button}">Diesen Absender erlauben</button>
+                </form>
+            </th:block>
+            <p th:if="${bridgeUnknownKey != null}" class="t-body t-warn"
+               th:text="#{server.bridge-status.unknown-key(${#times.format(bridgeUnknownKey.at, #messages.msg('format.date-time-seconds'))}, ${bridgeUnknownKey.address})}"></p>
+            <p class="hint" th:text="#{server.bridge-status.memory}">Nur seit dem letzten Start des Panels.</p>
+        </div>
+
+        <!-- ─── SSH-Host-Key ─── -->
+        <div th:if="${server != null and server.fileAccess.name() == 'SSH'}" class="panel-card">
+            <div class="panel-card__section">
+            <h2 class="t-h3" th:text="#{server.host-key.heading}">SSH-Host-Key</h2>
+            <p th:if="${#lists.isEmpty(hostKeys)}" class="t-body t-warn" th:text="#{server.host-key.missing}">
+                Noch nicht bestätigt. Ohne bestätigten Host-Key verbindet sich das Panel nicht.
+            </p>
+            <p th:each="k : ${hostKeys}" class="t-body mono" style="margin:4px 0;" th:text="${k.type + '  ' + k.fingerprint}"></p>
+            <form th:action="@{/settings/servers/{key}/host-key/scan(key=${server.key})}" method="post" style="margin-top:12px;">
+                <button type="submit" class="btn btn-sm" th:text="#{server.host-key.scan}">Host-Key abfragen</button>
+            </form>
+            </div>
+            <div th:if="${scannedKeys != null}" class="panel-card__section">
+                <p class="t-body">
+                    <span th:text="#{server.host-key.scanned.before}">Der Server hat gerade diese Schlüssel geliefert. Vergleiche mindestens einen Fingerabdruck</span> <strong th:text="#{server.host-key.scanned.where}">auf dem Server selbst</strong>:
+                    <code th:text="${'ssh-keyscan -p ' + server.sshPort + ' 127.0.0.1 | ssh-keygen -lf -'}">ssh-keyscan -p 22 127.0.0.1 | ssh-keygen -lf -</code>
+                </p>
+                <!-- The command runs on the server itself: behind port forwarding or NAT, sshd listens there on
+                     its own port (usually 22), not on the port the panel uses -->
+                <p class="t-meta t-muted">
+                    <span th:text="#{server.host-key.scanned.port}">Der Port ist der, auf dem sshd auf dem Server selbst lauscht; er steht in</span>
+                    <code>sudo sshd -T | grep -i '^port'</code>.
+                    <th:block th:if="${server.sshPort != 22}">
+                        <span th:text="#{server.host-key.scanned.port.forwarded(${server.sshPort})}">Erreicht das Panel den Server über eine Portweiterleitung, ist es meist 22:</span>
+                        <code>ssh-keyscan -p 22 127.0.0.1 | ssh-keygen -lf -</code>
+                    </th:block>
+                </p>
+                <p class="t-meta t-muted">
+                    <span th:text="#{server.host-key.scanned.files}">Oder aus den Schlüsseldateien; wo sie liegen, sagt</span>
+                    <code>sudo sshd -T | grep -i '^hostkey'</code><span th:text="#{server.host-key.scanned.files.after}">, dann je Datei</span>
+                    <code>ssh-keygen -lf &lt;HostKey&gt;.pub</code>.
+                </p>
+                <p th:each="k : ${scannedKeys}" class="t-body mono" style="margin:4px 0;" th:text="${k.type + '  ' + k.fingerprint}"></p>
+                <p th:if="${!#lists.isEmpty(hostKeys) and scannedKeys != hostKeys}" class="t-body t-bad" th:text="#{server.host-key.differs}">
+                    Sie weichen von den bestätigten ab. Bestätige sie nur, wenn der Server neu aufgesetzt wurde.
+                </p>
+                <form th:action="@{/settings/servers/{key}/host-key/confirm(key=${server.key})}" method="post"
+                      th:data-te-confirm="#{server.host-key.confirm}"
+                      th:data-te-confirm-title="#{server.host-key.confirm-title}" th:data-te-confirm-label="#{server.host-key.confirm-label}">
+                    <input type="hidden" name="hostKeys" th:value="${scannedKeysText}">
+                    <button type="submit" class="btn btn-danger" th:text="#{server.host-key.confirm-button}">Diese Schlüssel bestätigen</button>
+                </form>
+            </div>
+        </div>
+
+        <form class="panel-card" method="post"
+              th:action="${server != null} ? @{/settings/servers/{key}(key=${server.key})} : @{/settings/servers/new}">
+            <!-- From the setup guide: back to the step after saving (SetupGuideReturn) -->
+            <input th:if="${param.guide != null}" type="hidden" name="guide" th:value="${param.guide[0]}">
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{server.section.general}">Allgemein</h2>
+                <div class="form-group">
+                    <label for="srv-name" th:text="#{server.field.name}">Name</label>
+                    <input id="srv-name" name="name" class="form-input" maxlength="60" required th:value="${form.name}">
+                    <p class="hint" th:if="${server != null}"><span th:text="#{server.field.key}">Schlüssel in Adressen:</span> <code th:text="${server.key}"></code> <span th:text="#{server.field.key.fixed}">(fest)</span></p>
+                </div>
+                <div class="form-group">
+                    <label for="srv-kind" th:text="#{server.field.kind}">Art</label>
+                    <select id="srv-kind" name="kind" class="form-input">
+                        <option th:each="k : ${kinds}" th:value="${k.name()}" th:text="#{${k.labelKey}}" th:selected="${k == form.kind}"></option>
+                    </select>
+                    <p class="hint" th:text="#{server.field.kind.hint}">Bestimmt Warnungen, Bestätigungen und welcher Satz txAdmin-Rechte gilt.</p>
+                </div>
+                <div class="form-group">
+                    <label for="srv-order" th:text="#{server.field.order}">Reihenfolge</label>
+                    <input id="srv-order" type="number" name="sortOrder" class="form-input" required th:value="${form.sortOrder}">
+                </div>
+                <label class="form-checkbox">
+                    <input type="checkbox" name="primaryServer" value="true" th:checked="${form.primaryServer}"
+                           th:data-primary-confirm="${primaryConfirm}"
+                           th:data-primary-confirm-title="${primaryConfirm != null} ? #{server.primary.confirm.title} : null"
+                           th:data-primary-confirm-label="${primaryConfirm != null} ? #{server.primary.confirm.label} : null">
+                    <span class="checkbox-toggle"></span>
+                    <div class="checkbox-label">
+                        <span th:text="#{server.primary}">Hauptserver</span>
+                        <span th:text="#{server.field.primary.hint}">Seine Game-DB und Bridge nutzt das Panel für Spieler, Charaktere und Fahrzeuge; zu ihm gehören auch die Online-Spieler und der Wartungsmodus. Abgeben lässt sich das, indem ein anderer Server Hauptserver wird.</span>
+                    </div>
+                </label>
+                <p class="hint" th:if="${server != null and server.framework != null}" th:text="#{server.field.framework(${#messages.msg(server.framework.labelKey)})}">Framework: ESX (gemeldet)</p>
+            </div>
+
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{server.section.files}">Dateizugriff</h2>
+                <div class="form-group">
+                    <label for="srv-access" th:text="#{server.field.access}">Zugriff</label>
+                    <select id="srv-access" name="fileAccess" class="form-input">
+                        <option th:each="a : ${fileAccessTypes}" th:value="${a.name()}" th:text="#{${a.labelKey}}" th:selected="${a == form.fileAccess}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="srv-resources" th:text="#{server.field.resources}">Ordner resources/</label>
+                    <input id="srv-resources" name="resourcesPath" class="form-input mono" maxlength="255" th:placeholder="${placeholders?.resources}" th:value="${form.resourcesPath}">
+                </div>
+                <div class="form-group">
+                    <label for="srv-data" th:text="#{server.field.data.label}">Datenordner (server.cfg)</label>
+                    <input id="srv-data" name="dataPath" class="form-input mono" maxlength="255" th:value="${form.dataPath}">
+                    <p class="hint" th:text="#{server.field.data.hint}">Leer = Ordner über resources/.</p>
+                </div>
+                <div class="form-group">
+                    <label for="srv-txprofile" th:text="#{server.field.txadmin-profile.label}">txAdmin-Profil (admins.json, data/playersDB.json)</label>
+                    <input id="srv-txprofile" name="txAdminProfilePath" class="form-input mono" maxlength="255" th:placeholder="${placeholders?.txAdminProfile}" th:value="${form.txAdminProfilePath}">
+                    <p class="hint"><span th:text="#{server.field.txadmin-profile.hint.before}">Nur für den Import. Leer =</span> <code>default</code> <span th:text="#{server.field.txadmin-profile.hint.middle}">neben dem Datenordner, wenn dieser in</span> <code>txData</code> <span th:text="#{server.field.txadmin-profile.hint.after}">liegt.</span></p>
+                </div>
+                <div class="form-group">
+                    <label for="srv-ssh-host" th:text="#{server.field.ssh-host}">SSH: Host</label>
+                    <input id="srv-ssh-host" name="sshHost" class="form-input" maxlength="255" th:value="${form.sshHost}">
+                    <p class="hint" th:text="#{server.field.ssh-host.hint}">Nur beim Zugriff per SSH. Ändert sich Host oder Port, muss der Host-Key neu bestätigt werden.</p>
+                </div>
+                <div class="form-group">
+                    <label for="srv-ssh-port" th:text="#{server.field.ssh-port}">SSH: Port</label>
+                    <input id="srv-ssh-port" type="number" min="1" max="65535" name="sshPort" class="form-input" required th:value="${form.sshPort}">
+                </div>
+                <div class="form-group">
+                    <label for="srv-ssh-user" th:text="#{server.field.ssh-user}">SSH: Benutzer</label>
+                    <input id="srv-ssh-user" name="sshUser" class="form-input" maxlength="64" th:value="${form.sshUser}">
+                </div>
+                <div class="form-group">
+                    <label for="srv-ssh-key" th:text="#{server.field.ssh-key}">SSH: Pfad des privaten Schlüssels auf dem Panel-Rechner</label>
+                    <input id="srv-ssh-key" name="sshKeyPath" class="form-input mono" maxlength="255" th:placeholder="${placeholders?.sshKey}" th:value="${form.sshKeyPath}">
+                </div>
+            </div>
+
+            <div class="panel-card__section">
+                <h2 class="t-h3">txAdmin</h2>
+                <div class="form-group">
+                    <label for="srv-tx-url" th:text="#{server.field.address}">Adresse</label>
+                    <input id="srv-tx-url" name="txAdminUrl" class="form-input" maxlength="255" placeholder="http://127.0.0.1:40120" th:value="${form.txAdminUrl}">
+                </div>
+                <div class="form-group">
+                    <label for="srv-tx-user" th:text="#{server.field.user}">Benutzer</label>
+                    <input id="srv-tx-user" name="txAdminUser" class="form-input" maxlength="64" autocomplete="off" th:value="${form.txAdminUser}">
+                </div>
+                <div class="form-group" th:with="s=${secrets['TXADMIN_PASSWORD']}">
+                    <label for="srv-tx-password" th:text="#{server.field.password}">Passwort</label>
+                    <input id="srv-tx-password" type="password" name="txAdminPassword" class="form-input" autocomplete="new-password"
+                           th:placeholder="${s.stored} ? #{settings.secret.keep} : #{settings.secret.unset}">
+                </div>
+                <div class="form-group">
+                    <label for="srv-fx-url" th:text="#{server.field.fxserver}">Adresse des FXServers (players.json)</label>
+                    <input id="srv-fx-url" name="fxServerUrl" class="form-input" maxlength="255" placeholder="http://127.0.0.1:30120" th:value="${form.fxServerUrl}">
+                </div>
+            </div>
+
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{server.section.database}">Game-DB und Bridge</h2>
+                <p class="hint" th:text="#{server.section.database.hint}">Spieler, Akten und alles im Hintergrund lesen die Spiel-Datenbank des Hauptservers.</p>
+                <div class="form-group">
+                    <label for="srv-db-host" th:text="#{server.field.db-host}">Game-DB: Host</label>
+                    <input id="srv-db-host" name="databaseHost" class="form-input" maxlength="255" th:value="${form.databaseHost}">
+                </div>
+                <div class="form-group">
+                    <label for="srv-db-port" th:text="#{server.field.db-port}">Game-DB: Port</label>
+                    <input id="srv-db-port" type="number" min="1" max="65535" name="databasePort" class="form-input" required th:value="${form.databasePort}">
+                </div>
+                <div class="form-group">
+                    <label for="srv-db-name" th:text="#{server.field.db-name}">Game-DB: Datenbank</label>
+                    <input id="srv-db-name" name="databaseName" class="form-input" maxlength="64" th:value="${form.databaseName}">
+                </div>
+                <div class="form-group">
+                    <label for="srv-db-user" th:text="#{server.field.db-user}">Game-DB: Benutzer</label>
+                    <input id="srv-db-user" name="databaseUser" class="form-input" maxlength="64" autocomplete="off" th:value="${form.databaseUser}">
+                </div>
+                <div class="form-group" th:with="s=${secrets['DATABASE_PASSWORD']}">
+                    <label for="srv-db-password" th:text="#{server.field.db-password}">Game-DB: Passwort</label>
+                    <input id="srv-db-password" type="password" name="databasePassword" class="form-input" autocomplete="new-password"
+                           th:placeholder="${s.stored} ? #{settings.secret.keep} : #{settings.secret.unset}">
+                </div>
+                <div class="form-group">
+                    <label for="srv-db-time-zone" th:text="#{server.field.db-time-zone}">Game-DB: Zeitzone</label>
+                    <input id="srv-db-time-zone" name="gameDbTimeZone" class="form-input" maxlength="64" list="te-time-zones" autocomplete="off"
+                           th:value="${form.gameDbTimeZone}" th:placeholder="#{server.field.db-time-zone.placeholder(${#times.zone()})}">
+                    <p class="hint" th:text="#{server.field.db-time-zone.hint}">Die Uhrzeit, in der die Game-DB ihre Zeiten schreibt. Leer = Systemzeitzone des Panels.</p>
+                    <th:block th:insert="~{fragments/time-zones :: datalist}"></th:block>
+                </div>
+                <div class="form-group">
+                    <label for="srv-bridge-url" th:text="#{server.field.bridge-url}">Bridge: Adresse</label>
+                    <input id="srv-bridge-url" name="bridgeUrl" class="form-input" maxlength="255" placeholder="http://127.0.0.1:30120/te_bridge" th:value="${form.bridgeUrl}" aria-describedby="srv-bridge-url-hint">
+                    <p id="srv-bridge-url-hint" class="hint" th:text="#{server.field.bridge-url.hint}">Wo das Panel te_bridge erreicht.</p>
+                </div>
+                <div class="form-group">
+                    <label for="srv-bridge-sources" th:text="#{server.field.bridge-sources}">Bridge: weitere erlaubte Absender</label>
+                    <input id="srv-bridge-sources" name="bridgeAllowedSources" class="form-input mono" maxlength="500" autocomplete="off"
+                           placeholder="172.18.0.1, 10.0.0.0/24" th:value="${form.bridgeAllowedSources}">
+                    <p class="hint" th:text="#{server.field.bridge-sources.hint}">Das Panel nimmt Anfragen der Bridge nur vom Host der Bridge-Adresse an. Läuft das Panel in Docker oder hinter NAT bzw. einem Proxy, kommen sie von einer anderen Adresse: diese hier eintragen (Adressen oder Netze, mit Komma getrennt). Die Signatur bleibt Pflicht.</p>
+                </div>
+                <div class="form-group" th:with="s=${secrets['BRIDGE_KEY']}">
+                    <label for="srv-bridge-key" th:text="#{server.field.bridge-key}">Bridge: Schlüssel</label>
+                    <p class="hint"><span th:text="#{server.field.bridge-key.hint.before}">Derselbe Wert steht auf dem Server in</span> <code>set te_bridge_key "…"</code><span th:text="#{server.field.bridge-key.hint.after}">. Er geht nie über die Leitung: Panel und Bridge signieren jede Anfrage damit. Jeder Server bekommt einen eigenen.</span></p>
+                    <input id="srv-bridge-key" type="password" name="bridgeKey" class="form-input" autocomplete="new-password"
+                           th:placeholder="${s.stored} ? #{settings.secret.keep} : #{settings.secret.unset}">
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="submit" class="btn btn-danger btn-lg" th:text="#{common.save}">Speichern</button>
+            </div>
+        </form>
+
+        <div th:if="${server != null}" class="panel-card">
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{settings.integration.test}">Verbindung testen</h2>
+                <p class="t-body t-muted" th:text="#{server.test.hint}">Prüft die gespeicherten Angaben: Ordner lesen, bei txAdmin anmelden, mit der Game-DB verbinden, die Bridge fragen (merkt sich das gemeldete Framework und was sie je Bereich nutzt). Ändert sonst nichts.</p>
+                <form th:action="@{/settings/servers/{key}/test(key=${server.key})}" method="post">
+                    <button type="submit" class="btn btn-primary" th:text="#{settings.integration.test}">Verbindung testen</button>
+                </form>
+            </div>
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{server.bridge-key.heading}">Bridge-Schlüssel erzeugen</h2>
+                <p class="t-body t-muted" th:text="#{server.bridge-key.hint}">Erzeugt einen zufälligen Schlüssel (64 Hex-Zeichen), speichert ihn verschlüsselt und zeigt ihn einmal an, zum Eintragen als te_bridge_key auf dem Spielserver.</p>
+                <form th:action="@{/settings/servers/{key}/bridge-key/generate(key=${server.key})}" method="post"
+                      th:attr="data-te-confirm=${secrets['BRIDGE_KEY'].stored} ? #{server.bridge-key.replace-confirm} : null,
+                               data-te-confirm-title=${secrets['BRIDGE_KEY'].stored} ? #{server.bridge-key.heading} : null,
+                               data-te-confirm-label=${secrets['BRIDGE_KEY'].stored} ? #{server.bridge-key.generate} : null">
+                    <button type="submit" class="btn" th:text="#{server.bridge-key.generate}">Schlüssel erzeugen</button>
+                </form>
+            </div>
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{server.integrations.heading}">Im Spiel erkannt</h2>
+                <p class="t-body t-muted" th:if="${integrations.isEmpty()}" th:text="#{server.integrations.empty}">Noch keine Meldung der Bridge.</p>
+                <th:block th:unless="${integrations.isEmpty()}">
+                    <p class="t-body t-muted">
+                        <span th:text="#{server.integrations.hint.before}">Was te_bridge je Bereich nutzt, gemeldet beim letzten Verbindungstest</span>
+                        (<span th:text="${#times.format(server.integrationsReportedAt, #messages.msg('format.date-time'))}"></span>).
+                        <span th:text="#{server.integrations.hint.after}">Ändern lässt es sich auf dem Spielserver in</span> <code>te_bridge/config/config.lua</code>.
+                    </p>
+                    <div class="user-table-container">
+                        <table class="user-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col" th:text="#{server.integrations.col.area}">Bereich</th>
+                                    <th scope="col" th:text="#{server.integrations.col.setting}">Einstellung</th>
+                                    <th scope="col" th:text="#{server.integrations.col.uses}">Genutzt</th>
+                                    <th scope="col" th:text="#{server.integrations.col.note}">Hinweis</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="i : ${integrations}">
+                                    <td><code th:text="${i.area}">fuel</code></td>
+                                    <td><code th:text="${i.setting}">auto</code></td>
+                                    <td>
+                                        <span th:if="${i.off}" class="t-muted" th:text="#{server.integrations.off}">nichts</span>
+                                        <th:block th:unless="${i.off}">
+                                            <code th:text="${i.provider}">ox_fuel</code>
+                                            <span class="t-muted" th:if="${i.resource != null and i.resource != i.provider}" th:text="${'(' + i.resource + ')'}"></span>
+                                            <span class="t-muted" th:if="${i.version != null}" th:text="${i.version}"></span>
+                                        </th:block>
+                                    </td>
+                                    <td>
+                                        <span th:if="${i.fallback}" th:text="#{server.integrations.fallback}">eingebauter Rückfall</span>
+                                        <span th:if="${i.problem != null}" class="t-warn" th:text="${i.problem}"></span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </th:block>
+            </div>
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{server.schema.heading}">Datenbank-Zuordnung</h2>
+                <p class="t-body t-muted" th:text="#{server.schema.hint}">Welche Tabellen und Spalten der Game-DB das Panel liest.</p>
+                <a class="btn" th:href="@{/settings/servers/{key}/database(key=${server.key})}" th:text="#{server.schema.open}">Datenbank öffnen</a>
+            </div>
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{server.inventory.heading}">Inventar</h2>
+                <p class="t-body t-muted" th:text="#{server.inventory.link-hint}">Item-Erweiterungen und Raw-Lua mit Code.</p>
+                <a class="btn" th:href="@{/settings/servers/{key}/inventory(key=${server.key})}" th:text="#{server.inventory.open}">Inventar öffnen</a>
+            </div>
+            <div class="panel-card__section" th:if="${secrets['TXADMIN_PASSWORD'].stored or secrets['DATABASE_PASSWORD'].stored or secrets['BRIDGE_KEY'].stored}">
+                <h2 class="t-h3" th:text="#{server.secrets.heading}">Geheimnisse leeren</h2>
+                <th:block th:each="entry : ${secrets}">
+                    <form th:if="${entry.value.stored}" th:action="@{/settings/servers/{key}/clear-secret(key=${server.key})}" method="post" style="display:inline-block;margin:0 8px 8px 0;"
+                          th:data-te-confirm="#{settings.secret.clear-confirm(${#messages.msg(entry.value.labelKey)})}"
+                          th:data-te-confirm-title="#{settings.secret.clear-title}" th:data-te-confirm-label="#{settings.secret.clear}">
+                        <input type="hidden" name="secret" th:value="${entry.value.name}">
+                        <button type="submit" class="btn btn-sm" th:text="#{server.secrets.clear(${#messages.msg(entry.value.labelKey)})}"></button>
+                    </form>
+                </th:block>
+            </div>
+            <div class="panel-card__section">
+                <h2 class="t-h3" th:text="#{server.delete.heading}">Server löschen</h2>
+                <p class="t-body t-muted" th:text="#{server.delete.hint}">Löscht die Verbindungsdaten und den Verlauf seiner Configs aus dem Panel. Auf dem Server selbst ändert sich nichts, das txAdmin-Protokoll bleibt in der Datenbank.</p>
+                <form th:action="@{/settings/servers/{key}/delete(key=${server.key})}" method="post" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+                    <div>
+                        <label for="srv-confirm" class="t-meta t-sub" style="display:block;margin-bottom:4px;"><span th:text="#{server.delete.type-name}">Zur Bestätigung eintippen:</span> <b th:text="${server.name}"></b></label>
+                        <input id="srv-confirm" name="confirmName" class="form-input" autocomplete="off" required>
+                    </div>
+                    <button type="submit" class="btn btn-danger" th:text="#{server.delete.button}">Löschen</button>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/server-primary.js}"></script>
+</body>
+</html>

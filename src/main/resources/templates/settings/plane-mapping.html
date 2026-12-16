@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<body>
+<!-- Mappings of the Plane integration (PlaneMappingForm), included in settings/integration.html.
+     Field names contain tag and state names; the server only accepts offered values.
+     The roadmap sections (RoadmapSection.displayName) are also headings in the Discord post and stay as they are. -->
+<div th:fragment="panel" class="panel-card panel-card--padded" th:with="m=${planeMapping}">
+    <h2 class="t-h3" th:text="#{plane.mapping.heading}">Zuordnungen</h2>
+    <p th:if="${m.error != null}" class="hint" style="color: var(--accent-orange);" th:text="${@panelMessages.get(m.error)}"></p>
+    <form th:action="@{/settings/integrations/plane/mappings}" method="post">
+
+        <div class="panel-card__section">
+            <h3 class="t-ui t-fg" th:text="#{plane.mapping.projects}">Projekte</h3>
+            <p class="t-body t-muted" style="margin:0 0 8px;"><span th:text="#{plane.mapping.projects.intro.before}"></span> <code>/plane todo</code> <span th:text="#{plane.mapping.projects.intro.after}"></span></p>
+            <p th:if="${#lists.isEmpty(m.projects)}" class="t-muted" th:text="#{plane.mapping.projects.none}">Keine Projekte.</p>
+            <div th:unless="${#lists.isEmpty(m.projects)}" class="user-table-container">
+                <table class="user-table">
+                    <thead><tr>
+                        <th scope="col" th:text="#{plane.mapping.col.project}">Projekt</th>
+                        <th scope="col" th:text="#{plane.mapping.col.tasks}">Aufgaben</th>
+                        <th scope="col" th:text="#{plane.mapping.col.deploys}">Deploys</th>
+                    </tr></thead>
+                    <tbody>
+                        <tr th:each="p, st : ${m.projects}">
+                            <td><span th:text="${p.name}"></span> <span class="t-meta t-muted mono" th:text="${p.identifier}"></span></td>
+                            <td><input type="checkbox" name="tasks" th:value="${p.identifier}" th:checked="${p.tasks}"
+                                       th:aria-label="#{plane.mapping.tasks-for(${p.name})}"></td>
+                            <td><input type="checkbox" name="deploys" th:value="${p.identifier}" th:checked="${p.deploys}"
+                                       th:aria-label="#{plane.mapping.deploys-for(${p.name})}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="panel-card__section">
+            <h3 class="t-ui t-fg" th:text="#{plane.mapping.forum}">Bug-Forum: Tag → Projekt</h3>
+            <p th:unless="${m.forumBound}" class="t-body t-muted" style="margin:0;" th:text="#{plane.mapping.forum.unbound}"></p>
+            <div th:if="${!#lists.isEmpty(m.tags)}" class="user-table-container">
+                <table class="user-table">
+                    <thead><tr>
+                        <th scope="col" th:text="#{plane.mapping.col.forum-tag}">Forum-Tag</th>
+                        <th scope="col" th:text="#{plane.mapping.col.plane-project}">Plane-Projekt</th>
+                    </tr></thead>
+                    <tbody>
+                        <tr th:each="t : ${m.tags}">
+                            <td th:text="${t.name}"></td>
+                            <td>
+                                <select class="form-input" th:name="${'tag.' + t.name}" th:aria-label="#{plane.mapping.project-for(${t.name})}">
+                                    <option value="" th:text="#{plane.mapping.no-project}">keins</option>
+                                    <option th:each="p : ${m.projects}" th:value="${p.identifier}" th:text="${p.name}"
+                                            th:selected="${p.identifier == t.project}"></option>
+                                </select>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="panel-card__section">
+            <h3 class="t-ui t-fg" th:text="#{plane.mapping.states}">Status</h3>
+            <p class="t-body t-muted" style="margin:0 0 8px;" th:text="#{plane.mapping.states.intro}"></p>
+            <p th:if="${#lists.isEmpty(m.states)}" class="t-muted" th:text="#{plane.mapping.states.none}">Keine Status.</p>
+            <div th:unless="${#lists.isEmpty(m.states)}" class="user-table-container">
+                <table class="user-table">
+                    <thead><tr>
+                        <th scope="col" th:text="#{plane.mapping.col.state}">Status</th>
+                        <th scope="col" th:text="#{plane.mapping.col.forum-tag}">Forum-Tag</th>
+                        <th scope="col" th:text="#{plane.mapping.col.archive}">Archivieren</th>
+                        <th scope="col" th:text="#{plane.mapping.col.roadmap}">Roadmap</th>
+                    </tr></thead>
+                    <tbody>
+                        <tr th:each="s : ${m.states}">
+                            <td><span th:text="${s.name}"></span> <span class="t-meta t-muted" th:text="${s.group}"></span></td>
+                            <td>
+                                <select class="form-input" th:name="${'stateTag.' + s.name}" th:aria-label="#{plane.mapping.forum-tag-for(${s.name})}">
+                                    <option value="" th:text="#{plane.mapping.no-tag}">keiner</option>
+                                    <option th:each="tag : ${m.forumTagNames}" th:value="${tag}" th:text="${tag}" th:selected="${tag == s.forumTag}"></option>
+                                </select>
+                            </td>
+                            <td><input type="checkbox" name="archive" th:value="${s.name}" th:checked="${s.archive}"
+                                       th:aria-label="#{plane.mapping.archive-for(${s.name})}"></td>
+                            <td>
+                                <select class="form-input" th:name="${'stateSection.' + s.name}" th:aria-label="#{plane.mapping.section-for(${s.name})}">
+                                    <option value="" th:text="#{plane.mapping.by-group}">nach Gruppe</option>
+                                    <option th:each="sec : ${m.sections}" th:value="${sec.name()}" th:text="${sec.displayName}"
+                                            th:selected="${s.section != null and sec.name() == s.section.name()}"></option>
+                                </select>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="panel-card__section">
+            <h3 class="t-ui t-fg" th:text="#{plane.mapping.stages}">Deploy-Rückmeldung</h3>
+            <p class="t-body t-muted" style="margin:0 0 8px;" th:text="#{plane.mapping.stages.intro}"></p>
+            <div class="form-group" th:each="row : ${m.stages}" th:with="fid=${'plane-stage-' + row.stage.name()}">
+                <label th:for="${fid}" th:text="#{${row.stage.labelKey}}">Schritt</label>
+                <select class="form-input" th:id="${fid}" th:name="${'stage.' + row.stage.name()}">
+                    <option value="" th:text="#{plane.mapping.comment-only}">nur Kommentar</option>
+                    <option th:each="s : ${m.states}" th:value="${s.name}" th:text="${s.name}" th:selected="${s.name == row.state}"></option>
+                </select>
+                <p class="hint" th:text="#{${row.stage.descriptionKey}}"></p>
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <button type="submit" class="btn btn-danger btn-lg" th:text="#{plane.mapping.save}">Zuordnungen speichern</button>
+        </div>
+    </form>
+</div>
+</body>
+</html>

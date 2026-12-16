@@ -1,0 +1,317 @@
+# TE Admin Panel — local development environment.
+#
+#   cp docker/dev/.env.example docker/dev/.env      # fill in the placeholders
+#   docker compose -f docker/dev/compose.yml up --build
+#
+# Profiles (add with --profile <name> or COMPOSE_PROFILES in .env):
+#   (none)     panel + MariaDB as panel database
+#   postgres   additionally a PostgreSQL panel database
+#   mysql      additionally a MySQL panel database
+#   fivem      FXServer + txAdmin and a MariaDB for the game database (ESX via the txAdmin recipe)
+#   qbcore     FXServer with QBCore, te_bridge and te_staff, set up automatically (no txAdmin)
+#   qbox       FXServer with Qbox, te_bridge and te_staff, set up automatically (no txAdmin)
+#   sso        Keycloak as OpenID Connect login provider with a ready realm (test users only)
+#
+# See docs/development.md.
+
+name: te-admin-panel-dev
+
+x-healthcheck-defaults: &healthcheck-defaults
+  interval: 5s
+  timeout: 5s
+  retries: 30
+  start_period: 10s
+
+services:
+
+  # ------------------------------------------------------------------------------------------
+  # Panel
+  # ------------------------------------------------------------------------------------------
+  panel:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    image: ${PANEL_IMAGE:-te-admin-panel:dev}
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+    ports:
+      - "127.0.0.1:${PANEL_PORT:-8080}:8080"
+    volumes:
+      - panel-data:/data
+      - ${PANEL_SSH_DIR:-./ssh}:/ssh:ro
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------------------------------
+  # Panel databases — MariaDB is the default, the others are opt-in profiles.
+  # All three use the same name and credentials from .env, so switching only means changing
+  # SPRING_DATASOURCE_URL.
+  # ------------------------------------------------------------------------------------------
+  mariadb:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${PANEL_DB_NAME:-admin_panel}
+      MARIADB_USER: ${SPRING_DATASOURCE_USERNAME:-panel}
+      MARIADB_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-change-me}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    ports:
+      - "127.0.0.1:${MARIADB_PORT:-3306}:3306"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_DB: ${PANEL_DB_NAME:-admin_panel}
+      POSTGRES_USER: ${SPRING_DATASOURCE_USERNAME:-panel}
+      POSTGRES_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-change-me}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    profiles: ["mysql"]
+    environment:
+      MYSQL_DATABASE: ${PANEL_DB_NAME:-admin_panel}
+      MYSQL_USER: ${SPRING_DATASOURCE_USERNAME:-panel}
+      MYSQL_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-change-me}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-3307}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u\"$${MYSQL_USER}\" -p\"$${MYSQL_PASSWORD}\" --silent"]
+
+  # ------------------------------------------------------------------------------------------
+  # FiveM test server (profile "fivem")
+  # ------------------------------------------------------------------------------------------
+  # Game database. oxmysql only speaks MySQL/MariaDB.
+  fivem-db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    profiles: ["fivem"]
+    environment:
+      MARIADB_DATABASE: ${FIVEM_DB_NAME:-fivem}
+      MARIADB_USER: ${FIVEM_DB_USERNAME:-fivem}
+      MARIADB_PASSWORD: ${FIVEM_DB_PASSWORD:-change-me}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    ports:
+      - "127.0.0.1:${FIVEM_DB_PORT:-3308}:3306"
+    volumes:
+      - fivem-db-data:/var/lib/mysql
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+
+  # FXServer with txAdmin (spritsail/fivem, linux/amd64 only — crashes under Rosetta on Apple
+  # Silicon, use an x86_64 host).
+  # txAdmin runs because the default server.cfg is disabled (NO_DEFAULT_CONFIG). The license key
+  # and the game database are only pre-filled in txAdmin's setup (TXHOST_DEFAULT_*); the recipe
+  # writes them into server.cfg.
+  fivem:
+    image: spritsail/fivem:${FIVEM_IMAGE_TAG:-latest}
+    platform: linux/amd64
+    profiles: ["fivem"]
+    tty: true
+    environment:
+      NO_DEFAULT_CONFIG: "1"
+      NO_LICENSE_KEY: "1"
+      TXHOST_DATA_PATH: /txData
+      TXHOST_GAME_NAME: fivem
+      TXHOST_TXA_URL: http://localhost:${TXADMIN_PORT:-40120}
+      TXHOST_DEFAULT_CFXKEY: ${CFX_LICENSE_KEY:-}
+      TXHOST_DEFAULT_DBHOST: fivem-db
+      TXHOST_DEFAULT_DBPORT: "3306"
+      TXHOST_DEFAULT_DBUSER: ${FIVEM_DB_USERNAME:-fivem}
+      TXHOST_DEFAULT_DBPASS: ${FIVEM_DB_PASSWORD:-change-me}
+      TXHOST_DEFAULT_DBNAME: ${FIVEM_DB_NAME:-fivem}
+    ports:
+      - "${FIVEM_PORT:-30120}:30120/tcp"
+      - "${FIVEM_PORT:-30120}:30120/udp"
+      - "127.0.0.1:${TXADMIN_PORT:-40120}:40120"
+    volumes:
+      - fivem-config:/config
+      - fivem-txdata:/txData
+    depends_on:
+      fivem-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------------------------------
+  # QBCore and Qbox test servers (profiles "qbcore" and "qbox"), set up without txAdmin
+  # ------------------------------------------------------------------------------------------
+  # The setup service runs the official txAdmin recipe of the framework with the versions fixed in
+  # frameworks/<name>.pins (frameworks/recipe.py), adds te_bridge and te_staff from this checkout and
+  # collects the recipe's SQL for the game database. It runs again on every `up` and then only
+  # refreshes te_bridge, te_staff and te.cfg; changed pins deploy the recipe from scratch.
+  # The game database imports that SQL on its first start only: after changed pins, delete its volume.
+  qbcore-setup:
+    image: python:3.13-slim
+    profiles: ["qbcore"]
+    command: ["python", "/frameworks/recipe.py", "run", "/frameworks/qbcore.pins"]
+    environment: &framework-setup-env
+      DB_HOST: qbcore-db
+      DB_NAME: qbcore
+      DB_USER: ${FIVEM_DB_USERNAME:-fivem}
+      DB_PASSWORD: ${FIVEM_DB_PASSWORD:-change-me}
+      TE_BRIDGE_URL: ${TE_BRIDGE_URL:-http://panel:8080}
+      TE_BRIDGE_KEY: ${QBCORE_BRIDGE_KEY:-}
+    volumes:
+      - ./frameworks:/frameworks:ro
+      - ../../te_bridge:/src/te_bridge:ro
+      - ../../te_staff:/src/te_staff:ro
+      - qbcore-config:/config
+      - qbcore-initdb:/initdb
+
+  qbcore-db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    profiles: ["qbcore"]
+    environment: &framework-db-env
+      MARIADB_DATABASE: qbcore
+      MARIADB_USER: ${FIVEM_DB_USERNAME:-fivem}
+      MARIADB_PASSWORD: ${FIVEM_DB_PASSWORD:-change-me}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    ports:
+      - "127.0.0.1:${QBCORE_DB_PORT:-3309}:3306"
+    volumes:
+      - qbcore-db-data:/var/lib/mysql
+      - qbcore-initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+    depends_on:
+      qbcore-setup:
+        condition: service_completed_successfully
+
+  # FXServer without txAdmin: the image runs /config/server.cfg and passes LICENSE_KEY itself.
+  qbcore:
+    image: spritsail/fivem:${FIVEM_IMAGE_TAG:-latest}
+    platform: linux/amd64
+    profiles: ["qbcore"]
+    tty: true
+    environment:
+      LICENSE_KEY: ${CFX_LICENSE_KEY:-}
+    ports:
+      - "${QBCORE_PORT:-30121}:30120/tcp"
+      - "${QBCORE_PORT:-30121}:30120/udp"
+    volumes:
+      - qbcore-config:/config
+    depends_on:
+      qbcore-db:
+        condition: service_healthy
+      qbcore-setup:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  qbox-setup:
+    image: python:3.13-slim
+    profiles: ["qbox"]
+    command: ["python", "/frameworks/recipe.py", "run", "/frameworks/qbox.pins"]
+    environment:
+      <<: *framework-setup-env
+      DB_HOST: qbox-db
+      DB_NAME: qbox
+      TE_BRIDGE_KEY: ${QBOX_BRIDGE_KEY:-}
+    volumes:
+      - ./frameworks:/frameworks:ro
+      - ../../te_bridge:/src/te_bridge:ro
+      - ../../te_staff:/src/te_staff:ro
+      - qbox-config:/config
+      - qbox-initdb:/initdb
+
+  qbox-db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    profiles: ["qbox"]
+    environment:
+      <<: *framework-db-env
+      MARIADB_DATABASE: qbox
+    ports:
+      - "127.0.0.1:${QBOX_DB_PORT:-3310}:3306"
+    volumes:
+      - qbox-db-data:/var/lib/mysql
+      - qbox-initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+    depends_on:
+      qbox-setup:
+        condition: service_completed_successfully
+
+  qbox:
+    image: spritsail/fivem:${FIVEM_IMAGE_TAG:-latest}
+    platform: linux/amd64
+    profiles: ["qbox"]
+    tty: true
+    environment:
+      LICENSE_KEY: ${CFX_LICENSE_KEY:-}
+    ports:
+      - "${QBOX_PORT:-30122}:30120/tcp"
+      - "${QBOX_PORT:-30122}:30120/udp"
+    volumes:
+      - qbox-config:/config
+    depends_on:
+      qbox-db:
+        condition: service_healthy
+      qbox-setup:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------------------------------
+  # Keycloak (profile "sso"): an OpenID Connect provider to try further login providers.
+  # Realm "te-panel" from keycloak/te-panel-realm.json: client te-panel, users alice (group
+  # panel-team, panel-support) and bob (no group) — development values only, see docs/login-providers.md.
+  # The browser uses http://localhost:<KEYCLOAK_PORT>, the panel container reaches Keycloak as
+  # http://keycloak:8080. KC_HOSTNAME_BACKCHANNEL_DYNAMIC keeps the issuer on the browser address
+  # while token and key endpoints answer on the internal one.
+  # ------------------------------------------------------------------------------------------
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.7
+    profiles: ["sso"]
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-change-me}
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+
+volumes:
+  panel-data:
+  mariadb-data:
+  postgres-data:
+  mysql-data:
+  fivem-db-data:
+  fivem-config:
+  fivem-txdata:
+  qbcore-config:
+  qbcore-initdb:
+  qbcore-db-data:
+  qbox-config:
+  qbox-initdb:
+  qbox-db-data:

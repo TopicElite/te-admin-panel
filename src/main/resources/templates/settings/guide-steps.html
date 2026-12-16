@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<!-- Fragments of the setup guide (SetupGuideStep.fragment). Fields, mappings and module table come from
+     settings/settings.html, so there is no second form; every form carries guide=<step> (SetupGuideReturn).
+     Texts: guide.* in messages*.properties. Docs: docs/setup-guide.md -->
+<body>
+
+<th:block th:fragment="banners">
+    <th:block th:replace="~{fragments/flash :: success}"></th:block>
+    <div th:if="${errors != null}" class="error-banner" role="alert">
+        <span class="icon">&#9888;</span>
+        <span><th:block th:each="e, st : ${errors}"><span th:text="${e}"></span><br th:unless="${st.last}"></th:block></span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+    </div>
+</th:block>
+
+<!-- ─── Progress: x of y ─── -->
+<div th:fragment="progress(p)" class="guide-progress-block">
+    <p class="t-body t-fg guide-progress-text">
+        <strong th:text="#{guide.progress.count(${p.done}, ${p.total})}">0 von 8</strong>
+        <th:block th:text="#{guide.progress.done}">erledigt</th:block><th:block th:if="${p.skipped > 0}"
+            th:text="#{guide.progress.skipped(${p.skipped})}"></th:block><th:block th:if="${p.problems > 0}">,
+        <span class="guide-problem" th:text="#{guide.progress.problems(${p.problems})}"></span></th:block>
+    </p>
+    <div th:replace="~{settings/guide-steps :: progressBar(${p})}"></div>
+</div>
+
+<div th:fragment="progressBar(p)" class="guide-progress" role="progressbar" th:aria-label="#{guide.progress.label}" aria-valuemin="0"
+     th:aria-valuemax="${p.total}" th:aria-valuenow="${p.done + p.skipped}">
+    <span class="guide-progress__bar" th:style="${'width:' + (p.total == 0 ? 100 : (p.done + p.skipped) * 100 / p.total) + '%'}"></span>
+</div>
+
+<!-- ─── Felder eines Settings-Reiters (GuideSettingsForm) ─── -->
+<th:block th:fragment="settingsForm(form)">
+    <form th:action="@{${form.action}}" method="post" class="panel-card__section">
+        <input type="hidden" name="guide" th:value="${guideStep}">
+        <input type="hidden" th:name="${shownFieldsParameter}" th:value="${form.fieldKeys}">
+        <fieldset th:disabled="${readOnly}" class="guide-fieldset">
+            <th:block th:with="settings=${form.views}">
+                <div th:replace="~{settings/settings :: settingFields}"></div>
+            </th:block>
+            <div class="guide-form-actions">
+                <button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button>
+            </div>
+        </fieldset>
+    </form>
+    <th:block th:with="settings=${form.views}, activeTab=${form.tab}">
+        <th:block th:replace="~{settings/settings :: clearForms}"></th:block>
+    </th:block>
+</th:block>
+
+<!-- ─── Erscheinungsbild ─── -->
+<div th:fragment="appearance">
+    <th:block th:replace="~{settings/guide-steps :: settingsForm(${settingsForm})}"></th:block>
+    <p class="panel-card__section t-body">
+        <span th:text="#{guide.appearance.more}">Logo, Bilder und alle weiteren Angaben stehen im Reiter</span>
+        <a th:href="@{${settingsForm.action}}" th:text="#{guide.quoted(${#messages.msg(settingsForm.category.labelKey)})}">Erscheinungsbild</a>.
+    </p>
+</div>
+
+<!-- ─── Module ─── -->
+<div th:fragment="modules">
+    <p class="panel-card__section t-body t-muted" th:text="#{guide.modules.intro}"></p>
+    <div class="panel-card__section">
+        <p class="t-body" th:text="#{guide.modules.recommend}">ESX, QBCore und Qbox: Die Vorgaben passen.</p>
+        <p class="t-body" th:text="#{guide.modules.without-staff}">Ohne te_staff …</p>
+        <p class="t-body" th:text="#{guide.modules.integrations}">Integrationen hier einschalten …</p>
+    </div>
+    <div class="panel-card__section" th:if="${!#lists.isEmpty(scriptModules)}">
+        <p class="t-body" th:text="#{guide.modules.scripts}">Diese Module brauchen ein eigenes Skript auf dem Spielserver:</p>
+        <ul class="t-body">
+            <li th:each="m : ${scriptModules}"><span th:text="#{${m.labelKey}}">Modul</span>: <code th:text="${m.script}">skript</code></li>
+        </ul>
+    </div>
+    <div th:replace="~{settings/settings :: moduleTable}"></div>
+</div>
+
+<!-- ─── Discord-Bot ─── -->
+<div th:fragment="discordBot">
+    <div th:replace="~{settings/settings :: discordStatus}"></div>
+    <div class="panel-card__section">
+        <h2 class="t-ui t-fg" th:text="#{guide.bot.howto}">So bekommst du Token und Server-ID</h2>
+        <ol class="guide-howto t-body">
+            <li><span th:text="#{guide.bot.portal.before}">Öffne das</span>
+                <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">Discord Developer Portal</a>
+                <span th:text="#{guide.bot.portal.after}">und wähle die Application …</span></li>
+            <li><strong>Bot → Reset Token</strong><span th:text="#{guide.bot.token}">, Token kopieren und unten eintragen.</span></li>
+            <li><strong>Bot → Privileged Gateway Intents:</strong>
+                <em>Server Members Intent</em> <span th:text="#{guide.and}">und</span>
+                <em>Message Content Intent</em> <span th:text="#{guide.bot.intents}">einschalten.</span></li>
+            <li><span th:text="#{guide.bot.invite}">Bot auf deinen Server einladen:</span>
+                <a th:if="${botInviteUrl != null}" th:href="${botInviteUrl}" target="_blank" rel="noopener noreferrer"
+                   th:text="#{guide.bot.invite.link}">Einladungslink mit den nötigen Rechten</a>
+                <span th:if="${botInviteUrl == null}"><span th:text="#{guide.bot.invite.manual.before}">im Portal unter</span>
+                    <strong>OAuth2 → URL Generator</strong> <span th:text="#{guide.bot.invite.manual.with}">mit</span>
+                    <em>bot</em> <span th:text="#{guide.and}">und</span> <em>applications.commands</em>
+                    <span th:text="#{guide.bot.invite.manual.after}">und den Rechten unten.</span></span>
+                <details class="guide-details">
+                    <summary th:text="#{guide.bot.permissions.summary}">Welche Rechte der Link verlangt</summary>
+                    <p class="t-meta t-muted" th:text="#{guide.bot.permissions.intro}"></p>
+                    <ul class="t-meta"><li th:each="p : ${botPermissions}" th:text="${p}">Recht</li></ul>
+                    <p class="t-meta t-muted" th:text="#{guide.bot.permissions.other-app}"></p>
+                </details>
+            </li>
+            <li><span th:text="#{guide.bot.guild-id.before}">Server-ID: In Discord unter</span>
+                <strong th:text="#{guide.bot.guild-id.menu}">Einstellungen → Erweitert</strong>
+                <span th:text="#{guide.bot.guild-id.middle}">den Entwicklermodus einschalten, dann Rechtsklick auf deinen Server →</span>
+                <strong th:text="#{guide.bot.guild-id.copy}">Server-ID kopieren</strong>.</li>
+        </ol>
+        <p class="t-body t-muted" th:text="#{guide.bot.sends}">Teilt sich diese Instanz den Bot mit einer anderen …</p>
+    </div>
+    <th:block th:replace="~{settings/guide-steps :: settingsForm(${settingsForm})}"></th:block>
+    <p th:if="${discordStatus.name() == 'CONNECTING'}" class="panel-card__section t-body">
+        <span th:text="#{guide.bot.connecting}">Der Bot verbindet sich gerade.</span>
+        <a th:href="@{'/settings/guide/' + ${guideStep}}" th:text="#{guide.bot.reload}">Stand neu laden</a>
+    </p>
+</div>
+
+<div th:fragment="discordBindings">
+    <p th:if="${#lists.isEmpty(bindingSections)}" class="panel-card__section t-body">
+        <span th:text="#{guide.bindings.no-bot.before}">Rollen und Kanäle lassen sich wählen, sobald der Bot verbunden ist:</span>
+        <a th:href="@{/settings/guide/discord-bot}" th:text="#{guide.bindings.no-bot.link}">zum Schritt Discord-Bot</a><span
+           th:text="#{guide.bindings.no-bot.after}">. Du kannst diesen Schritt bis dahin überspringen.</span>
+    </p>
+    <form th:unless="${#lists.isEmpty(bindingSections)}" th:action="@{/settings/discord/bindings}" method="post">
+        <input type="hidden" name="guide" th:value="${guideStep}">
+        <input type="hidden" name="part" th:value="${bindingPart}">
+        <fieldset th:disabled="${readOnly}" class="guide-fieldset">
+            <p class="panel-card__section t-body t-muted" th:text="#{guide.bindings.intro}"></p>
+            <div th:replace="~{settings/settings :: bindingSections}"></div>
+            <div class="panel-card__section guide-form-actions">
+                <button type="submit" class="btn btn-primary" th:text="#{settings.bindings.save}">Zuordnung speichern</button>
+            </div>
+        </fieldset>
+    </form>
+</div>
+
+<!-- ─── FiveM-Server ─── -->
+<div th:fragment="servers">
+    <div class="panel-card__section">
+        <div class="guide-row">
+            <h2 class="t-ui t-fg" th:text="#{settings.tab.servers}">Server</h2>
+            <a class="btn btn-sm btn-primary" th:href="@{/settings/servers/new(guide=${guideStep})}" th:text="#{server.new}">Server anlegen</a>
+        </div>
+        <p th:if="${#lists.isEmpty(servers)}" class="t-body t-muted" th:text="#{guide.servers.none}"></p>
+        <ul th:unless="${#lists.isEmpty(servers)}" class="guide-servers">
+            <li th:each="s : ${servers}" class="guide-servers__item"
+                th:with="entered=${#messages.msg('guide.servers.entered')}, missing=${#messages.msg('guide.servers.missing')}">
+                <div class="guide-servers__name">
+                    <a th:href="@{/settings/servers/{key}(key=${s.key}, guide=${guideStep})}" th:text="${s.name}">Server</a>
+                    <span class="status-badge tag" th:classappend="${s.live} ? 'tag-warn'" th:title="#{server.kind.title}" th:text="#{${s.kind.labelKey}}"></span>
+                    <span th:if="${s.primaryServer}" class="status-badge tag" th:title="#{server.primary.title}" th:text="#{server.primary}">Hauptserver</span>
+                    <div class="t-meta t-muted">
+                        <span th:text="#{${s.fileAccess.labelKey}}"></span>
+                        <span th:if="${s.fileAccess.name() == 'SSH' and #strings.isEmpty(s.sshHostKeys)}" class="guide-problem"
+                              th:text="${'· ' + #messages.msg('server.host-key.unconfirmed')}">· Host-Key nicht bestätigt</span>
+                        <span th:text="${'· txAdmin ' + (s.txAdminUrl != null ? entered : missing)}"></span>
+                        <span th:text="${'· ' + #messages.msg('server.check.database') + ' ' + (s.databaseHost != null ? entered : missing)}"></span>
+                        <span th:text="${'· ' + #messages.msg('server.check.bridge') + ' ' + (s.bridgeUrl != null ? entered : missing)}"></span>
+                    </div>
+                </div>
+                <form th:action="@{/settings/servers/{key}/test(key=${s.key})}" method="post">
+                    <input type="hidden" name="guide" th:value="${guideStep}">
+                    <button type="submit" class="btn btn-sm" th:disabled="${readOnly}"
+                            th:aria-label="#{guide.servers.test-label(${s.name})}" th:text="#{settings.integration.test}">Verbindung testen</button>
+                </form>
+            </li>
+        </ul>
+        <p class="t-meta t-muted" th:text="#{guide.servers.bridge-hint}"></p>
+        <p class="t-meta t-muted" th:text="#{guide.servers.test-hint}"></p>
+    </div>
+    <!-- Server roles (GameServerRoles), the same form as on /settings/servers -->
+    <div th:unless="${#lists.isEmpty(servers)}" class="panel-card__section">
+        <h2 class="t-ui t-fg" th:text="#{server.roles.heading}">Aufgaben</h2>
+        <p class="t-body t-muted" th:text="#{server.roles.intro}"></p>
+        <form th:each="r : ${serverRoles}" th:action="@{/settings/servers/roles}" method="post" class="guide-role">
+            <input type="hidden" name="guide" th:value="${guideStep}">
+            <input type="hidden" name="role" th:value="${r.role.name()}">
+            <div class="form-group guide-role__field" th:with="fid=${'guide-role-' + r.role.name()}">
+                <label th:for="${fid}" th:text="#{${r.role.labelKey}}">Aufgabe</label>
+                <select th:id="${fid}" name="server" class="form-input" th:disabled="${readOnly}">
+                    <option value="" th:text="#{server.roles.auto(${r.effective != null ? r.effective.name : #messages.msg('server.roles.nobody')})}"></option>
+                    <option th:each="s : ${servers}" th:value="${s.key}" th:text="${s.name}"
+                            th:selected="${r.assigned != null and r.assigned.key == s.key}"></option>
+                </select>
+                <p class="hint">
+                    <span th:text="#{${r.role.descriptionKey}}"></span>
+                    <span th:if="${r.ambiguous}" class="guide-problem" th:text="#{guide.servers.ambiguous(${#messages.msg(r.role.usualKind.pluralKey)})}"></span>
+                </p>
+            </div>
+            <button type="submit" class="btn btn-sm" th:disabled="${readOnly}" th:text="#{common.save}">Speichern</button>
+        </form>
+    </div>
+</div>
+
+<!-- ─── Integrationen ─── -->
+<div th:fragment="integrations" class="panel-card__section">
+    <ul class="guide-servers">
+        <li th:each="i : ${integrations}" class="guide-servers__item">
+            <div class="guide-servers__name">
+                <span class="t-ui t-fg" th:text="#{${i.category.labelKey}}">Integration</span>
+                <span th:if="${i.configured}" class="status-badge active" th:text="#{guide.integrations.configured}">eingerichtet</span>
+                <div th:if="${i.emptyHint != null}" class="t-meta t-muted" th:text="${@panelMessages.get(i.emptyHint)}"></div>
+            </div>
+            <a class="btn btn-sm" th:href="@{${i.path}}" th:aria-label="#{guide.integrations.set-up-label(${#messages.msg(i.category.labelKey)})}"
+               th:text="#{guide.integrations.set-up}">Einrichten</a>
+        </li>
+    </ul>
+</div>
+
+<div th:fragment="team">
+    <div class="panel-card__section">
+        <h2 class="t-ui t-fg" th:text="#{settings.owners}">Owner</h2>
+        <p class="t-body t-muted"><span th:text="#{guide.team.owners.before}">Kommen aus</span> <code>PANEL_OWNERS</code>
+            <span th:text="#{guide.team.owners.after}">und lassen sich im Panel nicht ändern.</span></p>
+        <p class="t-body"><code th:each="o, st : ${owners}" th:text="${o} + (${st.last} ? '' : ', ')">0</code>
+            <span th:if="${#lists.isEmpty(owners)}" class="t-muted" th:text="#{settings.owners.none}">keine eingetragen</span></p>
+    </div>
+    <div class="panel-card__section">
+        <h2 class="t-ui t-fg" th:text="#{guide.team.admins}">Admins</h2>
+        <p th:if="${#lists.isEmpty(admins)}" class="t-body t-muted" th:text="#{guide.team.no-admins}">Noch keine Admins.</p>
+        <ul th:unless="${#lists.isEmpty(admins)}" class="t-body">
+            <li th:each="a : ${admins}"><a th:href="@{'/webuser/' + ${a.id} + '/view'}" th:text="${a.user.username}">Name</a></li>
+        </ul>
+        <p class="t-body"><span th:text="#{guide.team.grant.before}">Das Admin-Recht vergibst du in der Akte eines Teammitglieds:</span>
+            <a th:href="@{/webusers}" th:text="#{guide.team.heading}">Team</a>
+            <span th:text="#{guide.team.grant.after}">→ Person → „Administrator“.</span></p>
+    </div>
+    <div class="panel-card__section">
+        <h2 class="t-ui t-fg" th:text="#{guide.team.heading}">Team</h2>
+        <p class="t-body"><span th:text="#{guide.team.members.before}">Wer eine Team-Rolle hat (</span><a th:href="@{/settings/guide/discord-roles}"
+            th:text="#{guide.team.members.roles-link}">Schritt Rollen</a><span th:text="#{guide.team.members.middle}">), kommt ins Panel …</span>
+            <a th:href="@{/admin/tool-groups}" th:text="#{guide.team.members.tool-groups}">Tool-Gruppen</a>
+            <span th:text="#{guide.team.members.after}">und die Rechte in seiner Akte.</span></p>
+    </div>
+</div>
+
+<!-- ─── Weitere Anmeldewege (optional) ─── -->
+<div th:fragment="loginProviders">
+    <div class="panel-card__section">
+        <p class="t-body" th:text="#{guide.login-providers.intro}"></p>
+        <p class="t-body" th:text="#{guide.login-providers.skip}">Brauchst du das nicht, überspringe den Schritt.</p>
+    </div>
+    <th:block th:replace="~{settings/settings :: loginProviders}"></th:block>
+</div>
+
+</body>
+</html>

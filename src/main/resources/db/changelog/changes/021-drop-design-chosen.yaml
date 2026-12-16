@@ -1,0 +1,9 @@
+# The announcement of the design choice is gone, and with it the flag that remembered it.
+databaseChangeLog:
+  - changeSet:
+      id: 021-web_user-drop-design_chosen
+      author: te-admin-panel
+      changes:
+        - dropColumn:
+            tableName: web_user
+            columnName: design_chosen

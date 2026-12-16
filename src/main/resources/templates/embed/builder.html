@@ -1,0 +1,1095 @@
+﻿<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{embed.builder.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content"
+         th:data-csrf-token="${_csrf.token}"
+         th:data-csrf-header="${_csrf.headerName}"
+         th:data-can-manage-templates="${webUser.permissions.canManageEmbedTemplates or webUser.administrator}"
+         th:data-preload-template="${preloadTemplateJson}"
+         th:data-preload-sent="${preloadSentJson}">
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{embed.builder.title}">Embed Builder</h1>
+                <p class="page-desc" th:text="#{embed.builder.intro}">
+                    Component V2 Nachrichten in Discord-Channels senden.
+                </p>
+            </div>
+        </div>
+
+        <div class="editor-split">
+
+            <!-- Left: Builder -->
+            <div style="display: flex; flex-direction: column; gap: 16px;">
+
+                <!-- Edit mode: only visible when /embed?sentId= was opened -->
+                <div id="sentEditBanner" class="panel-card panel-card--padded" role="status" hidden
+                     style="border-left: 4px solid var(--accent);">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;">
+                        <div>
+                            <p class="t-ui t-fg" style="margin: 0; font-weight: 600;">
+                                <span th:text="#{embed.builder.edit.heading}">Du bearbeitest eine gesendete Nachricht in</span> <span id="sentEditChannel"></span>
+                            </p>
+                            <p class="t-body t-muted" style="margin: 4px 0 0;" th:text="#{embed.builder.edit.hint}">
+                                „Nachricht aktualisieren" ändert dieselbe Nachricht in Discord. Es wird nicht neu gepingt.
+                            </p>
+                        </div>
+                        <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;" class="t-body">
+                            <a id="sentEditDiscordLink" href="#" target="_blank" rel="noopener" th:text="#{embed.builder.open-discord}">In Discord öffnen ↗</a>
+                            <a href="/embed/sent" th:text="#{embed.builder.back-to-sent}">← Zurück zu Gesendete Embeds</a>
+                        </div>
+                    </div>
+                    <p id="sentEditLiveWarn" class="t-body" hidden
+                       style="margin: 10px 0 0; padding: 8px 12px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--te-warn) 15%, transparent);" th:text="#{embed.builder.edit.live-warn}">
+                        ⚠️ Discord konnte nicht gelesen werden. Angezeigt wird der zuletzt im Panel gespeicherte Stand. Wurde die Nachricht außerhalb des Panels geändert, überschreibt „Aktualisieren" diese Änderung.
+                    </p>
+                    <p id="sentEditDeletedWarn" class="t-body" hidden
+                       style="margin: 10px 0 0; padding: 8px 12px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--danger) 15%, transparent);" th:text="#{embed.builder.edit.deleted}">
+                        Diese Nachricht wurde in Discord gelöscht. Sie lässt sich nicht mehr ändern, nur neu senden.
+                    </p>
+                </div>
+
+                <!-- Channel + Template Row -->
+                <div class="panel-card panel-card--padded">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: flex-end;">
+                        <div class="form-group" style="margin: 0;">
+                            <label for="channelSelect" style="font-weight: 600; margin-bottom: 6px; display: block;" th:text="#{embed.builder.channel}">Channel</label>
+                            <select id="channelSelect" class="form-input" data-action-change="onChannelChange">
+                                <option value="" th:text="#{embed.builder.channel.choose}">Channel wählen...</option>
+                                <option th:each="ch : ${allowedChannels}" th:value="${ch.id}" th:text="${ch.name}"></option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin: 0;">
+                            <label for="templateSelect" style="font-weight: 600; margin-bottom: 6px; display: block;" th:text="#{embed.builder.template}">Template laden</label>
+                            <select id="templateSelect" class="form-input" data-action-change="onTemplateLoad" disabled>
+                                <option value="" th:text="#{embed.builder.template.none}">Kein Template</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin: 12px 0 0;">
+                        <label for="sentTitle" style="font-weight: 600; margin-bottom: 6px; display: block;">
+                            <span th:text="#{embed.builder.sent-title}">Titel in „Gesendete Embeds“</span> <span class="t-muted" style="font-weight: normal;" th:text="#{embed.builder.sent-title.note}">(optional – leer = erste Textzeile)</span>
+                        </label>
+                        <input type="text" id="sentTitle" class="form-input" maxlength="200" th:placeholder="#{embed.builder.sent-title.placeholder}">
+                    </div>
+                </div>
+
+                <!-- Accent Color -->
+                <div class="panel-card panel-card--padded">
+                    <div style="display: flex; align-items: center; gap: 16px;">
+                        <label for="accentColor" class="t-ui" style="font-weight: 600;" th:text="#{embed.builder.accent}">Accent-Farbe</label>
+                        <input type="color" id="accentColor" value="#5865F2" style="height: 34px; width: 56px; cursor: pointer; border: none; padding: 2px;" data-action-change="updatePreview">
+                        <span id="accentColorHex" class="t-body t-muted" style="font-family: monospace;">#5865F2</span>
+                        <input th:aria-label="#{embed.builder.accent.hex}" type="text" id="accentColorText" class="form-input t-body" value="#5865F2" maxlength="7"
+                               placeholder="#5865F2" style="width: 110px; font-family: monospace;"
+                               data-action-input="syncColorFromText">
+                    </div>
+                </div>
+
+                <!-- Components -->
+                <div class="panel-card panel-card--padded">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                        <h2 class="t-ui" style="margin: 0; font-weight: 600;" th:text="#{embed.builder.components}">Komponenten</h2>
+                        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                            <button type="button" class="btn btn-sm" data-action="addTextBlock" th:text="#{embed.builder.add-text}">+ Text</button>
+                            <button type="button" class="btn btn-sm" data-action="addSeparatorBlock" th:text="#{embed.builder.add-separator}">─ Trenner</button>
+                            <button type="button" class="btn btn-sm" data-action="addImageBlock" th:text="#{embed.builder.add-image}">🖼️ Bild</button>
+                            <button type="button" class="btn btn-sm" data-action="addSectionBlock" th:text="#{embed.builder.add-section}">📋 Section</button>
+                            <button type="button" class="btn btn-sm" data-action="addButtonsBlock" th:text="#{embed.builder.add-buttons}">🔗 Buttons</button>
+                        </div>
+                    </div>
+                    <div id="componentList" style="display: flex; flex-direction: column; gap: 10px; min-height: 60px;">
+                        <p id="emptyHint" class="t-muted t-body" style="text-align: center; padding: 16px 0;" th:text="#{embed.builder.empty}">
+                            Noch keine Komponenten. Klicke "+ Text" um zu beginnen.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Send + Save Template -->
+                <div style="display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap;">
+                    <button type="button" id="updateTemplateBtn" class="btn t-body"
+                            th:if="${webUser.permissions.canManageEmbedTemplates or webUser.administrator}"
+                            data-action="openUpdateTemplateModal" style="display: none;" th:text="#{embed.builder.update-template}">
+                        ✏️ Template aktualisieren
+                    </button>
+                    <button type="button" id="saveTemplateBtn" class="btn t-body"
+                            th:if="${webUser.permissions.canManageEmbedTemplates or webUser.administrator}"
+                            data-action="openSaveTemplateModal" th:text="#{embed.builder.save-template}">
+                        💾 Als Template speichern
+                    </button>
+                    <button type="button" id="sendAsNewBtn" class="btn t-body" data-action="sendAsNew" style="display: none;" th:text="#{embed.builder.send-as-new}">
+                        Als neue Nachricht senden
+                    </button>
+                    <button type="button" id="updateSentBtn" class="btn btn-primary" data-action="updateSentEmbed" style="display: none;" th:text="#{embed.builder.update-sent}">
+                        Nachricht aktualisieren
+                    </button>
+                    <button type="button" id="sendBtn" class="btn btn-primary" data-action="sendEmbed" disabled th:text="#{embed.builder.send}">
+                        Senden →
+                    </button>
+                </div>
+
+                <!-- Result of the last send/update; stays visible, unlike the toast -->
+                <div id="sendResult" class="panel-card panel-card--padded t-body" role="status"
+                     style="display: none; gap: 14px; align-items: center; flex-wrap: wrap;">
+                    <span id="sendResultText" class="t-fg"></span>
+                    <a id="sendResultDiscord" href="#" target="_blank" rel="noopener" hidden th:text="#{embed.builder.open-discord}">In Discord öffnen ↗</a>
+                    <a id="sendResultEdit" href="#" hidden th:text="#{embed.builder.edit}">Bearbeiten</a>
+                </div>
+            </div>
+
+            <!-- Right: Preview -->
+            <div>
+                <div class="panel-card panel-card--padded" style="position: sticky; top: 20px;">
+                    <h2 class="t-body t-muted" style="margin: 0 0 12px; text-transform: uppercase; letter-spacing: 0.05em;" th:text="#{embed.builder.preview}">Vorschau</h2>
+                    <div id="discordPreview" style="border-radius: 8px; overflow: hidden; border-left: 4px solid #5865F2; background: #2b2d31; padding: 12px 14px; min-height: 60px; max-height: 500px; overflow-y: auto;">
+                        <p style="color: #80848e; font-size: 13px; text-align: center; margin: 20px 0;" th:text="#{embed.builder.preview.empty}">Noch keine Inhalte</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal: Template aktualisieren -->
+    <div id="updateTemplateModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{embed.builder.update-modal.title}">Template aktualisieren</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="updateTemplateModal">&times;</button>
+            </div>
+            <div class="modal-body" style="display: flex; flex-direction: column; gap: 16px;">
+                <div class="form-group">
+                    <label for="updateTplName" th:text="#{embed.builder.tpl.name}">Template-Name</label>
+                    <input type="text" id="updateTplName" class="form-input" th:placeholder="#{embed.builder.tpl.name.placeholder}" required>
+                </div>
+                <div class="form-group">
+                    <label for="updateTplChannel"><span th:text="#{embed.builder.tpl.channel}">Channel-Bindung</span> <span class="t-muted" style="font-weight: normal;" th:text="#{embed.builder.tpl.channel.note}">(optional – leer = global)</span></label>
+                    <select id="updateTplChannel" class="form-input">
+                        <option value="" th:text="#{embed.builder.tpl.channel.global}">Global (alle Channels)</option>
+                        <option th:each="ch : ${allowedChannels}" th:value="${ch.id}" th:text="${ch.name}"></option>
+                    </select>
+                </div>
+                <label class="t-ui" style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
+                    <input type="checkbox" id="updateTplDiscordCmd" style="width: 16px; height: 16px; cursor: pointer;">
+                    <span th:text="#{embed.builder.tpl.command.before}">Im</span> <code>/template-post</code> <span th:text="#{embed.builder.tpl.command.after}">Command verfügbar</span>
+                    <span class="t-muted t-meta" th:text="#{embed.builder.tpl.command.note}">(Channel muss gesetzt sein)</span>
+                </label>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="updateTemplateModal" th:text="#{embed.builder.cancel}">Abbrechen</button>
+                <button type="button" class="btn btn-primary" data-action="updateTemplate" th:text="#{embed.builder.update}">Aktualisieren</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="saveTemplateModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" th:text="#{embed.builder.save-modal.title}">Template speichern</h2>
+                <button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="saveTemplateModal">&times;</button>
+            </div>
+            <div class="modal-body" style="display: flex; flex-direction: column; gap: 16px;">
+                <div class="form-group">
+                    <label for="tplName" th:text="#{embed.builder.tpl.name}">Template-Name</label>
+                    <input type="text" id="tplName" class="form-input" th:placeholder="#{embed.builder.tpl.name.placeholder}" required>
+                </div>
+                <div class="form-group">
+                    <label for="tplChannel"><span th:text="#{embed.builder.tpl.channel}">Channel-Bindung</span> <span class="t-muted" style="font-weight: normal;" th:text="#{embed.builder.tpl.channel.note}">(optional – leer = global)</span></label>
+                    <select id="tplChannel" class="form-input">
+                        <option value="" th:text="#{embed.builder.tpl.channel.global}">Global (alle Channels)</option>
+                        <option th:each="ch : ${allowedChannels}" th:value="${ch.id}" th:text="${ch.name}"></option>
+                    </select>
+                </div>
+                <label class="t-ui" style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
+                    <input type="checkbox" id="tplDiscordCmd" style="width: 16px; height: 16px; cursor: pointer;">
+                    <span th:text="#{embed.builder.tpl.command.before}">Im</span> <code>/template-post</code> <span th:text="#{embed.builder.tpl.command.after}">Command verfügbar</span>
+                    <span class="t-muted t-meta" th:text="#{embed.builder.tpl.command.note}">(Channel muss gesetzt sein)</span>
+                </label>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" data-close-modal="saveTemplateModal" th:text="#{embed.builder.cancel}">Abbrechen</button>
+                <button type="button" class="btn btn-primary" data-action="saveTemplate" th:text="#{embed.builder.save}">Speichern</button>
+            </div>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:nonce="${cspNonce}">
+        const cfg = document.getElementById('content');
+        const CSRF_TOKEN = cfg.dataset.csrfToken;
+        const CSRF_HEADER = cfg.dataset.csrfHeader;
+        const CAN_MANAGE_TEMPLATES = cfg.dataset.canManageTemplates === 'true';
+
+        let components = [];
+        let templates = {};
+        let compCounter = 0;
+        let guildRoles = [];
+        let allGuildChannels = [];
+        let mentionDropdown = null;
+        let mentionState = null;
+        let mentionItems = [];
+        let activeTplId = null;
+        let activeTplMeta = null;
+        // Edit mode (/embed?sentId=): the sent message, otherwise null.
+        // Discord IDs stay strings — as Number they lose digits.
+        let editSent = null;
+
+        // For value="…" in the block templates. escapeHtml() masks quotes itself by now;
+        // escAttr stays as an alias.
+        function escAttr(v) { return escapeHtml(v == null ? '' : String(v)).replace(/"/g, '&quot;'); }
+
+        function onChannelChange() {
+            const channelId = document.getElementById('channelSelect').value;
+            const sendBtn = document.getElementById('sendBtn');
+            sendBtn.disabled = !channelId;
+            activeTplId = null;
+            activeTplMeta = null;
+            syncUpdateBtn();
+            if (channelId) loadTemplates(channelId);
+            else {
+                document.getElementById('templateSelect').innerHTML = '<option value="">' + escapeHtml(TEI18n.t('js.embed.builder.no-template')) + '</option>';
+                document.getElementById('templateSelect').disabled = true;
+            }
+        }
+
+        async function loadTemplates(channelId) {
+            const res = await fetch(`/embed/api/templates?channelId=${channelId}`);
+            if (!res.ok) return;
+            const list = await res.json();
+            templates = {};
+            list.forEach(t => templates[t.id] = t);
+            const sel = document.getElementById('templateSelect');
+            sel.innerHTML = '<option value="">' + escapeHtml(TEI18n.t('js.embed.builder.no-template')) + '</option>';
+            list.forEach(t => {
+                const opt = document.createElement('option');
+                opt.value = t.id;
+                opt.textContent = t.name + (t.channelId ? '' : TEI18n.t('js.embed.builder.global'));
+                sel.appendChild(opt);
+            });
+            sel.disabled = list.length === 0;
+        }
+
+        function onTemplateLoad() {
+            const tplId = document.getElementById('templateSelect').value;
+            if (!tplId || !templates[tplId]) {
+                activeTplId = null;
+                activeTplMeta = null;
+                syncUpdateBtn();
+                return;
+            }
+            const tpl = templates[tplId];
+            loadPayloadIntoEditor(tpl.accentColor, tpl.componentsJson);
+            activeTplId = parseInt(tplId);
+            activeTplMeta = tpl;
+            syncUpdateBtn();
+        }
+
+        /**
+         * Replaces colour and components in the editor. Shared path for loading a template, ?tplId= and
+         * the edit mode (?sentId=).
+         * @param {string} accentColor  #RRGGBB
+         * @param {Array|string} comps   component array or its JSON (componentsJson)
+         */
+        function loadPayloadIntoEditor(accentColor, comps) {
+            const color = /^#[0-9A-Fa-f]{6}$/.test(accentColor || '') ? accentColor : '#5865F2';
+            document.getElementById('accentColor').value = color;
+            document.getElementById('accentColorText').value = color;
+            document.getElementById('accentColorHex').textContent = color;
+            document.querySelectorAll('#componentList .comp-block').forEach(el => el.remove());
+            hideEmptyHint();
+            let list = comps;
+            if (typeof list === 'string') {
+                try { list = JSON.parse(list || '[]'); } catch (_) { list = []; }
+            }
+            (Array.isArray(list) ? list : []).forEach(c => {
+                if (c.type === 'text') addTextBlock(c.content || '');
+                else if (c.type === 'separator') {
+                    const style = (c.spacing === 'LARGE' ? 'large' : 'small') + '-' + (c.divider !== false ? 'divider' : 'space');
+                    addSeparatorBlock(style);
+                }
+                else if (c.type === 'image') addImageBlock(c.imageItems || []);
+                else if (c.type === 'section') addSectionBlock(c.content || '', c.thumbnailUrl || '');
+                else if (c.type === 'buttons') addButtonsBlock(c.buttons || []);
+            });
+            if (!document.querySelector('#componentList .comp-block')) {
+                const hint = document.getElementById('emptyHint');
+                if (hint) hint.style.display = '';
+            }
+            updatePreview();
+        }
+
+        function syncColorFromText() {
+            const val = document.getElementById('accentColorText').value;
+            if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
+                document.getElementById('accentColor').value = val;
+                document.getElementById('accentColorHex').textContent = val;
+                updatePreview();
+            }
+        }
+
+        function updatePreview() {
+            const color = document.getElementById('accentColor').value;
+            document.getElementById('accentColorHex').textContent = color;
+            document.getElementById('accentColorText').value = color;
+            const preview = document.getElementById('discordPreview');
+            preview.style.borderLeftColor = color;
+            const items = gatherComponents();
+            if (items.length === 0) {
+                preview.innerHTML = '<p style="color: #80848e; font-size: 13px; text-align: center; margin: 20px 0;">' + escapeHtml(TEI18n.t('js.embed.builder.preview.empty')) + '</p>';
+                return;
+            }
+            preview.innerHTML = items.map(c => {
+                if (c.type === 'text') return `<div style="color:#dbdee1;font-size:14px;line-height:1.6;white-space:pre-wrap;margin-bottom:8px;">${renderMarkdown(c.content)}</div>`;
+                if (c.type === 'separator') {
+                    if (c.divider === false) return `<div style="height:${c.spacing === 'LARGE' ? '24px' : '8px'};"></div>`;
+                    const h = c.spacing === 'LARGE' ? '3px' : '1px';
+                    const m = c.spacing === 'LARGE' ? '16px' : '8px';
+                    return `<hr style="border:none;border-top:${h} solid #404249;margin:${m} 0;">`;
+                }
+                if (c.type === 'image') {
+                    if (!c.imageItems || c.imageItems.length === 0) return '';
+                    const cols = c.imageItems.length === 1 ? 1 : 2;
+                    const imgs = c.imageItems.map(i => `<img src="${escAttr(safeUrl(i.url))}" style="width:100%;border-radius:6px;object-fit:cover;max-height:200px;" data-action-error="dimImage" alt="">`).join('');
+                    return `<div style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:3px;margin-bottom:8px;">${imgs}</div>`;
+                }
+                if (c.type === 'section') {
+                    const text = `<div style="color:#dbdee1;font-size:14px;line-height:1.6;">${renderMarkdown(c.content || '')}</div>`;
+                    const thumb = safeUrl(c.thumbnailUrl) ? `<img src="${escAttr(safeUrl(c.thumbnailUrl))}" style="width:72px;height:72px;object-fit:cover;border-radius:6px;flex-shrink:0;" data-action-error="dimImage" alt="">` : '';
+                    return `<div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:8px;">${text}${thumb}</div>`;
+                }
+                if (c.type === 'buttons') return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">${c.buttons.map(b=>`<span style="background:#5865F2;color:#fff;padding:5px 14px;border-radius:4px;font-size:13px;font-weight:600;">${escapeHtml(b.label)}</span>`).join('')}</div>`;
+                return '';
+            }).join('');
+        }
+
+        function hexToRgba(hex, alpha) {
+            const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+            return `rgba(${r},${g},${b},${alpha})`;
+        }
+
+        function renderMarkdown(text) {
+            const parts = [];
+            let processed = text.replace(/<@&(\d+)>|<#(\d+)>/g, (match, roleId, channelId) => {
+                let html;
+                if (roleId) {
+                    const role = guildRoles.find(r => r.id === roleId);
+                    if (role) {
+                        html = `<span style="background:${hexToRgba(role.colorHex,0.25)};color:${role.colorHex};padding:1px 5px;border-radius:3px;font-weight:600;font-size:0.95em;">@${escapeHtml(role.name)}</span>`;
+                    } else {
+                        html = `<span class="t-bad" style="background:color-mix(in srgb, var(--danger) 20%, transparent);padding:1px 5px;border-radius:3px;font-weight:600;font-size:0.95em;">@Unknown Role</span>`;
+                    }
+                } else {
+                    const ch = allGuildChannels.find(c => String(c.id) === channelId);
+                    if (ch) {
+                        const chName = ch.name.replace(/^#/,'');
+                        html = `<span style="background:rgba(88,101,242,0.2);color:#7289da;padding:1px 5px;border-radius:3px;font-weight:600;font-size:0.95em;">#${escapeHtml(chName)}</span>`;
+                    } else {
+                        html = `<span class="t-bad" style="background:color-mix(in srgb, var(--danger) 20%, transparent);padding:1px 5px;border-radius:3px;font-weight:600;font-size:0.95em;">#Unknown Channel</span>`;
+                    }
+                }
+                parts.push(html);
+                return String.fromCharCode(0) + (parts.length-1) + String.fromCharCode(0);
+            });
+            processed = processed
+                .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+                .replace(/^-# (.+)$/gm, '<span style="font-size:11px;color:#80848e;display:block;">$1</span>')
+                .replace(/^### (.+)$/gm, '<span style="font-size:15px;font-weight:700;display:block;margin-bottom:2px;">$1</span>')
+                .replace(/^## (.+)$/gm, '<span style="font-size:17px;font-weight:700;display:block;margin-bottom:4px;">$1</span>')
+                .replace(/^# (.+)$/gm, '<span style="font-size:20px;font-weight:700;display:block;margin-bottom:4px;">$1</span>')
+                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.+?)\*/g, '<em>$1</em>')
+                .replace(/~~(.+?)~~/g, '<s>$1</s>')
+                .replace(/`{3}([\s\S]*?)`{3}/g, '<pre style="background:#1e1f22;padding:8px;border-radius:4px;font-family:monospace;font-size:12px;overflow-x:auto;margin:4px 0;">$1</pre>')
+                .replace(/`(.+?)`/g, '<code style="background:#1e1f22;padding:1px 4px;border-radius:3px;font-family:monospace;font-size:13px;">$1</code>');
+            return parts.length > 0 ? processed.replace(/\x00(\d+)\x00/g, (_, i) => parts[parseInt(i)]) : processed;
+        }
+
+        function gatherComponents() {
+            const result = [];
+            document.querySelectorAll('#componentList .comp-block').forEach(el => {
+                const type = el.dataset.type;
+                if (type === 'text') {
+                    const content = el.querySelector('.comp-content')?.value?.trim();
+                    if (content) result.push({ type: 'text', content });
+                } else if (type === 'separator') {
+                    const style = el.querySelector('.sep-style')?.value || 'small-divider';
+                    const spacing = style.startsWith('large') ? 'LARGE' : 'SMALL';
+                    const divider = style.endsWith('divider');
+                    result.push({ type: 'separator', spacing, divider });
+                } else if (type === 'image') {
+                    const imageItems = [];
+                    el.querySelectorAll('.img-url').forEach(input => {
+                        const url = input.value.trim();
+                        if (url) imageItems.push({ url });
+                    });
+                    if (imageItems.length > 0) result.push({ type: 'image', imageItems });
+                } else if (type === 'section') {
+                    const content = el.querySelector('.comp-content')?.value?.trim();
+                    const thumbnailUrl = el.querySelector('.section-thumb')?.value?.trim() || null;
+                    if (content) result.push({ type: 'section', content, thumbnailUrl });
+                } else if (type === 'buttons') {
+                    const buttons = [];
+                    el.querySelectorAll('.btn-row').forEach(row => {
+                        const label = row.querySelector('.btn-label')?.value?.trim();
+                        const url = row.querySelector('.btn-url')?.value?.trim();
+                        if (label && url) buttons.push({ label, url });
+                    });
+                    if (buttons.length > 0) result.push({ type: 'buttons', buttons });
+                }
+            });
+            return result;
+        }
+
+        function hideEmptyHint() {
+            const hint = document.getElementById('emptyHint');
+            if (hint) hint.style.display = 'none';
+        }
+
+        function addTextBlock(content = '') {
+            hideEmptyHint();
+            const id = ++compCounter;
+            const list = document.getElementById('componentList');
+            const div = document.createElement('div');
+            div.className = 'comp-block';
+            div.dataset.type = 'text';
+            div.dataset.cid = id;
+            div.style.cssText = 'display:flex;gap:8px;align-items:flex-start;';
+            div.innerHTML = `
+                <textarea aria-label="${escAttr(TEI18n.t('js.embed.builder.block-text'))}" class="form-input comp-content t-body" rows="4" placeholder="${escAttr(TEI18n.t('js.embed.builder.markdown-input'))}"
+                          style="flex:1; font-family:monospace; resize:vertical;"
+                          data-action-input="updatePreview">${escapeHtml(content)}</textarea>
+                <div style="display:flex;flex-direction:column;gap:4px;">
+                    <button aria-label="${escAttr(TEI18n.t('js.embed.builder.remove'))}" type="button" class="btn btn-sm btn-danger" data-action="removeBlock">×</button>
+                </div>`;
+            list.appendChild(div);
+            updatePreview();
+        }
+
+        function addSeparatorBlock(style = 'small-divider') {
+            hideEmptyHint();
+            const id = ++compCounter;
+            const list = document.getElementById('componentList');
+            const div = document.createElement('div');
+            div.className = 'comp-block';
+            div.dataset.type = 'separator';
+            div.dataset.cid = id;
+            div.style.cssText = 'display:flex;gap:10px;align-items:center;padding:6px 0;';
+            div.innerHTML = `
+                <select aria-label="${escAttr(TEI18n.t('js.embed.builder.separator-style'))}" class="form-input sep-style t-body" style="width:200px;" data-action-change="updatePreview">
+                    <option value="small-divider" ${style==='small-divider'?'selected':''}>${escAttr(TEI18n.t('js.embed.builder.sep.small-divider'))}</option>
+                    <option value="large-divider" ${style==='large-divider'?'selected':''}>${escAttr(TEI18n.t('js.embed.builder.sep.large-divider'))}</option>
+                    <option value="small-space"   ${style==='small-space'?'selected':''}>${escAttr(TEI18n.t('js.embed.builder.sep.small-space'))}</option>
+                    <option value="large-space"   ${style==='large-space'?'selected':''}>${escAttr(TEI18n.t('js.embed.builder.sep.large-space'))}</option>
+                </select>
+                <div style="flex:1;height:1px;background:var(--border);"></div>
+                <button aria-label="${escAttr(TEI18n.t('js.embed.builder.remove'))}" type="button" class="btn btn-sm btn-danger" data-action="removeBlock">×</button>`;
+            list.appendChild(div);
+            updatePreview();
+        }
+
+        function addImageBlock(initialItems = []) {
+            hideEmptyHint();
+            const id = ++compCounter;
+            const list = document.getElementById('componentList');
+            const div = document.createElement('div');
+            div.className = 'comp-block';
+            div.dataset.type = 'image';
+            div.dataset.cid = id;
+            div.className = 'edit-block';
+            div.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                    <span class="t-body" style="font-weight:600;">${escAttr(TEI18n.t('js.embed.builder.gallery'))} <span class="t-muted t-meta" style="font-weight:normal;">${escAttr(TEI18n.t('js.embed.builder.gallery.note'))}</span></span>
+                    <div style="display:flex;gap:6px;">
+                        <button type="button" class="btn btn-sm" data-action="addImageUrl">${escAttr(TEI18n.t('js.embed.builder.add-image'))}</button>
+                        <button aria-label="${escAttr(TEI18n.t('js.embed.builder.remove'))}" type="button" class="btn btn-sm btn-danger" data-action="removeBlock">×</button>
+                    </div>
+                </div>
+                <div class="img-urls" style="display:flex;flex-direction:column;gap:8px;"></div>`;
+            list.appendChild(div);
+            if (initialItems.length > 0) {
+                initialItems.forEach(item => addImageUrl(id, item.url || ''));
+            } else {
+                addImageUrl(id);
+            }
+            updatePreview();
+        }
+
+        function addImageUrl(blockId, url = '') {
+            const block = document.querySelector(`.comp-block[data-cid="${blockId}"]`);
+            const container = block.querySelector('.img-urls');
+            if (container.children.length >= 4) { teToast(TEI18n.t('js.embed.builder.too-many-images'), { level: 'error' }); return; }
+            const row = document.createElement('div');
+            row.style.cssText = 'display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;';
+            row.innerHTML = `
+                <input type="url" aria-label="${escAttr(TEI18n.t('js.embed.builder.image-url'))}" class="form-input img-url t-body" placeholder="https://cdn.discordapp.com/..." value="${escAttr(url)}"
+                       style="font-family:monospace;" data-action-input="updatePreview">
+                <button aria-label="${escAttr(TEI18n.t('js.embed.builder.remove'))}" type="button" class="btn btn-sm btn-danger" data-action="removeImageUrl">×</button>`;
+            container.appendChild(row);
+        }
+
+        function addSectionBlock(content = '', thumbnailUrl = '') {
+            hideEmptyHint();
+            const id = ++compCounter;
+            const list = document.getElementById('componentList');
+            const div = document.createElement('div');
+            div.className = 'comp-block';
+            div.dataset.type = 'section';
+            div.dataset.cid = id;
+            div.className = 'edit-block';
+            div.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                    <span class="t-body" style="font-weight:600;">${escAttr(TEI18n.t('js.embed.builder.section'))} <span class="t-muted t-meta" style="font-weight:normal;">${escAttr(TEI18n.t('js.embed.builder.section.note'))}</span></span>
+                    <button aria-label="${escAttr(TEI18n.t('js.embed.builder.remove'))}" type="button" class="btn btn-sm btn-danger" data-action="removeBlock">×</button>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 220px;gap:10px;align-items:flex-start;">
+                    <textarea aria-label="${escAttr(TEI18n.t('js.embed.builder.section-text'))}" class="form-input comp-content t-body" rows="4" placeholder="${escAttr(TEI18n.t('js.embed.builder.markdown'))}"
+                              style="font-family:monospace; resize:vertical;"
+                              data-action-input="updatePreview">${escapeHtml(content)}</textarea>
+                    <div>
+                        <label class="t-meta t-muted" style="display:block; margin-bottom:4px;">${escAttr(TEI18n.t('js.embed.builder.thumbnail-optional'))}</label>
+                        <input type="url" aria-label="${escAttr(TEI18n.t('js.embed.builder.thumbnail'))}" class="form-input section-thumb t-body" placeholder="https://..."
+                               value="${escAttr(thumbnailUrl)}" style="font-family:monospace;" data-action-input="updatePreview">
+                        <p class="t-meta t-muted" style="margin-top:6px;">${escAttr(TEI18n.t('js.embed.builder.thumbnail.hint'))}</p>
+                    </div>
+                </div>`;
+            list.appendChild(div);
+            updatePreview();
+        }
+
+        function addButtonsBlock(initialButtons = []) {
+            hideEmptyHint();
+            const id = ++compCounter;
+            const list = document.getElementById('componentList');
+            const div = document.createElement('div');
+            div.className = 'comp-block';
+            div.dataset.type = 'buttons';
+            div.dataset.cid = id;
+            div.className = 'edit-block';
+            div.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                    <span class="t-body" style="font-weight:600;">${escAttr(TEI18n.t('js.embed.builder.button-row'))}</span>
+                    <div style="display:flex;gap:6px;">
+                        <button type="button" class="btn btn-sm" data-action="addBtnRow">${escAttr(TEI18n.t('js.embed.builder.add-button'))}</button>
+                        <button aria-label="${escAttr(TEI18n.t('js.embed.builder.remove'))}" type="button" class="btn btn-sm btn-danger" data-action="removeBlock">×</button>
+                    </div>
+                </div>
+                <div class="btn-rows" style="display:flex;flex-direction:column;gap:8px;"></div>`;
+            list.appendChild(div);
+            if (initialButtons.length > 0) {
+                initialButtons.forEach(b => addBtnRow(id, b.label, b.url));
+            } else {
+                addBtnRow(id);
+            }
+            updatePreview();
+        }
+
+        function addBtnRow(blockId, label = '', url = '') {
+            const block = document.querySelector(`.comp-block[data-cid="${blockId}"]`);
+            const rowsContainer = block.querySelector('.btn-rows');
+            const row = document.createElement('div');
+            row.className = 'btn-row';
+            row.style.cssText = 'display:grid;grid-template-columns:1fr 2fr auto;gap:8px;align-items:center;';
+            row.innerHTML = `
+                <input type="text" aria-label="${escAttr(TEI18n.t('js.embed.builder.button-label'))}" class="form-input btn-label t-body" placeholder="${escAttr(TEI18n.t('js.embed.builder.button-label.placeholder'))}" value="${escAttr(label)}" data-action-input="updatePreview">
+                <input type="url" aria-label="${escAttr(TEI18n.t('js.embed.builder.button-url'))}" class="form-input btn-url t-body" placeholder="https://..." value="${escAttr(url)}" data-action-input="updatePreview">
+                <button aria-label="${escAttr(TEI18n.t('js.embed.builder.remove'))}" type="button" class="btn btn-sm btn-danger" data-action="removeBtnRow">×</button>`;
+            rowsContainer.appendChild(row);
+        }
+
+        function removeBlock(id) {
+            const el = document.querySelector(`.comp-block[data-cid="${id}"]`);
+            if (el) { el.remove(); updatePreview(); }
+        }
+
+        function currentPayloadJson() {
+            const comps = gatherComponents();
+            if (comps.length === 0) { teToast(TEI18n.t('js.embed.builder.need-component'), { level: 'error' }); return null; }
+            const accentColor = document.getElementById('accentColor').value;
+            return JSON.stringify({ accentColor, components: comps });
+        }
+
+        function currentTitle() {
+            const t = document.getElementById('sentTitle').value.trim();
+            return t || null;
+        }
+
+        async function readError(res, fallback) {
+            const data = await res.json().catch(() => ({}));
+            return data.error || fallback;
+        }
+
+        /** Toast with links. The toast disappears quickly, so the result also stays in #sendResult. */
+        function showSendResult(msg, messageUrl, sentEmbedId) {
+            const node = teToast(msg, { level: 'ok' });
+            const close = node && node.querySelector('.te-toast__close');
+            const links = [];
+            if (messageUrl) links.push([TEI18n.t('js.embed.builder.open-discord'), messageUrl, true]);
+            if (sentEmbedId != null) links.push([TEI18n.t('js.embed.builder.edit'), '/embed?sentId=' + encodeURIComponent(sentEmbedId), false]);
+            if (node) links.forEach(([label, href, external]) => {
+                const a = document.createElement('a');
+                a.href = href;
+                a.textContent = label;
+                a.style.cssText = 'color:inherit;text-decoration:underline;margin-left:10px;white-space:nowrap;';
+                if (external) { a.target = '_blank'; a.rel = 'noopener'; }
+                node.insertBefore(a, close);
+            });
+
+            const box = document.getElementById('sendResult');
+            document.getElementById('sendResultText').textContent = msg;
+            const dl = document.getElementById('sendResultDiscord');
+            dl.hidden = !messageUrl;
+            if (messageUrl) dl.href = messageUrl;
+            const el = document.getElementById('sendResultEdit');
+            el.hidden = sentEmbedId == null;
+            if (sentEmbedId != null) el.href = '/embed?sentId=' + encodeURIComponent(sentEmbedId);
+            box.style.display = 'flex';
+        }
+
+        async function sendEmbed() {
+            const channelId = document.getElementById('channelSelect').value;
+            if (!channelId) return;
+            const payloadJson = currentPayloadJson();
+            if (!payloadJson) return;
+
+            const btn = document.getElementById('sendBtn');
+            btn.disabled = true;
+            btn.textContent = TEI18n.t('js.embed.builder.sending');
+
+            let res;
+            try {
+                res = await fetch('/embed/api/send', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', [CSRF_HEADER]: CSRF_TOKEN },
+                    body: JSON.stringify({ channelId, payloadJson, title: currentTitle(), templateId: activeTplId })
+                });
+            } catch (_) {
+                res = null;
+            }
+
+            btn.disabled = false;
+            btn.textContent = TEI18n.t('js.embed.builder.send');
+
+            if (res && res.ok) {
+                const data = await res.json().catch(() => ({}));
+                const channelName = document.getElementById('channelSelect').selectedOptions[0]?.text || TEI18n.t('js.embed.builder.channel');
+                showSendResult(TEI18n.t('js.embed.builder.sent', channelName), data.messageUrl, data.sentEmbedId);
+            } else {
+                teToast(res ? await readError(res, TEI18n.t('js.embed.builder.send-failed')) : TEI18n.t('js.embed.no-connection'), { level: 'error' });
+            }
+        }
+
+        // ─── Edit mode (sent message) ─────────────────────────────────────────
+
+        function enterEditMode(sent) {
+            editSent = sent;
+            const channelId = sent.channelId != null ? String(sent.channelId) : '';
+            const sel = document.getElementById('channelSelect');
+            let opt = channelId ? sel.querySelector('option[value="' + CSS.escape(channelId) + '"]') : null;
+            const allowed = !!opt;
+            if (!opt && channelId) {
+                // Channel is not in the send list (e.g. the changelog channel): display only.
+                opt = document.createElement('option');
+                opt.value = channelId;
+                opt.disabled = true;
+                opt.textContent = sent.channelName || channelId;
+                sel.appendChild(opt);
+            }
+            if (opt) opt.selected = true;
+            sel.disabled = true;
+            if (allowed) loadTemplates(channelId);
+
+            document.getElementById('sentTitle').value = sent.title || '';
+
+            const name = (sent.channelName || '').replace(/^#/, '');
+            document.getElementById('sentEditChannel').textContent = '#' + (name || channelId);
+            const link = document.getElementById('sentEditDiscordLink');
+            link.hidden = !sent.messageUrl;
+            if (sent.messageUrl) link.href = sent.messageUrl;
+            document.getElementById('sentEditLiveWarn').hidden = sent.liveRead !== false;
+            document.getElementById('sentEditDeletedWarn').hidden = !sent.deletedInDiscord;
+            document.getElementById('sentEditBanner').hidden = false;
+
+            document.getElementById('sendBtn').style.display = 'none';
+            document.getElementById('updateSentBtn').style.display = '';
+            document.getElementById('sendAsNewBtn').style.display = '';
+        }
+
+        function leaveEditMode() {
+            const sel = document.getElementById('channelSelect');
+            sel.querySelectorAll('option[disabled]').forEach(o => { if (o.value) o.remove(); });
+            sel.disabled = false;
+            if (sel.selectedOptions[0]?.disabled) sel.value = '';
+            editSent = null;
+            document.getElementById('sentEditBanner').hidden = true;
+            document.getElementById('updateSentBtn').style.display = 'none';
+            document.getElementById('sendAsNewBtn').style.display = 'none';
+            const sendBtn = document.getElementById('sendBtn');
+            sendBtn.style.display = '';
+            sendBtn.disabled = !sel.value;
+            // A reload should not land in edit mode again.
+            history.replaceState(null, '', '/embed');
+        }
+
+        /** Keep the content, leave edit mode and send as a new message. */
+        async function sendAsNew() {
+            leaveEditMode();
+            const sel = document.getElementById('channelSelect');
+            if (!sel.value) {
+                teToast(TEI18n.t('js.embed.builder.content-kept'), { level: 'info' });
+                sel.focus();
+                return;
+            }
+            await sendEmbed();
+        }
+
+        async function updateSentEmbed() {
+            if (!editSent) return;
+            const payloadJson = currentPayloadJson();
+            if (!payloadJson) return;
+            // When editing, send it even if empty: "" resets the title to the first text line,
+            // null (currentTitle) would mean "keep the old title".
+            const title = document.getElementById('sentTitle').value.trim();
+            const btn = document.getElementById('updateSentBtn');
+            btn.disabled = true;
+            btn.textContent = TEI18n.t('js.embed.builder.updating');
+
+            let res;
+            try {
+                res = await fetch(`/embed/api/sent/${encodeURIComponent(editSent.id)}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', [CSRF_HEADER]: CSRF_TOKEN },
+                    body: JSON.stringify({ payloadJson, title })
+                });
+            } catch (_) {
+                res = null;
+            }
+
+            btn.disabled = false;
+            btn.textContent = TEI18n.t('js.embed.builder.update-sent');
+
+            if (res && res.ok) {
+                const data = await res.json().catch(() => ({}));
+                if (data.messageUrl) editSent.messageUrl = data.messageUrl;
+                showSendResult(TEI18n.t('js.embed.builder.updated'), editSent.messageUrl, editSent.id);
+                return;
+            }
+            if (res && res.status === 410) {
+                editSent.deletedInDiscord = true;
+                document.getElementById('sentEditDeletedWarn').hidden = false;
+                await offerRepost(payloadJson, title);
+                return;
+            }
+            teToast(res ? await readError(res, TEI18n.t('js.embed.builder.update-failed')) : TEI18n.t('js.embed.no-connection'), { level: 'error' });
+        }
+
+        async function offerRepost(payloadJson, title) {
+            const ok = await teConfirm({
+                title: TEI18n.t('js.embed.builder.repost.title'),
+                body: [
+                    TEI18n.t('js.embed.builder.repost.text'),
+                    TEI18n.t('js.embed.builder.repost.text2')
+                ],
+                confirmLabel: TEI18n.t('js.embed.builder.repost'),
+                level: 'normal'
+            });
+            if (!ok) return;
+
+            let res;
+            try {
+                res = await fetch(`/embed/api/sent/${encodeURIComponent(editSent.id)}/repost`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', [CSRF_HEADER]: CSRF_TOKEN },
+                    body: JSON.stringify({ payloadJson, title })
+                });
+            } catch (_) {
+                res = null;
+            }
+            if (res && res.ok) {
+                const data = await res.json().catch(() => ({}));
+                editSent.deletedInDiscord = false;
+                if (data.messageUrl) {
+                    editSent.messageUrl = data.messageUrl;
+                    const link = document.getElementById('sentEditDiscordLink');
+                    link.href = data.messageUrl;
+                    link.hidden = false;
+                }
+                document.getElementById('sentEditDeletedWarn').hidden = true;
+                showSendResult(TEI18n.t('js.embed.builder.reposted'), editSent.messageUrl, editSent.id);
+            } else {
+                teToast(res ? await readError(res, TEI18n.t('js.embed.builder.repost-failed')) : TEI18n.t('js.embed.no-connection'), { level: 'error' });
+            }
+        }
+
+        function openSaveTemplateModal() {
+            const channelId = document.getElementById('channelSelect').value;
+            document.getElementById('tplChannel').value = channelId || '';
+            document.getElementById('tplName').value = '';
+            document.getElementById('tplDiscordCmd').checked = false;
+            openModal('saveTemplateModal');
+        }
+
+        async function saveTemplate() {
+            const nameField = document.getElementById('tplName');
+            const name = nameField.value.trim();
+            // Error inline at the field: that is where the missing input belongs.
+            if (!name) { nameField.setCustomValidity(TEI18n.t('js.embed.builder.name-missing')); nameField.reportValidity(); return; }
+            nameField.setCustomValidity('');
+            const channelSelect = document.getElementById('tplChannel');
+            const channelId = channelSelect.value || null;
+            const channelName = channelId ? channelSelect.selectedOptions[0]?.text : null;
+            const accentColor = document.getElementById('accentColor').value;
+            const componentsJson = JSON.stringify(gatherComponents());
+            const discordCommandEnabled = document.getElementById('tplDiscordCmd').checked;
+
+            const res = await fetch('/embed/api/templates', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', [CSRF_HEADER]: CSRF_TOKEN },
+                body: JSON.stringify({ name, channelId, channelName, accentColor, componentsJson, discordCommandEnabled })
+            });
+
+            closeModal('saveTemplateModal');
+            if (res.ok) {
+                teToast(TEI18n.t('js.embed.builder.template-saved'), { level: 'ok' });
+                const currentChannelId = document.getElementById('channelSelect').value;
+                if (currentChannelId) loadTemplates(currentChannelId);
+            } else {
+                teToast(TEI18n.t('js.embed.builder.save-error'), { level: 'error' });
+            }
+        }
+
+        // ─── Template Update ─────────────────────────────────────────────────
+
+        function syncUpdateBtn() {
+            const btn = document.getElementById('updateTemplateBtn');
+            if (btn) btn.style.display = (activeTplId && CAN_MANAGE_TEMPLATES) ? '' : 'none';
+        }
+
+        function openUpdateTemplateModal() {
+            if (!activeTplMeta) return;
+            document.getElementById('updateTplName').value = activeTplMeta.name || '';
+            document.getElementById('updateTplChannel').value = activeTplMeta.channelId ? String(activeTplMeta.channelId) : '';
+            document.getElementById('updateTplDiscordCmd').checked = activeTplMeta.discordCommandEnabled || false;
+            openModal('updateTemplateModal');
+        }
+
+        async function updateTemplate() {
+            if (!activeTplId) return;
+            const updateNameField = document.getElementById('updateTplName');
+            const name = updateNameField.value.trim();
+            if (!name) { updateNameField.setCustomValidity(TEI18n.t('js.embed.builder.name-missing')); updateNameField.reportValidity(); return; }
+            updateNameField.setCustomValidity('');
+            const channelSelect = document.getElementById('updateTplChannel');
+            const channelId = channelSelect.value || null;
+            const channelName = channelId ? channelSelect.selectedOptions[0]?.text : null;
+            const accentColor = document.getElementById('accentColor').value;
+            const componentsJson = JSON.stringify(gatherComponents());
+            const discordCommandEnabled = document.getElementById('updateTplDiscordCmd').checked;
+
+            const res = await fetch(`/embed/api/templates/${activeTplId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', [CSRF_HEADER]: CSRF_TOKEN },
+                body: JSON.stringify({ name, channelId, channelName, accentColor, componentsJson, discordCommandEnabled })
+            });
+
+            closeModal('updateTemplateModal');
+            if (res.ok) {
+                activeTplMeta = { ...activeTplMeta, name, channelId: channelId ? parseInt(channelId) : null, channelName, accentColor, discordCommandEnabled };
+                teToast(TEI18n.t('js.embed.builder.template-updated'), { level: 'ok' });
+            } else {
+                teToast(TEI18n.t('js.embed.builder.update-error'), { level: 'error' });
+            }
+        }
+
+        // ─── Mention Autocomplete ────────────────────────────────────────────
+
+        async function loadMentionData() {
+            try {
+                const [rolesRes, chRes] = await Promise.all([
+                    fetch('/embed/api/guild-roles', { headers: { [CSRF_HEADER]: CSRF_TOKEN } }),
+                    fetch('/embed/api/all-channels', { headers: { [CSRF_HEADER]: CSRF_TOKEN } })
+                ]);
+                if (rolesRes.ok) guildRoles = await rolesRes.json();
+                if (chRes.ok) allGuildChannels = await chRes.json();
+            } catch(e) {}
+        }
+
+        function ensureMentionDropdown() {
+            if (mentionDropdown) return mentionDropdown;
+            mentionDropdown = document.createElement('div');
+            mentionDropdown.id = 'mentionDropdown';
+            mentionDropdown.style.cssText = 'position:fixed;z-index:99999;background:#111214;border:1px solid #3d4045;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.5);max-height:220px;overflow-y:auto;min-width:180px;display:none;';
+            document.body.appendChild(mentionDropdown);
+            return mentionDropdown;
+        }
+
+        function getMentionContext(textarea) {
+            const text = textarea.value, pos = textarea.selectionStart;
+            for (let i = pos - 1; i >= 0; i--) {
+                const ch = text[i];
+                if (ch === '@' || ch === '#') {
+                    if (i === 0 || /[\s\n>]/.test(text[i - 1])) {
+                        return { trigger: ch, triggerPos: i, query: text.slice(i + 1, pos) };
+                    }
+                    return null;
+                }
+                if (/[\s\n]/.test(ch)) return null;
+            }
+            return null;
+        }
+
+        function searchNorm(s) { return s.normalize('NFKC').toLowerCase(); }
+
+        function showMentionDropdown(textarea, trigger, query, triggerPos) {
+            const dd = ensureMentionDropdown();
+            const q = searchNorm(query);
+            if (trigger === '@') {
+                mentionItems = guildRoles.filter(r => searchNorm(r.name).includes(q)).slice(0, 30);
+            } else {
+                mentionItems = allGuildChannels.filter(c => searchNorm(c.name).includes(q)).slice(0, 30);
+            }
+            if (mentionItems.length === 0) { hideMentionDropdown(); return; }
+            mentionState = { textarea, trigger, triggerPos };
+
+            dd.innerHTML = mentionItems.map((item, i) => {
+                if (trigger === '@') {
+                    return `<div class="m-item t-body" data-idx="${i}" style="padding:7px 12px; cursor:pointer; display:flex; align-items:center; gap:8px;">` +
+                        `<span style="width:10px;height:10px;border-radius:50%;background:${item.colorHex};flex-shrink:0;display:inline-block;"></span>` +
+                        `<span style="color:#dbdee1;">@${escapeHtml(item.name)}</span>` +
+                        `</div>`;
+                } else {
+                    const cat = item.category ? `<span style="color:#72767d;font-size:11px;text-transform:uppercase;letter-spacing:.4px;">${escapeHtml(item.category)}</span>` : '';
+                    return `<div class="m-item" data-idx="${i}" style="padding:6px 12px;cursor:pointer;display:flex;flex-direction:column;gap:1px;">` +
+                        `<span style="color:#7289da;font-size:13px;">${escapeHtml(item.name)}</span>` +
+                        cat +
+                        `</div>`;
+                }
+            }).join('');
+
+            dd.querySelectorAll('.m-item').forEach(el => {
+                el.addEventListener('mouseenter', () => el.style.background = '#1e1f22');
+                el.addEventListener('mouseleave', () => el.style.background = '');
+                el.addEventListener('mousedown', ev => {
+                    ev.preventDefault();
+                    applyMention(parseInt(el.dataset.idx));
+                });
+            });
+
+            const rect = textarea.getBoundingClientRect();
+            dd.style.left = rect.left + 'px';
+            dd.style.width = Math.min(rect.width, 280) + 'px';
+            dd.style.display = 'block';
+            const ddH = Math.min(mentionItems.length * 34 + 8, 220);
+            if (rect.bottom + ddH + 8 < window.innerHeight) {
+                dd.style.top = (rect.bottom + 4) + 'px';
+            } else {
+                dd.style.top = (rect.top - ddH - 4) + 'px';
+            }
+        }
+
+        function hideMentionDropdown() {
+            if (mentionDropdown) mentionDropdown.style.display = 'none';
+            mentionState = null;
+        }
+
+        function applyMention(idx) {
+            if (!mentionState || idx >= mentionItems.length) return;
+            const { textarea, trigger, triggerPos } = mentionState;
+            const item = mentionItems[idx];
+            const pos = textarea.selectionStart;
+            const mention = trigger === '@' ? ('<@&' + item.id + '>') : ('<#' + item.id + '>');
+            textarea.value = textarea.value.slice(0, triggerPos) + mention + textarea.value.slice(pos);
+            const newPos = triggerPos + mention.length;
+            textarea.setSelectionRange(newPos, newPos);
+            textarea.focus();
+            hideMentionDropdown();
+            updatePreview();
+        }
+
+        document.getElementById('componentList').addEventListener('input', function(e) {
+            if (!e.target.matches('textarea.comp-content')) return;
+            const ctx = getMentionContext(e.target);
+            if (ctx) showMentionDropdown(e.target, ctx.trigger, ctx.query, ctx.triggerPos);
+            else hideMentionDropdown();
+        });
+
+        document.getElementById('componentList').addEventListener('focusout', function(e) {
+            if (!e.target.matches('textarea.comp-content')) return;
+            setTimeout(hideMentionDropdown, 150);
+        });
+
+        document.getElementById('componentList').addEventListener('keydown', function(e) {
+            if (!mentionDropdown || mentionDropdown.style.display === 'none') return;
+            if (e.key === 'Escape') { hideMentionDropdown(); e.preventDefault(); }
+        });
+
+        // ─── Page actions (data-action*, also in the block templates above) ───
+        // The add…Block functions have default parameters: without a wrapper they would
+        // get the element passed as content. Buttons in a block find their block
+        // via closest('.comp-block') instead of a built-in ID.
+        TEActions.register({
+            onChannelChange,
+            onTemplateLoad,
+            updatePreview,
+            syncColorFromText,
+            addTextBlock: () => addTextBlock(),
+            addSeparatorBlock: () => addSeparatorBlock(),
+            addImageBlock: () => addImageBlock(),
+            addSectionBlock: () => addSectionBlock(),
+            addButtonsBlock: () => addButtonsBlock(),
+            removeBlock: el => removeBlock(el.closest('.comp-block').dataset.cid),
+            addImageUrl: el => addImageUrl(el.closest('.comp-block').dataset.cid),
+            addBtnRow: el => addBtnRow(el.closest('.comp-block').dataset.cid),
+            removeImageUrl(el) { el.closest('div').remove(); updatePreview(); },
+            removeBtnRow(el) { el.closest('.btn-row').remove(); updatePreview(); },
+            dimImage(el) { el.style.opacity = '0.3'; },
+            openUpdateTemplateModal,
+            openSaveTemplateModal,
+            sendAsNew,
+            updateSentEmbed,
+            sendEmbed,
+            updateTemplate,
+            saveTemplate,
+        });
+
+        // ─── Startup ────────────────────────────────────────────────────────
+
+        (async function init() {
+            await loadMentionData();
+
+            const sentJson = cfg.dataset.preloadSent;
+            if (sentJson) {
+                try {
+                    const sent = JSON.parse(sentJson);
+                    loadPayloadIntoEditor(sent.accentColor, sent.componentsJson);
+                    enterEditMode(sent);
+                } catch (e) {
+                    teToast(TEI18n.t('js.embed.builder.load-sent-failed'), { level: 'error' });
+                }
+                return;
+            }
+
+            const preloadJson = cfg.dataset.preloadTemplate;
+            if (preloadJson) {
+                try {
+                    const tpl = JSON.parse(preloadJson);
+                    loadPayloadIntoEditor(tpl.accentColor, tpl.componentsJson);
+                    if (tpl.channelId) {
+                        const sel = document.getElementById('channelSelect');
+                        if (sel.querySelector('option[value="' + tpl.channelId + '"]')) {
+                            sel.value = String(tpl.channelId);
+                            document.getElementById('sendBtn').disabled = false;
+                            await loadTemplates(tpl.channelId);
+                        }
+                    }
+                    activeTplId = tpl.id;
+                    activeTplMeta = tpl;
+                    syncUpdateBtn();
+                } catch(e) {}
+            }
+        })();
+    </script>
+</body>
+</html>

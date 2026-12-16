@@ -1,0 +1,16 @@
+# "Change gang" never had an effect (no gang mapping, no bridge export) and was removed with its right.
+databaseChangeLog:
+  - changeSet:
+      id: 180-web_user_permissions-drop-can_change_gang
+      author: te-admin-panel
+      changes:
+        - dropColumn:
+            tableName: web_user_permissions
+            columnName: can_change_gang_for_fivemcharacter
+  - changeSet:
+      id: 180-tool_permission_groups-drop-can_change_gang
+      author: te-admin-panel
+      changes:
+        - dropColumn:
+            tableName: tool_permission_groups
+            columnName: can_change_gang_for_fivemcharacter

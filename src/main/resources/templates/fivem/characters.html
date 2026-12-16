@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head-users(#{fivem.characters.title})}"></head>
+<body>
+
+<th:block th:replace="~{fragments/layout :: navbar-user(${webUser})}"></th:block>
+
+<main class="container" id="content">
+
+    <div th:replace="~{fragments/game-feature :: other-server('/fivem/characters')}"></div>
+
+    <div class="page-header">
+        <div>
+            <h1 th:text="#{fivem.characters.title}">FiveM Charaktere</h1>
+            <div th:replace="~{fragments/game-feature :: source('/fivem/characters')}"></div>
+        </div>
+    </div>
+
+    <div th:if="${param.charDeleted}" class="success-banner" style="margin-bottom:16px;">
+        <span class="icon">✓</span>
+        <span th:text="#{fivem.characters.deleted}">Charakter gelöscht.</span>
+        <span th:if="${param.message}" th:text="' — ' + ${param.message[0]}"></span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+    <div th:if="${param.notFound}" class="error-banner" style="margin-bottom:16px;">
+        <span class="icon">✕</span>
+        <span th:text="#{fivem.characters.not-found}">Diesen Charakter gibt es nicht (mehr).</span>
+        <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>✕</button>
+    </div>
+
+    <th:block th:replace="~{fragments/game-feature :: gap(${featureGap}, ${webUser.administrator})}"></th:block>
+
+    <!-- Suchformular -->
+    <form method="get" action="/fivem/characters">
+        <div class="filter-bar">
+            <div>
+                <label for="char-first-name" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{fivem.common.first-name}">Vorname</label>
+                <input id="char-first-name" type="text" name="firstName" class="search-input" th:value="${filter_firstName}"
+                       placeholder="Max" th:placeholder="#{fivem.common.first-name.example}" style="width:150px;">
+            </div>
+            <div>
+                <label for="char-last-name" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{fivem.common.last-name}">Nachname</label>
+                <input id="char-last-name" type="text" name="lastName" class="search-input" th:value="${filter_lastName}"
+                       placeholder="Mustermann" th:placeholder="#{fivem.common.last-name.example}" style="width:150px;">
+            </div>
+            <div>
+                <label for="char-job" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{fivem.common.job}">Job</label>
+                <input id="char-job" type="text" name="job" class="search-input" th:value="${filter_job}"
+                       placeholder="police" style="width:130px;">
+            </div>
+            <div th:if="${!#strings.isEmpty(filter_gang)}">
+                <label for="char-gang" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{fivem.common.gang}">Gang</label>
+                <input id="char-gang" type="text" name="gang" class="search-input" th:value="${filter_gang}"
+                       placeholder="Ballas" style="width:130px;">
+            </div>
+            <div>
+                <label for="char-license-hash" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{fivem.characters.license-hash}">Lizenz-Hash oder Kennung</label>
+                <input id="char-license-hash" type="text" name="licenseHash" class="search-input" th:value="${filter_licenseHash}"
+                       placeholder="abc123…" style="width:200px;">
+            </div>
+            <div class="filter-bar__actions">
+                <button type="submit" class="btn btn-primary btn-lg" th:text="#{fivem.common.search}">Suchen</button>
+                <a href="/fivem/characters" class="btn btn-lg" th:text="#{fivem.common.reset}">Zurücksetzen</a>
+            </div>
+            <span th:if="${hasFilter}" class="status-badge count"
+                  th:text="#{fivem.common.results(${total})}"></span>
+        </div>
+    </form>
+
+    <!-- Ergebnistabelle -->
+    <div class="user-table-container" th:if="${!#lists.isEmpty(chars)}">
+        <table class="user-table" th:with="anyGang=${!#lists.isEmpty(chars.?[gang != null])}">
+            <thead>
+                <tr>
+                    <th scope="col" th:text="#{fivem.common.name}">Name</th>
+                    <th scope="col" th:text="#{fivem.characters.char-number}">Char #</th>
+                    <th scope="col" th:text="#{fivem.characters.key}">Kennung</th>
+                    <th scope="col" th:text="#{fivem.common.job}">Job</th>
+                    <th scope="col" th:if="${anyGang}" th:text="#{fivem.common.gang}">Gang</th>
+                    <th scope="col" th:text="#{fivem.common.status}">Status</th>
+                    <th scope="col" th:text="#{fivem.common.last-seen}">Zuletzt gesehen</th>
+                    <th scope="col"></th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="char : ${chars}">
+                    <td style="font-weight:500"
+                        th:text="${char.firstName} + ' ' + ${char.lastName}">Max Mustermann</td>
+                    <td>
+                        <span class="char-nr" th:if="${char.charNum != null}" th:text="'#' + ${char.charNum}">#1</span>
+                    </td>
+                    <td class="mono t-sub" th:text="${char.identifier}">ABC12345</td>
+                    <td th:text="${char.jobLabel}">—</td>
+                    <td th:if="${anyGang}">
+                        <span th:if="${char.gang != null}" th:text="${char.gang}">—</span>
+                        <span th:if="${char.gang == null}" class="t-muted">—</span>
+                    </td>
+                    <td>
+                        <span th:if="${char.isDead}" class="status-badge dead" th:text="#{${char.deathLabelKey}}">Tot</span>
+                    </td>
+                    <td class="mono t-sub">
+                        <span th:if="${char.lastSeen != null}"
+                              th:text="${#times.format(char.lastSeen, #messages.msg('format.date-time'))}">—</span>
+                        <span th:if="${char.lastSeen == null}" class="t-muted">—</span>
+                    </td>
+                    <td>
+                        <a th:href="@{${char.path} + '/view'}"
+                           class="btn btn-sm" th:text="#{fivem.common.details}">
+                            Details ›
+                        </a>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Paginierung -->
+        <div th:if="${totalPages > 1}"
+             style="display:flex;gap:8px;align-items:center;padding:16px 20px;border-top:1px solid var(--border);">
+            <a th:if="${currentPage > 0}"
+               th:href="@{/fivem/characters(page=${currentPage - 1}, firstName=${filter_firstName}, lastName=${filter_lastName}, job=${filter_job}, gang=${filter_gang}, licenseHash=${filter_licenseHash})}"
+               class="btn btn-primary btn-sm" th:text="#{fivem.common.previous}">&#8592; Zurück</a>
+            <span class="t-body t-sub"
+                  th:text="#{fivem.common.page(${currentPage + 1}, ${totalPages})}"></span>
+            <a th:if="${currentPage + 1 < totalPages}"
+               th:href="@{/fivem/characters(page=${currentPage + 1}, firstName=${filter_firstName}, lastName=${filter_lastName}, job=${filter_job}, gang=${filter_gang}, licenseHash=${filter_licenseHash})}"
+               class="btn btn-sm" th:text="#{fivem.common.next}">Weiter &#8594;</a>
+        </div>
+    </div>
+
+    <div class="user-table-container" th:if="${#lists.isEmpty(chars)}">
+        <div class="t-sub t-center" style="padding:40px 32px;">
+            <strong th:text="#{fivem.characters.empty}">Keine Charaktere gefunden</strong>
+            <p class="t-muted" style="margin-top:6px;" th:text="#{fivem.common.adjust-search}">Passe die Suchkriterien an.</p>
+        </div>
+    </div>
+
+</main>
+
+<th:block th:replace="~{fragments/layout :: footer}"></th:block>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# Owner switch "Discord ban for too young accounts" on the security page (/admin/config/security): whether a
+# Discord member who joins with a too young account is banned from the Discord server (deleting 7 days of
+# messages). Independent of account_age_auto_ban (panel ban). Default on = behaviour so far.
+# 230–239 = owner switches for connecting.
+databaseChangeLog:
+  - changeSet:
+      id: 230-config_security-account_age_discord_ban
+      author: te-admin-panel
+      changes:
+        - addColumn:
+            tableName: config_security
+            columns:
+              - column:
+                  name: account_age_discord_ban
+                  type: ${type.boolean}
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false

@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{discord-admin.verification.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{discord-admin.tabs.verification}">Verifizierung</h1>
+                <p class="page-desc" th:text="#{discord-admin.verification.intro}">
+                    Eine Nachricht mit einem Button: Wer klickt, bekommt die eingestellten Rollen (und verliert
+                    auf Wunsch andere). Optional muss vorher ein Fenster mit den Regeln bestätigt werden.
+                    Die Antwort sieht nur die Person selbst.
+                </p>
+            </div>
+        </div>
+
+        <div th:replace="~{admin/discord-tabs :: tabs('verification', ${webUser})}"></div>
+        <th:block th:replace="~{admin/discord-tabs :: notices}"></th:block>
+
+        <section class="panel-card" aria-labelledby="dc-status-head">
+            <div class="panel-card__head">
+                <h2 class="t-h3" id="dc-status-head" th:text="#{discord-admin.message.heading}">Nachricht in Discord</h2>
+                <span class="dc-status" th:classappend="'dc-status--' + ${status.level}" th:text="${status.label}"></span>
+            </div>
+            <div class="panel-card__body panel-card__body--stack">
+                <p class="t-body t-sub" th:if="${config.messageId != 0}">
+                    <span th:text="#{discord-admin.message.sent-in}">Gesendet in</span>
+                    <strong th:with="chName=${channelNames.get(messageChannelId)}"
+                            th:text="${chName == null} ? #{discord-admin.message.channel-id(${messageChannelId.toString()})} : (${#strings.startsWith(chName, '#')} ? ${chName} : ${'#' + chName})"></strong>
+                    <th:block th:if="${messageUrl != null}">
+                        · <a th:href="${messageUrl}" target="_blank" rel="noopener noreferrer" th:text="#{discord-admin.message.open}">In Discord öffnen</a>
+                    </th:block>
+                </p>
+                <p class="t-body t-sub" th:if="${config.messageId == 0}" th:text="#{discord-admin.verification.not-sent}">
+                    Noch nicht gesendet. Erst speichern, dann senden.
+                </p>
+                <p class="t-body t-sub" th:if="${status.code == 'MISSING'}" th:text="#{discord-admin.message.missing}">
+                    Die Nachricht wurde in Discord gelöscht. „Senden" stellt sie neu in den Kanal.
+                </p>
+                <p class="t-meta t-muted" th:if="${config.updatedBy != null}"
+                   th:with="when=${config.updatedAt != null} ? ${#times.format(config.updatedAt, #messages.msg('format.date-time'))} : null"
+                   th:text="${when != null} ? #{discord-admin.common.updated-by-at(${config.updatedBy}, ${when})} : #{discord-admin.common.updated-by(${config.updatedBy})}">
+                    Zuletzt geändert von …
+                </p>
+                <div class="dc-button-bar">
+                    <form th:action="@{/admin/discord/community/verification/send}" method="post">
+                        <input type="hidden" name="forceNew" value="false" />
+                        <button type="submit" class="btn btn-primary" th:disabled="${!sendsToDiscord}"
+                                th:text="${config.messageId == 0 or status.code == 'MISSING'} ? #{discord-admin.message.send} : #{discord-admin.message.update}">Senden</button>
+                    </form>
+                    <form th:if="${config.messageId != 0}" th:action="@{/admin/discord/community/verification/send}" method="post"
+                          th:data-te-confirm-title="#{discord-admin.message.resend-title}"
+                          th:data-te-confirm="#{discord-admin.verification.resend-confirm}"
+                          th:data-te-confirm-label="#{discord-admin.message.resend}"
+                          data-te-confirm-level="normal">
+                        <input type="hidden" name="forceNew" value="true" />
+                        <button type="submit" class="btn" th:disabled="${!sendsToDiscord}" th:text="#{discord-admin.message.resend}">Neu senden</button>
+                    </form>
+                    <form th:if="${config.messageId != 0}" th:action="@{/admin/discord/community/verification/delete-message}" method="post"
+                          th:data-te-confirm-title="#{discord-admin.verification.delete-title}"
+                          th:data-te-confirm="#{discord-admin.verification.delete-confirm}"
+                          th:data-te-confirm-label="#{discord-admin.verification.delete}">
+                        <button type="submit" class="btn btn-danger" th:disabled="${!sendsToDiscord}" th:text="#{discord-admin.verification.delete}">Nachricht löschen</button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <form th:action="@{/admin/discord/community/verification/save}" method="post" data-preview-form>
+
+            <section class="panel-card" aria-labelledby="dc-msg-head">
+                <div class="panel-card__head">
+                    <h2 class="t-h3" id="dc-msg-head" th:text="#{discord-admin.verification.message-button}">Nachricht &amp; Button</h2>
+                </div>
+                <div class="panel-card__body panel-card__body--stack">
+                    <div class="dc-layout">
+                        <div class="dc-fields">
+                            <label class="permission-item dc-check">
+                                <input type="checkbox" name="enabled" value="true" th:checked="${config.enabled}" />
+                                <span class="permission-label" th:text="#{discord-admin.verification.enabled}">Verifizierung aktiv (sonst antwortet der Button „derzeit deaktiviert")</span>
+                            </label>
+                            <div class="form-group">
+                                <label for="verify-channel" class="form-label" th:text="#{discord-admin.common.channel}">Kanal</label>
+                                <select id="verify-channel" name="channelId" class="form-input">
+                                    <option value="0" th:selected="${config.channelId == 0}" th:text="#{discord-admin.common.no-channel}">— Kein Kanal —</option>
+                                    <option th:each="ch : ${channelOptions}" th:value="${ch.id}"
+                                            th:text="${ch.label}" th:selected="${ch.selected}"></option>
+                                </select>
+                                <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.message.channel-change.hint}">Ein anderer Kanal verschiebt die Nachricht beim nächsten Senden.</p>
+                            </div>
+                            <th:block th:replace="~{admin/discord-tabs :: design-fields(${config.design})}"></th:block>
+
+                            <div class="dc-grid3">
+                                <div class="form-group">
+                                    <label for="verify-button-label" class="form-label" th:text="#{discord-admin.button.text}">Button-Text</label>
+                                    <input id="verify-button-label" type="text" name="buttonLabel" class="form-input" maxlength="80"
+                                           data-preview-field="buttonLabel" th:value="${config.buttonLabel}" />
+                                </div>
+                                <div class="form-group">
+                                    <label for="verify-button-emoji" class="form-label" th:text="#{discord-admin.button.emoji}">Button-Emoji</label>
+                                    <input id="verify-button-emoji" type="text" name="buttonEmoji" class="form-input" maxlength="100"
+                                           th:placeholder="#{discord-admin.button.emoji.placeholder('✅')}"
+                                           data-preview-field="buttonEmoji" th:value="${config.buttonEmoji}" />
+                                </div>
+                                <div class="form-group">
+                                    <label for="verify-button-style" class="form-label" th:text="#{discord-admin.button.color}">Button-Farbe</label>
+                                    <select id="verify-button-style" name="buttonStyle" class="form-input" data-preview-field="buttonStyle">
+                                        <option th:each="s : ${buttonStyles}" th:value="${s.name()}" th:text="#{${s.labelKey}}"
+                                                th:selected="${s == config.buttonStyle}"></option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="dc-emoji-picker" th:unless="${#lists.isEmpty(customEmojis)}"
+                                 data-emoji-target="verify-button-emoji">
+                                <p class="t-meta t-muted" th:text="#{discord-admin.emoji.server}">Server-Emojis — Klick setzt das Emoji ein:</p>
+                                <div class="dc-emoji-list">
+                                    <button type="button" class="dc-emoji-btn" th:each="e : ${customEmojis}"
+                                            th:data-emoji-value="${e.formatted}"
+                                            th:title="${e.name}" th:aria-label="#{discord-admin.emoji.label(${e.name})}">
+                                        <img th:src="${e.imageUrl}" alt="" loading="lazy" width="22" height="22" />
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div th:replace="~{admin/discord-tabs :: preview(true)}"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Rollen -->
+            <section class="panel-card" aria-labelledby="dc-roles-head">
+                <div class="panel-card__head">
+                    <h2 class="t-h3" id="dc-roles-head" th:text="#{discord-admin.common.roles}">Rollen</h2>
+                </div>
+                <div class="panel-card__body panel-card__body--stack">
+                    <div class="dc-grid2">
+                        <div class="form-group">
+                            <label for="verify-grant-roles" class="form-label" th:text="#{discord-admin.verification.grant-roles}">Diese Rollen vergeben</label>
+                            <select id="verify-grant-roles" name="grantRoleIds" class="form-input dc-multi" multiple size="6">
+                                <option th:each="r : ${grantRoleOptions}" th:value="${r.id}" th:text="${r.label}"
+                                        th:selected="${r.selected}" th:disabled="${r.disabled}"></option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="verify-remove-roles" class="form-label" th:text="#{discord-admin.verification.remove-roles}">Diese Rollen entfernen</label>
+                            <select id="verify-remove-roles" name="removeRoleIds" class="form-input dc-multi" multiple size="6">
+                                <option th:each="r : ${removeRoleOptions}" th:value="${r.id}" th:text="${r.label}"
+                                        th:selected="${r.selected}" th:disabled="${r.disabled}"></option>
+                            </select>
+                        </div>
+                    </div>
+                    <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.common.roles.hint}">
+                        Mehrfachauswahl mit Strg/Cmd. Ausgegraute Rollen kann der Bot nicht vergeben — der Grund steht dahinter.
+                    </p>
+                    <div class="form-group dc-narrow">
+                        <label for="verify-min-age" class="form-label" th:text="#{discord-admin.verification.min-age}">Mindestalter des Discord-Kontos (Tage)</label>
+                        <input id="verify-min-age" type="number" name="minAccountAgeDays" class="form-input" min="0" max="3650"
+                               th:value="${config.minAccountAgeDays}" />
+                        <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.verification.min-age.hint}">0 = keine Prüfung. Jüngere Konten bekommen die Antwort „Konto zu neu".</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Regel-Fenster -->
+            <section class="panel-card" aria-labelledby="dc-rules-head">
+                <div class="panel-card__head">
+                    <h2 class="t-h3" id="dc-rules-head" th:text="#{discord-admin.rules.heading}">Regel-Fenster (optional)</h2>
+                    <span class="dc-status" th:classappend="${config.rulesEnabled} ? 'dc-status--ok' : 'dc-status--muted'"
+                          th:text="${config.rulesEnabled} ? #{discord-admin.common.on} : #{discord-admin.common.off}">Aus</span>
+                </div>
+                <div class="panel-card__body panel-card__body--stack">
+                    <div class="dc-layout">
+                        <div class="dc-fields">
+                            <label class="permission-item dc-check">
+                                <input type="checkbox" name="rulesEnabled" value="true" data-preview-field="rulesEnabled"
+                                       th:checked="${config.rulesEnabled}" />
+                                <span class="permission-label" th:text="#{discord-admin.rules.enabled}">Vor dem Verifizieren ein Fenster mit den Regeln zeigen (sonst Ein-Klick-Verifizierung)</span>
+                            </label>
+                            <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.rules.enabled.hint}">
+                                Das Fenster zeigt die Kurzfassung, einen Pflicht-Haken und auf Wunsch eine Kontrollfrage.
+                                Gespeichert wird „Regeln akzeptiert am" je Mitglied. Wer schon verifiziert ist oder ein zu
+                                junges Konto hat, bekommt gleich die passende Antwort statt des Fensters.
+                            </p>
+                            <label class="permission-item dc-check">
+                                <input type="checkbox" name="rulesFallback" value="true" data-preview-field="rulesFallback"
+                                       th:checked="${config.rulesFallback}" />
+                                <span class="permission-label" th:text="#{discord-admin.rules.fallback}">Zweiten Button „Formular lädt nicht?" zeigen</span>
+                            </label>
+                            <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.rules.fallback.hint}">
+                                Für ältere Discord-Apps, die Haken und Optionsfelder im Fenster nicht darstellen: Die Regeln
+                                kommen dann als Nachricht mit Antwort-Buttons. Ändert die Nachricht in Discord (zweiter Button).
+                            </p>
+                            <div class="form-group">
+                                <label for="rules-title" class="form-label" th:text="#{discord-admin.dialog.title}">Fenstertitel</label>
+                                <input id="rules-title" type="text" name="rulesTitle" class="form-input"
+                                       th:maxlength="${rulesMax['title']}" data-preview-field="rulesTitle" th:value="${config.rulesTitle}" />
+                            </div>
+                            <div class="form-group">
+                                <label for="rules-text" class="form-label" th:text="#{discord-admin.rules.text}">Regel-Kurzfassung</label>
+                                <textarea id="rules-text" name="rulesText" class="form-input" rows="6"
+                                          th:maxlength="${rulesMax['text']}" data-preview-field="rulesText"
+                                          th:placeholder="#{discord-admin.rules.text.placeholder}"
+                                          th:text="${config.rulesText}"></textarea>
+                                <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.rules.text.hint(${rulesMax['text']})}">Markdown erlaubt (fett, Listen, Links). Höchstens 1800 Zeichen.</p>
+                            </div>
+                            <div class="form-group">
+                                <label for="rules-checkbox" class="form-label" th:text="#{discord-admin.rules.checkbox}">Text am Pflicht-Haken</label>
+                                <input id="rules-checkbox" type="text" name="rulesCheckboxText" class="form-input"
+                                       th:maxlength="${rulesMax['option']}" data-preview-field="rulesCheckboxText"
+                                       th:value="${config.rulesCheckboxText}" />
+                            </div>
+                            <div class="dc-grid2">
+                                <div class="form-group">
+                                    <label for="rules-question" class="form-label" th:text="#{discord-admin.rules.question}">Kontrollfrage (optional)</label>
+                                    <input id="rules-question" type="text" name="rulesQuestion" class="form-input"
+                                           th:maxlength="${rulesMax['question']}" data-preview-field="rulesQuestion"
+                                           th:placeholder="#{discord-admin.rules.question.placeholder}" th:value="${config.rulesQuestion}" />
+                                    <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.rules.question.hint(${rulesMax['question']})}">Höchstens 45 Zeichen (Discord-Grenze). Leer = keine Frage.</p>
+                                </div>
+                                <div class="form-group">
+                                    <label for="rules-correct" class="form-label" th:text="#{discord-admin.rules.correct}">Richtige Antwort</label>
+                                    <input id="rules-correct" type="text" name="rulesCorrectAnswer" class="form-input"
+                                           th:maxlength="${rulesMax['option']}" data-preview-field="rulesCorrectAnswer"
+                                           th:value="${config.rulesCorrectAnswer}" />
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="rules-wrong" class="form-label" th:text="#{discord-admin.rules.wrong}">Falsche Antworten (eine je Zeile)</label>
+                                <textarea id="rules-wrong" name="rulesWrongAnswers" class="form-input" rows="3"
+                                          data-preview-field="rulesWrongAnswers" th:text="${config.rulesWrongAnswers}"></textarea>
+                                <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.rules.wrong.hint(${rulesMax['wrong']})}">
+                                    1 bis 9 Zeilen. Die Antworten erscheinen gemischt als
+                                    Optionsfelder; Groß-/Kleinschreibung zählt beim Vergleich nicht.
+                                </p>
+                            </div>
+                        </div>
+                        <div class="dc-preview-wrap">
+                            <p class="t-caps t-muted dc-preview-label" th:text="#{discord-admin.preview.dialog}">Vorschau des Fensters</p>
+                            <div class="dc-preview" data-modal-preview="rules"></div>
+                            <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.rules.preview.hint}">
+                                Vereinfacht — Discord ordnet die Antworten bei jedem Öffnen neu an.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Antworten -->
+            <section class="panel-card" aria-labelledby="dc-answers-head">
+                <div class="panel-card__head">
+                    <h2 class="t-h3" id="dc-answers-head" th:text="#{discord-admin.verification.answers}">Antworten an die Person</h2>
+                </div>
+                <div class="panel-card__body panel-card__body--stack">
+                    <div class="form-group">
+                        <label for="verify-success" class="form-label" th:text="#{discord-admin.verification.answer.success}">Erfolgreich verifiziert</label>
+                        <textarea id="verify-success" name="successMessage" class="form-input" rows="2" maxlength="2000"
+                                  th:text="${config.successMessage}"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="verify-already" class="form-label" th:text="#{discord-admin.verification.answer.already}">Schon verifiziert</label>
+                        <textarea id="verify-already" name="alreadyVerifiedMessage" class="form-input" rows="2" maxlength="2000"
+                                  th:text="${config.alreadyVerifiedMessage}"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="verify-too-young" class="form-label" th:text="#{discord-admin.verification.answer.too-young}">Konto zu neu</label>
+                        <textarea id="verify-too-young" name="tooYoungMessage" class="form-input" rows="2" maxlength="2000"
+                                  th:text="${config.tooYoungMessage}"></textarea>
+                    </div>
+                    <p class="t-meta t-muted dc-hint" th:text="#{discord-admin.verification.answers.hint}">Nur die klickende Person sieht diese Antworten. Platzhalter sind erlaubt.</p>
+                </div>
+            </section>
+
+            <div class="dc-actions">
+                <p class="t-meta t-muted" th:if="${sendsToDiscord and config.messageId != 0}" th:text="#{discord-admin.message.save-updates}">
+                    Speichern aktualisiert die Nachricht in Discord gleich mit.
+                </p>
+                <button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button>
+            </div>
+        </form>
+
+        <!-- Regeln akzeptiert -->
+        <section class="panel-card" aria-labelledby="dc-accept-head">
+            <div class="panel-card__head">
+                <h2 class="t-h3" id="dc-accept-head" th:text="#{discord-admin.acceptances}">Regeln akzeptiert</h2>
+                <span class="t-meta t-muted" th:text="#{discord-admin.acceptances.total(${acceptanceCount})}">0 insgesamt</span>
+            </div>
+            <div class="user-table-container">
+                <table class="user-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{discord-admin.acceptances.member}">Mitglied</th>
+                            <th scope="col" th:text="#{discord-admin.acceptances.accepted-at}">Regeln akzeptiert am</th>
+                            <th scope="col" th:text="#{discord-admin.acceptances.way}">Weg</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="a : ${acceptances}">
+                            <td>
+                                <a th:href="@{/user/{id}/view(id=${a.discordId})}"
+                                   th:text="${a.name != null ? a.name : a.discordId}"></a>
+                            </td>
+                            <td class="t-body" th:text="${#times.format(a.acceptedAt, #messages.msg('format.date-time'))}"></td>
+                            <td class="t-body" th:text="${a.viaFallback} ? #{discord-admin.acceptances.way.message} : #{discord-admin.acceptances.way.dialog}"></td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(acceptances)}">
+                            <td colspan="3" class="empty-state" th:text="#{discord-admin.acceptances.empty}">Noch keine Bestätigung — erst mit eingeschaltetem Regel-Fenster.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <div th:replace="~{admin/discord-tabs :: placeholders}"></div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/discord-preview.js}"></script>
+</body>
+</html>

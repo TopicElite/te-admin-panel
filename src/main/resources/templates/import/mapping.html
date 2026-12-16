@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head-users(#{import.mapping.page-title})}"></head>
+<body>
+
+<th:block th:replace="~{fragments/layout :: navbar-user(${webUser})}"></th:block>
+
+<main class="container" id="content">
+    <style th:replace="~{import/fragments :: style}"></style>
+
+    <th:block th:replace="~{fragments/flash :: error}"></th:block>
+
+    <div class="page-header">
+        <div>
+            <a href="/import" class="back-link t-meta" th:text="#{import.back}">&larr; Import</a>
+            <h1 th:text="#{import.mapping.title}">Feldzuordnung</h1>
+            <p class="t-muted t-ui" style="margin-top: 6px;">
+                <span th:text="${staged.label}">Datei</span> ·
+                <span th:text="#{import.mapping.size(${table.rows.size()}, ${table.columns.size()})}">10 Zeilen</span>.
+                <span th:text="#{import.mapping.intro}"></span>
+            </p>
+        </div>
+    </div>
+
+    <div th:if="${!#lists.isEmpty(problems)}" class="warn-banner">
+        <span class="icon">&#9888;</span>
+        <span><span th:each="p : ${problems}" th:text="${p} + ' '"></span></span>
+    </div>
+
+    <form th:if="${!#lists.isEmpty(mappings)}" method="get" th:action="@{/import/file/{token}(token=${token})}" class="panel-card panel-card--padded im-form">
+        <label for="im-saved" class="t-meta t-sub im-label" th:text="#{import.mapping.saved-label}">Gespeicherte Zuordnung laden</label>
+        <div style="display: flex; gap: var(--te-s2); flex-wrap: wrap;">
+            <select id="im-saved" name="mapping" class="form-input" style="flex: 1; min-width: 200px;">
+                <option th:each="m : ${mappings}" th:value="${m.id}" th:text="${m.name}"></option>
+            </select>
+            <button type="submit" class="btn" th:text="#{import.mapping.load}">Laden</button>
+        </div>
+    </form>
+
+    <form method="post" th:action="@{/import/file/{token}(token=${token})}" class="panel-card panel-card--padded im-form">
+        <div class="im-row">
+            <div>
+                <label for="im-kind" class="t-meta t-sub im-label" th:text="#{import.mapping.kind-label}">Die Zeilen sind</label>
+                <select id="im-kind" name="kind" class="form-input">
+                    <option th:each="k : ${kinds}" th:value="${k.name()}" th:text="#{${k.labelKey}}" th:selected="${k == current.kind}"></option>
+                </select>
+                <span class="t-meta t-muted" th:text="#{import.mapping.kind-hint}"></span>
+            </div>
+            <div>
+                <label for="im-source" class="t-meta t-sub im-label" th:text="#{import.mapping.source-label}">Name der Quelle</label>
+                <input id="im-source" name="sourceName" class="form-input mono" maxlength="40" pattern="[A-Za-z0-9_\-]{1,40}" th:value="${current.sourceName}" required>
+                <span class="t-meta t-muted" th:text="#{import.mapping.source-hint('altespanel')}"></span>
+            </div>
+        </div>
+
+        <div class="user-table-container">
+            <table class="user-table">
+                <thead><tr><th scope="col" th:text="#{import.mapping.col.field}">Feld</th><th scope="col" th:text="#{import.mapping.col.column}">Spalte der Datei</th></tr></thead>
+                <tbody>
+                    <tr th:each="f : ${fields}">
+                        <td><label th:for="'im-col-' + ${f.name()}" th:text="#{${f.labelKey}}">Feld</label></td>
+                        <td>
+                            <select th:id="'im-col-' + ${f.name()}" th:name="'col_' + ${f.name()}" class="form-input">
+                                <option value="" th:text="#{import.mapping.unassigned}">— nicht belegt —</option>
+                                <option th:each="c : ${table.columns}" th:value="${c}" th:text="${c}" th:selected="${currentColumns[f.name()] == c}"></option>
+                            </select>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div>
+            <label for="im-save-as" class="t-meta t-sub im-label" th:text="#{import.mapping.save-as}">Zuordnung speichern als (optional)</label>
+            <input id="im-save-as" name="saveAs" class="form-input" maxlength="60">
+        </div>
+        <div class="im-actions"><button type="submit" class="btn btn-primary" th:text="#{import.mapping.continue}">Weiter zur Vorschau</button></div>
+    </form>
+
+    <section class="panel-card panel-card--padded">
+        <h2 class="t-h3" style="margin: 0 0 var(--te-s4);" th:text="#{import.mapping.sample}">Erste Zeilen der Datei</h2>
+        <div class="user-table-container">
+            <table class="user-table">
+                <thead><tr><th scope="col" th:each="c : ${table.columns}" th:text="${c}">Spalte</th></tr></thead>
+                <tbody>
+                    <tr th:each="r : ${sampleRows}">
+                        <td class="t-body" th:each="c : ${table.columns}" th:text="${#strings.abbreviate(r.get(c), 60)}"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<th:block th:replace="~{fragments/layout :: footer}"></th:block>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

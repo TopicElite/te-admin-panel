@@ -1,0 +1,58 @@
+{
+  "version": 5,
+  "players": [
+    {
+      "license": "aaa111",
+      "ids": ["license:aaa111", "discord:100000000000000001", "steam:110000100000001"],
+      "hwids": ["2:hwid-anna"],
+      "displayName": "Anna",
+      "pureName": "anna",
+      "playTime": 600,
+      "tsLastConnection": 1764000000,
+      "tsJoined": 1700000000,
+      "notes": { "text": "Hat schon zweimal Support bekommen.", "lastAdmin": "Mod Max", "tsLastEdit": 1760000000 }
+    },
+    {
+      "license": "bbb222",
+      "ids": ["license:bbb222", "fivem:4711"],
+      "hwids": [],
+      "displayName": "Bernd ohne Discord",
+      "playTime": 30,
+      "tsJoined": 1710000000
+    },
+    {
+      "license": "ccc333",
+      "ids": ["license:ccc333", "discord:100000000000000003"],
+      "displayName": "Clara",
+      "playTime": 5,
+      "tsJoined": 1720000000
+    }
+  ],
+  "actions": [
+    {
+      "id": "BBBB-0001", "type": "ban", "ids": ["license:aaa111", "discord:100000000000000001"], "hwids": [],
+      "playerName": "Anna", "reason": "Cheating", "author": "Mod Max", "timestamp": 1761000000, "expiration": false,
+      "revocation": { "timestamp": null, "author": null }
+    },
+    {
+      "id": "BBBB-0002", "type": "ban", "ids": ["license:ccc333"], "playerName": "Clara", "reason": "Beleidigung",
+      "author": "Unbekannt", "timestamp": 1762000000, "expiration": 1762600000,
+      "revocation": { "timestamp": 1762100000, "author": "Mod Max" }
+    },
+    {
+      "id": "WWWW-0001", "type": "warn", "ids": ["license:bbb222"], "playerName": "Bernd ohne Discord", "reason": "RDM",
+      "author": "Mod Max", "timestamp": 1763000000, "expiration": false, "acked": true,
+      "revocation": { "timestamp": null, "author": null }
+    },
+    {
+      "id": "WWWW-0002", "type": "warn", "ids": ["license:zzz999"], "playerName": "Niemand", "reason": "VDM",
+      "author": "Mod Max", "timestamp": 1763000000, "expiration": false,
+      "revocation": { "timestamp": null, "author": null }
+    },
+    {
+      "id": "XXXX-0001", "type": "kick", "ids": ["license:aaa111"], "reason": "unbekannter Typ", "timestamp": 1763000000
+    }
+  ],
+  "whitelistApprovals": [],
+  "whitelistRequests": []
+}

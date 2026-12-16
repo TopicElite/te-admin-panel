@@ -1,0 +1,27 @@
+# Plate settings per server (240-249, docs/game-database.md → "Plates"): how plates are compared (case, spaces at
+# the edges), which places a plate change leaves on the old plate, and the format te_staff uses for "In DB geben".
+# No row = the behaviour from before: without case, edges as the database compares them, every place found moves
+# along, `@@@ ###` with at most 8 characters.
+databaseChangeLog:
+  - changeSet:
+      id: 240-table-plate_setting
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: plate_setting
+            columns:
+              - column: { name: server_id, type: BIGINT, constraints: { primaryKey: true, primaryKeyName: pk_plate_setting, nullable: false } }
+              - column: { name: ignore_case, type: "${type.boolean}", constraints: { nullable: false } }
+              - column: { name: trim_edges, type: "${type.boolean}", constraints: { nullable: false } }
+              - column: { name: format_pattern, type: VARCHAR(8) }
+              - column: { name: max_length, type: INT }
+              - column: { name: kept_columns, type: "${type.text}" }
+              - column: { name: updated_at, type: "${type.datetime}", constraints: { nullable: false } }
+              - column: { name: updated_by, type: VARCHAR(128) }
+        - addForeignKeyConstraint:
+            baseTableName: plate_setting
+            baseColumnNames: server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_plate_setting_server
+            onDelete: CASCADE

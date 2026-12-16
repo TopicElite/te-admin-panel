@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{fivem.immigration.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <th:block th:replace="~{fragments/game-feature :: gap(${featureGap}, ${webUser.administrator})}"></th:block>
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{fivem.immigration.title}">Einreise</h1>
+                <p class="page-desc" th:text="#{fivem.immigration.desc}">
+                    Charakter-Einreise verwalten — ausstehende Chars einreisen und Live-Status einsehen.
+                </p>
+            </div>
+        </div>
+
+        <!-- Section 1: pending characters (online players only) — at the very top, it is the work list -->
+        <div class="panel-card">
+            <div class="panel-card__head">
+                <h2 class="t-h3" th:text="#{fivem.immigration.pending}">Ausstehende Chars</h2>
+                <span class="t-body t-muted"
+                      th:text="#{fivem.immigration.online-count(${pendingChars.size})}">0 online</span>
+            </div>
+            <div class="panel-card__table">
+                <table class="user-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{fivem.immigration.char-name}">Char-Name</th>
+                            <th scope="col" th:text="#{fivem.immigration.char-id}">Char-ID</th>
+                            <th scope="col" th:text="#{fivem.immigration.discord}">Discord-Account</th>
+                            <th class="t-center" scope="col" th:text="#{fivem.immigration.server-id}">Server-ID</th>
+                            <th class="t-center" scope="col" th:title="#{fivem.immigration.waiting.title}" th:text="#{fivem.immigration.waiting}">Auf dem Server</th>
+                            <th class="t-center" scope="col" th:text="#{fivem.immigration.action}">Aktion</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="c : ${pendingChars}">
+                            <td th:text="${c.firstName + ' ' + c.lastName}"></td>
+                            <td class="t-meta t-muted" style="font-family: monospace; overflow-wrap: anywhere;"
+                                th:text="${c.charIdentifier}"></td>
+                            <td>
+                                <th:block th:if="${c.discordIdLong != null}">
+                                    <a th:href="@{'/user/' + ${c.discordIdLong} + '/view'}"
+                                       th:text="${c.discordIdLong}"></a>
+                                </th:block>
+                                <span class="t-muted" th:unless="${c.discordIdLong != null}" th:text="#{fivem.common.unknown}">Unbekannt</span>
+                            </td>
+                            <td class="t-center">
+                                <span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--accent-green); vertical-align: middle;"></span>
+                                <span class="t-meta" style="color: var(--accent-green); margin-left: 4px;"
+                                      th:text="#{fivem.immigration.src(${c.activeId})}"></span>
+                            </td>
+                            <td class="t-meta t-center">
+                                <span th:if="${c.waitingSeconds != null}"
+                                      th:text="${c.waitingSeconds >= 3600} ? #{fivem.immigration.wait.hours(${c.waitingSeconds / 3600}, ${(c.waitingSeconds % 3600) / 60})} : #{fivem.immigration.wait.minutes(${c.waitingSeconds / 60}, ${c.waitingSeconds % 60})}">0m 0s</span>
+                                <span class="t-muted" th:unless="${c.waitingSeconds != null}">–</span>
+                            </td>
+                            <td class="t-center">
+                                <form th:if="${adminOnline}"
+                                      th:action="@{/immigration/process}"
+                                      method="post"
+                                      th:data-te-confirm-title="#{fivem.immigration.confirm-title}"
+                                      th:data-te-confirm="#{fivem.immigration.confirm}"
+                                      th:data-te-confirm-label="#{fivem.immigration.admit}"
+                                      data-te-confirm-level="normal">
+                                    <input type="hidden" name="targetSrc" th:value="${c.activeId}"/>
+                                    <input type="hidden" name="note" value=""/>
+                                    <button type="submit" class="btn btn-sm" th:text="#{fivem.immigration.admit}">Einreisen</button>
+                                </form>
+                                <span class="t-muted t-meta" th:unless="${adminOnline}" th:text="#{fivem.immigration.admin-offline}">Admin nicht online</span>
+                            </td>
+                        </tr>
+                        <tr th:if="${pendingChars.empty}">
+                            <td colspan="6" class="empty-state" th:text="#{fivem.immigration.pending.none}">
+                                Keine online wartenden Chars.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Sektion 2: Live-Status -->
+        <div id="live-status">
+            <div class="panel-card">
+                <div class="panel-card__head">
+                    <h2 class="t-h3" th:text="#{fivem.immigration.live}">Live-Status</h2>
+                </div>
+                <div class="panel-card__body">
+                    <div style="display: flex; gap: 32px; align-items: flex-start;">
+                        <div class="t-center">
+                            <div id="immigrationWaitingCount"
+                                 class="t-h1 t-accent" style="font-weight: 700"
+                                 th:text="${liveInfo.immigration}">0</div>
+                            <div class="t-body t-muted" style="margin-top: 4px;" th:text="#{fivem.immigration.live.waiting}">Spieler warten</div>
+                        </div>
+                        <div class="t-center">
+                            <div id="immigrationDutyCount"
+                                 class="t-h1" style="font-weight: 700; color: var(--accent-green)"
+                                 th:text="${liveInfo.duty}">0</div>
+                            <div class="t-body t-muted" style="margin-top: 4px;" th:text="#{fivem.immigration.live.duty}">Im Einreise-Dienst</div>
+                        </div>
+                        <div style="margin-left: auto; display: flex; align-items: center;">
+                            <span class="t-meta t-muted" th:text="#{fivem.immigration.live.refresh}">
+                                Aktualisiert automatisch alle 30 Sekunden
+                            </span>
+                        </div>
+                    </div>
+                    <div style="margin-top: 16px; border-top: 1px solid color-mix(in srgb, var(--overlay-base) 6%, transparent); padding-top: 14px;">
+                        <div class="t-meta t-muted t-strong" style="margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em;" th:title="#{fivem.immigration.live.on-duty.title}" th:text="#{fivem.immigration.live.on-duty}">Aktuell im Einreise-Dienst</div>
+                        <div id="immigrationDutyAdmins" style="display: flex; flex-wrap: wrap; gap: 6px;" th:data-empty="#{fivem.immigration.live.nobody}">
+                            <th:block th:if="${onDutyAdmins.empty}">
+                                <span class="text-hint" th:text="#{fivem.immigration.live.nobody}">Niemand im Dienst</span>
+                            </th:block>
+                            <th:block th:each="admin : ${onDutyAdmins}">
+                                <span class="t-meta t-strong" style="display: inline-block; padding: 3px 12px; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--accent-green) 15%, transparent); color: var(--accent-green); border: 1px solid color-mix(in srgb, var(--accent-green) 25%, transparent);"
+                                      th:text="${admin.user != null} ? ${admin.user.username} : #{fivem.common.unknown}"></span>
+                            </th:block>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sektion 3: Einreise-Log (letzte 50) -->
+        <div class="panel-card">
+            <div class="panel-card__head panel-card__head--block">
+                <h2 class="t-h3" th:text="#{fivem.immigration.log}">Einreise-Log</h2>
+                <p class="t-body t-muted" style="margin: 4px 0 0;" th:text="#{fivem.immigration.log.desc}">Letzte 50 Einreisen</p>
+            </div>
+            <div class="panel-card__table">
+                <table class="user-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{fivem.immigration.log.time}">Zeitstempel</th>
+                            <th scope="col" th:text="#{fivem.immigration.log.admin}">Admin</th>
+                            <th scope="col" th:text="#{fivem.immigration.log.player}">Spieler / Char</th>
+                            <th scope="col" th:text="#{fivem.immigration.log.note}">Notiz</th>
+                            <th class="t-center" scope="col" th:text="#{fivem.immigration.log.source}">Quelle</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="log : ${recentLogs}">
+                            <td class="t-body" style="white-space: nowrap;"
+                                th:text="${#times.format(log.timestamp, #messages.msg('format.date-time'))}"></td>
+                            <td>
+                                <a th:href="@{'/webuser/' + ${log.performedBy.id} + '/view'}"
+                                   th:text="${log.performedBy.user != null} ? ${log.performedBy.user.username} : #{fivem.common.unknown}">
+                                </a>
+                            </td>
+                            <td>
+                                <div th:text="${log.charName}" style="font-weight: 500;"></div>
+                                <div class="t-meta t-muted" th:if="${log.charIdentifier != ''}"
+                                     style="font-family: monospace; overflow-wrap: anywhere;"
+                                     th:text="${log.charIdentifier}"></div>
+                                <div th:if="${log.targetUser != null}">
+                                    <a class="t-meta t-muted" th:href="@{'/user/' + ${log.targetUser.discordIdLong} + '/view'}"
+                                       style="text-decoration: none;"
+                                       th:text="'Discord: ' + ${log.targetUser.discordIdLong}"></a>
+                                </div>
+                            </td>
+                            <td class="text-hint"
+                                th:text="${log.note != '' ? log.note : '-'}"></td>
+                            <td class="t-center">
+                                <span class="t-meta badge--state t-strong" th:if="${log.source == 'panel'}"
+                                      style="display: inline-block; padding: 2px 8px; border-radius: var(--radius-sm); --state-color: var(--accent-purple);">
+                                    <th:block th:text="#{fivem.immigration.source.panel}">Panel</th:block>
+                                </span>
+                                <span class="t-meta badge--state t-strong" th:if="${log.source == 'ingame'}"
+                                      style="display: inline-block; padding: 2px 8px; border-radius: var(--radius-sm); --state-color: var(--accent-green);">
+                                    <th:block th:text="#{fivem.immigration.source.ingame}">Ingame</th:block>
+                                </span>
+                                <span class="t-meta t-muted" th:unless="${log.source == 'panel' or log.source == 'ingame'}"
+                                      th:text="${log.source}">
+                                </span>
+                            </td>
+                        </tr>
+                        <tr th:if="${recentLogs.empty}">
+                            <td colspan="5" class="empty-state" th:text="#{fivem.immigration.log.none}">
+                                Keine Eintraege vorhanden.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:nonce="${cspNonce}">
+        function refreshImmigrationLive() {
+            fetch('/api/dashboard/counts/immigration')
+                .then(r => r.ok ? r.json() : null)
+                .then(data => {
+                    if (!data) return;
+                    document.getElementById('immigrationWaitingCount').textContent = data.immigration;
+                    document.getElementById('immigrationDutyCount').textContent = data.duty;
+
+                    const adminList = document.getElementById('immigrationDutyAdmins');
+                    if (adminList) {
+                        adminList.innerHTML = '';
+                        if (data.dutyAdmins && data.dutyAdmins.length > 0) {
+                            data.dutyAdmins.forEach(function(name) {
+                                const span = document.createElement('span');
+                                span.textContent = name;
+                                span.className = 'status-badge online badge--pill';
+                                adminList.appendChild(span);
+                            });
+                        } else {
+                            const empty = document.createElement('span');
+                            empty.textContent = adminList.dataset.empty || '';
+                            empty.style.cssText = 'color:var(--text-muted);font-size:13px;';
+                            adminList.appendChild(empty);
+                        }
+                    }
+                })
+                .catch(function() {});
+        }
+        setInterval(refreshImmigrationLive, 30000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,204 @@
+# Modules that need a script of their own (plan 2.6) are off on a new installation (PanelModule.enabledByDefault).
+# An installation that already runs keeps them on: a missing module_state row used to mean "on", so this
+# writes that state down once, but only where the panel already has users and the module has no row yet.
+databaseChangeLog:
+  - changeSet:
+      id: 170-module-immigration-stays-on
+      author: te-admin-panel
+      comment: Keep module immigration on for installations that existed before it became off by default
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: 1
+            sql: SELECT CASE WHEN EXISTS (SELECT 1 FROM web_user) THEN 1 ELSE 0 END
+        - sqlCheck:
+            expectedResult: 0
+            sql: SELECT COUNT(*) FROM module_state WHERE module_key = 'immigration'
+      changes:
+        - insert:
+            tableName: module_state
+            columns:
+              - column: { name: module_key, value: immigration }
+              - column: { name: enabled, valueBoolean: true }
+              - column: { name: updated_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: updated_by, value: update }
+  - changeSet:
+      id: 170-module-phone-apps-stays-on
+      author: te-admin-panel
+      comment: Keep module phone-apps on for installations that existed before it became off by default
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: 1
+            sql: SELECT CASE WHEN EXISTS (SELECT 1 FROM web_user) THEN 1 ELSE 0 END
+        - sqlCheck:
+            expectedResult: 0
+            sql: SELECT COUNT(*) FROM module_state WHERE module_key = 'phone-apps'
+      changes:
+        - insert:
+            tableName: module_state
+            columns:
+              - column: { name: module_key, value: phone-apps }
+              - column: { name: enabled, valueBoolean: true }
+              - column: { name: updated_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: updated_by, value: update }
+  - changeSet:
+      id: 170-module-tablet-stays-on
+      author: te-admin-panel
+      comment: Keep module tablet on for installations that existed before it became off by default
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: 1
+            sql: SELECT CASE WHEN EXISTS (SELECT 1 FROM web_user) THEN 1 ELSE 0 END
+        - sqlCheck:
+            expectedResult: 0
+            sql: SELECT COUNT(*) FROM module_state WHERE module_key = 'tablet'
+      changes:
+        - insert:
+            tableName: module_state
+            columns:
+              - column: { name: module_key, value: tablet }
+              - column: { name: enabled, valueBoolean: true }
+              - column: { name: updated_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: updated_by, value: update }
+  - changeSet:
+      id: 170-module-coinshop-stays-on
+      author: te-admin-panel
+      comment: Keep module coinshop on for installations that existed before it became off by default
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: 1
+            sql: SELECT CASE WHEN EXISTS (SELECT 1 FROM web_user) THEN 1 ELSE 0 END
+        - sqlCheck:
+            expectedResult: 0
+            sql: SELECT COUNT(*) FROM module_state WHERE module_key = 'coinshop'
+      changes:
+        - insert:
+            tableName: module_state
+            columns:
+              - column: { name: module_key, value: coinshop }
+              - column: { name: enabled, valueBoolean: true }
+              - column: { name: updated_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: updated_by, value: update }
+  - changeSet:
+      id: 170-module-jobs-stays-on
+      author: te-admin-panel
+      comment: Keep module jobs on for installations that existed before it became off by default
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: 1
+            sql: SELECT CASE WHEN EXISTS (SELECT 1 FROM web_user) THEN 1 ELSE 0 END
+        - sqlCheck:
+            expectedResult: 0
+            sql: SELECT COUNT(*) FROM module_state WHERE module_key = 'jobs'
+      changes:
+        - insert:
+            tableName: module_state
+            columns:
+              - column: { name: module_key, value: jobs }
+              - column: { name: enabled, valueBoolean: true }
+              - column: { name: updated_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: updated_by, value: update }
+  - changeSet:
+      id: 170-module-world-stays-on
+      author: te-admin-panel
+      comment: Keep module world on for installations that existed before it became off by default
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: 1
+            sql: SELECT CASE WHEN EXISTS (SELECT 1 FROM web_user) THEN 1 ELSE 0 END
+        - sqlCheck:
+            expectedResult: 0
+            sql: SELECT COUNT(*) FROM module_state WHERE module_key = 'world'
+      changes:
+        - insert:
+            tableName: module_state
+            columns:
+              - column: { name: module_key, value: world }
+              - column: { name: enabled, valueBoolean: true }
+              - column: { name: updated_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: updated_by, value: update }
+  - changeSet:
+      id: 170-module-economy-stays-on
+      author: te-admin-panel
+      comment: Keep module economy on for installations that existed before it became off by default
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: 1
+            sql: SELECT CASE WHEN EXISTS (SELECT 1 FROM web_user) THEN 1 ELSE 0 END
+        - sqlCheck:
+            expectedResult: 0
+            sql: SELECT COUNT(*) FROM module_state WHERE module_key = 'economy'
+      changes:
+        - insert:
+            tableName: module_state
+            columns:
+              - column: { name: module_key, value: economy }
+              - column: { name: enabled, valueBoolean: true }
+              - column: { name: updated_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: updated_by, value: update }
+  - changeSet:
+      id: 170-module-garages-stays-on
+      author: te-admin-panel
+      comment: Keep module garages on for installations that existed before it became off by default
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: 1
+            sql: SELECT CASE WHEN EXISTS (SELECT 1 FROM web_user) THEN 1 ELSE 0 END
+        - sqlCheck:
+            expectedResult: 0
+            sql: SELECT COUNT(*) FROM module_state WHERE module_key = 'garages'
+      changes:
+        - insert:
+            tableName: module_state
+            columns:
+              - column: { name: module_key, value: garages }
+              - column: { name: enabled, valueBoolean: true }
+              - column: { name: updated_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: updated_by, value: update }
+  - changeSet:
+      id: 170-module-fleet-stays-on
+      author: te-admin-panel
+      comment: Keep module fleet on for installations that existed before it became off by default
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: 1
+            sql: SELECT CASE WHEN EXISTS (SELECT 1 FROM web_user) THEN 1 ELSE 0 END
+        - sqlCheck:
+            expectedResult: 0
+            sql: SELECT COUNT(*) FROM module_state WHERE module_key = 'fleet'
+      changes:
+        - insert:
+            tableName: module_state
+            columns:
+              - column: { name: module_key, value: fleet }
+              - column: { name: enabled, valueBoolean: true }
+              - column: { name: updated_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: updated_by, value: update }
+  - changeSet:
+      id: 170-module-multijob-stays-on
+      author: te-admin-panel
+      comment: Keep module multijob on for installations that existed before it became off by default
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: 1
+            sql: SELECT CASE WHEN EXISTS (SELECT 1 FROM web_user) THEN 1 ELSE 0 END
+        - sqlCheck:
+            expectedResult: 0
+            sql: SELECT COUNT(*) FROM module_state WHERE module_key = 'multijob'
+      changes:
+        - insert:
+            tableName: module_state
+            columns:
+              - column: { name: module_key, value: multijob }
+              - column: { name: enabled, valueBoolean: true }
+              - column: { name: updated_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: updated_by, value: update }

@@ -1,0 +1,19 @@
+# qb-inventory (2.x): stashes, trunks and gloveboxes are rows of the table inventories, identifier = the stash name
+# ("trunk-<plate>", "glovebox-<plate>" for vehicles), items = the content as JSON. No owner column: every stash is
+# shared on the stash page. A player's own inventory stays in players.inventory (QBCore profile). Trunk and glovebox
+# of a vehicle are no columns of the vehicle row: vehicleStashes names their rows, so the vehicle file reads them and
+# a plate change or vehicle delete takes them along.
+key: qb_inventory
+label: qb-inventory
+kind: script
+resources: [qb-inventory]
+detect: [inventories.identifier, inventories.items]
+vehicleStashes: { trunk: "trunk-{plate}", glovebox: "glovebox-{plate}" }
+entities:
+  stash:
+    table: inventories
+    fields:
+      name: identifier
+      owner: ~
+      data: items
+      lastUpdated: ~

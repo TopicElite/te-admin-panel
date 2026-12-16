@@ -1,0 +1,111 @@
+# Settings core (panel_setting + panel_audit_log) and module core (module_state).
+# The former per-topic settings tables of the FiveM connection are replaced by panel_setting.
+databaseChangeLog:
+  - changeSet:
+      id: 004-table-panel_setting
+      author: te-admin-panel
+      comment: One row per stored setting of the settings register; secrets are AES-GCM encrypted
+      changes:
+        - createTable:
+            tableName: panel_setting
+            columns:
+              - column:
+                  name: setting_key
+                  type: VARCHAR(128)
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_panel_setting
+                    nullable: false
+              - column:
+                  name: setting_value
+                  type: ${type.text}
+              - column:
+                  name: secret
+                  type: ${type.boolean}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: ${type.datetime}
+              - column:
+                  name: updated_by
+                  type: VARCHAR(255)
+  - changeSet:
+      id: 004-table-panel_audit_log
+      author: te-admin-panel
+      comment: Read-only log of setting changes and module switches
+      changes:
+        - createTable:
+            tableName: panel_audit_log
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_panel_audit_log
+                    nullable: false
+              - column:
+                  name: kind
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: subject
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: old_value
+                  type: ${type.text}
+              - column:
+                  name: new_value
+                  type: ${type.text}
+              - column:
+                  name: changed_at
+                  type: ${type.datetime}
+              - column:
+                  name: changed_by
+                  type: VARCHAR(255)
+        - createIndex:
+            tableName: panel_audit_log
+            indexName: idx_panel_audit_log_changed_at
+            columns:
+              - column:
+                  name: changed_at
+  - changeSet:
+      id: 004-table-module_state
+      author: te-admin-panel
+      comment: Switch state per panel module; a missing row means the module default
+      changes:
+        - createTable:
+            tableName: module_state
+            columns:
+              - column:
+                  name: module_key
+                  type: VARCHAR(64)
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_module_state
+                    nullable: false
+              - column:
+                  name: enabled
+                  type: ${type.boolean}
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: ${type.datetime}
+              - column:
+                  name: updated_by
+                  type: VARCHAR(255)
+  - changeSet:
+      id: 004-drop-fivem-settings-tables
+      author: te-admin-panel
+      comment: FiveM API and game database settings moved to panel_setting (keys fivem.api.*, fivem.db.*)
+      changes:
+        - dropTable:
+            tableName: config_fivem_api_settings
+        - dropTable:
+            tableName: config_fivem_database_settings

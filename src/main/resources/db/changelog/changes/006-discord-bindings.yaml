@@ -1,0 +1,81 @@
+# Discord without fixed IDs (phase 2): role and channel bindings chosen under Settings → Discord,
+# and the team roles of a panel user stored as Discord role IDs instead of enum names.
+databaseChangeLog:
+  - changeSet:
+      id: 006-table-discord_role_binding
+      author: te-admin-panel
+      comment: Which Discord roles serve which purpose (TEAM may have several)
+      changes:
+        - createTable:
+            tableName: discord_role_binding
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_discord_role_binding
+                    nullable: false
+              - column:
+                  name: purpose
+                  type: VARCHAR(40)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: role_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: discord_role_binding
+            columnNames: purpose, role_id
+            constraintName: uk_discord_role_binding
+  - changeSet:
+      id: 006-table-discord_channel_binding
+      author: te-admin-panel
+      comment: Which Discord channel (or category, voice channel) an event goes to
+      changes:
+        - createTable:
+            tableName: discord_channel_binding
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_discord_channel_binding
+                    nullable: false
+              - column:
+                  name: event
+                  type: VARCHAR(60)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: channel_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: discord_channel_binding
+            columnNames: event, channel_id
+            constraintName: uk_discord_channel_binding
+  - changeSet:
+      id: 006-web_user_discord_roles-role-id
+      author: te-admin-panel
+      comment: Team roles of a panel user as Discord role IDs; the old enum names are dropped and resynced from Discord
+      changes:
+        - delete:
+            tableName: web_user_discord_roles
+        - dropColumn:
+            tableName: web_user_discord_roles
+            columnName: discord_role
+        - addColumn:
+            tableName: web_user_discord_roles
+            columns:
+              - column:
+                  name: discord_role_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false

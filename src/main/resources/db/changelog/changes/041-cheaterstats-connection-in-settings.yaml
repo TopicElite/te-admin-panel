@@ -1,0 +1,19 @@
+# CheaterStats (phase 3): address and token are encrypted settings, on/off is the module switch.
+# The columns of config_cheater_stats that held them are dropped.
+databaseChangeLog:
+  - changeSet:
+      id: 041-config_cheater_stats-drop-connection
+      author: te-admin-panel
+      comment: api_url, api_base_url, api_token and enabled moved to panel_setting and module_state
+      changes:
+        - dropColumn:
+            tableName: config_cheater_stats
+            columns:
+              - column:
+                  name: api_url
+              - column:
+                  name: api_base_url
+              - column:
+                  name: api_token
+              - column:
+                  name: enabled
