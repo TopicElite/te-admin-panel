@@ -5,7 +5,7 @@ lua54 'yes'
 name 'te_jobs'
 description 'te_jobs - job creator: jobs, grades, stashes and cloakrooms, faction bans; edited from the TE Admin Panel and te_staff'
 author 'TopicElite'
-version '1.1.0-SNAPSHOT'
+version '1.1.0-rc.1'
 
 -- te_bridge: framework (ESX, QBCore, Qbox) for jobs, grades and players, clothing menu, settings,
 -- target script and inventory (stashes need one that has them, e.g. ox_inventory or qb-inventory).

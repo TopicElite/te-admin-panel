@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "de.topicelite"
-version = (findProperty("version") as String?)?.takeIf { it != "unspecified" } ?: "1.1.0-SNAPSHOT"
+version = (findProperty("version") as String?)?.takeIf { it != "unspecified" } ?: "1.1.0-rc.1"
 description = "TE Admin Panel"
 
 java {

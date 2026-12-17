@@ -5,7 +5,7 @@ lua54 'yes'
 name 'te_world'
 description 'te_world - map blips, standing NPCs, elevators and population, edited live from the TE Admin Panel and te_staff'
 author 'TopicElite'
-version '1.1.0-SNAPSHOT'
+version '1.1.0-rc.1'
 
 -- te_bridge: job of a player (elevator access), character loaded, settings (loadConfig), interaction
 -- points (target script or help text) and the elevator menu.
