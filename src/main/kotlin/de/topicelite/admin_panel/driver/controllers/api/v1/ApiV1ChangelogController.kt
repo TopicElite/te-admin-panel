@@ -35,7 +35,7 @@ import org.springframework.web.bind.annotation.RestController
  *   as in the "send changelog" overlay — read, create without a request, edit, drop. **Sending** is not possible
  *   via token.
  * - `panel-changelog` (`panel-changelog:write`, administrators only): entries under `/changelog` like
- *   `ChangelogController`; the database assigns the ID.
+ *   `ChangelogController`; the database assigns the ID. Writes touch only the base text, `translations` are read-only.
  */
 @RestController
 @RequestMapping("/api/v1")
@@ -235,6 +235,7 @@ class ApiV1ChangelogController(
         "category" to c.category.name,
         "version" to c.version,
         "body" to c.body,
+        "translations" to c.translations.toSortedMap().mapValues { (_, t) -> linkedMapOf("title" to t.title, "body" to t.body) },
         "authorName" to c.authorName,
         "createdAt" to ApiV1.iso(c.createdAt),
     )

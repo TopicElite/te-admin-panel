@@ -5,7 +5,7 @@ lua54 'yes'
 name 'te_bridge'
 description 'te_bridge - connection to the TE Admin Panel and framework-neutral API (ESX, QBCore, Qbox)'
 author 'TopicElite'
-version '1.1.0-rc.1'
+version '1.1.0'
 
 -- Not server_only: the clients need the generated item file, the settings and the integrations.
 -- They never get the server scripts; secrets are convars, never settings.

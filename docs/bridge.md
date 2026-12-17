@@ -36,7 +36,7 @@ To update, replace the folder and keep your own files: `config/config.lua` and a
 
 ### Connect it
 
-1. `te_bridge` needs `oxmysql`. In `server.cfg`, only the secrets (always `set`, never `setr`: a `setr`
+1. `te_bridge` needs `oxmysql`. In `server.cfg`, only secrets and connection data (always `set`, never `setr`: a `setr`
    convar is sent to every client, and the bridge warns in the console when it finds one of these there):
 
    ```
@@ -74,7 +74,8 @@ Which addresses to enter depends on where panel and game server run: [the next
 section](#which-address-goes-where) has them per setup, and [the checklist](#checklist-both-directions)
 goes through both directions step by step.
 
-The convars are read when te_bridge starts. After changing one, restart the server, or enter the same
+Convars hold only secrets and connection data; every other setting is in `config/config.lua`
+([settings](#settings)). The convars are read when te_bridge starts. After changing one, restart the server, or enter the same
 `set` line in the server console and then `restart te_bridge`.
 
 | Convar | Default | Meaning |
@@ -85,8 +86,6 @@ The convars are read when te_bridge starts. After changing one, restart the serv
 | `te_bridge_cheaterstats_token` | empty | CheaterStats lookup for te_staff when the panel cannot answer a connect check |
 | `te_bridge_log_webhook` | empty | Discord webhook for log entries without a webhook of their own ([Discord log](#discord-log-and-team-actions)) |
 | `te_bridge_log_webhook_<category>` | empty | Discord webhook of one category, e.g. `te_bridge_log_webhook_menu`; read for every entry, no restart needed |
-| `te_bridge_log_webhook_min_level` | `warn` | lowest level of the entries that are no team action on `te_bridge_log_webhook`: `debug`, `info`, `warn`, `error` (team actions always go) |
-| `te_bridge_update_check` | `true` | looks for newer releases of the te_ resources ([Updates](#updates)); `false` = never, no request at all. Read at every check, no restart needed |
 
 ### Which address goes where
 
@@ -226,7 +225,10 @@ is never compared. Pre-releases are never offered.
 
 `te_bridge updates` in the server console shows the last state and checks again (at most once a minute). The panel
 shows the same list for the server (health answer), and te_staff tells admins once when they join
-([te_staff settings](te-staff.md#settings)). `set te_bridge_update_check false` switches all of it off.
+([te_staff settings](te-staff.md#settings)). `updateCheck = false` in `config/config.lua` ([settings](#settings))
+switches all of it off: no request at all. Like every setting it is read at the start, so it takes effect after a
+restart of te_bridge. It used to be the convar `te_bridge_update_check`; a server.cfg that still
+sets it gets a warning at the start that it is ignored, remove the line.
 
 ### Console messages
 
@@ -352,8 +354,8 @@ set te_bridge_log_webhook_command "https://discord.com/api/webhooks/<id>/<token>
 
 An entry goes to the webhook of its category and that webhook gets every entry of its category. Otherwise it goes
 to `te_bridge_log_webhook`, which takes team actions always but other entries only from
-`te_bridge_log_webhook_min_level` on (default `warn`): the info messages the resources print while starting stay
-out of the channel. Set `set te_bridge_log_webhook_min_level "info"` to get them as well. Without a webhook
+`discordLog.minLevel` on (default `warn`): the info messages the resources print while starting stay
+out of the channel. Set `discordLog = { minLevel = "info" }` in `config/config.lua` to get them as well. Without a webhook
 nothing is sent. About 10 seconds after the start one console line says which category goes where and from which
 level, without the addresses.
 
@@ -365,6 +367,7 @@ hardware ids and raw Discord ids are left out.
 | Setting (`config/config.lua`) | Default | Meaning |
 |---|---|---|
 | `discordLog.level` | `"info"` | lowest level sent to any webhook: `debug`, `info`, `warn`, `error` |
+| `discordLog.minLevel` | `"warn"` | lowest level of the entries that are no team action on `te_bridge_log_webhook` (team actions always go). It used to be the convar `te_bridge_log_webhook_min_level`; a server.cfg that still sets it gets a warning at the start that it is ignored, remove the line |
 | `discordLog.language` | `"en"` | texts of the messages: `en`, `de` |
 | `discordLog.alongside` | `true` | the webhooks also get the entries while another log script is set in `integrations.log` |
 

@@ -1,0 +1,26 @@
+# Further language versions of a changelog entry: the entry itself holds the English text (fallback for every
+# reader), each row here the title and body in one more language. Release notes bring them along; readers see
+# the version in their own language. Deleting the entry deletes its translations.
+databaseChangeLog:
+  - changeSet:
+      id: 691-table-changelog_translation
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: changelog_translation
+            columns:
+              - column: { name: changelog_id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: language, type: VARCHAR(10), constraints: { nullable: false } }
+              - column: { name: title, type: VARCHAR(255), constraints: { nullable: false } }
+              - column: { name: body, type: "${type.text}", constraints: { nullable: false } }
+        - addPrimaryKey:
+            tableName: changelog_translation
+            columnNames: changelog_id, language
+            constraintName: pk_changelog_translation
+        - addForeignKeyConstraint:
+            baseTableName: changelog_translation
+            baseColumnNames: changelog_id
+            referencedTableName: changelog
+            referencedColumnNames: id
+            constraintName: fk_changelog_translation_changelog
+            onDelete: CASCADE

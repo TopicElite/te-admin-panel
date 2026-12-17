@@ -2,9 +2,9 @@ package de.topicelite.admin_panel.services.update
 
 import de.topicelite.admin_panel.entities.Changelog
 import de.topicelite.admin_panel.entities.ChangelogReleaseImport
+import de.topicelite.admin_panel.entities.ChangelogText
 import de.topicelite.admin_panel.enums.ChangelogCategory
 import de.topicelite.admin_panel.i18n.PanelLanguage
-import de.topicelite.admin_panel.i18n.SystemTexts
 import de.topicelite.admin_panel.modules.BelongsToModule
 import de.topicelite.admin_panel.repositories.ChangelogReleaseImportRepository
 import de.topicelite.admin_panel.repositories.ChangelogRepository
@@ -32,8 +32,12 @@ import org.springframework.transaction.support.TransactionTemplate
  *   first in the popup. After skipping versions in an update each skipped version gets its entry.
  * - A handled version is never imported again, also after its entry was deleted: deleting is the operator's
  *   decision, a restart must not undo it.
- * - Text in the system language (`general.language`) at import time, English when there is no translation.
- *   Changing the language later does not rewrite existing entries; they are ordinary entries and can be edited.
+ * - Every language: the English notes become the entry's base text (fallback for every reader), each
+ *   translation (`<version>.<language>.md`) a [ChangelogText] in the entry's translations. Readers see their language.
+ * - Entries imported before translations existed hold one language only (the system language of that time). Every
+ *   start completes them ([completeTranslations]): an entry whose text is still exactly one of the bundled versions
+ *   gets the English text as base and the missing languages as translations. Its id stays, so nobody sees the
+ *   popup again. An entry an operator has edited no longer matches and is left alone.
  *
  * Entries written by the operators are not touched.
  */
@@ -43,7 +47,6 @@ class ReleaseNotesImporter(
     private val source: ReleaseNoteSource,
     private val changelogs: ChangelogRepository,
     private val imports: ChangelogReleaseImportRepository,
-    private val systemTexts: SystemTexts,
     transactionManager: PlatformTransactionManager,
     @Value("\${spring.application.version:unknown}") runningVersion: String,
 ) {
@@ -54,7 +57,10 @@ class ReleaseNotesImporter(
     @EventListener(ApplicationReadyEvent::class)
     fun onReady() {
         try {
-            transaction.executeWithoutResult { importNotes() }
+            transaction.executeWithoutResult {
+                importNotes()
+                completeTranslations()
+            }
         } catch (e: Exception) {
             // Two instances on one database may race for the same version: the second one loses the insert and
             // rolls back, the first one has written the entry. Nothing to repair, the next start is a no-op.
@@ -76,17 +82,17 @@ class ReleaseNotesImporter(
         val withEntry = if (firstStart) listOf(versions.last()) else open
 
         imports.saveAll(open.map { ChangelogReleaseImport(releaseVersion = it.toString()) })
-        val language = systemTexts.language()
         val created = withEntry.mapNotNull { version ->
-            val note = notes.firstOrNull { it.version == version && it.language == language }
-                ?: notes.firstOrNull { it.version == version && it.language == PanelLanguage.ENGLISH }
+            val ofVersion = notes.filter { it.version == version }
+            val base = ofVersion.firstOrNull { it.language == PanelLanguage.ENGLISH } ?: ofVersion.firstOrNull()
                 ?: return@mapNotNull null
             changelogs.save(
                 Changelog(
-                    title = note.title,
+                    title = base.title,
                     category = ChangelogCategory.PANEL,
                     version = version.toString(),
-                    body = note.body,
+                    body = base.body,
+                    translations = translationsOf(ofVersion, base),
                 ),
             )
             version.toString()
@@ -94,4 +100,33 @@ class ReleaseNotesImporter(
         if (created.isNotEmpty()) log.info("Added the release notes of {} to the changelog", created.joinToString())
         return created
     }
+
+    /**
+     * Adds the missing languages to release entries that hold one language only. Returns the ids of the
+     * completed entries. Runs in the caller's transaction; changes no id and no read state.
+     */
+    fun completeTranslations(): List<Long> {
+        val notes = source.all().groupBy { it.version.toString() }
+        if (notes.isEmpty()) return emptyList()
+        val completed = changelogs.findAll().filter { entry ->
+            val ofVersion = notes[entry.version] ?: return@filter false
+            if (entry.authorName.isNotEmpty() || entry.category != ChangelogCategory.PANEL) return@filter false
+            val english = ofVersion.firstOrNull { it.language == PanelLanguage.ENGLISH } ?: return@filter false
+            if (ofVersion.none { it.title == entry.title && it.body == entry.body }) return@filter false
+            val missing = translationsOf(ofVersion, english).filterKeys { it !in entry.translations }
+            val baseChanges = entry.title != english.title || entry.body != english.body
+            if (missing.isEmpty() && !baseChanges) return@filter false
+            entry.title = english.title
+            entry.body = english.body
+            entry.translations.putAll(missing)
+            changelogs.save(entry)
+            true
+        }.mapNotNull { it.id }
+        if (completed.isNotEmpty()) log.info("Added the missing languages to {} release changelog entries", completed.size)
+        return completed
+    }
+
+    private fun translationsOf(notes: List<ReleaseNote>, base: ReleaseNote): MutableMap<String, ChangelogText> =
+        notes.filter { it.language != base.language }
+            .associateTo(mutableMapOf()) { it.language.tag to ChangelogText(it.title, it.body) }
 }

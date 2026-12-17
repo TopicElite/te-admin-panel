@@ -4,10 +4,9 @@
 --                                     options.category of a resource (te_housing), else the resource name
 --                                     (te_carsteal → te_bridge_log_webhook_te_carsteal)
 --   te_bridge_log_webhook             entries without a webhook of their own: team actions (options.team) always,
---                                     every other entry only from te_bridge_log_webhook_min_level on (default warn,
+--                                     every other entry only from discordLog.minLevel (config) on (default warn,
 --                                     so the start messages of the te_ resources stay out of the channel)
---   te_bridge_log_webhook_min_level   debug | info | warn | error, only for the general webhook
--- A category webhook gets every entry of its category as before; discordLog.level (config) is the lowest level
+-- A category webhook gets every entry of its category; discordLog.level (config) is the lowest level
 -- for all of them. Once after the start one console line says which category goes where (DiscordLog.summary).
 -- Discord allows about 30 messages a minute per webhook: entries are collected per webhook and sent as up to
 -- 10 embeds per message, at most one message every MIN_INTERVAL_MS; a 429 waits for its retry_after. Nobody is
@@ -40,7 +39,7 @@ local TEXTS = {
 
 -- Categories of the team actions of te_staff: their own webhook, else always the general one.
 DiscordLog.TEAM_CATEGORIES = { "menu", "command", "devtools", "jobs", "world", "bundle" }
-DiscordLog.MIN_LEVEL_CONVAR = "te_bridge_log_webhook_min_level"
+DiscordLog.LEGACY_MIN_LEVEL_CONVAR = "te_bridge_log_webhook_min_level"
 DiscordLog.DEFAULT_MIN_LEVEL = "warn"
 
 -- Readable titles of the team actions (data.menuAction, else the event), per language of discordLog.language.
@@ -132,7 +131,7 @@ end
 --- url, convar name of the webhook for a category; nil when none is set. getConvar(name, default).
 function DiscordLog.webhookFor(category, getConvar)
     local names = {}
-    -- "min_level" is the setting next to the webhooks, never a category
+    -- the convar of the former minimum-level setting may still be set; it is never a category webhook
     if category and category ~= "min_level" then names[#names + 1] = "te_bridge_log_webhook_" .. category end
     names[#names + 1] = "te_bridge_log_webhook"
     for _, name in ipairs(names) do
@@ -147,30 +146,30 @@ function DiscordLog.isTeam(options)
     return type(options) == "table" and type(options.team) == "table"
 end
 
---- Lowest level of the general webhook for entries that are no team action: te_bridge_log_webhook_min_level.
+--- Lowest level of the general webhook for entries that are no team action: setting discordLog.minLevel.
 --- Returns the level and, for an unknown value, that value (DEFAULT_MIN_LEVEL is used then).
-function DiscordLog.minLevel(getConvar)
-    local value = tostring(getConvar(DiscordLog.MIN_LEVEL_CONVAR, "") or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+function DiscordLog.minLevel(setting)
+    local value = tostring(setting or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
     if value == "" then return DiscordLog.DEFAULT_MIN_LEVEL end
     if DiscordLog.LEVELS[value] then return value end
     return DiscordLog.DEFAULT_MIN_LEVEL, value
 end
 
 --- url, convar name of the webhook an entry goes to; nil when it goes nowhere. A category webhook takes every
---- entry of its category; the general one team actions always, everything else from minLevel on.
-function DiscordLog.route(level, options, getConvar)
+--- entry of its category; the general one team actions always, everything else from minLevel (the setting) on.
+function DiscordLog.route(level, options, getConvar, minLevel)
     local url, name = DiscordLog.webhookFor(DiscordLog.categoryOf(options), getConvar)
     if not url then return nil end
     if name ~= "te_bridge_log_webhook" or DiscordLog.isTeam(options) then return url, name end
-    local min = DiscordLog.minLevel(getConvar)
+    local min = DiscordLog.minLevel(minLevel)
     if (DiscordLog.LEVELS[level] or DiscordLog.LEVELS.info) < DiscordLog.LEVELS[min] then return nil end
     return url, name
 end
 
 --- The console line after the start: which category goes where, from which level. resources = names of the
 --- resources (their own webhooks), active = false when discordLog.alongside is off and discord is not the log
---- script. nil when no webhook is set at all.
-function DiscordLog.summary(getConvar, resources, active, level)
+--- script, minLevel = setting discordLog.minLevel. nil when no webhook is set at all.
+function DiscordLog.summary(getConvar, resources, active, level, minLevel)
     local general = getConvar("te_bridge_log_webhook", "") ~= ""
     local own, rest = {}, {}
     for _, category in ipairs(DiscordLog.TEAM_CATEGORIES) do
@@ -194,7 +193,7 @@ function DiscordLog.summary(getConvar, resources, active, level)
     if active == false then
         return "discord log: webhooks set but off (discordLog.alongside = false and log is not discord)"
     end
-    local min, unknown = DiscordLog.minLevel(getConvar)
+    local min, unknown = DiscordLog.minLevel(minLevel)
     local parts = {}
     local team = {}
     for _, text in ipairs(own) do team[#team + 1] = text end
@@ -206,10 +205,19 @@ function DiscordLog.summary(getConvar, resources, active, level)
     if #resourceHooks > 0 then parts[#parts + 1] = "own webhooks (all levels): " .. table.concat(resourceHooks, "; ") end
     local line = ("discord log (from %s): %s"):format(level or "info", table.concat(parts, " | "))
     if unknown then
-        line = line .. (" | %s = '%s' unknown (debug|info|warn|error), %s used"):format(DiscordLog.MIN_LEVEL_CONVAR,
+        line = line .. (" | discordLog.minLevel = '%s' unknown (debug|info|warn|error), %s used"):format(
             DiscordLog.cut(unknown, 20), min)
     end
     return line
+end
+
+--- Convars carry only secrets and connection data; the minimum level moved into the config. A convar still set
+--- is named once at the start.
+function DiscordLog.legacyConvarWarning(getConvar)
+    local value = getConvar(DiscordLog.LEGACY_MIN_LEVEL_CONVAR, "")
+    if value == nil or value == "" then return nil end
+    return ("convar %s (%s) is ignored: set discordLog.minLevel in te_bridge/config/config.lua instead and remove"
+        .. " the line from server.cfg"):format(DiscordLog.LEGACY_MIN_LEVEL_CONVAR, DiscordLog.cut(value, 20))
 end
 
 --- Keys never sent to Discord: IP addresses, tokens, hardware ids, endpoints, passwords, secrets, raw Discord ids
@@ -433,6 +441,7 @@ local function settings()
     local s = Config and type(Config.discordLog) == "table" and Config.discordLog or {}
     return {
         level = DiscordLog.LEVELS[s.level] and s.level or "info",
+        minLevel = s.minLevel,
         language = s.language == "de" and "de" or "en",
         alongside = s.alongside ~= false,
     }
@@ -470,7 +479,7 @@ function DiscordLog.write(event, level, actor, data, options, people)
     local s = settings()
     if (DiscordLog.LEVELS[level] or DiscordLog.LEVELS.info) < DiscordLog.LEVELS[s.level] then return false end
     options = type(options) == "table" and options or {}
-    local url, name = DiscordLog.route(level, options, GetConvar)
+    local url, name = DiscordLog.route(level, options, GetConvar, s.minLevel)
     if not url then return false end
     if not DiscordLog.validUrl(url) then
         if not warnedUrls[name] then
@@ -493,6 +502,8 @@ end
 
 -- One console line after the start (not to Discord): which category goes where and from which level.
 if Citizen and IsDuplicityVersion and IsDuplicityVersion() then
+    local legacy = DiscordLog.legacyConvarWarning(GetConvar)
+    if legacy then print("^3[te_bridge] WARN: " .. legacy .. "^0") end
     Citizen.SetTimeout(10000, function()
         local resources = {}
         for i = 0, GetNumResources() - 1 do
@@ -501,7 +512,8 @@ if Citizen and IsDuplicityVersion and IsDuplicityVersion() then
         end
         local provider = Integrations and Integrations.get("log")
         local active = (provider and provider.id == "discord") or DiscordLog.alongside(provider)
-        local line = DiscordLog.summary(GetConvar, resources, active, settings().level)
+        local s = settings()
+        local line = DiscordLog.summary(GetConvar, resources, active, s.level, s.minLevel)
         if line then print(("^2[te_bridge] %s^0"):format(line)) end
     end)
 end

@@ -16,7 +16,7 @@ class ApiDeployRequestLimits(
     private val deployRequestRepository: DeployRequestRepository,
 ) {
 
-    /** [newRequests] names them in the 429 text, e.g. „neue Anfragen“. */
+    /** [newRequests] names the counted items in the 429 text, e.g. "new requests". */
     fun check(principal: ApiPrincipal, newRequests: String) {
         rateLimiter.tryAcquire("create:${principal.tokenId}", ApiTokenRateLimiter.CREATES_PER_HOUR, ApiV1.HOUR_SECONDS)?.let { retry ->
             throw ApiV1.rateLimited(retry,

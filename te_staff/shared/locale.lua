@@ -1,12 +1,11 @@
 -- Texts of te_staff in German and English, on the server and in the client.
--- The texts live in locales/<code>.lua (Locale.add); the language is the setting `language` or the convar
--- te_staff_language (Locale.choose). The server publishes it as GlobalState.teStaffLanguage, the client and the
+-- The texts live in locales/<code>.lua (Locale.add); the language is the setting `language` (Locale.choose). The server publishes it as GlobalState.teStaffLanguage, the client and the
 -- NUI follow it. Plain Lua without natives, tested in src/test/lua/locale_test.lua.
 
 Locale = Locale or {}
 
 Locale.SUPPORTED = { de = true, en = true }
--- English unless the setting or the convar says otherwise.
+-- English unless the setting says otherwise.
 Locale.DEFAULT  = 'en'
 -- A key missing in the chosen language falls back to English, then to the key itself.
 Locale.FALLBACK = 'en'
@@ -23,9 +22,17 @@ function Locale.normalize(code)
     return nil
 end
 
---- The language to use: a set convar wins over the setting, anything unknown gives the default.
-function Locale.choose(setting, convar)
-    return Locale.normalize(convar) or Locale.normalize(setting) or Locale.DEFAULT
+--- The language to use: the setting, anything unknown gives the default.
+function Locale.choose(setting)
+    return Locale.normalize(setting) or Locale.DEFAULT
+end
+
+--- Convars carry only secrets and connection data; the language is the setting alone. A value of the former
+--- convar te_staff_language still set gives the warning printed once at the start, else nil.
+function Locale.legacyConvarWarning(value)
+    if type(value) ~= 'string' or value == '' then return nil end
+    return ('convar te_staff_language (%s) is ignored: set language in te_staff/config/config.lua instead and'
+        .. ' remove the line from server.cfg'):format(value:sub(1, 20))
 end
 
 function Locale.add(code, entries)

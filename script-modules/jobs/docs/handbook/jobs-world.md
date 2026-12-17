@@ -79,7 +79,7 @@ The technical name cannot be changed afterwards, only the display name.
   not listed there). **Own entry for this job** overrides it: shown in the app or not, can be called, can be
   messaged, the place under the name (empty = title of the first location) and up to 10 locations on the map, one per
   line as `x, y, title` (e.g. `428.0, -981.0, Mission Row`). A wrong line saves nothing and names the line.
-  Also in the own entry: the **name in the app** and a **company picture** as a link (only `https://`; empty = the
+  Also in the own entry: the **name in the app** and a **company picture** as a link (only `https://`, the field says so when you enter `http://`; empty = the
   value of the `config.lua`, a picture the boss sets in the app wins), and four selects — **listed first**, **opened
   and closed by hand** (otherwise open while somebody is on duty), **menu card in the boss menu**, **always on
   duty** — each with **Default from the config.lua**, **Yes** or **No**. The app picks changes up within a minute.

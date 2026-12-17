@@ -1,5 +1,5 @@
 -- Update notice of te_bridge (te_bridge/server/status/updates.lua) and the version helpers of te_bridge/imports/lib.lua
--- outside of FiveM: versions, versions.json, one line per version, convar, development states, the download with its
+-- outside of FiveM: versions, versions.json, one line per version, the setting updateCheck, development states, the download with its
 -- API fallback over a stub of Http.external. Start from the repository root: lua5.3 src/test/lua/update_check_test.lua
 
 local failures = 0
@@ -36,6 +36,7 @@ end }
 local running = {}
 RunningResources = { list = function() return running end }
 BridgeVersion = "1.1.0"
+Config = {}
 
 -- Http.external stub: [url] = { status, text }; every request is remembered
 local responses, requests = {}, {}
@@ -139,17 +140,23 @@ check(#Updates.fresh(list, "1.1.0") == 0, "the same version is not named again")
 local later = { { name = "te_staff", running = "1.1.0", latest = "1.3.0", url = "x" } }
 check(#Updates.fresh(later, "1.1.0") == 1, "a newer version is named again")
 
--- ---- convar ----
+-- ---- setting updateCheck, the old convar ----
 check(Updates.enabled(), "on by default")
-for _, off in ipairs({ "false", "0", "off", "NO" }) do
-    convars.te_bridge_update_check = off
-    check(not Updates.enabled(), "off with " .. off)
-end
+check(Updates.enabled({ updateCheck = true }) and not Updates.enabled({ updateCheck = false }), "the setting decides")
+convars.te_bridge_update_check = "true"
+check(Updates.enabled(), "the old convar does not switch it")
 convars.te_bridge_update_check = "false"
+check(Updates.enabled(), "the old convar does not switch it off either")
+local warning = Updates.legacyConvarWarning()
+check(warning and warning:find("is ignored", 1, true) and warning:find("updateCheck = false", 1, true),
+    "a convar still set is named with the new place")
+convars.te_bridge_update_check = nil
+check(Updates.legacyConvarWarning() == nil, "no convar, no warning")
+Config.updateCheck = false
 requests = {}
 Updates.check()
 check(#requests == 0, "switched off: no request at all")
-convars.te_bridge_update_check = nil
+Config.updateCheck = nil
 
 -- ---- fetching: download, API fallback, errors ----
 local S = "TopicElite/te-scripts"

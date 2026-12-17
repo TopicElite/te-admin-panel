@@ -121,7 +121,7 @@
                                         <button type="button" class="btn btn-sm" data-grade-up th:aria-label="#{jobs.grade.up(${g.label})}">↑</button>
                                         <button type="button" class="btn btn-sm" data-grade-down th:aria-label="#{jobs.grade.down(${g.label})}">↓</button>
                                     </td>
-                                    <!-- No pattern: existing grade names with umlauts or the like ("geschäftsführung") must
+                                    <!-- No pattern: existing grade names with umlauts or the like (`geschäftsführung`) must
                                          stay savable unchanged. te_jobs checks new/renamed ones (a–z, 0–9, _). -->
                                     <td><input type="text" class="form-input te-num" data-col="name" th:value="${g.name}" maxlength="50" required
                                                th:title="#{jobs.grade.name.hint}"
@@ -187,7 +187,8 @@
                             <div><label for="s-services-label" class="form-label" th:text="#{jobs.services.label}">Name in der App</label>
                                 <input id="s-services-label" type="text" name="servicesLabel" class="form-input" maxlength="50" th:value="${services.label}" th:placeholder="#{jobs.services.label.placeholder}"/></div>
                             <div><label for="s-services-logo" class="form-label" th:text="#{jobs.services.logo}">Firmenbild (Link)</label>
-                                <input id="s-services-logo" type="url" name="servicesLogo" class="form-input" maxlength="500" pattern="https://.*" th:value="${services.logo}" th:placeholder="#{jobs.services.logo.placeholder}"/></div>
+                                <input id="s-services-logo" type="url" name="servicesLogo" class="form-input" maxlength="500" pattern="https://.*" data-https-only th:value="${services.logo}" th:placeholder="#{jobs.services.logo.placeholder}" th:title="#{jobs.services.logo.https}" aria-describedby="s-services-logo-hint"/>
+                                <p id="s-services-logo-hint" class="text-hint" style="margin:4px 0 0;" th:text="#{jobs.services.logo.https}">Nur https://-Links.</p></div>
                             <label class="permission-item"><input type="checkbox" name="servicesShow" value="true" th:checked="${services.show}"/><span class="permission-label" th:text="#{jobs.services.show}">In der Dienste-App anzeigen</span></label>
                             <label class="permission-item"><input type="checkbox" name="servicesCall" value="true" th:checked="${services.call}"/><span class="permission-label" th:text="#{jobs.services.call}">Anrufbar</span></label>
                             <label class="permission-item"><input type="checkbox" name="servicesMessage" value="true" th:checked="${services.message}"/><span class="permission-label" th:text="#{jobs.services.message}">Anschreibbar</span></label>

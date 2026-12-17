@@ -4,7 +4,7 @@
    <meta name="te-i18n"> (fragments/layout :: head-common). Loaded in the
    head of every page, before all other scripts.
 
-   TEI18n.t('js.common.cancel')            → "Cancel" / "Abbrechen"
+   TEI18n.t('js.common.cancel')            → "Cancel" in English
    TEI18n.t('js.palette.count', 3)         → "3 results" ({0}, {1} … are replaced)
    A missing key comes back as the key itself, so it shows up instead of hiding.
    New texts: docs/development.md#texts-and-languages

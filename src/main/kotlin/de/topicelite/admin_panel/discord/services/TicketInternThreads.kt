@@ -23,7 +23,7 @@ private const val ARCHIVE_SEARCH_TIMEOUT_SECONDS = 20L
 private const val SILENT_ADD_CHUNK = 80
 
 /**
- * The private thread "🔒 Intern" of a ticket, exactly one per ticket.
+ * The private thread [TicketService.INTERN_THREAD_NAME] of a ticket, exactly one per ticket.
  * Blocking (REST calls with `complete`/`get`): never call on the JDA event thread.
  */
 internal class TicketInternThreads(

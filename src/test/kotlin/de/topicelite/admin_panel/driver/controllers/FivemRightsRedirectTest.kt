@@ -63,7 +63,7 @@ class FivemRightsRedirectTest {
     @Test
     fun `a failed change keeps its error parameter before the fragment`() {
         signedIn(canManage = true)
-        // 0 is no Discord account: the lookup fails like for an unknown player (message-less exception → "Fehler")
+        // 0 is no Discord account: the lookup fails like for an unknown player (message-less exception → the generic error text)
         assertEquals(
             "redirect:/user/0/view?errorFivemGroup=Fehler#fivem-perms",
             playerRights.addFivemGroup(0L, groupId = 1L, authentication = authentication),

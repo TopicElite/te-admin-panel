@@ -5,8 +5,8 @@
 --       integrations = { fuel = "LegacyFuel", keys = "export:my_keys:GiveKeys" },
 --   }
 --
--- Both files are plain data and the clients read them too. Secrets are convars in server.cfg, set
--- with `set`, never `setr` (docs/bridge.md).
+-- Both files are plain data and the clients read them too. Only secrets and connection data (panel address, key,
+-- allowed IPs, tokens, webhooks) are convars in server.cfg, set with `set`, never `setr` (docs/bridge.md).
 
 return {
     -- Log every request to and from the panel in the server console.
@@ -24,6 +24,11 @@ return {
     -- Before that start, wait until te_bridge runs again on the client of every connected player (at least 2 s, at
     -- most this many seconds): a client that starts te_staff & co. before te_bridge cannot load them. 0 = no wait.
     restartDependentsWait = 15,
+
+    -- Look for newer releases of the te_ resources (two plain downloads from GitHub, no token, no server data) and
+    -- name them in the console, in the panel and to admins in game. false = never, no request at all. Server only,
+    -- read at the start of te_bridge: a change takes effect after a restart of te_bridge.
+    updateCheck = true,
 
     -- How the framework builds the key of a character, the same template as in the panel (Settings →
     -- Servers → Database): "char{slot}:{license}" (ESX multicharacter, another prefix like
@@ -73,15 +78,15 @@ return {
     -- console command `te_bridge integrations` shows what each area uses right now.
     -- Built-in log provider "discord" (area log). The webhooks are secrets: in server.cfg with `set`, never `setr`:
     --   set te_bridge_log_webhook "https://discord.com/api/webhooks/…"           entries without a webhook of their own:
-    --       team actions always, everything else from te_bridge_log_webhook_min_level on (default warn)
+    --       team actions always, everything else from discordLog.minLevel on (default warn)
     --   set te_bridge_log_webhook_<category> "https://discord.com/api/webhooks/…" one category, every entry of it: the
     --       team actions menu, command, devtools, jobs, world, bundle; the category a resource sets; else the
     --       resource name (te_carsteal)
-    --   set te_bridge_log_webhook_min_level "info"   debug | info | warn | error, only for te_bridge_log_webhook
     -- After the start one console line says which category goes where.
     -- No webhook set = nothing goes to Discord. Team actions are stored in the panel either way.
     discordLog = {
         level = "info",     -- lowest level sent to any webhook: debug | info | warn | error
+        minLevel = "warn",  -- te_bridge_log_webhook only: lowest level of entries that are no team action
         language = "en",    -- texts of the messages: en | de
         alongside = true,   -- the webhooks also get the entries while another log script is set (integrations.log);
                             -- false: they only send with log = "discord"

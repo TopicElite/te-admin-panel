@@ -10,8 +10,12 @@ end
 
 Config.Debug = settings.debug == true
 
--- Language of all texts (setting language, convar te_staff_language); the client and the NUI follow the state bag.
-Config.Language = Locale.set(Locale.choose(settings.language, GetConvar('te_staff_language', '')))
+-- Language of all texts (setting language); the client and the NUI follow the state bag.
+Config.Language = Locale.set(Locale.choose(settings.language))
+do
+    local legacy = Locale.legacyConvarWarning(GetConvar('te_staff_language', ''))
+    if legacy then print('^3[te_staff] WARN: ' .. legacy .. '^0') end
+end
 GlobalState:set('teStaffLanguage', Config.Language, true)
 
 -- The operator's command names (setting commands, keyed by the English name), before any command is registered.

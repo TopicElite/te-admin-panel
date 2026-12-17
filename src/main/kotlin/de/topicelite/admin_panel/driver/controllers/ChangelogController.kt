@@ -2,6 +2,7 @@ package de.topicelite.admin_panel.driver.controllers
 
 import de.topicelite.admin_panel.entities.Changelog
 import de.topicelite.admin_panel.enums.ChangelogCategory
+import de.topicelite.admin_panel.i18n.PanelLanguage
 import de.topicelite.admin_panel.i18n.PanelMessages
 import de.topicelite.admin_panel.i18n.UiMessage
 import de.topicelite.admin_panel.repositories.ChangelogRepository
@@ -10,6 +11,7 @@ import de.topicelite.admin_panel.services.login.DiscordOAuth2Service
 import de.topicelite.admin_panel.settings.SettingsService
 import de.topicelite.admin_panel.settings.UpdateCheckSettings
 import de.topicelite.admin_panel.utils.ChangelogMarkdown
+import org.springframework.context.i18n.LocaleContextHolder
 import org.springframework.security.core.Authentication
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
@@ -37,6 +39,7 @@ class ChangelogController(
         model.addAttribute("canEdit", webUser.administrator)
         model.addAttribute("changelogs", changelogRepository.findAllByOrderByCreatedAtDescIdDesc())
         model.addAttribute("categories", ChangelogCategory.entries)
+        model.addAttribute("language", readerLanguage())
         // Release notes are added at the start (ReleaseNotesImporter); when there are none (development build, or all
         // deleted) the empty page points to the release notes on GitHub.
         model.addAttribute("releasesUrl", "https://github.com/${settings.get(UpdateCheckSettings.REPOSITORY)}/releases")
@@ -48,19 +51,21 @@ class ChangelogController(
     @ResponseBody
     fun unseen(authentication: Authentication): List<Map<String, Any?>> {
         val webUser = discordOAuth2Service.getWebUser(authentication)
+        val language = readerLanguage()
         return changelogRepository.findByIdGreaterThanOrderByIdDesc(webUser.lastSeenChangelogId)
             .map {
+                val text = it.textFor(language)
                 mapOf(
                     "id" to it.id,
-                    "title" to it.title,
+                    "title" to text.title,
                     "category" to messages.get(UiMessage(it.category.labelKey)),
                     "accentVar" to it.category.accentVar,
                     "version" to it.version,
-                    "body" to it.body,
+                    "body" to text.body,
                     // Rendered here, not in JavaScript: a second Markdown conversion would drift from the first and
                     // would have to get the escaping right again. toHtml() escapes everything first, so the result may
                     // go into innerHTML. `body` stays raw for editing.
-                    "bodyHtml" to changelogMarkdown.toHtml(it.body),
+                    "bodyHtml" to changelogMarkdown.toHtml(text.body),
                 )
             }
     }
@@ -116,10 +121,10 @@ class ChangelogController(
         if (!webUser.administrator) return NO_PERMISSION
 
         val entry = changelogRepository.findById(id).orElse(null) ?: return "redirect:/changelog"
-        entry.title = title.trim()
+        // The form showed the text in the reader's language, so the edit goes into that language only.
+        entry.edit(readerLanguage(), title.trim(), body.trim())
         entry.category = ChangelogCategory.entries.find { it.name == category } ?: entry.category
         entry.version = version.trim()
-        entry.body = body.trim()
         changelogRepository.save(entry)
         redirectAttributes.addFlashAttribute("success", messages.get("deploy.panel-changelog.saved"))
         return "redirect:/changelog"
@@ -138,4 +143,7 @@ class ChangelogController(
         redirectAttributes.addFlashAttribute("success", messages.get("deploy.panel-changelog.deleted"))
         return "redirect:/changelog"
     }
+
+    private fun readerLanguage(): PanelLanguage =
+        PanelLanguage.fromTag(LocaleContextHolder.getLocale().language) ?: PanelLanguage.DEFAULT
 }

@@ -420,7 +420,7 @@ class NotificationService(
     private fun formatDuration(from: LocalDateTime, to: LocalDateTime): String =
         templates.durationShort(Duration.between(from, to).toMinutes())
 
-    /** `{warn.type}` of [DiscordMessageKind.NOTICE_WARN] in the system language: „verwarnt“ / „verbal verwarnt“. */
+    /** `{warn.type}` of [DiscordMessageKind.NOTICE_WARN] in the system language: the text of `warn.normal` or `warn.verbal`. */
     fun warnType(verbal: Boolean): String = templates.value(if (verbal) "warn.verbal" else "warn.normal")
 
     /**

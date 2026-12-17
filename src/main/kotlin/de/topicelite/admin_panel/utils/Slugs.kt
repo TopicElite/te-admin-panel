@@ -6,7 +6,7 @@ package de.topicelite.admin_panel.utils
  */
 object Slugs {
 
-    /** "Items, Shops, Crafting" → `items-shops-crafting`, "Grüner Bär" → `gruener-baer`; may be empty. */
+    /** "Items, Shops, Crafting" → `items-shops-crafting`, `Grüner Bär` → `gruener-baer`; may be empty. */
     fun of(text: String): String = text.lowercase()
         .replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
         .replace(Regex("[^a-z0-9]+"), "-").trim('-')

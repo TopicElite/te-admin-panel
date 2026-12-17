@@ -7,8 +7,7 @@ return {
     -- debugPrint in the server console
     debug = false,
 
-    -- Language of the menu and of every message of te_staff: "de" or "en". The convar te_staff_language
-    -- (server.cfg) wins over this setting.
+    -- Language of the menu and of every message of te_staff: "de" or "en".
     language = "en",
 
     -- Buttons and logo of the cards in the connect window. The texts come from the panel (Settings →
@@ -92,7 +91,7 @@ return {
     customPeds = {},
 
     -- Notice to admins when they join: newer releases of the running te_ resources (te_bridge checks them,
-    -- convar te_bridge_update_check). Shown to players with this ACE, once per join. "command" is the ACE the
+    -- setting updateCheck in its config). Shown to players with this ACE, once per join. "command" is the ACE the
     -- usual admin group has (add_ace group.admin command allow); false = no notice.
     updateNoticeAce = "command",
 }

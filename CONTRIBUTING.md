@@ -131,8 +131,9 @@ uses the panel, not for developers. No other headings.
   `release-notes/X.Y.Z.md` stops the release workflow; its text becomes the body of the GitHub release
   (nothing generated is added, only a last line linking to the comparison with the previous release).
   A pre-release (`vX.Y.Z-rc.1`) uses the note of `X.Y.Z` when it exists.
-- After an update the panel adds the note of every new version to its changelog (**Changelog** in the
-  panel) in the system language, falling back to English, and shows it once to every team member.
+- Only the English file is required for the release. Add the translation whenever you can: after an update
+  the panel adds the note of every new version to its changelog (**Changelog** in the panel) with all its
+  languages and shows it once to every team member in their own language, falling back to English.
 
 The panel, te_bridge, te_staff, te_jobs and te_world share one version, and the committed version is the
 released one: the workflow never changes a file. Between two releases `master` carries the next version with
