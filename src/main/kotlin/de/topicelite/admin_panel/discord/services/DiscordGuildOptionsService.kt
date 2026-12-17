@@ -9,22 +9,21 @@ import net.dv8tion.jda.api.entities.channel.middleman.StandardGuildMessageChanne
 import org.springframework.stereotype.Service
 import java.util.concurrent.atomic.AtomicReference
 
-/** Eintrag einer Kanal-/Kategorie-Auswahl. */
+/** Entry of a channel/category select. */
 data class DiscordOption(val id: Long, val label: String)
 
 /**
- * Eintrag einer Rollen-Auswahl. [assignable] = false → im `<select>` deaktiviert anzeigen,
- * [hint] ist dann der Grund (erste Meldung aus `DiscordRoleCheckService`), bei Warnungen der Warntext.
+ * Entry of a role select. [assignable] = false → shown disabled in the `<select>`, [hint] is then
+ * the reason (first message from `DiscordRoleCheckService`), for warnings the warning text.
  */
 data class DiscordRoleOption(val id: Long, val name: String, val colorHex: String?, val assignable: Boolean, val hint: UiMessage?)
 
-/** Server-Emoji für die Emoji-Auswahl; [formatted] = `<:name:id>` bzw. `<a:name:id>`. */
+/** Server emoji for the emoji picker; [formatted] = `<:name:id>` or `<a:name:id>`. */
 data class DiscordEmojiOption(val formatted: String, val name: String, val imageUrl: String)
 
 /**
- * Auswahllisten für die Discord-Seiten im Panel, serverseitig gerendert (keine JSON-Endpunkte —
- * Snowflakes würden in JS an Genauigkeit verlieren). Liest den JDA-Cache; nur [customEmojis]
- * fragt Discord direkt.
+ * Select options for the Discord pages of the panel, rendered server-side (no JSON endpoints:
+ * snowflakes would lose precision in JS). Reads the JDA cache; only [customEmojis] asks Discord directly.
  */
 @Service
 class DiscordGuildOptionsService(
@@ -40,9 +39,9 @@ class DiscordGuildOptionsService(
     private val emojiCache = AtomicReference<EmojiCache?>(null)
 
     /**
-     * Text- und Ankündigungskanäle, sortiert wie in Discord (Kategorie, dann Position); Label `DiscordChoiceLabels.textChannel`.
-     * Ohne verschleierte Kanäle (`isObfuscated`): die sieht der Bot nicht, ihr Name
-     * im Cache ist nicht der echte — und posten könnte er dort ohnehin nicht.
+     * Text and announcement channels, sorted as in Discord (category, then position); label `DiscordChoiceLabels.textChannel`.
+     * Without obfuscated channels (`isObfuscated`): the bot cannot see them, their cached name is not
+     * the real one, and it could not post there anyway.
      */
     fun textChannels(): List<DiscordOption> {
         val channels: List<StandardGuildMessageChannel> = (guild.textChannels + guild.newsChannels)
@@ -67,7 +66,7 @@ class DiscordGuildOptionsService(
             .sortedWith(compareBy({ it.positionRaw }, { it.idLong }))
             .map { DiscordOption(it.idLong, DiscordChoiceLabels.category(it.name)) }
 
-    /** Alle Rollen außer @everyone, höchste zuerst; Vergebbarkeit nach den Regeln für Self-Roles/Auto-Rollen. */
+    /** All roles except @everyone, highest first; assignability by the rules for self-roles/auto-roles. */
     fun roles(): List<DiscordRoleOption> =
         guild.roles
             .filter { !it.isPublicRole }
@@ -85,11 +84,11 @@ class DiscordGuildOptionsService(
             }
 
     /**
-     * Eigene Emojis des Servers (für Buttons). `CacheFlag.EMOJI` ist aus, deshalb per
-     * `retrieveEmojis().complete()` mit 10 Minuten Zwischenspeicher.
+     * The server's custom emojis (for buttons). `CacheFlag.EMOJI` is off, hence
+     * `retrieveEmojis().complete()` with a 10-minute cache.
      *
-     * ⚠️ Blockiert — **nur aus HTTP-Threads** (Controller) aufrufen, nie aus Listenern/dem
-     * JDA-Event-Thread. Fehler ergeben die zuletzt geladene oder eine leere Liste.
+     * ⚠️ Blocks: call **only from HTTP threads** (controllers), never from listeners or the JDA
+     * event thread. Errors yield the last loaded or an empty list.
      */
     fun customEmojis(): List<DiscordEmojiOption> {
         val cached = emojiCache.get()
@@ -107,16 +106,16 @@ class DiscordGuildOptionsService(
         }
     }
 
-    /** Rollen-ID → Name (alle Rollen inkl. @everyone), für Tabellen und Hinweise. */
+    /** Role ID → name (all roles including @everyone), for tables and hints. */
     fun roleNames(): Map<Long, String> = guild.roles.associate { it.idLong to it.name }
 
-    /** Kanal-ID → Name **ohne** „#" (alle Kanäle inkl. Kategorien und Sprachkanäle). */
+    /** Channel ID → name **without** "#" (all channels including categories and voice channels). */
     fun channelNames(): Map<Long, String> = guild.channels.associate { it.idLong to it.name }
 
-    /** Servername für die Vorschau (`{server}`). */
+    /** Server name for the preview (`{server}`). */
     fun serverName(): String = guild.name
 
-    /** Mitgliederzahl für die Vorschau (`{member_count}`). */
+    /** Member count for the preview (`{member_count}`). */
     fun memberCount(): Int = guild.memberCount
 
     companion object {

@@ -41,7 +41,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * Error pages speak the language of the signed-in user, like every other page (CR-008): system language German,
+ * Error pages speak the language of the signed-in user, like every other page: system language German,
  * the user picked English in the profile. A real server with a real session, because only the servlet container
  * dispatches errors to `/error`. The panel runs in setup mode: the test routes live under `/setup/`, the user signs
  * in through a test route that stores the security context in the session like the login does.

@@ -1,0 +1,14 @@
+# Newer releases of running resources, as te_bridge reported them in its last health answer (field `updates`):
+# JSON list of { name, running, latest, url, bridgeMin }. Shown per server and on the dashboard; nobody edits it.
+# 700–709 = resource updates.
+databaseChangeLog:
+  - changeSet:
+      id: 700-game_server-resource_updates
+      author: te-admin-panel
+      changes:
+        - addColumn:
+            tableName: game_server
+            columns:
+              - column:
+                  name: resource_updates
+                  type: "${type.text}"

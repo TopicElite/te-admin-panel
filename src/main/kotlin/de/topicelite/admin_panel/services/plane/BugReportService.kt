@@ -9,14 +9,13 @@ import de.topicelite.admin_panel.repositories.PlaneBugLinkRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 
-/** Eine Datei aus einem Discord-Beitrag, bereit zum Uebertragen. */
 data class BugAttachment(val fileName: String, val mimeType: String, val bytes: ByteArray)
 
-/** Geschlossene Menge, damit der Listener jeden Ausgang beantworten muss und keiner still verschwindet. */
+/** Sealed so the listener must answer every outcome and none disappears silently. */
 sealed interface BugReportResult {
     /**
-     * [authorLinked] ist false, wenn nur der Nachtrag des Melders scheiterte. [attachmentsSkipped]
-     * zählt Dateien, die Plane nicht annahm — die Person soll erfahren, dass ihr Screenshot fehlt.
+     * [authorLinked] is false when only setting the reporter failed. [attachmentsSkipped] counts files
+     * Plane rejected, so the person learns that their screenshot is missing.
      */
     data class Created(
         val url: String,
@@ -25,22 +24,21 @@ sealed interface BugReportResult {
         val attachmentsSkipped: Int = 0,
     ) : BugReportResult
 
-    /** Kein Tag aus [PlaneConfig.projectTags] gesetzt — der Post sagt nicht, wohin er gehoert. */
+    /** No tag from [PlaneConfig.projectTags] set, so the post does not say where it belongs. */
     data class NoProjectTag(val knownTags: Collection<String>) : BugReportResult
 
-    /** Tag gesetzt, aber das Projekt gibt es in Plane nicht (Konfiguration veraltet). */
+    /** Tag set, but the project does not exist in Plane (stale configuration). */
     data class UnknownProject(val identifier: String) : BugReportResult
 
-    /** Plane nicht erreichbar oder Provisionierung fehlgeschlagen. */
     data class Failed(val reason: String) : BugReportResult
 }
 
 /**
- * Forenbeitrag → Meldung in Plane: Projekt aus dem Forum-Tag, Plane-Account des Melders, Intake,
- * dann Melder und Label nachtragen (`docs/integrations.md`).
+ * Forum post → Plane report: project from the forum tag, the reporter's Plane account, intake, then
+ * reporter and label (`docs/integrations.md`).
  *
- * Wirft nie: der Discord-Beitrag bleibt die dauerhafte Aufzeichnung, jeder Ausgang landet als
- * [BugReportResult] im Thread.
+ * Never throws: the Discord post stays the permanent record, every outcome ends up in the thread as a
+ * [BugReportResult].
  */
 @Service
 class BugReportService(
@@ -67,7 +65,7 @@ class BugReportService(
 
     private data class UploadCount(val uploaded: Int, val skipped: Int)
 
-    /** ⚠️ Fängt alles ab: eine Ausnahme ließe den JDA-Listener sterben, und der Melder bekäme keine Antwort. */
+    /** ⚠️ Catches everything: an exception would kill the JDA listener and the reporter would get no answer. */
     fun createFromForumPost(
         tagNames: List<String>,
         title: String,
@@ -91,7 +89,7 @@ class BugReportService(
         val projectId = planeApiService.resolveProjectId(identifier)
             ?: return BugReportResult.UnknownProject(identifier)
 
-        // Vor dem Anlegen, damit created_by gesetzt werden kann. Idempotent.
+        // Before creating, so created_by can be set. Idempotent.
         val planeUserId = planeProvisionService.ensurePlaneUser(
             discordId = post.reporter,
             displayName = post.reporterDisplayName,
@@ -105,7 +103,7 @@ class BugReportService(
             return BugReportResult.Failed(ex.message ?: "unknown error")
         }
 
-        // Ab hier existiert die Meldung; was jetzt scheitert, kostet nur Rückkanal, Zuordnung oder Label.
+        // From here the report exists; a failure now only costs the back channel, the reporter or the label.
         saveLink(post, projectId, created.id)
         val authorLinked = linkAuthorAndLabel(post, identifier, projectId, created.id, planeUserId)
         val count = upload(projectId, created.id, post.attachments) { file, ex ->
@@ -119,7 +117,7 @@ class BugReportService(
         )
     }
 
-    /** Ohne Verknüpfung gäbe es keinen Rückkanal: der Webhook kennt nur das Arbeitselement, der Thread nur sich. */
+    /** Without the link there is no back channel: the webhook only knows the work item, the thread only itself. */
     private fun saveLink(post: ForumPost, projectId: String, issueId: String) {
         try {
             planeBugLinkRepository.save(
@@ -135,7 +133,7 @@ class BugReportService(
         }
     }
 
-    /** Rückgabe: ob die Meldung den Melder (oder, ohne Konten-Anlage, wie erwartet den Bot) trägt. */
+    /** Returns whether the report carries the reporter (or, without provisioning, the bot as expected). */
     private fun linkAuthorAndLabel(post: ForumPost, identifier: String, projectId: String, issueId: String, planeUserId: String?): Boolean =
         try {
             val labelId = planeApiService.resolveLabelId(projectId, planeConfig.bugLabelName)
@@ -153,7 +151,7 @@ class BugReportService(
             false
         }
 
-    /** Jede Datei einzeln: an einem zu großen Screenshot soll nicht die Übertragung der übrigen scheitern. */
+    /** One file at a time: one oversized screenshot must not fail the others. */
     private fun upload(
         projectId: String,
         issueId: String,
@@ -174,8 +172,8 @@ class BugReportService(
     }
 
     /**
-     * Antwort aus dem Discord-Thread als Kommentar; der echte Verfasser steht im Text. Ohne
-     * Verknüpfung zum Thread passiert nichts. Rückgabe: Anzahl nicht übertragener Dateien.
+     * Reply from the Discord thread as a comment; the real author is named in the text. Does nothing
+     * without a link to the thread. Returns the number of files not transferred.
      */
     fun addCommentFromThread(
         threadIdLong: Long,
@@ -186,7 +184,7 @@ class BugReportService(
     ): Int {
         val link = planeBugLinkRepository.findByDiscordThreadIdLong(threadIdLong) ?: return 0
 
-        // Dateien zuerst: dann kann der Kommentar sie schon erwähnen.
+        // Files first, so the comment can already mention them.
         val count = upload(link.planeProjectId, link.planeIssueId, attachments) { file, ex ->
             logger.warn("Attachment '{}' from thread {} not transferred: {}", file.fileName, threadIdLong, ex.message)
         }
@@ -196,7 +194,7 @@ class BugReportService(
         return count.skipped
     }
 
-    /** Auch eine Nachricht nur aus Dateien bekommt einen Kommentar, sonst stünde der Screenshot ohne Zusammenhang da. */
+    /** A message with only files still gets a comment, otherwise the screenshot would lack context. */
     private fun threadReplyBody(text: String): String =
         if (text.isBlank()) bot.get("bot.plane.bug.plane-files-only")
         else "<p>${escapeHtml(text).replace("\n", "<br>")}</p>"
@@ -205,7 +203,7 @@ class BugReportService(
         if (uploaded > 0) bot.get("bot.plane.bug.plane-attached", attachments.take(uploaded).joinToString(", ") { escapeHtml(it.fileName) })
         else ""
 
-    /** Melder als Name mit Discord-ID: `<@123…>` löst Plane nicht auf. */
+    /** Reporter as name with Discord ID: Plane does not resolve `<@123…>`. */
     private fun buildDescription(post: ForumPost): String {
         val body = if (post.bodyText.isBlank()) {
             bot.get("bot.plane.bug.plane-no-description")

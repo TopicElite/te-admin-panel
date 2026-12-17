@@ -31,7 +31,7 @@ import net.dv8tion.jda.api.entities.channel.concrete.Category
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel
 import net.dv8tion.jda.api.exceptions.RateLimitedException
 
-/** Ersteller eines Tickets — aus einer Discord-Interaktion ([of]) oder aus dem Spiel (nur die ID). */
+/** Creator of a ticket, from a Discord interaction ([of]) or from the game (ID only). */
 data class TicketOpener(val id: DiscordId, val mention: String, val tag: String) {
     companion object {
         fun of(user: net.dv8tion.jda.api.entities.User) = TicketOpener(user.discordId, user.asMention, user.asTag)
@@ -39,10 +39,10 @@ data class TicketOpener(val id: DiscordId, val mention: String, val tag: String)
     }
 }
 
-/** Ergebnis von [TicketCommandService.openTicket]. */
+/** Result of [TicketCommandService.openTicket]. */
 data class OpenedTicket(val channel: TextChannel, val ticket: Ticket)
 
-/** Eröffnungsnachricht: Höchstlängen der festen Teile, damit für die Antworten Platz bleibt. */
+/** Opening message: maximum lengths of the fixed parts, so room is left for the answers. */
 private const val OPENING_DESC_MAX = 1500
 private const val USER_INFO_MAX = 1000
 
@@ -51,8 +51,8 @@ private val CREATOR_PERMISSIONS = listOf(
 )
 
 /**
- * Legt ein Ticket an: Kanal, Eröffnungsnachricht, DB-Zeilen, vollständige Antworten, Dateien,
- * Rollen-Ping. Hängt an keiner Discord-Interaktion (Formular, Einspruch und `/report` nutzen es).
+ * Creates a ticket: channel, opening message, DB rows, full answers, files, role ping. Not tied to a
+ * Discord interaction (the form, appeals and `/report` use it).
  */
 internal class TicketOpening(
     private val guild: () -> Guild,
@@ -90,11 +90,11 @@ internal class TicketOpening(
     }
 
     /**
-     * Die Kategorie-Rollen bekommen [TicketService.TEAM_CHANNEL_PERMISSIONS]; mit `MANAGE_THREADS`
-     * sehen sie den privaten Thread „🔒 Intern“, ohne Mitglied zu sein. Der Ersteller sieht ihn nicht.
+     * The category roles get [TicketService.TEAM_CHANNEL_PERMISSIONS]; with `MANAGE_THREADS` they see the
+     * private thread "🔒 Intern" without being members. The creator does not see it.
      *
-     * ⚠️ `complete(false)` geht an JDAs Ratelimit-Speicher vorbei und wirft bei einer echten Sperre
-     * sofort, statt sie abzuwarten. Das angekündigte Retry-After ist nur eine Obergrenze.
+     * `complete(false)` bypasses JDA's rate limit store and throws right away on a real block instead of
+     * waiting it out. The announced Retry-After is only an upper bound.
      */
     private fun createChannel(
         number: Long,
@@ -122,8 +122,8 @@ internal class TicketOpening(
     }
 
     /**
-     * Gepingt wird nur der Ersteller. Antworten sind frei getippt — `@everyone`, `@here` und
-     * Rollen-Erwähnungen darin pingen nicht. Rückgabe: Nachricht und die gekürzten Antworten.
+     * Only the creator is pinged. Answers are free text; `@everyone`, `@here` and role mentions in them do
+     * not ping. Returns the message and the shortened answers.
      */
     private fun sendOpeningMessage(
         channel: TextChannel,
@@ -199,7 +199,7 @@ internal class TicketOpening(
         return components
     }
 
-    /** „An Plane übergeben“ nur in Kategorien mit Projektzuordnung (`TicketPlaneListener`). */
+    /** "Hand over to Plane" only in categories with a project mapping (`TicketPlaneListener`). */
     private fun ticketButtons(channel: TextChannel, category: TicketCategory): ActionRow {
         val buttons = mutableListOf(
             Button.danger("ticket_close_channel_${channel.idLong}", bot.get("bot.ticket.button.close")),
@@ -211,7 +211,7 @@ internal class TicketOpening(
         return ActionRow.of(buttons)
     }
 
-    /** Infotexte haben keine Antwort, `readAnswers` lässt sie schon aus. */
+    /** Info texts have no answer; `readAnswers` already skips them. */
     private fun saveTicket(
         channel: TextChannel,
         message: Message,

@@ -10,9 +10,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Reine Logik der Ticket-Button-Modals (Paket 8/10) und der Voice-Support-Doku (Paket 3): IDs
- * zerlegen, Eingaben prüfen, Modals bauen (JDA-Builder prüfen Discords Grenzen beim `build()` —
- * wirft hier nichts, lehnt auch Discord das Modal nicht wegen Länge/Anzahl ab). Ohne Spring/Discord.
+ * Pure logic of the ticket button modals and the voice support docs: splitting IDs, checking input,
+ * building modals (the JDA builders check Discord's limits on `build()`; if nothing throws here,
+ * Discord does not refuse the modal for length or count either). Without Spring/Discord.
  */
 class TicketCommandModalsTest {
 

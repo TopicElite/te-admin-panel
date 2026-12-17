@@ -90,4 +90,9 @@ return {
     --       { model = "my_santa", label = "Santa Claus", category = "other" },
     --   },
     customPeds = {},
+
+    -- Notice to admins when they join: newer releases of the running te_ resources (te_bridge checks them,
+    -- convar te_bridge_update_check). Shown to players with this ACE, once per join. "command" is the ACE the
+    -- usual admin group has (add_ace group.admin command allow); false = no notice.
+    updateNoticeAce = "command",
 }

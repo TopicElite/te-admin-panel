@@ -125,14 +125,14 @@
     --te-hairline-soft: rgba(240, 241, 239, 0.045);
     --te-hairline:      rgba(240, 241, 239, 0.075);
     --te-hairline-hard: rgba(240, 241, 239, 0.15);
-    --te-hairline-top:  rgba(240, 241, 239, 0.18);   /* hellere Innenkante oben */
+    --te-hairline-top:  rgba(240, 241, 239, 0.18);   /* lighter inner edge at the top */
     --te-focus-ring:    rgba(240, 241, 239, 0.42);
     --te-overlay-1:     rgba(240, 241, 239, 0.03);
     --te-overlay-2:     rgba(240, 241, 239, 0.05);
     --te-overlay-3:     rgba(240, 241, 239, 0.08);
     --te-overlay-4:     rgba(240, 241, 239, 0.12);
     --te-overlay-5:     rgba(240, 241, 239, 0.20);
-    /* eingesenkte Flaeche: Listengrund, Identifier-Block, Reiterleiste */
+    /* sunken surface: list background, identifier block, tab bar */
     --te-inset:         rgba(0, 0, 0, 0.18);
 
     /* Opaque HUD surface: lies over the game scene, the theme turns it so text and ground stay
@@ -160,8 +160,8 @@
        A bare time in `transition: <time>` sets `transition-property: all` and then also animates box-
        shadow and border-color — every frame, on every row under the cursor. Hence no time without a
        curve and no shorthand without a named property. */
-    --te-fast:  110ms;   /* Druckfeedback */
-    --te-base:  160ms;   /* Hover, Auswahl, Farbwechsel */
+    --te-fast:  110ms;   /* press feedback */
+    --te-base:  160ms;   /* hover, selection, colour change */
     --te-enter: 200ms;   /* Modal, Popover, Toast */
     /* ease-in is forbidden: it starts slowly, exactly when the user looks most closely. */
     --te-ease-out:    cubic-bezier(0.23, 1, 0.32, 1);   /* Enter and exit */
@@ -174,10 +174,9 @@
     --accent-border: rgba(255, 45, 45, 0.28);
     /* Text on the accent surface. The dark themes carry light accents (yellow reaches only 1.5:1 with
        white), the light theme dark ones — one token per theme covers all eight palettes. */
-    /* Filled accent surface + white ink. The ink used to be almost black (--te-bark-950) on the full,
-       bright accent. That computed to 5.25 to 11.66:1 and passed every check — but reads badly,
-       because luminance contrast does not measure the chromatic vibration of a 100 % saturated colour.
-       That finding led to the two-tone in the web panel; te_staff never got it.
+    /* Filled accent surface + white ink. Almost black ink on the full, bright accent passes every
+       contrast check but reads badly, because luminance contrast does not measure the chromatic
+       vibration of a 100 % saturated colour.
 
        --accent-solid is the darker twin of the accent, computed to a fixed luminance so that WHITE on
        it lies between 5.02 and 5.16:1 everywhere — theme independent, the same value on black, dark
@@ -246,14 +245,14 @@
    reliably, hence explicit values per accent/theme.
    ============================================================= */
 
-/* Ecken */
+/* Corners */
 :root[data-corners="rounded"] {
     --radius:    10px;
     --radius-sm: 6px;
     --radius-xs: 4px;
 }
 
-/* Akzentfarbe (dunkle Themes: volle Palettenfarbe) */
+/* Accent colour (dark themes: full palette colour) */
 :root[data-accent="blue"]   { --accent:#60a5fa; --accent-dim:rgba(96,165,250,0.12);  --accent-border:rgba(96,165,250,0.28); --accent-text:#a8cbf4; --accent-solid:#4170aa; }
 :root[data-accent="green"]  { --accent:#4ade80; --accent-dim:rgba(74,222,128,0.12);  --accent-border:rgba(74,222,128,0.28); --accent-text:#9de8b8; --accent-solid:#297c48; }
 :root[data-accent="purple"] { --accent:#c084fc; --accent-dim:rgba(192,132,252,0.12); --accent-border:rgba(192,132,252,0.28); --accent-text:#d8baf6; --accent-solid:#865cb0; }
@@ -276,7 +275,7 @@
     --raised-border: #7a8496;
 }
 
-/* Theme "Hell" — helle Flaechen, dunkle Schrift */
+/* Light theme: light surfaces, dark text */
 :root[data-theme="light"] {
     --text-primary: #16181d;
     --text-dim:     #3d434d;
@@ -894,7 +893,7 @@ body {
     color: var(--text-muted);
 }
 
-/* Spielerliste Einstellungen */
+/* Player list settings */
 .player-list-settings {
     display: flex;
     gap: 6px;
@@ -964,7 +963,7 @@ body {
     border-color: var(--raised-border);
 }
 
-/* Beobachtungs-Spieler orange */
+/* Watched players orange */
 .player-row.observed .player-name { color: var(--te-warn); }
 .player-row.observed .player-id   { color: var(--te-warn); background: var(--te-warn-wash); border-color: var(--te-warn-edge); }
 
@@ -1463,7 +1462,7 @@ body {
     border-top: none;
 }
 
-/* Kacheln */
+/* Tiles */
 .action-tile {
     display: flex;
     flex-direction: column;
@@ -2798,7 +2797,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     padding: 14px 14px 8px;
 }
 
-/* ---- Linke Spalte ---- */
+/* ---- Left column ---- */
 .vsp-left {
     display: flex;
     flex-direction: column;
@@ -2900,7 +2899,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 .vsp-spawn-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .vsp-spawn-btn:not(:disabled):hover { opacity: 0.85; }
 
-/* ---- Rechte Spalte ---- */
+/* ---- Right column ---- */
 .vsp-right {
     flex: 1;
     display: flex;
@@ -2941,7 +2940,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 .vsp-card-label { font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .vsp-card-sub   { font-size: 10px; color: var(--text-muted); }
 
-/* Delete-Kachel: volle Breite, flach, rot */
+/* Delete tile: full width, flat, red */
 .vsp-action-card--danger {
     grid-column: 1 / -1;
     flex-direction: row;
@@ -2955,7 +2954,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 .vsp-action-card--danger .vsp-card-label { color: var(--te-danger-ink); font-size: 13px; }
 .vsp-action-card--danger .vsp-card-sub   { display: none; }
 
-/* ---- Farb-Picker ---- */
+/* ---- Colour picker ---- */
 .vsp-color-picker {
     background: var(--panel-bg-b);
     border: 1px solid var(--border-med);
@@ -3207,7 +3206,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 .ro-inv-name { font-size: 10px; color: var(--text-dim); word-break: break-word; }
 .ro-inv-count{ font-size: 11px; font-weight: 700; color: var(--accent-text); }
 
-/* Deletable RO-Inventar Items */
+/* Deletable read-only inventory items */
 .ro-inv-item--deletable {
     cursor: pointer;
     transition: border-color     var(--te-fast) ease,
@@ -4079,7 +4078,7 @@ label.set-row {
 
 .set-seg__btn .icon { width: 13px; height: 13px; }
 
-/* ---- Schieberegler ---- */
+/* ---- Slider ---- */
 .set-slider-row {
     display: flex;
     align-items: center;
@@ -4860,7 +4859,7 @@ label.set-row {
     border-radius: var(--radius-sm);
 }
 .jb-point-kind { min-width: 84px; font-size: 12px; font-weight: 600; }
-/* Fahrstuhl-Etage: Punktzeile + Zusatzfelder (Beschreibung, Jobsperre, Nur Ankunft) darunter */
+/* Elevator floor: point row with extra fields (description, job lock, arrival only) below */
 .jb-floor { display: flex; flex-direction: column; gap: 6px; }
 .jb-floor + .jb-floor { margin-top: 4px; }
 .jb-floor-extra { padding: 0 8px; align-items: end; }
@@ -4915,7 +4914,7 @@ label.set-row {
 .jb-check { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-primary); cursor: pointer; }
 .jb-num { font-family: var(--te-font-mono); font-variant-numeric: tabular-nums; }
 
-/* Rangtabelle: Griff | Nr | Name | Anzeigename | Gehalt | Mitglieder | Boss | Aktionen */
+/* Grade table: handle | no. | name | display name | salary | members | boss | actions */
 .jb-gtable { display: flex; flex-direction: column; gap: 6px; }
 .jb-grow {
     display: grid; align-items: center; gap: 8px;
@@ -4933,10 +4932,10 @@ label.set-row {
 .jb-point--editing { background: var(--raised); border-color: var(--raised-border); }
 .jb-card.jb-form--editing { background: var(--raised); border-color: var(--raised-border); }
 
-/* Dreispaltige Feldreihe (Welt-Dialoge) */
+/* Three-column field row (world dialogs) */
 .jb-grid--3 { grid-template-columns: 1fr 1fr 1fr; }
 
-/* Farben: Blip-Palette */
+/* Colours: blip palette */
 .jb-color-btn {
     display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; cursor: pointer; text-align: left;
     color: var(--text-primary); background: var(--te-overlay-2); border: 1.5px solid var(--te-hairline-hard); border-radius: var(--radius-sm);

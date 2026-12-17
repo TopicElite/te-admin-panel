@@ -4,6 +4,52 @@ What a script or a second implementation needs to talk to `te_bridge`: the expor
 resources, how requests between panel and bridge are signed, and how the bridge answers the panel.
 Installing and configuring the bridge on a game server is described in [te_bridge](bridge.md).
 
+## Versions { #versions }
+
+The `version` in the manifest of te_bridge is the version of this interface, following SemVer: **MAJOR** when an
+export, helper of `imports/lib.lua`, event, area or field is removed or changes its meaning (`imports/lib.lua` is
+loaded from te_bridge at run time, so it is part of the interface); **MINOR** for a new export, helper, area,
+provider or field; **PATCH** for a fix. Everything on this page exists **since 1.0.0** unless its row says
+*since x.y.z*.
+
+A resource names the oldest te_bridge it works with in its own manifest, next to the dependency (FiveM has no
+version condition in `dependency`):
+
+```lua
+dependency 'te_bridge'
+te_bridge_min '1.1.0'
+```
+
+te_bridge checks this entry at every start of a resource (also for those running before it) and, when it is newer
+than itself, prints **one** line, e.g. `[te_bridge] te_garage 1.3.0 needs te_bridge >= 1.1.0, this is 1.0.1 — update
+te_bridge`. The resource keeps running. The same shows up in `te_bridge integrations` and in the health answer
+(`resources[].bridgeMin`, `resources[].compatible`), from where the panel shows it under **Detected in game**.
+Between two releases the repository carries the next version with `-SNAPSHOT` (`1.2.0-SNAPSHOT`, a development
+state); a release carries its own version, `0.x` releases included. For this check a pre-release of te_bridge counts
+as its release number: `1.2.0-SNAPSHOT` and `1.2.0-rc.1` meet `te_bridge_min '1.2.0'` (they already have its
+exports, and the resources of the same state name it), `1.1.5-SNAPSHOT` does not. An unreadable version on either side
+gives no verdict (`compatible` empty, no line). When te_bridge runs an older state than its folder (folder replaced, te_bridge not restarted),
+`imports/lib.lua` prints the same line in the console of the resource.
+
+| Export / helper | Side | Since | Returns |
+|---|---|---|---|
+| `version()` | both | 1.1.0 | the version of the running te_bridge, e.g. `"1.1.0"` |
+| `getUpdates()` | server | 1.1.0 | newer releases of the running te_ resources ([update notice](bridge.md#updates)): `{ { name, running, latest, url, bridgeMin } }`, empty while none are known |
+| `TE.bridgeVersion()`, `TE.bridgeAtLeast(min)` | both | 1.1.0 | the version of the running te_bridge (`nil` while it does not run); `true` when it meets `min` as above (`1.1.0-SNAPSHOT` meets `1.1.0`; always when its own version is unreadable) |
+| `TE.parseVersion(text)`, `TE.compareVersions(a, b)`, `TE.isDevelopmentVersion(text)`, `TE.bridgeMeets(version, min)` | both | 1.1.0 | `MAJOR.MINOR.PATCH` (leading `v`, a pre-release such as `-rc.1` and build metadata `+…` allowed) → `{ 1, 2, 3, pre }`; `-1`, `0` or `1` after Semantic Versioning 2.0 (`1.2.0-SNAPSHOT < 1.2.0-rc.1 < 1.2.0 < 1.2.1-SNAPSHOT`, build metadata does not count), `nil` when one is unreadable; `true` for `-SNAPSHOT` and unreadable versions (not for `0.x` releases); `true`/`false` for a te_bridge version against a `te_bridge_min`, its pre-release counted as its release number, `nil` when one is unreadable |
+
+The entry is required: the CI of both repositories and their release workflows fail for a resource that uses
+te_bridge (a `te_bridge` dependency, a file loaded from `@te_bridge/`, or a call through `exports.te_bridge`) without
+a `te_bridge_min 'X.Y.Z'` (`scripts/ci/check-bridge-min.sh`).
+
+A script that uses something newer than its `te_bridge_min` only where it is there can ask first:
+
+```lua
+if TE.bridgeAtLeast("1.1.0") then
+    local updates = exports.te_bridge:getUpdates()
+end
+```
+
 ## Exports
 
 All functions return `nil`/`false` when no framework runs or the player has no character loaded. Call
@@ -306,7 +352,8 @@ unknown value, a provider for an unknown area).
 
 The bridge also reports which resources run, with the `version` of their manifest
 (`te_bridge/server/status/running.lua`): read once at start, then kept up to date by `onResourceStart` and
-`onResourceStop`. The list is part of the health answer (`resources: [{ name, version }]`) and, after a
+`onResourceStop`. The list is part of the health answer (`resources: [{ name, version, bridgeMin, compatible }]`, the last two only
+for a resource with the manifest entry `te_bridge_min`, [Versions](#versions)) and, after a
 change, goes to the panel through the event queue (`POST /api/fivem/server/resources`, bundled 15 seconds
 after the last start or stop, also once after the bridge starts). The panel chooses the profiles of its
 [game database mapping](game-database.md#which-profiles-apply) by this list.
@@ -509,7 +556,7 @@ comes as `409`, so the panel can tell it from an unreachable server.
 | `server/panel/` | calls and reports to the panel, one file per area, each with its exports |
 | `server/routes/` | the routes the panel calls: answered by the bridge (`bridge.lua`) or handed to te_staff (`staff.lua`) |
 | `server/items/` | items of the database for ox_inventory, qb-core and ESX |
-| `server/status/` | running resources and the state of the integrations (health answer, console command) |
+| `server/status/` | running resources with their `te_bridge_min`, the state of the integrations (health answer, console command), the update notice |
 | `sql/`, `stubs/`, `generated/` | own tables, the stub for `ox_inventory/data/items.lua`, the generated item file |
 
 `fxmanifest.lua` lists the server scripts one by one, a file before the files that use it; the areas and

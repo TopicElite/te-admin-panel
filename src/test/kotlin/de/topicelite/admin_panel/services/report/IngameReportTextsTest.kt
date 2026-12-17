@@ -9,7 +9,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Text-Logik von `/report`: vor allem, dass keine Erwähnung in den internen Thread gelangt. */
+/** Text logic of `/report`: above all, that no mention reaches the internal thread. */
 class IngameReportTextsTest {
 
     @Test

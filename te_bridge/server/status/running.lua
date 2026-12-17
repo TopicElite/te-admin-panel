@@ -3,9 +3,15 @@
 -- the health answer sends the list as it is. After a change it also goes through the event queue, bundled
 -- by PUSH_DELAY_MS: a restart is a stop and a start, and a server start starts hundreds.
 
+-- Each resource may name the oldest te_bridge it works with (manifest entry te_bridge_min, docs/bridge-api.md#versions):
+-- a start with a newer minimum than this te_bridge gives one error line and compatible = false in the list. The
+-- resource keeps running: a start refused over a too strict entry would be worse than the warning.
+
 RunningResources = {}
 
 local running = {}      -- [name] = version or false
+local minimums = {}     -- [name] = te_bridge_min of the manifest
+local warned = {}       -- [name .. "@" .. version .. ">" .. min] = true: one line per start of a resource state
 local MAX = 2000        -- the panel reads no more
 local PUSH_DELAY_MS = 15000
 local pushPending = false
@@ -16,8 +22,35 @@ local function versionOf(name)
     return version:sub(1, 40)
 end
 
+local function minimumOf(name)
+    local min = GetResourceMetadata(name, "te_bridge_min", 0)
+    if type(min) ~= "string" or min == "" then return nil end
+    return min:sub(1, 40)
+end
+
+--- true/false against the running te_bridge (TE.bridgeMeets: a te_bridge X.Y.Z-SNAPSHOT meets a minimum X.Y.Z, so the
+--- resources of the same working tree do not warn), nil without an entry or when one of both is unreadable.
+function RunningResources.compatible(min, bridgeVersion)
+    if not min then return nil end
+    return TE.bridgeMeets(bridgeVersion, min)
+end
+
+local function check(name)
+    local min = minimums[name]
+    if RunningResources.compatible(min, BridgeVersion) ~= false then return end
+    local key = ("%s@%s>%s"):format(name, tostring(running[name]), min)
+    if warned[key] then return end
+    warned[key] = true
+    local who = running[name] and (name .. " " .. running[name]) or name
+    print(("^1[te_bridge] %s needs te_bridge >= %s, this is %s — update te_bridge^0"):format(who, min, BridgeVersion))
+end
+
 local function remember(name)
-    if type(name) == "string" and name ~= "" then running[name] = versionOf(name) end
+    if type(name) == "string" and name ~= "" then
+        running[name] = versionOf(name)
+        minimums[name] = minimumOf(name)
+        check(name)
+    end
 end
 
 --- Reads every started resource again (at start; the events keep the list afterwards).
@@ -29,11 +62,14 @@ function RunningResources.scan()
     end
 end
 
---- { { name, version }, ... } sorted by name; version nil when the manifest has none.
+--- { { name, version, bridgeMin, compatible }, ... } sorted by name; version nil when the manifest has none, bridgeMin
+--- and compatible nil without a te_bridge_min entry (compatible also when a version is unreadable).
 function RunningResources.list()
     local list = {}
     for name, version in pairs(running) do
-        list[#list + 1] = { name = name, version = version or nil }
+        local min = minimums[name]
+        list[#list + 1] = { name = name, version = version or nil, bridgeMin = min,
+            compatible = RunningResources.compatible(min, BridgeVersion) }
     end
     table.sort(list, function(a, b) return a.name < b.name end)
     while #list > MAX do list[#list] = nil end
@@ -54,8 +90,23 @@ AddEventHandler("onResourceStart", function(name)
     remember(name)
     schedulePush()
 end)
+--- The resources whose te_bridge_min this te_bridge does not meet: { { name, version, bridgeMin }, ... }.
+function RunningResources.incompatible()
+    local out = {}
+    for _, r in ipairs(RunningResources.list()) do
+        if r.compatible == false then out[#out + 1] = { name = r.name, version = r.version, bridgeMin = r.bridgeMin } end
+    end
+    return out
+end
+
+--- Version of a running resource (false without one, nil when it does not run).
+function RunningResources.version(name)
+    return running[name]
+end
+
 AddEventHandler("onResourceStop", function(name)
     running[name] = nil
+    minimums[name] = nil
     schedulePush()
 end)
 

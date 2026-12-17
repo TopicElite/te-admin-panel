@@ -86,6 +86,7 @@ The convars are read when te_bridge starts. After changing one, restart the serv
 | `te_bridge_log_webhook` | empty | Discord webhook for log entries without a webhook of their own ([Discord log](#discord-log-and-team-actions)) |
 | `te_bridge_log_webhook_<category>` | empty | Discord webhook of one category, e.g. `te_bridge_log_webhook_menu`; read for every entry, no restart needed |
 | `te_bridge_log_webhook_min_level` | `warn` | lowest level of the entries that are no team action on `te_bridge_log_webhook`: `debug`, `info`, `warn`, `error` (team actions always go) |
+| `te_bridge_update_check` | `true` | looks for newer releases of the te_ resources ([Updates](#updates)); `false` = never, no request at all. Read at every check, no restart needed |
 
 ### Which address goes where
 
@@ -203,10 +204,36 @@ for and, after the time-out, which player ids did not report; it starts the reso
 After a new version with a changed `fxmanifest.lua`, run `refresh` before `restart te_bridge`; a plain restart
 reads the old manifest.
 
+### Updates { #updates }
+
+te_bridge tells you in the server console when a running te_ resource (te_bridge, te_staff, te_jobs, te_world and
+the resources of te-scripts) has a newer release on GitHub:
+
+```text
+[te_bridge] update available: te_staff 1.0.1 -> 1.1.0  https://github.com/TopicElite/te-admin-panel/releases/tag/v1.1.0
+```
+
+It asks 2 minutes after its start and then every 12 hours (plus up to 30 minutes, so not every server asks at the
+same moment). Each release carries a file `versions.json` with the newest version of every resource of its
+repository; te_bridge downloads that file from the latest release of `TopicElite/te-admin-panel` and of
+`TopicElite/te-scripts` — two plain downloads, without a token and without anything about your server (when the
+download gives nothing usable, it reads the address once through the GitHub API). Each version is named once per
+run of the server; when it needs a newer te_bridge than yours, the line adds `(needs te_bridge >= x.y.z)`. Without
+network or before the first release with that file it stays quiet and keeps the last state. Versions are compared
+after Semantic Versioning: a development state or release candidate is older than the release of its number, so
+`1.2.0-SNAPSHOT` and `1.2.0-rc.1` are offered `1.2.0`, `1.3.0-SNAPSHOT` is not. A resource with an unreadable version
+is never compared. Pre-releases are never offered.
+
+`te_bridge updates` in the server console shows the last state and checks again (at most once a minute). The panel
+shows the same list for the server (health answer), and te_staff tells admins once when they join
+([te_staff settings](te-staff.md#settings)). `set te_bridge_update_check false` switches all of it off.
+
 ### Console messages
 
 | Message | Meaning |
 |---|---|
+| `… needs te_bridge >= …, this is … — update te_bridge` | A resource names a newer te_bridge in its manifest (`te_bridge_min`) than the one running. It keeps running, but may miss exports; update te_bridge ([interface versions](bridge-api.md#versions)) |
+| `update available: …` | A newer release of a running te_ resource, see [Updates](#updates) |
 | `this server is not the main server in the panel …` | Information, once per start. The panel takes reports (players, bans, logs) only from its main server; any other server sends them too, but the panel refuses them and te_bridge drops them (they do not pile up). Requests of the panel to this server work, and its game data can be viewed through the [server picker](servers.md#game-data-of-another-server) |
 | `the panel at … refuses the address this server sends from (403) …` | The panel refuses the sender, see above. Reports wait and go out once the address is allowed |
 | `the panel at … refuses the signature (401) …` | `te_bridge_key` differs from the key in the panel, or the clocks are more than two minutes apart. Reports wait |

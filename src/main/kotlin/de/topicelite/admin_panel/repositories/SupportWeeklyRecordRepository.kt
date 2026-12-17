@@ -17,15 +17,14 @@ interface SupportWeeklyRecordRepository : CrudRepository<SupportWeeklyRecord, Lo
     ): List<SupportWeeklyRecord>
 
     /**
-     * Alle Records einer Kalenderwoche in **einer** Query — für den Montags-Rollover, der sonst
-     * pro WebUser zweimal einzeln nachschlägt (N+1 über den gesamten Team-Bestand).
+     * All records of a calendar week in **one** query, for the Monday rollover, which would otherwise look
+     * up each web user twice (N+1 over the whole team).
      */
     fun findByWeekStart(weekStart: LocalDateTime): List<SupportWeeklyRecord>
 
     /**
-     * Alle Records, deren Woche den Zeitraum `[from, to)` schneidet — **eine** Query für alle User.
-     * Genutzt für die Bemerkungen eines Monats und als Näherungs-Quelle für Ticket-Nachrichten
-     * aus der Zeit vor dem `TicketMessageDailyCount`.
+     * All records whose week overlaps `[from, to)`, **one** query for all users. Used for the remarks of
+     * a month and as an approximate source of ticket messages from before `TicketMessageDailyCount`.
      */
     fun findByWeekStartLessThanAndWeekEndGreaterThan(to: LocalDateTime, from: LocalDateTime): List<SupportWeeklyRecord>
 

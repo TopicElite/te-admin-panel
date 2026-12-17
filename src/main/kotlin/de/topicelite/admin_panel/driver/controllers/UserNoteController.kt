@@ -22,11 +22,11 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.ResponseBody
 
 /**
- * Notizen und Beobachtung in der Akte (`/user/{discordIdLong}/note/…`, `/observation/toggle`).
+ * Notes and watch in the record (`/user/{discordIdLong}/note/…`, `/observation/toggle`).
  *
- * Die `noteId` im Pfad ist frei wählbar; die Rechteprüfung fragt nur, OB jemand Notizen anfassen
- * darf. Deshalb prüft jede Notiz-Route zusätzlich [belongsToUser]. `RevisionInfoContext.clear()`
- * steht im `finally`, damit keine Envers-Revision unter dem falschen Benutzer landet.
+ * The `noteId` in the path is freely choosable; the rights check only asks WHETHER someone may touch
+ * notes. So every note route also checks [belongsToUser]. `RevisionInfoContext.clear()` sits in
+ * `finally` so no Envers revision lands under the wrong user.
  */
 @Controller
 class UserNoteController(
@@ -112,7 +112,7 @@ class UserNoteController(
         }
     }
 
-    /** Nimmt ein Löschen zurück — gleiche Rechte wie das Löschen. */
+    /** Undoes a deletion — same rights as deleting. */
     @PostMapping("/user/{discordIdLong}/note/{noteId}/restore")
     fun postRestoreUserNote(@PathVariable discordIdLong: Long, @PathVariable noteId: Long, authentication: Authentication): String {
         val redirectUrl = userView(discordIdLong)
@@ -121,8 +121,8 @@ class UserNoteController(
             val existingNote = userNoteService.getById(noteId)
             if (!mayDelete(webUser, existingNote)) { return "$redirectUrl?noPermissionForDeleteUserNote" }
             if (!belongsToUser(existingNote, discordIdLong)) { return "$redirectUrl?errorDeleteUserNote" }
-            // Nur ein Löschen lässt sich zurücknehmen — sonst wird „Rückgängig" zum Generalschlüssel
-            // für jede je gelöschte Notiz.
+            // Only a deletion can be undone — otherwise "undo" becomes a master key
+            // for every note ever deleted.
             if (!existingNote.deleted) { return "$redirectUrl?errorDeleteUserNote" }
 
             RevisionInfoContext.setCurrentUser(webUser.user)
@@ -189,7 +189,7 @@ class UserNoteController(
         }
     }
 
-    /** Hängt die Notiz wirklich an der Akte, die gerade offen ist? */
+    /** Does the note really belong to the record currently open? */
     private fun belongsToUser(note: UserNote, discordIdLong: Long): Boolean =
         note.affectedUser.discordIdLong == discordIdLong
 

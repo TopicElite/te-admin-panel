@@ -10,14 +10,14 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Spiegelt die im Panel vergebenen FiveM-Gruppen in die Spalte `users`.`group` der Game-DB.
+ * Mirrors the FiveM groups assigned in the panel into the game DB column `users`.`group`.
  *
- * Das Panel ist die einzige Wahrheit: das angepasste `es_extended` schreibt die Spalte nicht und fragt
- * die Gruppe beim Laden über `te_staff:resolveGroup` ab. Die Spalte ist nur der **Rückfall**, wenn das
- * Panel dabei nicht antwortet, und muss deshalb aktuell bleiben.
+ * The panel is the single source of truth: the adapted `es_extended` does not write the column and
+ * asks for the group on load via `te_staff:resolveGroup`. The column is only the **fallback** when the
+ * panel does not answer, so it must stay current.
  *
- * Jede `users`-Zeile wird einzeln aufgelöst: Die globalen Gruppen gelten für alle Charaktere, eine
- * eigene Gruppe eines Charakters mit höherer Priorität gewinnt nur für ihn.
+ * Each `users` row is resolved separately: global groups apply to all characters, a character's own
+ * group with higher priority wins only for that character.
  */
 @Service
 class FivemGroupMirrorService(
@@ -28,7 +28,7 @@ class FivemGroupMirrorService(
 ) {
     private val logger = LoggerFactory.getLogger(FivemGroupMirrorService::class.java)
 
-    /** Fehler werden geloggt, nicht geworfen: der Spiegel ist nur Rückfall und darf die Rechtevergabe nicht blockieren. */
+    /** Errors are logged, not thrown: the mirror is only a fallback and must not block granting rights. */
     @Transactional(readOnly = true)
     fun mirrorUser(user: User) {
         try {

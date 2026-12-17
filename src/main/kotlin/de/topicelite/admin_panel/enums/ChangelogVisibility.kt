@@ -10,7 +10,7 @@ enum class ChangelogVisibility : Translatable {
     override val labelKey: String get() = "deploy.visibility." + name.lowercase()
 
     companion object {
-        /** Schalter „Nur intern“ der Formulare (`changelogInternal`) → Sichtbarkeit. */
+        /** Maps the forms' "internal only" switch (`changelogInternal`) to a visibility. */
         fun of(internal: Boolean): ChangelogVisibility = if (internal) INTERNAL else PUBLIC
     }
 }

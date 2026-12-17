@@ -17,14 +17,12 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /**
- * Schreibt und liest den Änderungsverlauf einer Fraktion (Reiter „Verlauf").
+ * Change history of a faction ("History" tab).
  *
- * Aufgerufen wird [record] aus [FactionService] — überall dort, wo der Fraktions-Datensatz
- * selbst verändert wird — und aus `FactionMemberService.dismissAll` („Alle Mitglieder entlassen"). Der Akteur ist ein **`User`** (nicht `WebUser`), wie bei allen anderen
- * Aktions-Historien des Projekts; `null` steht für „automatisch passiert" und erscheint im
- * Verlauf als „System". **Warns, Bündnisse, Dokumentation und Bekanntmachungen laufen bewusst
- * nicht hier durch**: die haben ihre eigene, vollständige Historie samt Autor in ihren Reitern,
- * ein zweiter Eintrag im Verlauf wäre Dopplung.
+ * [record] is called from [FactionService] wherever the faction record itself changes, and from
+ * `FactionMemberService.dismissAll`. The actor is a **`User`** (not `WebUser`), like all other action
+ * histories; `null` means "happened automatically" and shows as "System". **Warns, alliances, docs and
+ * announcements deliberately do not go through here**: they keep their own full history in their tabs.
  */
 @Service
 @Transactional
@@ -33,8 +31,8 @@ class FactionAuditService(
     private val messages: PanelMessages,
 ) {
     /**
-     * Hält eine Änderung fest. Gleiche Werte werden **nicht** protokolliert — sonst füllt sich der
-     * Verlauf mit „Führung: — → —", sobald jemand ein Feld öffnet und ohne Änderung speichert.
+     * Unchanged values are **not** recorded, otherwise saving a field without a change fills the
+     * history with "— → —" rows.
      * Stored language-neutral: the label as a token of the field, dates as ISO, enum values as tokens
      * ([value]); the history shows them in the reader's language ([getForFaction]).
      */
@@ -64,7 +62,6 @@ class FactionAuditService(
                 label = messages.get(UiMessage(fieldKey(it.field), fallback = messages.stored(it.label))),
                 oldValue = shown(it.field, it.oldValue, datePattern),
                 newValue = shown(it.field, it.newValue, datePattern),
-                // null = automatisch passiert -> im Verlauf als „System"
                 changedByName = it.changedBy?.username ?: messages.get("faction.history.system"),
                 changedAt = it.changedAt,
             )
@@ -82,7 +79,7 @@ class FactionAuditService(
         return messages.stored(value)
     }
 
-    /** Einheitliche Speicher-Form für den Verlauf — `null`/leer wird zum Gedankenstrich, ein Datum ISO. */
+    /** Stored form for the history: `null`/blank becomes a dash, a date ISO. */
     fun format(value: Any?): String = when (value) {
         null -> "—"
         is LocalDate -> value.toString()

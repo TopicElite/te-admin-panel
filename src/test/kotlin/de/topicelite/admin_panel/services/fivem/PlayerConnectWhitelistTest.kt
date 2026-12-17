@@ -41,7 +41,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The switch "Whitelist erforderlich" in the whole join check, with a real [WhitelistGate]. */
+/** The switch "Whitelist required" in the whole join check, with a real [WhitelistGate]. */
 class PlayerConnectWhitelistTest {
 
     private val user = User(username = "Spieler", discordIdLong = PLAYER_ID, id = 1)

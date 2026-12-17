@@ -16,10 +16,10 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Discord-Timeout oder -Bann eines Users — aus dem Panel, der Spam-Falle oder direkt in Discord.
+ * Discord timeout or ban of a user, from the panel, the spam trap or directly in Discord.
  *
- * Aufheben (Timeout aufheben / Entbannen) setzt [revoked]. Ein Timeout, der einfach abläuft, bleibt
- * `revoked = false`; aktiv ist er nur, solange [endTimeStamp] in der Zukunft liegt.
+ * Lifting (remove timeout / unban) sets [revoked]. A timeout that simply expires stays `revoked = false`;
+ * it is only active while [endTimeStamp] lies in the future.
  */
 @Entity
 @Table(name = "user_discord_sanction")
@@ -30,13 +30,13 @@ data class UserDiscordSanction(
     var source: DiscordSanctionSource = DiscordSanctionSource.PANEL,
     @ManyToOne
     var affectedUser: User? = null,
-    /** Wer sanktioniert hat — bei der Spam-Falle der Bot selbst. */
+    /** Who sanctioned; for the spam trap the bot itself. */
     @ManyToOne
     var fromUser: User? = null,
     @Column(length = Length.LONG32)
     var reason: String? = "",
     var timeStamp: LocalDateTime = utcNow(),
-    /** Ende eines Timeouts; beim Bann `null` (unbefristet). */
+    /** End of a timeout; `null` for a ban (indefinite). */
     var endTimeStamp: LocalDateTime? = null,
     var revoked: Boolean = false,
     var revokedDateTime: LocalDateTime? = null,
@@ -45,9 +45,8 @@ data class UserDiscordSanction(
     @ManyToOne
     var revokedBy: User? = null,
     /**
-     * Beweise als Nachrichten-Links, einer je Zeile: hochgeladene Dateien im Sanktionschat und bei
-     * „Sanktionieren“ die Original-Nachricht samt Kopie. Leer = keine Beweise (`/mod`, Kontextmenüs).
-     * SQL-Default, weil die Spalte nachträglich kam.
+     * Evidence as message links, one per line: uploaded files in the sanction chat and, for "sanction", the
+     * original message plus copy. Empty = no evidence (`/mod`, context menus).
      */
     @Column(length = Length.LONG32, nullable = false)
     var evidence: String = "",
@@ -63,7 +62,7 @@ data class UserDiscordSanction(
 
     override fun hashCode(): Int = id?.hashCode() ?: 0
 
-    /** Nur Discord-Nachrichtenlinks — die Seite verlinkt sie direkt. */
+    /** Only Discord message links; the page links them directly. */
     fun evidenceLinks(): List<String> =
         evidence.lines().map { it.trim() }.filter { it.startsWith(DISCORD_MESSAGE_LINK_PREFIX) }
 

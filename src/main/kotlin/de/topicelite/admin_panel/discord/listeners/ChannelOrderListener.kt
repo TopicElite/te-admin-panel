@@ -41,8 +41,8 @@ class ChannelOrderListener(
     override fun onChannelUpdatePosition(event: ChannelUpdatePositionEvent) {
         if (!discordGateway.sendsToDiscord()) return
         if (discordBindingService.channel(ChannelBindingEvent.CHANNEL_ORDER_AUDIT) == null) return
-        // Kanäle, die der Bot nicht sehen darf, kennt JDA seit 6.7 nur verschleiert (Discords
-        // Kanal-Verschleierung): Position stimmt, der Name nicht — in der DM stünde Unsinn.
+        // JDA only knows obfuscated versions of channels the bot cannot see: the position is right,
+        // the name is not, so the DM would show garbage.
         if (event.channel.isObfuscated) return
 
         affectedChannels.add("#${event.channel.name}")

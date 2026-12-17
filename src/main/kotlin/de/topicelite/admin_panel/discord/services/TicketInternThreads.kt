@@ -14,17 +14,17 @@ import net.dv8tion.jda.api.entities.channel.concrete.TextChannel
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel
 import java.util.concurrent.TimeUnit
 
-/** Sperren nach Ticket-ID verteilt — eine feste Zahl statt einer je Ticket. */
+/** Locks spread by ticket ID: a fixed number instead of one per ticket. */
 private const val LOCK_STRIPES = 32
 
 private const val ARCHIVE_SEARCH_TIMEOUT_SECONDS = 20L
 
-/** Erwähnungen je Nachricht beim stillen Eintragen (≈ 23 Zeichen je Erwähnung, Grenze 2000). */
+/** Mentions per message when adding silently (≈ 23 characters per mention, limit 2000). */
 private const val SILENT_ADD_CHUNK = 80
 
 /**
- * Der private Thread „🔒 Intern“ eines Tickets — je Ticket genau einer (`tickets.md` → „Interner Thread“).
- * ⚠️ Blockiert (REST-Aufrufe mit `complete`/`get`) — nie im JDA-Event-Thread aufrufen.
+ * The private thread "🔒 Intern" of a ticket, exactly one per ticket.
+ * Blocking (REST calls with `complete`/`get`): never call on the JDA event thread.
  */
 internal class TicketInternThreads(
     private val guild: () -> Guild,
@@ -35,11 +35,10 @@ internal class TicketInternThreads(
     private val locks = Array(LOCK_STRIPES) { Any() }
 
     /**
-     * Vorhandener Thread (aktiv, archiviert oder gesperrt) wird wieder geöffnet, sonst entsteht ein
-     * neuer; danach kommt [member] dazu, nie der Ersteller. Je Ticket serialisiert, damit zwei
-     * gleichzeitige Aufrufe nicht zwei Threads anlegen. Schlägt die Suche fehl, wird bewusst **kein**
-     * neuer angelegt, sondern die Exception weitergereicht — sonst entstünde ein zweiter neben einem
-     * nur archivierten.
+     * An existing thread (active, archived or locked) is reopened, otherwise a new one is created; then
+     * [member] is added, never the creator. Serialized per ticket so two concurrent calls do not create two
+     * threads. If the lookup fails, deliberately **no** new one is created and the exception propagates;
+     * otherwise a second thread would appear next to a merely archived one.
      */
     fun ensure(ticket: Ticket, member: Member?): TicketService.InternThreadResult? {
         val ticketId = ticket.id ?: return null
@@ -62,7 +61,7 @@ internal class TicketInternThreads(
         }
     }
 
-    /** Legt keinen an; `null`, wenn es keinen gibt oder die Suche fehlschlägt. */
+    /** Creates none; `null` when there is none or the lookup fails. */
     fun existing(ticket: Ticket): ThreadChannel? {
         val ticketId = ticket.id ?: return null
         val storedId = ticketRepository.findInternalThreadId(ticketId) ?: return null
@@ -72,7 +71,7 @@ internal class TicketInternThreads(
             .getOrNull()
     }
 
-    /** `true` = die Anfrage geht raus. Bots und der Ersteller des Tickets kommen nie hinein. */
+    /** `true` = the request goes out. Bots and the ticket creator never get in. */
     fun addMember(ticket: Ticket, thread: ThreadChannel, member: Member): Boolean {
         if (member.user.isBot) return false
         if (ticket.isOpenedBy(member.discordId)) {
@@ -86,9 +85,9 @@ internal class TicketInternThreads(
     }
 
     /**
-     * Mit gespeicherter ID über den Cache (aktive Threads), sonst in **allen** archivierten privaten
-     * Threads des Kanals (seitenweise, bricht beim Treffer ab). Ohne ID (Altbestand) zählt ein
-     * privater Thread des Bots namens [TicketService.INTERN_THREAD_NAME].
+     * With a stored ID via the cache (active threads), otherwise in **all** archived private threads of the
+     * channel (paged, stops at the first hit). Without an ID (legacy data), a private bot thread named
+     * [TicketService.INTERN_THREAD_NAME] counts.
      */
     private fun find(channel: TextChannel, storedId: Long?): ThreadChannel? {
         val guild = guild()
@@ -104,14 +103,14 @@ internal class TicketInternThreads(
         return hit
     }
 
-    /** Sonst kann niemand schreiben oder dazukommen. */
+    /** Otherwise nobody can write or join. */
     private fun reopen(thread: ThreadChannel): ThreadChannel {
         if (thread.isArchived || thread.isLocked)
             thread.manager.setArchived(false).setLocked(false).complete()
         return thread
     }
 
-    /** Trägt `MANAGE_THREADS` für die Kategorie-Rollen nach (Tickets von vor dieser Regel). */
+    /** Adds `MANAGE_THREADS` for the category roles (tickets from before this rule). */
     private fun create(channel: TextChannel, ticket: Ticket): ThreadChannel {
         val guild = guild()
         ticket.category.permittedRoleIds.forEach { roleId ->
@@ -126,11 +125,10 @@ internal class TicketInternThreads(
     }
 
     /**
-     * Trägt alle Mitglieder der Kategorie-Rollen still ein: Nachricht ohne Erwähnung senden, danach
-     * so **bearbeiten**, dass sie die Erwähnungen enthält. Eine Erwähnung, die erst beim Bearbeiten
-     * dazukommt, benachrichtigt nicht, fügt die Person aber dem Thread hinzu. Nicht über
-     * `addThreadMember` — das schreibt je Person eine Systemzeile.
-     * ⚠️ Discord sagt das Verhalten nicht schriftlich zu; deshalb hinter einem Schalter (Standard aus).
+     * Adds all members of the category roles silently: sends the message without mentions, then **edits**
+     * it to contain the mentions. A mention added by an edit does not notify but adds the person to the
+     * thread. Not via `addThreadMember`, which writes a system line per person.
+     * Discord does not document this behavior, hence behind a switch (off by default).
      */
     private fun addTeamSilently(thread: ThreadChannel, ticket: Ticket) {
         val guild = guild()

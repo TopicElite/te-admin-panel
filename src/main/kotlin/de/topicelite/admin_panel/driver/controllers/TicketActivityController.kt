@@ -35,14 +35,14 @@ class TicketActivityController(
     /** Throws `DiscordUnavailableException` while the bot is not connected. */
     private val guild: Guild get() = discordGateway.requireGuild()
 
-    /** Plane-Stand fürs Template: Status live aus Plane, wenn erreichbar. */
+    /** Plane state for the template: status live from Plane when reachable. */
     data class PlaneView(val issueKey: String, val url: String, val state: String?, val createdIssue: Boolean,
                          val linkedAt: java.time.LocalDateTime, val resolved: Boolean, val otherTickets: List<Long>)
 
     /**
-     * Ticket über die Nummer (Kanal `ticket-2872`, Link aus Plane). Recht `canViewTickets` + Rolle der
-     * Kategorie. Zeigt Formular, Bearbeiter, Plane-Verknüpfung und Antwortvorschläge; das Transcript
-     * kommt weiter über die bestehende Route (eigene CSP-Sandbox).
+     * Ticket by number (channel `ticket-2872`, link from Plane). Right `canViewTickets` + the category's
+     * role. Shows form, assignee, Plane link and reply suggestions; the transcript comes from its own
+     * route (separate CSP sandbox).
      */
     @GetMapping("/tickets/{number}")
     fun view(model: Model, authentication: Authentication, @PathVariable number: Long): String {

@@ -11,9 +11,8 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 
 /**
- * Spiegelt Plane-Ereignisse in den Discord-Thread der Bugmeldung und gibt sie an [TicketPlaneService]
- * weiter. **Plane führt**, Discord zeigt an: ein von Hand gesetzter Tag wird beim nächsten Ereignis
- * überschrieben.
+ * Mirrors Plane events into the bug report's Discord thread and passes them on to [TicketPlaneService].
+ * **Plane leads**, Discord displays: a tag set by hand is overwritten on the next event.
  */
 @Service
 class PlaneWebhookService(
@@ -55,13 +54,13 @@ class PlaneWebhookService(
     }
 
     /**
-     * ⚠️ Ein aus Discord übernommener Kommentar kommt prompt als Webhook zurück; ohne Sperre stünde jede
-     * Nachricht als Zitat im eigenen Thread. Eigene Statuswechsel (Deploy-Rückmeldung) gehen durch.
+     * ⚠️ A comment taken over from Discord promptly comes back as a webhook; without this guard every
+     * message would be quoted in its own thread. Our own state changes (deploy feedback) pass.
      */
     private fun isOwnComment(event: String, actorId: String?): Boolean =
         event == "issue_comment" && actorId != null && actorId == planeApiService.resolveSelfUserId()
 
-    /** Unabhängig vom Bug-Forum: ein Element kann beides haben. */
+    /** Independent of the bug forum: an item can have both. */
     private fun notifyTickets(event: String, action: String, issueId: String, field: String?, oldValue: Any?, newValue: Any?,
                               actorName: String?, commentHtml: String?) {
         try {
@@ -108,7 +107,7 @@ class PlaneWebhookService(
         }
     }
 
-    /** Zuweisung und Entzug kommen über dasselbe Feld; was geschah, zeigt der Vergleich der Listen. */
+    /** Assigning and unassigning use the same field; comparing the lists shows what happened. */
     private fun handleAssigneeChange(thread: ThreadChannel, actor: String, oldValue: Any?, newValue: Any?) {
         val before = PlaneWebhookValues.strings(oldValue).toSet()
         val after = PlaneWebhookValues.strings(newValue).toSet()
@@ -124,12 +123,12 @@ class PlaneWebhookService(
     private fun displayName(value: String): String? =
         if (PlaneWebhookValues.looksLikeUuid(value)) planeApiService.resolveMemberName(value) else value.takeIf { it.isNotBlank() }
 
-    /** Ersetzt nur den Status-Tag; Projekt- und sonstige Tags bleiben. */
+    /** Replaces only the state tag; project and other tags stay. */
     private fun applyStateTag(thread: ThreadChannel, stateName: String) {
         val targetName = planeConfig.stateTags.entries
             .firstOrNull { it.key.equals(stateName, ignoreCase = true) }?.value
             ?: run {
-                // Nicht still zurückkehren: sonst ändert sich der Tag nie, und niemand erfährt warum.
+                // Do not return silently, otherwise the tag never changes and nobody learns why.
                 logger.warn(
                     "No tag mapping for state '{}' — known states: {}",
                     stateName, planeConfig.stateTags.keys,
@@ -155,10 +154,10 @@ class PlaneWebhookService(
     companion object {
         private const val COMMENT_QUOTE_MAX = 1500
 
-        /** Discords Grenze je Forenbeitrag. */
+        /** Discord's limit per forum post. */
         private const val MAX_FORUM_TAGS = 5
 
-        /** Nur Absätze und Zeilenumbrüche aus dem Plane-Editor; dafür lohnt keine HTML-Bibliothek. */
+        /** Only paragraphs and line breaks from the Plane editor; not worth an HTML library. */
         fun htmlToPlain(html: String?): String {
             if (html.isNullOrBlank()) return ""
             return html

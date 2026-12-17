@@ -1,23 +1,16 @@
 package de.topicelite.admin_panel.enums
 
 /**
- * Eine einstellbare Kennzahl — das Bindeglied zwischen Konfigurationsseite und Auswerter.
+ * A configurable metric: the link between the configuration page and the evaluator.
  *
- * ## Warum es diesen Typ gibt
- * Welche Schwelle bei welchem Endpunkt überhaupt etwas bedeutet, stand vorher an **zwei** Stellen:
- * im `when`-Block des Auswerters und, von Hand nachgebaut, in den `th:if`-Bedingungen des
- * Templates. Beide konnten auseinanderlaufen, ohne dass etwas rot wurde — die Seite hätte ein
- * Feld angeboten, das nie ausgewertet wird, oder eines verschwiegen, das wirkt. Genau dieser
- * Fehler steckte schon im Bestand: `checkUser` zeigte Schwellen an, die niemand las.
+ * [CheaterStatsEndpoint.metrics] supplies the list, the template renders it via `th:each` and the
+ * evaluator reads the same fields, so the page cannot offer a threshold nobody evaluates (or hide one
+ * that applies).
  *
- * Jetzt liefert [CheaterStatsEndpoint.metrics] die Liste, das Template rendert sie per `th:each`,
- * und der Auswerter liest dieselben Felder.
- *
- * > ⚠️ **Wer hier eine Kennzahl ergänzt, muss drei Stellen anfassen:** dieses Enum, die
- * > Zuordnung in [CheaterStatsEndpoint.metrics] und den passenden Zweig in
- * > `CheaterStatsSignalEvaluator.match`. Fehlt der dritte Schritt, steht das Feld in der
- * > Oberfläche und tut nichts. Dazu Name und Hinweis `cheaterstats.metric.<wert>` und `….hint` in beiden
- * > Sprachen (`i18n/cheaterstats*.properties`).
+ * > ⚠️ **Adding a metric touches three places:** this enum, the mapping in
+ * > [CheaterStatsEndpoint.metrics] and the matching branch in `CheaterStatsSignalEvaluator.match`.
+ * > Without the third step the field shows up in the UI and does nothing. Also add name and hint
+ * > `cheaterstats.metric.<value>` and `….hint` in both languages (`i18n/cheaterstats*.properties`).
  */
 enum class CheaterStatsMetric(
     val type: CheaterStatsMetricType,
@@ -42,17 +35,17 @@ enum class CheaterStatsMetric(
     override val labelKey: String get() = "cheaterstats.metric." + name.lowercase().replace('_', '-')
     val hintKey: String get() = "$labelKey.hint"
 
-    /** Formularfeld-Name — bewusst der Enum-Name, damit Template und Controller nicht raten. */
+    /** Form field name; deliberately the enum name so template and controller need not guess. */
     val fieldName: String get() = name
 }
 
-/** Wie das Feld in der Oberfläche gerendert und wieder eingelesen wird. */
+/** How the field is rendered in the UI and read back. */
 enum class CheaterStatsMetricType {
     INT,
     DOUBLE,
-    /** Auswahl aus [CheaterStatsRiskLevel]. */
+    /** Choice from [CheaterStatsRiskLevel]. */
     LEVEL,
-    /** Häkchen — „gesetzt" heißt hier nicht „Schwelle", sondern „gilt als Grund". */
+    /** Checkbox: "set" does not mean a threshold but "counts as a reason". */
     BOOLEAN,
     ;
 

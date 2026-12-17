@@ -19,14 +19,14 @@ import org.springframework.stereotype.Component
 import java.util.concurrent.TimeUnit
 
 /**
- * Beitritt/Austritt: Join-/Leave-Daten am `User`, Kontoalter-Prüfung, danach Begrüßung und Log.
+ * Join/leave: join/leave data on `User`, account age check, then welcome and log.
  *
- * Die DB-Erfassung (Join-/Leave-Zeitpunkte, Kontoalter am User, Security-Bann-Eintrag) ist bewusst
- * **nicht** produktiv-gesperrt — jede Umgebung pflegt ihre eigene Datenbank. Der Discord-Bann wegen
- * zu jungem Konto (nur mit dem Schalter `accountAgeDiscordBan` der Sicherheits-Seite), Begrüßung/Auto-Rollen (`DiscordWelcomeService`) und Discord-Log
- * (`DiscordLogService`) passieren nur, wenn diese Instanz an Discord sendet.
- * Begrüßung und Log laufen **nach** der Kontoalter-Entscheidung — wer gleich gebannt wird, wird
- * nicht begrüßt und bekommt keine Rollen.
+ * The DB records (join/leave times, account age on the user, security ban entry) are deliberately
+ * **not** limited to the sending instance: every environment keeps its own database. The Discord ban
+ * for too young accounts (only with the `accountAgeDiscordBan` switch on the security page),
+ * welcome/auto roles (`DiscordWelcomeService`) and the Discord log (`DiscordLogService`) only happen
+ * when this instance sends to Discord. Welcome and log run **after** the account age decision:
+ * whoever is banned right away is neither greeted nor given roles.
  */
 @BelongsToModule("users")
 @Component

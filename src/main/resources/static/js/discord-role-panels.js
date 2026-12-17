@@ -1,12 +1,12 @@
 /*
- * Rollenvergabe (admin/discord-role-panels.html): ein Dialog für „Button hinzufügen" und
- * „Button bearbeiten". Die Werte kommen aus th:data-* am Bearbeiten-Knopf, die Formular-Aktion
- * setzt dieses Skript (deshalb trägt das Formular ein eigenes CSRF-Feld).
+ * Role panels (admin/discord-role-panels.html): one dialog for "Add button" and
+ * "Edit button". The values come from th:data-* on the edit button; this script sets the
+ * form action (which is why the form carries its own CSRF field).
  *
- *   [data-dc-button-new]   öffnet den leeren Dialog → POST …/buttons/add
+ *   [data-dc-button-new]   opens the empty dialog   → POST …/buttons/add
  *   [data-dc-button-edit]  openEditFromBtn(btn)     → POST …/buttons/{buttonId}/save
  *
- * Ziel-URLs stehen als data-add-action / data-button-base am #dcButtonForm.
+ * Target URLs are data-add-action / data-button-base on #dcButtonForm.
  */
 (function () {
     'use strict';
@@ -21,7 +21,7 @@
     var emojiInput = document.getElementById('dc-button-emoji');
     var styleSelect = document.getElementById('dc-button-style');
 
-    /** Eine gespeicherte, in Discord gelöschte Rolle muss wählbar bleiben, sonst ginge sie verloren. */
+    /** A saved role deleted in Discord must stay selectable, otherwise it would be lost. */
     function ensureRoleOption(roleId) {
         roleSelect.querySelectorAll('option[data-dc-temp]').forEach(function (opt) { opt.remove(); });
         if (!roleId) return;
@@ -78,7 +78,7 @@
         if (editBtn) openEditFromBtn(editBtn);
     });
 
-    // Beschriftung ODER Emoji ist Pflicht — der Server prüft das ebenfalls.
+    // Label OR emoji is required — the server checks that too.
     form.addEventListener('submit', function (event) {
         if (!labelInput.value.trim() && !emojiInput.value.trim()) {
             event.preventDefault();

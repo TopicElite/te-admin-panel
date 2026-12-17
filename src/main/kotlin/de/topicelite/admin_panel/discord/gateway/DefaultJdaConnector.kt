@@ -22,8 +22,8 @@ class DefaultJdaConnector : JdaConnector {
             .setStatus(OnlineStatus.ONLINE)
             .setMemberCachePolicy(MemberCachePolicy.ALL)
             .disableCache(CacheFlag.MEMBER_OVERRIDES, CacheFlag.EMOJI)
-            // ⚠️ MESSAGE_CONTENT ist privilegiert: ohne Freigabe im Developer Portal verweigert
-            // Discord die Verbindung (Gateway FAILED, das Panel läuft weiter).
+            // ⚠️ MESSAGE_CONTENT is privileged: without approval in the developer portal Discord refuses
+            // the connection (gateway FAILED, the panel keeps running).
             .enableIntents(
                 GatewayIntent.GUILD_MEMBERS,
                 GatewayIntent.DIRECT_MESSAGE_REACTIONS,
@@ -34,8 +34,8 @@ class DefaultJdaConnector : JdaConnector {
                 GatewayIntent.AUTO_MODERATION_EXECUTION,
             )
             .setAutoReconnect(true)
-            // Eigener Thread statt WebSocket-Lesethread: ein hängender Handler legte sonst die
-            // Heartbeats lahm. Bewusst EIN Thread — Handler verlassen sich auf serielle Abarbeitung.
+            // Own thread instead of the WebSocket read thread: a hanging handler would otherwise stall
+            // heartbeats. Deliberately ONE thread: handlers rely on serial processing.
             .setEventPool(
                 Executors.newSingleThreadExecutor { runnable ->
                     Thread(runnable, "JDA Event-Worker").apply { isDaemon = true }

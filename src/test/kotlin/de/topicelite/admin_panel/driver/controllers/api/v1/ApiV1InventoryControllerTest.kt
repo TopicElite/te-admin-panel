@@ -38,8 +38,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- * Rechte je Aktion in den Inventar-Controllern: die Scope-Regel der Kette ist die erste Sicherung, das Browser-Recht
- * und Raw-Lua werden hier geprüft — bevor ein Service etwas speichert.
+ * Rights per action in the inventory controllers: the scope rule of the chain is the first guard; the browser right
+ * and raw Lua are checked here, before a service stores anything.
  */
 class ApiV1InventoryControllerTest {
 

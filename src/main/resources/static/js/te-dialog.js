@@ -1,15 +1,11 @@
 /* =============================================
-   TE Admin Panel - Dialoge und Rueckmeldungen
-   Geladen auf allen Seiten via layout.html scripts-Fragment.
+   TE Admin Panel - Dialogs and toasts
 
-   Ersetzt window.alert / window.confirm. Grund: die Browser-Dialoge blockieren
-   den gesamten Tab, lassen sich nicht gestalten und zeigen die Herkunfts-URL —
-   in einem Panel, das Loeschungen ausloest, ist das die falsche Buehne.
+   Replaces window.alert / window.confirm: browser dialogs block the whole
+   tab, cannot be styled and show the origin URL.
 
-   Warum natives <dialog> mit showModal() statt eigener Overlay-Bau:
-   Fokusfalle, Escape, Inertisierung des Hintergrunds und die Rueckgabe des
-   Fokus an den ausloesenden Knopf kommen damit vom Browser. Jede handgebaute
-   Fassung dieser vier Dinge ist eine Fehlerquelle mehr.
+   Native <dialog> with showModal() so the browser provides focus trap,
+   Escape, inert background and focus return.
    ============================================= */
 
 const TEDialog = {
@@ -17,15 +13,14 @@ const TEDialog = {
     get LABEL_CONFIRM() { return TEI18n.t('js.common.confirm'); },
     get LABEL_UNDO() { return TEI18n.t('js.common.undo'); },
 
-    // Ohne Rueckgaengig-Knopf ist der Toast reine Quittung und darf kurz sein.
-    // Mit Knopf ist er eine Handlungsmoeglichkeit und braucht Zeit zum Greifen.
+    // A plain receipt can be short; a toast with Undo needs time to be clicked.
     TOAST_MS: 2600,
     TOAST_MS_UNDO: 5000,
 
     LEVELS: ['normal', 'destructive'],
 
     /**
-     * Rueckfrage vor einer nicht umkehrbaren Aktion.
+     * Confirmation before an irreversible action.
      * @param {{title:string, body?:string|string[], confirmLabel?:string, level?:'normal'|'destructive'}} options
      * @returns {Promise<boolean>}
      */
@@ -34,12 +29,12 @@ const TEDialog = {
     },
 
     /**
-     * Rueckfrage, die den exakten Namen verlangt. Die Sperre hier ist
-     * Bequemlichkeit — die Sicherung sitzt serverseitig.
+     * Confirmation that requires typing the exact name. The lock here is a
+     * convenience; the real check is on the server.
      *
-     * onConfirmValue bekommt den TATSAECHLICH getippten Text. Er wandert
-     * ungefiltert zum Server, damit die Pruefung dort eine echte bleibt und
-     * nicht den erwarteten Namen prueft, den die Seite selbst eingesetzt hat.
+     * onConfirmValue receives the ACTUALLY typed text. It goes to the server
+     * unfiltered so the server checks real input, not the expected name the
+     * page inserted itself.
      * @param {{title:string, body?:string|string[], expect:string, confirmLabel?:string, onConfirmValue?:Function}} options
      * @returns {Promise<boolean>}
      */
@@ -47,12 +42,10 @@ const TEDialog = {
         if (!options || !options.expect) {
             throw new Error('tePrompt braucht einen erwarteten Text (expect).');
         }
-        // Wer den Namen eintippen muss, loescht etwas Unwiederbringliches.
         return this.open({ level: 'destructive', ...options }, String(options.expect));
     },
 
     /**
-     * Kurze Rueckmeldung am Bildschirmrand.
      * @param {string} message
      * @param {{undo?:Function, level?:'info'|'ok'|'error'}} [options]
      */
@@ -74,7 +67,7 @@ const TEDialog = {
             clearTimeout(timer);
             node.classList.add('is-leaving');
             node.addEventListener('transitionend', () => node.remove(), { once: true });
-            // Falls die Bewegung unterdrueckt ist, feuert kein transitionend.
+            // With reduced motion no transitionend fires.
             setTimeout(() => node.remove(), 400);
         };
 
@@ -116,22 +109,18 @@ const TEDialog = {
     },
 
     /**
-     * Baut den Dialog, oeffnet ihn und loest auf, sobald er geschlossen wird.
-     * Ein frisches Element pro Aufruf: so kann kein Zustand einer frueheren
-     * Rueckfrage in die naechste durchsickern.
+     * Builds the dialog, opens it and resolves when it closes. A fresh element
+     * per call so no state leaks from an earlier confirmation.
      * @param {Object} options
-     * @param {?string} expect erwarteter Text, oder null fuer eine reine Rueckfrage
+     * @param {?string} expect expected text, or null for a plain confirmation
      * @returns {Promise<boolean>}
      */
     open: function(options, expect) {
         const config = options || {};
 
-        // Aeltere Umgebungen ohne <dialog> sollen nicht stumm scheitern.
-        //
-        // Bei einer Rueckfrage MIT Tippbestaetigung reicht confirm() nicht: ohne Eingabefeld
-        // bekommt onConfirmValue nie einen Wert, das Formular traegt kein `confirmName` ein und
-        // der Server lehnt ab — mit einer Meldung ueber einen Namen, den niemand tippen konnte.
-        // Loeschen waere in so einer Umgebung schlicht unmoeglich.
+        // Fallback without <dialog>. A typed confirmation needs prompt(), not confirm():
+        // otherwise onConfirmValue never gets a value, `confirmName` stays empty and the
+        // server rejects the action.
         if (typeof HTMLDialogElement === 'undefined') {
             if (!expect) {
                 return Promise.resolve(window.confirm(this.plainText(config, expect)));
@@ -151,8 +140,8 @@ const TEDialog = {
         panel.className = 'te-dialog__panel';
         dialog.appendChild(panel);
 
-        // Fortlaufend statt Date.now(): zwei Dialoge koennen in derselben Millisekunde entstehen,
-        // und zwei gleiche ids brechen aria-labelledby.
+        // A counter instead of Date.now(): two dialogs can be created in the same millisecond,
+        // and duplicate ids break aria-labelledby.
         this.sequence = (this.sequence || 0) + 1;
         const titleId = 'te-dialog-title-' + this.sequence;
         const title = document.createElement('h2');
@@ -204,8 +193,7 @@ const TEDialog = {
                 finish(true);
             });
 
-            // Klick auf den Hintergrund gilt als Abbruch. Das <dialog> selbst
-            // ist die Flaeche hinter dem Panel — Treffer darauf heisst daneben.
+            // A click on the <dialog> itself (the area behind the panel) cancels.
             dialog.addEventListener('click', event => {
                 if (event.target === dialog) finish(false);
             });
@@ -224,16 +212,16 @@ const TEDialog = {
             });
 
             dialog.showModal();
-            // Der Fokus startet nie auf der zerstoerenden Aktion: ein
-            // reflexhaftes Enter darf nichts loeschen.
+            // Focus never starts on the destructive action: a reflexive Enter
+            // must not delete anything.
             cancelButton.focus();
         });
     },
 
     /**
-     * Feld fuer die Tipp-Bestaetigung. Der erwartete Text steht STEHEND ueber
-     * dem Feld, nicht als Platzhalter — ein Platzhalter verschwindet beim
-     * ersten Zeichen, also genau dann, wenn man abgleichen will, was man tippt.
+     * The expected text stays visible above the field, not as a placeholder:
+     * a placeholder disappears with the first character, exactly when it is
+     * needed for comparison.
      */
     expectField: function(panel, expect, confirmButton) {
         const wrap = document.createElement('div');
@@ -283,27 +271,25 @@ const TEDialog = {
 };
 
 /**
- * Vergleichsform fuer Tipp-Bestaetigungen: Gross-/Kleinschreibung egal, Leerzeichen am Rand weg,
- * MEHRERE Leerzeichen im Inneren zaehlen als eins. Letzteres ist kein Komfort: ein Name wie
- * "Olaf " + " " + "Krombacher" (Leerzeichen am Ende des Vornamens in der DB) wird im Browser mit
- * EINEM Leerzeichen angezeigt — HTML fasst Leerzeichen zusammen. Ohne das hier war der Knopf fuer
- * genau diesen Charakter nie freizuschalten. Gegenstueck auf dem Server: utils/ConfirmName.kt.
+ * Comparison form for typed confirmations: case-insensitive, trimmed, inner whitespace runs count
+ * as one. The latter is required: a name with a trailing space in the DB is rendered with ONE
+ * space because HTML collapses whitespace, so it could never be matched otherwise.
+ * Server counterpart: utils/ConfirmName.kt.
  */
 function teNormalizeConfirm(value) {
     return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
-/* Kurze Namen fuer den Aufruf aus Templates und Feature-Skripten. */
 function teConfirm(options) { return TEDialog.confirm(options); }
 function tePrompt(options)  { return TEDialog.prompt(options); }
 function teToast(message, options) { return TEDialog.toast(message, options); }
 
 /**
- * Schickt ein Formular nach erteilter Zusage ab. Die Marke teConfirmed sorgt
- * dafuer, dass die Rueckfrage nicht ein zweites Mal aufgeht.
+ * Submits a form after confirmation. The teConfirmed flag keeps the
+ * confirmation from opening again.
  *
- * requestSubmit statt submit(): nur so bleibt der ausloesende Knopf der
- * Submitter, sein name/value also im Datensatz — form.submit() wirft ihn weg.
+ * requestSubmit, not submit(): only then the clicked button stays the
+ * submitter and its name/value is sent.
  * @param {HTMLFormElement} form
  * @param {HTMLElement} [submitter]
  */
@@ -320,11 +306,8 @@ function teSubmitForm(form, submitter) {
 }
 
 /* =============================================
-   Deklarative Verdrahtung
-
-   Statt 53 Einzelfaelle im Template: ein Knopf oder Formular traegt
-   data-te-confirm (Fliesstext) und optional data-te-expect (Tipp-Bestaetigung),
-   den Rest macht dieser Handler. Ohne data-te-confirm passiert nichts.
+   Declarative wiring: a button or form carries data-te-confirm (text) and
+   optionally data-te-expect (typed confirmation); this handler does the rest.
    ============================================= */
 const TEConfirmGuard = {
     init: function() {
@@ -338,8 +321,7 @@ const TEConfirmGuard = {
         if (form.dataset.teConfirmed === 'true') return;
         if (!form.dataset.teConfirm) return;
 
-        // Eine Zusage kommt erst spaeter — das Formular muss hier anhalten und
-        // wird nach der Antwort erneut vorgelegt.
+        // The answer comes later: stop here and resubmit afterwards.
         event.preventDefault();
         event.stopPropagation();
         this.ask(form, form).then(ok => {
@@ -390,8 +372,7 @@ const TEConfirmGuard = {
             : TEI18n.t('js.common.confirm');
     },
 
-    // Der getippte Text muss im Formular landen, sonst kann der Server ihn
-    // nicht pruefen — und Stufe 3 waere eine Attrappe.
+    // The typed text must reach the form, otherwise the server cannot check it.
     writeField: function(form, name, value) {
         let field = form.querySelector('input[type="hidden"][name="' + name + '"]');
         if (!field) {

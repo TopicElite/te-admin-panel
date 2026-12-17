@@ -42,7 +42,7 @@ enum class TeamSource : Translatable {
 }
 
 /**
- * A login provider besides Discord, edited under Settings → Anmeldung. Discord stays mandatory:
+ * A login provider besides Discord, edited under Settings → Login. Discord stays mandatory:
  * the first login through a provider links the identity to a Discord account ([UserLoginIdentity]).
  *
  * [clientSecretCipher] holds `SecretCipher` output and never reaches a template.

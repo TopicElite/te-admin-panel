@@ -6,6 +6,6 @@ import org.springframework.stereotype.Repository
 
 @Repository
 interface TxAdminActionLogRepository : JpaRepository<TxAdminActionLog, Long> {
-    /** Panel-Protokoll auf der txAdmin-Seite — neueste zuerst. `createdBy` ist `@ManyToOne` (eager). */
+    /** Panel log on the txAdmin page, newest first. `createdBy` is `@ManyToOne` (eager). */
     fun findTop200ByServerIdOrderByCreatedAtDesc(serverId: Long): List<TxAdminActionLog>
 }

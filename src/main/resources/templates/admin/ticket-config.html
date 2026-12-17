@@ -312,7 +312,7 @@
                 <a th:href="@{/admin/ticket-config}" class="btn btn-sm" style="margin-left: auto; text-decoration: none;" th:text="#{discord-admin.common.close}">Schließen</a>
             </div>
             <div class="panel-card__body">
-                <!-- Bestehende Felder -->
+                <!-- Existing fields -->
                 <div th:if="${!selectedCat.modalFields.empty}" class="user-table-container" style="margin-bottom: 24px;">
                     <table class="user-table">
                         <thead>
@@ -461,7 +461,7 @@
         </div>
     </main>
 
-    <!-- Modal: Kategorie erstellen -->
+    <!-- Modal: create category -->
     <div id="createCategoryModal" class="modal-overlay">
         <div class="modal" style="max-width: 560px;">
             <div class="modal-header">

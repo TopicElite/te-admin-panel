@@ -8,7 +8,7 @@ import jakarta.persistence.Id
 import java.time.LocalDateTime
 import jakarta.persistence.GenerationType
 
-/** Ein gesendeter Changelog: alle `sent_embed`-Teile in ihrer Reihenfolge. Grundlage der Website in Stufe 3. */
+/** A sent changelog: all `sent_embed` parts in their order. */
 @Entity
 data class ChangelogPost(
     var sentAt: LocalDateTime = utcNow(),

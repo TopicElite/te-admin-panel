@@ -27,18 +27,18 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
-/** Ein User oder eine Rolle, die im Ticket-Kanal eingetragen ist — Auswahl im Entfernen-Modal. */
+/** A user or role added to the ticket channel; choice in the remove modal. */
 data class TicketParticipant(val id: Long, val isRole: Boolean, val label: String, val description: String)
 
 /**
- * Modals der `/ticket`-Unterbefehle: bauen, Modal-ID `ticket_cmd_<unterbefehl>_<channelId>` zerlegen,
- * Eingaben lesen. Reine Logik — die Handler stehen in [TicketCommandService].
+ * Modals of the `/ticket` subcommands: builds them, parses the modal ID
+ * `ticket_cmd_<subcommand>_<channelId>`, reads the inputs. Pure logic; the handlers are in [TicketCommandService].
  */
 object TicketCommandModals {
 
     const val PREFIX = "ticket_cmd_"
 
-    /** Custom-IDs der Komponenten im Modal. */
+    /** Custom IDs of the components in the modal. */
     const val USERS = "users"
     const val ROLES = "roles"
     const val TARGETS = "targets"
@@ -57,7 +57,7 @@ object TicketCommandModals {
     const val PRESET_CUSTOM = "custom"
     const val CONFIRM_YES = "ja"
 
-    /** Abschlussgründe beim Schließen (Button und `/ticket close`) in der Systemsprache. Text = Wert, steht so in `closedReason`. */
+    /** Close reasons (button and `/ticket close`) in the system language. Text = value, stored as is in `closedReason`. */
     fun closeTypesBase(bot: BotTexts): List<String> = listOf(
         bot.get("bot.tickets.close-type.solved"),
         bot.get("bot.tickets.close-type.no-response"),
@@ -68,32 +68,32 @@ object TicketCommandModals {
 
     fun closeTypeOther(bot: BotTexts): String = bot.get("bot.tickets.close-type.other")
 
-    /** Nur angeboten, wenn das Ticket an Plane übergeben ist (`PlaneTicketLink`). */
+    /** Offered only when the ticket is handed over to Plane (`PlaneTicketLink`). */
     fun closeTypePlane(bot: BotTexts): String = bot.get("bot.tickets.close-type.plane")
-    /** Freitext beim Schließen — zusammen mit dem Abschlussgrund ≤ [CLOSE_REASON_MAX]. */
+    /** Free text on close; together with the close reason ≤ [CLOSE_REASON_MAX]. */
     const val CLOSE_TEXT_MAX = 200
 
-    /** Einspruch: Button in der Sanktions-Info und Modal heißen beide `ticket_appeal_<discordId>` (getrennte Namensräume). */
+    /** Appeal: the button in the sanction notice and the modal are both `ticket_appeal_<discordId>` (separate namespaces). */
     const val APPEAL_PREFIX = "ticket_appeal_"
     const val APPEAL_TEXT_MAX = 2000
-    /** Höchstens so viele Dateien im Einspruch (Discord erlaubt 10 je Upload-Feld). */
+    /** Maximum files in an appeal (Discord allows 10 per upload field). */
     const val APPEAL_FILES_MAX = 5
     private const val TARGET_USER_PREFIX = "u:"
     private const val TARGET_ROLE_PREFIX = "r:"
 
-    /** Grund beim Schließen: `Ticket.closedReason` ist eine VARCHAR(255)-Spalte. */
+    /** Close reason: `Ticket.closedReason` is a VARCHAR(255) column. */
     const val CLOSE_REASON_MAX = 255
     private const val REASON_MAX = 1000
     private const val CLAIM_REASON_MAX = 500
-    /** Discords Grenze für Kanalnamen. */
+    /** Discord's limit for channel names. */
     const val CHANNEL_NAME_MAX = 100
     private const val APPEAL_TEXT_MIN = 20
     private const val CUSTOM_TIME_MAX = 20
     private val AUTOCLOSE_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
-    /** Ein Datum ohne Uhrzeit gilt bis zum Ende des Tages. */
+    /** A date without a time counts until the end of the day. */
     private val AUTOCLOSE_DATE_TIME: LocalTime = LocalTime.of(23, 59)
 
-    /** Autoclose-Vorgaben: Wert = Kurzform für [parseAutoCloseTime]. */
+    /** Autoclose presets: value = short form for [parseAutoCloseTime]. */
     private val AUTOCLOSE_PRESET_VALUES = listOf("30m", "6h", "1d", "2d")
 
     private fun autoClosePresets(bot: BotTexts): List<Pair<String, String>> = listOf(
@@ -107,11 +107,11 @@ object TicketCommandModals {
 
     fun appealId(discordId: DiscordId) = "$APPEAL_PREFIX$discordId"
 
-    /** `ticket_appeal_123` → 123; `null` bei fremder oder kaputter ID. */
+    /** `ticket_appeal_123` -> 123; `null` for a foreign or broken ID. */
     fun parseAppealId(id: String): DiscordId? =
         if (id.startsWith(APPEAL_PREFIX)) DiscordId.parse(id.removePrefix(APPEAL_PREFIX)) else null
 
-    /** `ticket_cmd_close_123` → (`close`, 123); `null` bei fremder oder kaputter ID. Unterbefehle haben keinen `_`. */
+    /** `ticket_cmd_close_123` -> (`close`, 123); `null` for a foreign or broken ID. Subcommands contain no `_`. */
     fun parseModalId(modalId: String): Pair<String, Long>? {
         if (!modalId.startsWith(PREFIX)) return null
         val rest = modalId.removePrefix(PREFIX)
@@ -121,7 +121,7 @@ object TicketCommandModals {
         return subcommand to channelId
     }
 
-    /** Zwei freiwillige Auswahllisten; dass insgesamt mindestens eins gewählt ist, prüft der Handler. */
+    /** Two optional selects; the handler checks that at least one is chosen overall. */
     fun addModal(bot: BotTexts, channelId: Long): Modal = Modal.create(modalId("add", channelId), bot.get("bot.tickets.modal.add.title"))
         .addComponents(
             Label.of(
@@ -142,7 +142,7 @@ object TicketCommandModals {
             .setRequired(false)
             .build()
 
-    /** Nur die aktuell eingetragenen User/Rollen ([participants], höchstens 25 — Discord-Grenze). */
+    /** Only the currently added users/roles ([participants], at most 25, Discord's limit). */
     fun removeModal(bot: BotTexts, channelId: Long, participants: List<TicketParticipant>, truncated: Boolean): Modal {
         val options = participants.take(SelectMenu.OPTIONS_MAX_AMOUNT).map { p ->
             SelectOption.of(
@@ -176,7 +176,7 @@ object TicketCommandModals {
         )
         .build()
 
-    /** Abschlussgrund als Radio (Pflicht) plus Text — bei „Sonstiges“ verlangt der Handler den Text. */
+    /** Close reason as radio (required) plus text; for "other" the handler requires the text. */
     fun closeModal(bot: BotTexts, channelId: Long, withPlane: Boolean = false): Modal = Modal.create(modalId("close", channelId), bot.get("bot.tickets.modal.close.title"))
         .addComponents(
             Label.of(
@@ -190,7 +190,7 @@ object TicketCommandModals {
         )
         .build()
 
-    /** Bestätigung als `CheckboxGroup` mit **einer** Option — eine einzelne Checkbox kann Discord nicht verpflichtend machen. */
+    /** Confirmation as a `CheckboxGroup` with **one** option; Discord cannot make a single checkbox required. */
     fun deleteModal(bot: BotTexts, channelId: Long): Modal = Modal.create(modalId("delete", channelId), bot.get("bot.tickets.modal.delete.title"))
         .addComponents(
             Label.of(
@@ -205,7 +205,7 @@ object TicketCommandModals {
         )
         .build()
 
-    /** Ersteller lehnt eine Schließanfrage ab (`ticket_cmd_closereject_<channelId>`): Pflicht-Text. */
+    /** The creator rejects a close request (`ticket_cmd_closereject_<channelId>`): required text. */
     fun closeRejectModal(bot: BotTexts, channelId: Long): Modal = Modal.create(modalId("closereject", channelId), bot.get("bot.tickets.modal.close-reject.title"))
         .addComponents(
             Label.of(
@@ -218,7 +218,7 @@ object TicketCommandModals {
         )
         .build()
 
-    /** Das Upload-Feld ist optional, damit alte Clients ohne Upload-Feld trotzdem durchkommen. */
+    /** The upload field is optional so old clients without upload support still get through. */
     fun appealModal(bot: BotTexts, discordId: DiscordId): Modal = Modal.create(appealId(discordId), bot.get("bot.tickets.modal.appeal.title"))
         .addComponents(
             Label.of(
@@ -238,7 +238,7 @@ object TicketCommandModals {
         )
         .build()
 
-    /** reopen / closerequest (closerequest mit Pflicht-Grund, reopen freiwillig). */
+    /** reopen / closerequest (closerequest with a required reason, reopen optional). */
     fun reasonModal(bot: BotTexts, subcommand: String, channelId: Long, title: String, required: Boolean, maxLength: Int = REASON_MAX): Modal =
         Modal.create(modalId(subcommand, channelId), title)
             .addComponents(Label.of(bot.get("bot.tickets.modal.reason"), if (required) null else bot.get("bot.tickets.modal.optional"), reasonInput(required, maxLength)))
@@ -251,7 +251,7 @@ object TicketCommandModals {
             .setMaxLength(maxLength)
             .build()
 
-    /** Vorbefüllt mit dem aktuellen Kanalnamen ([currentName] `null`/leer = ohne Vorgabe). */
+    /** Prefilled with the current channel name ([currentName] `null`/blank = no default). */
     fun renameModal(bot: BotTexts, channelId: Long, currentName: String?): Modal {
         val input = TextInput.create(NAME, TextInputStyle.SHORT)
             .setRequired(true)
@@ -264,7 +264,7 @@ object TicketCommandModals {
             .build()
     }
 
-    /** [categories] ohne die aktuelle Kategorie, höchstens 25 (Discord-Grenze) — der Aufrufer schneidet zu. */
+    /** [categories] without the current category, at most 25 (Discord's limit); the caller trims. */
     fun transferModal(bot: BotTexts, channelId: Long, categories: List<TicketCategory>): Modal {
         val options = categories.take(SelectMenu.OPTIONS_MAX_AMOUNT).map { cat ->
             val name = (if (cat.emoji.isNotBlank()) "${cat.emoji} ${cat.label}" else cat.label).trim()
@@ -304,13 +304,13 @@ object TicketCommandModals {
             .build()
     }
 
-    /** IDs aus einer Entity-Auswahl; leer, wenn nichts gewählt oder die Komponente fehlt. */
+    /** IDs from an entity select; empty when nothing is chosen or the component is missing. */
     fun selectedIds(event: ModalInteraction, customId: String): List<Long> {
         val mapping = event.getValue(customId) ?: return emptyList()
         return if (mapping.type.isEntitySelectMenu) mapping.asLongList else emptyList()
     }
 
-    /** Erster gewählter Member einer User-Auswahl (aus den mitgeschickten Daten, nicht dem Cache). */
+    /** First chosen member of a user select (from the submitted data, not the cache). */
     fun selectedMember(event: ModalInteraction, customId: String): Member? {
         val mapping = event.getValue(customId) ?: return null
         return if (mapping.type.isEntitySelectMenu) mapping.asMentions.members.firstOrNull() else null
@@ -321,19 +321,19 @@ object TicketCommandModals {
         return runCatching { mapping.asStringList }.getOrDefault(emptyList())
     }
 
-    /** Dateien eines Upload-Felds; leer, wenn nichts hochgeladen wurde oder die Komponente fehlt. */
+    /** Files of an upload field; empty when nothing was uploaded or the component is missing. */
     fun attachments(event: ModalInteraction, customId: String): List<Message.Attachment> {
         val mapping = event.getValue(customId) ?: return emptyList()
         return if (mapping.type == Component.Type.FILE_UPLOAD) mapping.asAttachmentList else emptyList()
     }
 
-    /** Abschlussgründe im Modal; mit Plane-Verknüpfung zusätzlich [closeTypePlane] an zweiter Stelle. */
+    /** Close reasons in the modal; with a Plane link additionally [closeTypePlane] in second place. */
     fun closeTypes(bot: BotTexts, withPlane: Boolean): List<String> {
         val base = closeTypesBase(bot)
         return if (withPlane) listOf(base.first(), closeTypePlane(bot)) + base.drop(1) else base
     }
 
-    /** Abschlussgrund + Ergänzung → `Ticket.closedReason` (≤ [CLOSE_REASON_MAX]) oder Fehlermeldung in der Systemsprache. */
+    /** Close reason + addition -> `Ticket.closedReason` (≤ [CLOSE_REASON_MAX]) or an error message in the system language. */
     fun resolveCloseReason(bot: BotTexts, type: String?, text: String?): Result<String> {
         if (type == null || type !in closeTypes(bot, withPlane = true)) return Result.failure(IllegalArgumentException(bot.get("bot.tickets.close.choose-type")))
         if (type == closeTypeOther(bot) && text == null)
@@ -342,13 +342,13 @@ object TicketCommandModals {
         return Result.success(reason.take(CLOSE_REASON_MAX))
     }
 
-    /** Text eines Textfelds bzw. Wert einer Radio-Gruppe, getrimmt; `null` = leer. */
+    /** Text of a text field or value of a radio group, trimmed; `null` = blank. */
     fun text(event: ModalInteraction, customId: String): String? {
         val mapping = event.getValue(customId) ?: return null
         return runCatching { mapping.asOptionalString }.getOrNull()?.trim()?.ifBlank { null }
     }
 
-    /** Auswahl im Entfernen-Modal → (ID, istRolle); unbekannte Werte fallen weg. */
+    /** Choice in the remove modal -> (ID, isRole); unknown values are dropped. */
     fun parseTargets(values: List<String>): List<Pair<Long, Boolean>> = values.mapNotNull { value ->
         when {
             value.startsWith(TARGET_USER_PREFIX) -> value.removePrefix(TARGET_USER_PREFIX).toLongOrNull()?.let { it to false }
@@ -357,7 +357,7 @@ object TicketCommandModals {
         }
     }
 
-    /** Eigene Angabe nur zusammen mit „Eigenes Datum“ — sonst wäre unklar, was gelten soll. */
+    /** A custom value only together with "custom date"; otherwise it would be unclear which applies. */
     fun resolveAutoClose(bot: BotTexts, preset: String?, custom: String?, now: LocalDateTime = utcNow()): Result<LocalDateTime> {
         val input = when {
             preset == null -> return failure(bot.get("bot.tickets.autoclose.error.no-preset"))
@@ -374,7 +374,7 @@ object TicketCommandModals {
 
     private fun failure(message: String): Result<LocalDateTime> = Result.failure(IllegalArgumentException(message))
 
-    /** `2d` / `6h` / `30m` ab [now] (UTC) oder `dd.MM.yyyy` (23:59 Uhr der Systemzeitzone, als UTC); `null` = nicht lesbar. */
+    /** `2d` / `6h` / `30m` from [now] (UTC) or `dd.MM.yyyy` (23:59 in the system time zone, as UTC); `null` = unreadable. */
     fun parseAutoCloseTime(raw: String, now: LocalDateTime): LocalDateTime? {
         val input = raw.trim().lowercase()
         return when {

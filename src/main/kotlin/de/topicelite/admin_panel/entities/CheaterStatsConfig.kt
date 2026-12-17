@@ -9,74 +9,65 @@ import java.time.LocalDateTime
 @Entity
 @Table(name = "config_cheater_stats")
 class CheaterStatsConfig(
-    // Address, token and on/off are settings (`CheaterStatsConnection`, Settings → Integrationen).
+    // Address, token and on/off are settings (`CheaterStatsConnection`, Settings → Integrations).
 
     /**
-     * Von Hand gepflegtes Ablaufdatum. Nur noch **Override** — die verlässliche Quelle ist
-     * `CheaterStatsKeyStatus.effectiveExpiry` aus `apikeystats`, das nichts kostet und nicht
-     * driftet.
+     * Manually maintained expiry date, only an **override**: the reliable source is
+     * `CheaterStatsKeyStatus.effectiveExpiry` from `apikeystats`, which costs nothing and does not drift.
      */
     var tokenExpiresAt: LocalDateTime? = null,
 
-    /** Globaler **Not-Aus** für Auto-Bans; wird mit dem Flag der jeweiligen Policy ge-UND-et. */
+    /** Global **kill switch** for auto-bans; AND-ed with the flag of the respective policy. */
     var autoBanEnabled: Boolean = true,
 
     /**
-     * Höchstkosten je Endpunkt, der **automatisch beim Connect** laufen darf.
+     * Maximum cost per endpoint allowed to run **automatically on connect**.
      *
-     * Die eigentliche Schutzschicht gegen die 25-Token-Endpunkte: `acbans` und `ws` fallen damit
-     * schon bei der Auswahl heraus, und die Config-Oberfläche graut „Automatisch beim Verbinden"
-     * für sie aus. Wer sie trotzdem automatisch fahren will, muss **bewusst** das Budget anheben —
-     * statt versehentlich ein Dropdown zu verstellen.
+     * The actual guard against the 25-token endpoints: `acbans` and `ws` drop out at selection and the
+     * config UI greys out "automatic on connect" for them. Running them automatically requires a
+     * **deliberate** budget increase instead of an accidentally changed dropdown.
      */
     @Column(name = "connect_token_budget", nullable = false)
     var connectTokenBudget: Int = 5,
 
     /**
-     * Zeitbudget für **alle** CheaterStats-Aufrufe eines Connects, in Millisekunden.
-     *
-     * Verhindert, dass die Prüfdauer linear mit der Zahl der Endpunkte wächst: Ist das Budget
-     * aufgebraucht, werden die restlichen übersprungen. Ein Spieler wartet im Deferral-Bildschirm.
+     * Time budget for **all** CheaterStats calls of one connect, in milliseconds. Once used up, the
+     * remaining endpoints are skipped, so the check time does not grow with the number of endpoints
+     * while the player waits in the deferral screen.
      */
     @Column(name = "connect_check_budget_ms", nullable = false)
     var connectCheckBudgetMs: Int = 6000,
 
-    /** Tageslimit an Tokens; `0` = unbegrenzt. Überschritten ⇒ **fail-open**, nie Spieler blocken. */
+    /** Daily token limit; `0` = unlimited. Exceeded ⇒ **fail-open**, never block players. */
     @Column(name = "daily_token_budget", nullable = false)
     var dailyTokenBudget: Int = 0,
 
     /**
-     * Mindestabstand zwischen zwei Aufrufen an CheaterStats, in Millisekunden. `0` = keine Drossel.
+     * Minimum gap between two CheaterStats calls, in milliseconds. `0` = no throttle.
      *
-     * Die Bremse gegen **deren** Ratelimit, nicht gegen unsere Kosten — siehe
-     * `CheaterStatsThrottle`. Steht in der Datenbank statt im Code, weil CheaterStats sein Limit
-     * nicht dokumentiert: beobachtet wurden `retry_after_seconds` von 2 bis 37, ausgelöst durch
-     * 15–34 Connects in einer Minute. Der richtige Wert lässt sich nur im Betrieb finden, und
-     * dafür soll niemand deployen müssen.
+     * Guards against **their** rate limit, not our costs (see `CheaterStatsThrottle`). Stored in the DB
+     * because CheaterStats does not document its limit; the right value can only be found in operation.
      *
-     * ⚠️ Der DB-Default (400, im Liquibase-Changelog) ist kein Beiwerk: `0` heißt „keine Drossel".
+     * ⚠️ The DB default (400, in the Liquibase changelog) matters: `0` means "no throttle".
      */
     @Column(name = "min_request_interval_ms", nullable = false)
     var minRequestIntervalMs: Int = 400,
 
     /**
-     * Wie lange ein Ergebnis beim Connect wiederverwendet wird, in Minuten. `0` = aus.
+     * How long a result is reused on connect, in minutes. `0` = off.
      *
-     * Betrifft **nur** die Stufe „Automatisch beim Verbinden": Wer innerhalb dieser Zeit erneut
-     * verbindet, wird nicht noch einmal abgefragt. Auf Prod verbinden einzelne Spieler 52-mal in
-     * sieben Tagen, mehrfach auch innerhalb weniger Minuten — jeder dieser Reconnects kostete
-     * bisher einen vollen Abruf und drückte in der Neustart-Welle gegen das Ratelimit.
+     * Affects **only** the stage "automatic on connect": reconnecting within this window does not query
+     * again, which keeps reconnect waves away from the rate limit.
      *
-     * ⚠️ Übersprungen heißt **nicht** ungeprüft: Ein Sicherheitsbann aus der vorherigen Prüfung
-     * greift weiter (`hasActiveSecurityBan`). Es fehlen nur frische Daten für die Dauer des
-     * Fensters — deshalb bewusst klein gehalten.
+     * ⚠️ Skipped does **not** mean unchecked: a security ban from the previous check still applies
+     * (`hasActiveSecurityBan`). Only fresh data is missing for the window, hence deliberately small.
      *
-     * DB-Default 10 im Liquibase-Changelog, aus demselben Grund wie bei [minRequestIntervalMs].
+     * DB default 10 in the Liquibase changelog, for the same reason as [minRequestIntervalMs].
      */
     @Column(name = "recheck_cooldown_minutes", nullable = false)
     var recheckCooldownMinutes: Int = 10,
 
-    /** Unter diesem Restkontingent laufen nur noch manuelle Prüfungen. */
+    /** Below this remaining quota only manual checks run. */
     @Column(name = "reserve_tokens", nullable = false)
     var reserveTokens: Int = 500,
 
@@ -84,7 +75,7 @@ class CheaterStatsConfig(
     @Column(name = "ban_trigger_mode", nullable = false)
     var banTriggerMode: CheaterStatsBanTriggerMode = CheaterStatsBanTriggerMode.ANY_SIGNAL,
 
-    /** Nur bei [CheaterStatsBanTriggerMode.MIN_SIGNAL_COUNT] wirksam. */
+    /** Only effective with [CheaterStatsBanTriggerMode.MIN_SIGNAL_COUNT]. */
     @Column(name = "min_signal_count", nullable = false)
     var minSignalCount: Int = 1,
 

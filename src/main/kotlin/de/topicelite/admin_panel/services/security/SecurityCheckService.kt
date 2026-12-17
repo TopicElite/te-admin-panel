@@ -24,10 +24,9 @@ import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
 /**
- * Die Sicherheitsprüfung beim Connect: Kontoalter, dann CheaterStats. `checkUser` läuft über
- * diesen Weg, weil er `cheater_stats_entries` pflegt und den Fallback bei API-Ausfall trägt; die
- * übrigen Endpunkte laufen über [ConnectEndpointChecks]. Ablauf und Fehlerfälle:
- * `docs/integrations.md`.
+ * The security check on connect: account age, then CheaterStats. `checkUser` runs here because it
+ * maintains `cheater_stats_entries` and carries the fallback on API outage; the other endpoints
+ * run through [ConnectEndpointChecks].
  */
 @Service
 class SecurityCheckService(
@@ -49,9 +48,9 @@ class SecurityCheckService(
     private val logger = LoggerFactory.getLogger(SecurityCheckService::class.java)
 
     /**
-     * ⚠️ Muss `jacksonObjectMapper()` sein: ohne Kotlin-Modul scheitern die DTOs mit
-     * Pflichtfeldern nur bei Antworten **mit** Treffern, und `PARSE_ERROR` ist fail-open — der
-     * auffällige Spieler käme durch. `CheaterStatsApiResponseParsingTest` hält das fest.
+     * Must be `jacksonObjectMapper()`: without the Kotlin module, DTOs with required fields fail
+     * only on responses **with** hits, and `PARSE_ERROR` is fail-open, so the suspicious player
+     * would get through.
      */
     private val objectMapper = jacksonObjectMapper()
 
@@ -63,7 +62,6 @@ class SecurityCheckService(
     )
     private val endpointChecks = ConnectEndpointChecks(policyService, queryService, sanctions, logger)
 
-    /** Wird von `PlayerConnectService` aufgerufen. */
     fun checkPlayer(user: User, discordId: DiscordId, connectionId: Int): SecurityCheckResult {
         val whitelist = securityWhitelistRepository.findByUser(user)
 
@@ -77,7 +75,7 @@ class SecurityCheckService(
         return SecurityCheckResult.PASSED
     }
 
-    /** Ist CheaterStats aus, wird auch nichts nachgeschlagen — sonst kostete es weiter Abfragen je Connect. */
+    /** With CheaterStats off nothing is looked up, otherwise every connect would still cost queries. */
     private fun checkCheaterStatsOnConnect(user: User, discordId: DiscordId, connectionId: Int): SecurityCheckResult {
         val config = policyService.getConfig()
         if (!connection.enabled()) return SecurityCheckResult.PASSED
@@ -134,8 +132,8 @@ class SecurityCheckService(
     }
 
     /**
-     * Wann dieser Spieler je Endpunkt zuletzt geprüft wurde. Ist das nicht lesbar, gilt „noch
-     * nichts geprüft“: lieber einmal zu oft prüfen als den Connect aufhalten.
+     * When this player was last checked per endpoint. If unreadable, "nothing checked yet"
+     * applies: better one check too many than holding up the connect.
      */
     private fun lastCheckedPerEndpoint(user: User): Map<CheaterStatsEndpoint, LocalDateTime> = try {
         snapshotRepository.findLastCheckedPerEndpoint(user)
@@ -194,7 +192,7 @@ class SecurityCheckService(
         )
     }
 
-    /** `checkUser` für einen Spieler; [executeBan] = false wertet nur aus (Knopf in der Nutzerakte). */
+    /** `checkUser` for one player; [executeBan] = false only evaluates (button in the user record). */
     fun checkCheaterStats(
         user: User,
         discordId: DiscordId,
@@ -239,7 +237,7 @@ class SecurityCheckService(
         val relevantEntries = response.data.filter { it.serverId !in config.ignoredServerIds }
         if (relevantEntries.isNotEmpty()) entryStore.save(call.user, relevantEntries)
 
-        // Auch ein sauberes Ergebnis bekommt einen Snapshot, sonst zeigt die Akte „Noch nie geprüft“.
+        // A clean result gets a snapshot too, otherwise the record shows "never checked".
         val snapshot = verdict.snapshot(
             user = call.user,
             discordId = call.discordId,
@@ -267,7 +265,7 @@ class SecurityCheckService(
         )
     }
 
-    /** 4xx ist unser Problem (Token, Kontingent, Ratelimit), nicht das des Spielers: fail-open. */
+    /** 4xx is our problem (token, quota, rate limit), not the player's: fail-open. */
     private fun onRejected(call: CheckUserCall, apiResult: CheaterStatsCallResult.Rejected): SecurityCheckResult {
         usageService.record(CheaterStatsEndpoint.CHECK_USER, call.source, 0, failed = true)
         recordError(
@@ -277,7 +275,7 @@ class SecurityCheckService(
         return SecurityCheckResult.PASSED
     }
 
-    /** Nur ein echter Ausfall darf in den Fallback; `PARSE_ERROR` sagt nichts über den Spieler. */
+    /** Only a real outage may use the fallback; `PARSE_ERROR` says nothing about the player. */
     private fun onUnreachable(
         call: CheckUserCall,
         config: CheaterStatsConfig,
@@ -291,7 +289,7 @@ class SecurityCheckService(
         return fallback.check(call.user, config, call.connectionId, call.executeBan)
     }
 
-    /** Ein Schemafehler wird als `PARSE_ERROR` sichtbar, statt jeden Spieler still durchzulassen. */
+    /** A schema error becomes visible as `PARSE_ERROR` instead of silently letting everyone through. */
     private fun parseResponse(rawBody: String, call: CheckUserCall): CheaterStatsApiResponse? = try {
         objectMapper.readValue(rawBody, CheaterStatsApiResponse::class.java)
     } catch (e: Exception) {
@@ -323,7 +321,7 @@ class SecurityCheckService(
     private fun checkUserUrl(discordId: DiscordId): String =
         apiClient.buildUrl(CheaterStatsEndpoint.CHECK_USER, connection.baseUrl, discordId.toString())
 
-    /** Über den gemeinsamen Client, damit auch `checkUser` Drossel und Wiederholung bekommt. */
+    /** Through the shared client so `checkUser` also gets throttling and retry. */
     private fun callCheckUser(discordId: DiscordId, config: CheaterStatsConfig, source: String): CheaterStatsCallResult =
         apiClient.callUrl(
             endpoint = CheaterStatsEndpoint.CHECK_USER,
@@ -333,7 +331,7 @@ class SecurityCheckService(
             maxThrottleWaitMs = CheaterStatsQueryService.maxThrottleWaitMs(config, source),
         )
 
-    /** Der Snapshot ist Anzeige und Historie: ein Fehler beim Speichern darf die Prüfung nicht kippen. */
+    /** The snapshot is display and history only: a save failure must not break the check. */
     private fun persistSnapshot(snapshot: CheaterStatsSnapshot) {
         try {
             snapshotRepository.save(snapshot)
@@ -342,7 +340,7 @@ class SecurityCheckService(
         }
     }
 
-    /** Die Eingaben eines `checkUser`-Aufrufs, die alle Ausgänge brauchen. */
+    /** Inputs of a `checkUser` call that every outcome needs. */
     private data class CheckUserCall(
         val user: User,
         val discordId: DiscordId,

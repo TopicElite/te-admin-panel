@@ -38,9 +38,9 @@ data class ActivityItem(
     var charName: String? = null,
     var charIdentifier: String? = null,
     var immigrationSource: String? = null,
-    /** Discord-Sanktion noch aktiv → Karte zeigt „aufheben" (abgelaufene Timeouts nicht). */
+    /** Discord sanction still active: the card offers "lift" (not for expired timeouts). */
     var revocable: Boolean = false,
-    /** Beweis-Links einer Discord-Sanktion (`UserDiscordSanction.evidenceLinks()`), sonst leer. */
+    /** Evidence links of a Discord sanction (`UserDiscordSanction.evidenceLinks()`), otherwise empty. */
     var evidenceLinks: List<String> = emptyList(),
     /** Sanction ids from txAdmin and the anti-cheat; the pages label them in the reader's language. */
     var txAdminId: String? = null,

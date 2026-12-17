@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
 
 /**
  * txAdmin drops a console command of an account without `console.write` without a reply: the panel reads the
- * account's rights from the login reply and refuses the command itself (scenario fresh install 3, ERR-002).
+ * account's rights from the login reply and refuses the command itself.
  */
 class TxAdminConsoleRightsTest {
 

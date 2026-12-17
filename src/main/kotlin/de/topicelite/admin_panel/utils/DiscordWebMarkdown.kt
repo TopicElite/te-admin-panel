@@ -1,11 +1,10 @@
 package de.topicelite.admin_panel.utils
 
 /**
- * Discord-Markdown aus gesendeten Posts → kleine, sichere HTML-Teilmenge für die Website.
+ * Discord Markdown from sent posts → small, safe HTML subset for the website.
  *
- * Erst wird der **ganze** Text escaped, danach kommen nur feste Tags ohne Attribute dazu. Mentions,
- * eigene Emojis und Spoiler-Klammern fallen weg, Links werden zu reinem Text. Abgesichert durch
- * `DiscordWebMarkdownTest`.
+ * First the **whole** text is escaped, then only fixed tags without attributes are added. Mentions,
+ * custom emojis and spoiler markers are dropped, links become plain text. Covered by `DiscordWebMarkdownTest`.
  */
 object DiscordWebMarkdown {
     private val MENTION = Regex("<(@[!&]?|#)\\d+>")
@@ -20,7 +19,7 @@ object DiscordWebMarkdown {
         .replace(LINK) { it.groupValues[1] }
         .replace("||", "")
 
-    /** Eine Zeile ohne Blockauszeichnung, sicher als HTML. */
+    /** One line without block markup, safe as HTML. */
     fun inlineHtml(text: String): String = inline(clean(text))
 
     fun toHtml(markdown: String): String {

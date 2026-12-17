@@ -81,8 +81,8 @@ class TicketService(
             .complete()
 
     /**
-     * @param automatic vom Autoclose-Scheduler geschlossen — dann gibt es keine Bewertungsanfrage:
-     *   Der Spieler hat nicht mehr geantwortet, eine Frage nach Sternen käme ins Leere.
+     * @param automatic closed by the autoclose scheduler; then there is no rating request: the player
+     *   stopped replying, so asking for stars would go nowhere.
      */
     @Transactional
     fun closeTicket(ticket: Ticket, closedByUser: User?, reason: String, automatic: Boolean = false) {
@@ -108,7 +108,7 @@ class TicketService(
         moveToClosedCategory(channel)
     }
 
-    /** Eigener Thread im Notify-Kanal — der Ticket-Kanal wird ja weggeräumt. */
+    /** Own thread in the notify channel, since the ticket channel is removed. */
     private fun requestRating(ticket: Ticket) {
         try {
             supportRatingDiscordService.requestTicketRatings(ticket)
@@ -118,8 +118,8 @@ class TicketService(
     }
 
     /**
-     * ⚠️ Verschieben und Umbenennen bewusst als zwei Requests, Umbenennen erst nach dem Verschieben:
-     * Ein kombiniertes Update speichert Discord, verteilt es aber nicht an die Clients (`tickets.md`).
+     * Move and rename are deliberately two requests, renaming after the move: Discord stores a combined
+     * update but does not distribute it to the clients.
      */
     private fun moveToClosedCategory(channel: TextChannel) {
         val closedName = "closed-${channel.name}".take(TicketCommandModals.CHANNEL_NAME_MAX)
@@ -175,7 +175,7 @@ class TicketService(
         ticket.closeRequestReason = null
     }
 
-    /** @param reason optionaler Grund aus `/ticket claim` — steht dann in der Claim-Nachricht. */
+    /** @param reason optional reason from `/ticket claim`; it then appears in the claim message. */
     @Transactional
     fun claimTicket(ticket: Ticket, claimedByUser: User?, reason: String? = null) {
         ticket.claimedBy = claimedByUser
@@ -188,8 +188,8 @@ class TicketService(
     }
 
     /**
-     * Claim samt Kürzel des Bearbeiters im Kanalnamen. Rückgabe: Verzögerung der Umbenennung in
-     * Sekunden (Discords Grenze), sonst `null`.
+     * Claim including the handler's tag in the channel name. Returns the rename delay in seconds (Discord's
+     * limit), otherwise `null`.
      */
     @Transactional
     fun claimAs(ticket: Ticket, claimer: Member, claimedByUser: User?, reason: String? = null): Long? {
@@ -200,9 +200,9 @@ class TicketService(
     }
 
     /**
-     * Ein Teamler hat im Ticket geschrieben. Merkt das für die Bewertung und weist das Ticket in
-     * Kategorien mit persönlicher Bewertung automatisch zu, wenn es noch niemandem gehört — so muss
-     * niemand ans Claimen denken. Der Eröffner selbst claimt nie durch eine eigene Nachricht.
+     * A team member wrote in the ticket. Remembers that for the rating and, in categories with personal
+     * rating, assigns the ticket automatically if nobody owns it yet, so nobody has to remember claiming.
+     * The opener never claims by their own message.
      */
     @Transactional
     fun registerTeamReply(ticket: Ticket, member: Member, user: User) {
@@ -218,7 +218,7 @@ class TicketService(
         }
     }
 
-    /** Kürzel des Bearbeiters für den Kanalnamen: der Teil nach einem Kürzel wie „TE | ", sonst die ersten fünf Zeichen. */
+    /** Handler tag for the channel name: the part after a prefix like "TE | ", otherwise the first five characters. */
     fun claimerSuffix(effectiveName: String): String = TicketChannelRenamer.claimerSuffix(effectiveName)
 
     @Transactional
@@ -287,7 +287,7 @@ class TicketService(
         sendTemplate(channel, DiscordMessageKind.TICKET_TRANSFERRED, mapOf("category" to newCategory.name, "ping" to ping))
     }
 
-    /** Ergebnis von [ensureInternThread]. [memberAdded] = die Person wurde (erneut) eingetragen. */
+    /** Result of [ensureInternThread]. [memberAdded] = the person was (re)added. */
     data class InternThreadResult(
         val thread: ThreadChannel,
         val created: Boolean,
@@ -295,23 +295,23 @@ class TicketService(
         val memberAdded: Boolean,
     )
 
-    /** Kurzform von [ensureInternThread] für Aufrufer, die nur den Thread brauchen (`/report`, Plane). */
+    /** Short form of [ensureInternThread] for callers that only need the thread (`/report`, Plane). */
     fun openInternThread(ticket: Ticket, member: Member?): ThreadChannel? = ensureInternThread(ticket, member)?.thread
 
     /**
-     * Der private Thread „🔒 Intern“ des Tickets, bei Bedarf neu angelegt oder wieder geöffnet; danach
-     * ist [member] drin, **nie** der Ersteller. Sichtbar für alle Kategorie-Rollen über `MANAGE_THREADS`.
-     * ⚠️ **Blockiert** — nie im JDA-Event-Thread aufrufen. Ablauf: [TicketInternThreads.ensure].
+     * The ticket's private thread "🔒 Intern", created or reopened when needed; afterwards [member] is in
+     * it, **never** the creator. Visible to all category roles via `MANAGE_THREADS`.
+     * **Blocking**: never call on the JDA event thread. Flow: [TicketInternThreads.ensure].
      */
     fun ensureInternThread(ticket: Ticket, member: Member?): InternThreadResult? = internThreads.ensure(ticket, member)
 
-    /** Vorhandener interner Thread, wieder geöffnet — legt **keinen** an (Plane-Zeilen zu einem Ticket ohne Thread). */
+    /** Existing internal thread, reopened; creates **none** (Plane lines for a ticket without a thread). */
     fun existingInternThread(ticket: Ticket): ThreadChannel? = internThreads.existing(ticket)
 
-    /** Hat [discordId] das Ticket eröffnet? Der Ersteller darf nie in den internen Thread. */
+    /** Did [discordId] open the ticket? The creator may never enter the internal thread. */
     fun isTicketCreator(ticket: Ticket, discordId: DiscordId): Boolean = ticket.isOpenedBy(discordId)
 
-    /** Trägt [member] in den internen Thread ein — außer den Ersteller des Tickets. `true` = Anfrage geht raus. */
+    /** Adds [member] to the internal thread, except the ticket creator. `true` = the request goes out. */
     fun addInternMember(ticket: Ticket, thread: ThreadChannel, member: Member): Boolean = internThreads.addMember(ticket, thread, member)
 
     @Transactional
@@ -340,7 +340,7 @@ class TicketService(
         sendTemplate(channel, DiscordMessageKind.TICKET_AUTOCLOSE_CANCELLED, emptyMap())
     }
 
-    /** Bestätigen/Ablehnen darf nur der Ersteller, Abbrechen das Team. */
+    /** Only the creator may confirm/reject, the team may cancel. */
     @Transactional
     fun sendCloseRequest(ticket: Ticket, reason: String) {
         ticket.status = TicketStatus.CLOSEREQUEST
@@ -369,8 +369,8 @@ class TicketService(
     }
 
     /**
-     * Der Ersteller lehnt die Schließanfrage ab: Ticket wieder offen, Hinweis mit den offenen Punkten
-     * im Kanal. Der Text ist frei getippt — deshalb ohne Pings (nur der Ersteller wird genannt).
+     * The creator rejects the close request: the ticket is open again, with a notice of the open points in
+     * the channel. The text is free text, hence without pings (only the creator is named).
      */
     @Transactional
     fun rejectCloseRequest(ticket: Ticket, openPoints: String) {
@@ -412,20 +412,20 @@ class TicketService(
         /** Leaves room for the rest of the message within Discord's 4000 characters. */
         private const val OPEN_POINTS_MAX = 3000
 
-        /** Eigene Grenze für `/ticket rename`, steht so in der Antwort („5 Minuten Cooldown“). */
+        /** Own limit for `/ticket rename`, stated as such in the reply ("5 Minuten Cooldown"). */
         private val RENAME_COOLDOWN: Duration = Duration.ofMinutes(5)
 
-        /** Zeit zum Lesen der Lösch-Nachricht, bevor der Kanal verschwindet. */
+        /** Time to read the delete message before the channel disappears. */
         private const val DELETE_DELAY_SECONDS = 5L
 
-        /** Rechte der Kategorie-Rollen im Ticket-Kanal. `MANAGE_THREADS` = sieht den privaten Thread „🔒 Intern“. */
+        /** Permissions of the category roles in the ticket channel. `MANAGE_THREADS` = sees the private thread "🔒 Intern". */
         val TEAM_CHANNEL_PERMISSIONS = listOf(
             Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_HISTORY, Permission.MANAGE_THREADS,
         )
 
         const val INTERN_THREAD_NAME = "🔒 Intern"
 
-        /** Ticketnummer vierstellig, wie in Kanalname und Eröffnungsnachricht. */
+        /** Four-digit ticket number, as in the channel name and the opening message. */
         fun paddedNumber(number: Long): String = number.toString().padStart(4, '0')
     }
 }

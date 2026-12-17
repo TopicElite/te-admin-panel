@@ -17,31 +17,31 @@ import net.dv8tion.jda.api.entities.emoji.Emoji
 import net.dv8tion.jda.api.interactions.modals.ModalMapping
 import net.dv8tion.jda.api.modals.Modal
 
-/** Eine Rolle, wie sie im Auswahl-Fenster steht. [held] = das Mitglied hat sie schon. */
+/** A role as listed in the selection modal. [held] = the member already has it. */
 data class RoleDialogOption(val buttonId: Long, val label: String, val emoji: String, val held: Boolean)
 
 /**
- * Discord-Modals der Community-Panels: Regel-Fenster (`te_cm_verifydlg`) und Auswahl-Fenster
- * (`te_cm_pickdlg-{panelId}`, Werte = Button-IDs). Reine Logik ohne Spring; welche Komponente bei
- * wie vielen Rollen: `docs/handbook/discord.md#community`.
+ * Discord modals of the community panels: rules modal (`te_cm_verifydlg`) and selection modal
+ * (`te_cm_pickdlg-{panelId}`, values = button IDs). Plain logic without Spring; which component
+ * for how many roles: `docs/handbook/discord.md#community`.
  */
 object DiscordCommunityModals {
 
     val TITLE_MAX: Int = Modal.MAX_TITLE_LENGTH                    // 45
     val LABEL_MAX: Int = Label.LABEL_MAX_LENGTH                    // 45
     val DESCRIPTION_MAX: Int = Label.DESCRIPTION_MAX_LENGTH        // 100
-    val OPTION_MAX: Int = RadioGroupOption.LABEL_MAX_LENGTH        // 100 (Checkbox/Auswahl ebenso)
+    val OPTION_MAX: Int = RadioGroupOption.LABEL_MAX_LENGTH        // 100 (checkbox/select too)
 
-    /** Eigene Grenze für die Regel-Kurzfassung: passt ins Fenster und in die Ausweich-Nachricht (2000). */
+    /** Own limit for the rules summary: fits the modal and the fallback message (2000). */
     const val RULES_TEXT_MAX = 1800
-    /** Kontrollfrage: 2–10 Optionsfelder → 1–9 falsche Antworten. */
+    /** Quiz question: 2–10 radio options → 1–9 wrong answers. */
     val WRONG_ANSWERS_MAX: Int = RadioGroup.OPTIONS_MAX_AMOUNT - 1
 
-    /** Wert der „Keine“-Option bei `DIALOG_UNIQUE` (Button-IDs sind immer Zahlen). */
+    /** Value of the "None" option with `DIALOG_UNIQUE` (button IDs are always numbers). */
     const val NONE_VALUE = "none"
     private const val ACCEPT_VALUE = "ok"
 
-    /** Prüft die Einstellungen des Regel-Fensters (Panel). Leere Liste = in Ordnung. */
+    /** Validates the rules modal settings. An empty list means valid. */
     fun validateRules(
         enabled: Boolean,
         title: String,
@@ -76,7 +76,7 @@ object DiscordCommunityModals {
         return errors
     }
 
-    /** Baut das Regel-Fenster. Wirft bei einer Konfiguration, die Discord ablehnen würde. */
+    /** Builds the rules modal. Throws for a configuration Discord would reject. */
     fun buildRulesModal(bot: BotTexts, rules: VerificationRules): Modal {
         val builder = Modal.create(DiscordCommunityIds.VERIFY_RULES_MODAL, rules.title.trim().take(TITLE_MAX).ifBlank { bot.get("bot.community.modal.rules-title") })
         if (rules.text.isNotBlank()) builder.addComponents(TextDisplay.of(rules.text.trim().take(RULES_TEXT_MAX)))
@@ -101,7 +101,7 @@ object DiscordCommunityModals {
         return builder.build()
     }
 
-    /** Pflicht-Haken gesetzt? Fehlt das Feld, gilt das als „nein“. */
+    /** Required tick set? A missing field counts as "no". */
     fun rulesAccepted(mapping: ModalMapping?): Boolean = when (mapping?.type) {
         null -> false
         Component.Type.CHECKBOX_GROUP, Component.Type.STRING_SELECT -> mapping.asStringList.isNotEmpty()
@@ -109,25 +109,25 @@ object DiscordCommunityModals {
         else -> false
     }
 
-    /** Gewählte Antwort der Kontrollfrage, `null` = keine/fehlt. */
+    /** Chosen answer to the quiz question, `null` = none or missing. */
     fun questionAnswer(mapping: ModalMapping?): String? = when (mapping?.type) {
         Component.Type.RADIO_GROUP -> mapping.asOptionalString
         Component.Type.STRING_SELECT -> mapping.asStringList.firstOrNull()
         else -> null
     }
 
-    /** Vergleich ohne Groß-/Kleinschreibung und Randleerzeichen. */
+    /** Case-insensitive, ignoring surrounding whitespace. */
     fun isCorrectAnswer(given: String?, correct: String): Boolean =
         given != null && given.trim().take(OPTION_MAX).equals(correct.trim().take(OPTION_MAX), ignoreCase = true)
 
     /**
-     * Antwort-Token der Ausweich-Nachricht (Button-ID `te_cm_vans-{token}`): ein kurzer Hash des
-     * Antworttextes, damit die richtige Antwort nicht als „0“ im Payload steht.
+     * Answer token of the fallback message (button ID `te_cm_vans-{token}`): a short hash of the
+     * answer text, so the correct answer does not show up as "0" in the payload.
      */
     fun answerToken(answer: String): String =
         Integer.toHexString(answer.trim().take(OPTION_MAX).lowercase().hashCode())
 
-    /** Prüft die Dialog-Einstellungen eines Panels (Panel). Leere Liste = in Ordnung. */
+    /** Validates the dialog settings of a panel. An empty list means valid. */
     fun validateRoleDialog(buttonLabel: String, buttonEmoji: String, title: String, description: String): List<UiMessage> {
         val errors = mutableListOf<UiMessage>()
         if (buttonLabel.isBlank() && buttonEmoji.isBlank()) errors += UiMessage("discord-admin.dialog.error.button")
@@ -137,7 +137,7 @@ object DiscordCommunityModals {
         return errors
     }
 
-    /** Welche Discord-Komponente das Fenster für [mode] und [count] Rollen nutzt — auch fürs Panel. */
+    /** Which Discord component the modal uses for [mode] and [count] roles; also used by the panel. */
     fun roleDialogComponent(mode: DiscordRolePanelMode, count: Int): UiMessage = when {
         mode == DiscordRolePanelMode.DIALOG_UNIQUE && count + 1 <= RadioGroup.OPTIONS_MAX_AMOUNT -> UiMessage("discord-admin.dialog.component.radio")
         mode == DiscordRolePanelMode.DIALOG_UNIQUE -> UiMessage("discord-admin.dialog.component.select-one")
@@ -146,8 +146,8 @@ object DiscordCommunityModals {
     }
 
     /**
-     * Baut das Auswahl-Fenster eines Panels. [options] in Panel-Reihenfolge, höchstens 25.
-     * Wirft bei einer Konfiguration, die Discord ablehnen würde.
+     * Builds the selection modal of a panel. [options] in panel order, at most 25.
+     * Throws for a configuration Discord would reject.
      */
     fun buildRoleDialog(
         bot: BotTexts,
@@ -178,7 +178,7 @@ object DiscordCommunityModals {
             !unique && list.size <= CheckboxGroup.OPTIONS_MAX_AMOUNT -> CheckboxGroup.create(fieldId)
                 .addOptions(list.map { CheckboxGroupOption.of(optionLabel(bot, it), it.buttonId.toString()) })
                 .setSelectedValues(list.filter { it.held }.map { it.buttonId.toString() })
-                // Alles abwählen muss gehen → Mindestanzahl 0, dann darf das Feld nicht Pflicht sein.
+                // Deselecting everything must work → minimum 0, so the field must not be required.
                 .setRequiredRange(0, list.size)
                 .setRequired(false)
                 .build()
@@ -204,8 +204,8 @@ object DiscordCommunityModals {
     }
 
     /**
-     * Gewählte Button-IDs aus dem Auswahl-Fenster — gelesen nach dem **tatsächlichen** Typ (das
-     * Fenster kann zwischen Öffnen und Absenden umgebaut worden sein). `null` = Feld fehlt.
+     * Button IDs chosen in the selection modal, read by the **actual** component type (the modal may
+     * have been rebuilt between opening and submitting). `null` = field missing.
      */
     fun selectedButtonIds(mapping: ModalMapping?): Set<Long>? {
         if (mapping == null) return null
@@ -217,7 +217,7 @@ object DiscordCommunityModals {
         return values.filter { it != NONE_VALUE }.mapNotNull { it.toLongOrNull() }.toSet()
     }
 
-    /** Beschriftung einer Rollen-Option: Button-Text, sonst Rollenname (steckt schon in [RoleDialogOption.label]). */
+    /** Label of a role option: button text, otherwise the role name (already in [RoleDialogOption.label]). */
     private fun optionLabel(bot: BotTexts, option: RoleDialogOption): String =
         option.label.trim().take(OPTION_MAX).ifBlank { bot.get("bot.community.modal.role") }
 }

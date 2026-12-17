@@ -42,8 +42,8 @@ class EmbedBuilderService(
     @JsonIgnoreProperties(ignoreUnknown = true)
     data class EmbedImageItemDto(val url: String = "")
 
-    // NON_NULL: Beim Speichern gesendeter Nachrichten (SentEmbed.componentsJson) nur die Felder des
-    // jeweiligen Blocktyps schreiben — gleiches Bild wie das, was der Builder als Vorlage speichert.
+    // NON_NULL: when storing sent messages (SentEmbed.componentsJson), write only the fields of each
+    // block type, the same shape the builder stores as a template.
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
     data class EmbedComponentDto(
@@ -80,7 +80,7 @@ class EmbedBuilderService(
             .filter { !it.isPublicRole }
             .sortedByDescending { it.positionRaw }
             .map { role ->
-                // `colors` statt des veralteten `color`: Rollen können Farbverläufe haben
+                // `colors` instead of the deprecated `color`: roles can have gradients
                 val hex = role.colors.primary?.let { HexColor.of(it.rgb) } ?: ROLE_WITHOUT_COLOR
                 GuildRoleDto(role.id, role.name, hex)
             }
@@ -88,11 +88,11 @@ class EmbedBuilderService(
 
     fun getAllTextChannels(): List<GuildChannelDto> = getGuildTextChannels()
 
-    /** Ohne verschleierte Kanäle: unsichtbar für den Bot, ihr Name im Cache ist nicht echt. */
+    /** Without hidden channels: invisible to the bot, their cached name is not real. */
     private fun visibleTextChannels() = (guild.textChannels + guild.newsChannels).filterNot { it.isObfuscated }
 
     fun getAllowedChannels(webUser: WebUser): List<GuildChannelDto> {
-        // Admins dürfen überall senden (sendEmbed) — also auch alle Kanäle zur Auswahl bekommen
+        // Admins may send anywhere (sendEmbed), so they get every channel to pick from
         if (webUser.administrator) return getGuildTextChannels()
         val permissions = embedChannelPermissionService.getPermissionsForUser(webUser)
         val guildChannelMap = visibleTextChannels()
@@ -146,7 +146,7 @@ class EmbedBuilderService(
         embedTemplateRepository.deleteById(id)
     }
 
-    /** Ergebnis von [sendEmbed]: entweder die gesendete Nachricht oder Status + Fehlertext (in der Sprache der Seite übersetzt). */
+    /** Result of [sendEmbed]: the sent message, or status plus error text (translated to the page language). */
     sealed class SendResult {
         data class Sent(val message: Message, val channel: GuildMessageChannel, val payload: EmbedPayloadDto) : SendResult()
         data class Rejected(val status: Int, val error: UiMessage) : SendResult()
@@ -161,7 +161,7 @@ class EmbedBuilderService(
         return sendTo(channel, parsePayload(payloadJson))
     }
 
-    /** Discord-Changelog aus der Deploy-Liste — der Aufrufer markiert nur bei [SendResult.Sent] als veröffentlicht. */
+    /** Discord changelog from the deploy list; the caller marks it published only on [SendResult.Sent]. */
     fun sendEmbedDirect(channel: TextChannel, payloadJson: String): SendResult =
         sendTo(channel, parsePayload(payloadJson))
 
@@ -171,10 +171,9 @@ class EmbedBuilderService(
     }
 
     /**
-     * Wie [sendEmbedDirect], verteilt einen zu langen Payload aber auf mehrere Nachrichten
-     * ([splitPayload]). Scheitert ein Teil, werden die schon gesendeten Teile wieder gelöscht —
-     * ein halber Changelog im Kanal wäre schlimmer als gar keiner, und der Aufrufer markiert nur
-     * bei vollständigem Erfolg als veröffentlicht.
+     * Like [sendEmbedDirect], but splits an oversized payload into several messages ([splitPayload]).
+     * If one part fails, the parts already sent are deleted again: half a changelog in the channel is
+     * worse than none, and the caller marks it published only on full success.
      */
     fun sendEmbedDirectSplit(channel: TextChannel, payloadJson: String): SplitSendResult {
         val sent = mutableListOf<SendResult.Sent>()
@@ -195,18 +194,15 @@ class EmbedBuilderService(
         return SplitSendResult.Sent(sent)
     }
 
-    /**
-     * Zerlegt einen Payload so, dass jeder Teil in eine Discord-Nachricht passt ([EmbedPayloadSplitter]).
-     * Der Changelog aus 119 Deploy-Anfragen hatte 6347 Zeichen und wurde komplett abgelehnt.
-     */
+    /** Splits a payload so that each part fits into one Discord message ([EmbedPayloadSplitter]). */
     fun splitPayload(payload: EmbedPayloadDto): List<EmbedPayloadDto> = EmbedPayloadSplitter.split(payload)
 
     /**
-     * Sendet den Payload als V2-Container und wartet auf Discord (`complete()`).
+     * Sends the payload as a V2 container and waits for Discord (`complete()`).
      *
-     * Fängt Discord-Fehler selbst ab und meldet sie als [SendResult.Rejected]: Eine Exception, die
-     * durch den `@Transactional`-Proxy dieser Klasse fliegt, würde die Transaktion des Aufrufers
-     * auf rollback-only setzen — auch wenn der sie fängt.
+     * Catches Discord errors itself and reports them as [SendResult.Rejected]: an exception passing
+     * through this class's `@Transactional` proxy would mark the caller's transaction rollback-only,
+     * even if the caller catches it.
      */
     fun sendTo(channel: GuildMessageChannel, payload: EmbedPayloadDto): SendResult {
         if (!discordGateway.sendsToDiscord()) return SendResult.Rejected(409, UiMessage("embed.error.sending-disabled"))
@@ -233,8 +229,8 @@ class EmbedBuilderService(
     fun parseColor(hex: String): Color = EmbedPayloadComponents.parseColor(hex)
 
     private fun sendV2(channel: GuildMessageChannel, components: List<ContainerChildComponent>, color: Color): Message {
-        // complete() statt queue(): die Message-ID wird für SentEmbed gebraucht, und ein Fehlschlag
-        // soll beim Aufrufer landen statt still im Log.
+        // complete() instead of queue(): SentEmbed needs the message ID, and a failure should reach the
+        // caller instead of vanishing in the log.
         return channel.sendMessage("")
             .useComponentsV2()
             .setComponents(Container.of(components).withAccentColor(color))
@@ -242,11 +238,11 @@ class EmbedBuilderService(
     }
 
     /**
-     * Rückübersetzung einer Discord-Nachricht in den Builder-Payload — das Gegenstück zu [buildComponents].
+     * Translates a Discord message back into the builder payload, the counterpart of [buildComponents].
      *
-     * `null`, wenn die Nachricht nicht vom eigenen Bot stammt, kein Components V2 nutzt oder etwas
-     * enthält, das der Builder nicht erzeugen kann (Anhänge, klassische Embeds, mehrere Container,
-     * Buttons mit Custom-ID …). Lieber „nicht bearbeitbar" als beim Speichern still etwas verlieren.
+     * `null` when the message is not from our own bot, does not use Components V2, or contains something
+     * the builder cannot produce (attachments, classic embeds, several containers, buttons with a custom
+     * ID ...). Better "not editable" than silently losing something on save.
      */
     fun readPayload(message: Message): EmbedPayloadDto? {
         if (message.isWebhookMessage || message.author.idLong != guild.jda.selfUser.idLong) return null
@@ -257,7 +253,7 @@ class EmbedBuilderService(
         return readContainer(container)
     }
 
-    /** Reiner Teil von [readPayload]: ein V2-Container → Builder-Payload, `null` bei Unbekanntem. */
+    /** Pure part of [readPayload]: a V2 container to builder payload, `null` on anything unknown. */
     fun readContainer(container: Container): EmbedPayloadDto? = EmbedPayloadComponents.read(container)
 
     companion object {

@@ -31,7 +31,7 @@
              th:data-can-use-console="${access.useConsole}"
              th:data-can-logs="${access.viewLogs}">
 
-        <!-- Server-Umschalter -->
+        <!-- Server switcher -->
         <nav class="fivem-tabs tx-server-switch" th:aria-label="#{txadmin.server-switch}" th:if="${#lists.size(servers) > 1}">
             <a th:each="s : ${servers}" class="fivem-tab" style="text-decoration:none;"
                th:href="@{/fivem/txadmin(server=${s.key}, tab=${tab})}"
@@ -147,7 +147,7 @@
             </div>
         </section>
 
-        <!-- ═════ Wartungsmodus (Hauptserver) ═════ -->
+        <!-- ═════ Maintenance mode (main server) ═════ -->
         <section data-tx-panel="maintenance" hidden th:if="${access.maintenance}">
             <th:block th:replace="~{fragments/maintenance :: panel}"></th:block>
         </section>
@@ -180,7 +180,7 @@
             </div>
         </section>
 
-        <!-- ═════ Live-Konsole ═════ -->
+        <!-- ═════ Live console ═════ -->
         <section data-tx-panel="console" hidden>
             <div style="display:flex;gap:16px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
                 <label class="t-ui" style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="txAutoscroll" checked> <th:block th:text="#{txadmin.console.autoscroll}"></th:block></label>

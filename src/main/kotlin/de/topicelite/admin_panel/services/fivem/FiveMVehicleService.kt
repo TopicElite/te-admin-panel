@@ -39,12 +39,10 @@ class FiveMVehicleService(
     }
 
     /**
-     * Nur die Trefferliste, ohne Gesamtzahl — fuer die Kommandopalette.
+     * Only the hits without a total, for the command palette.
      *
-     * [searchVehiclesPaged] rechnet immer zuerst ein `COUNT(*)` ueber die Fahrzeugtabelle. Das
-     * Suchmuster `LIKE '%…%'` beginnt mit einem Platzhalter und kann deshalb keinen Index nutzen:
-     * es ist ein voller Tabellenscan. In der Palette faellt der je Tastendruck an, und die Zahl
-     * wird anschliessend weggeworfen. Hier entfaellt er — es bleibt eine Abfrage statt zweier.
+     * The `COUNT(*)` of [searchVehiclesPaged] with `LIKE '%…%'` cannot use an index and is a full table
+     * scan; per keystroke that is wasted, so it is skipped here.
      */
     fun searchPlatesQuick(plate: String, limit: Int): List<VehicleListItem> {
         if (plate.isBlank()) return emptyList()
@@ -52,9 +50,8 @@ class FiveMVehicleService(
     }
 
     /**
-     * `stored` ist seit dem Umbau auf te_garage die Wahrheit (0 = ausgeparkt, 1 = eingeparkt, 2 = beschlagnahmt).
-     * Die jg-Spalten in_garage/impound werden bewusst NICHT gelesen — sie laufen auseinander, sobald te_garage
-     * schreibt. Labels EINMAL laden statt je Zeile nachzuschlagen: 211 Garagen passen in eine Map.
+     * `stored` is the source of truth (0 = out, 1 = stored, 2 = impounded). Garage labels are loaded once,
+     * not per row.
      */
     private fun listItems(rows: List<GameVehicle>?): List<VehicleListItem> {
         if (rows.isNullOrEmpty()) return emptyList()
@@ -94,7 +91,7 @@ class FiveMVehicleService(
             stored = v.stored == GameVehicleRepository.PARKED,
             isImpounded = v.stored == GameVehicleRepository.IMPOUNDED,
             impoundReason = v.impoundReason,
-            // Read as text (wall clock of the game DB), then converted to UTC (docs/configuration.md#time-zone)
+            // Read as text (wall clock of the game DB), then converted to UTC
             impoundReleaseAt = v.impoundReleaseAt?.let { runCatching { LocalDateTime.parse(it.take(19), DATETIME) }.getOrNull() }
                 ?.let(fiveMMySQLService::utc),
             impoundPermanent = v.impoundPermanent == 1,
@@ -111,22 +108,21 @@ class FiveMVehicleService(
     private fun GameVehicle.ownerName(): String? =
         if (ownerFirstName != null && ownerLastName != null) "$ownerFirstName $ownerLastName" else null
 
-    /** Garagen-Keys → Anzeigename. Einmal je Request laden, nicht je Fahrzeugzeile. */
+    /** Garage key → label. Load once per request, not per vehicle row. */
     private fun garageLabels(): Map<String, String> =
         runCatching { garageDirectory.labels() }.getOrDefault(emptyMap())
 
-    /** [message] übersetzt der Controller für das Flash-Attribut. */
+    /** The controller translates [message] for the flash attribute. */
     data class VehicleActionResult(val ok: Boolean, val message: UiMessage)
 
     /**
-     * Fahrzeug einparken (`stored = 1`), optional in eine bestimmte Garage.
+     * Stores the vehicle (`stored = 1`), optionally in a given garage.
      *
-     * ⚠️ Ohne `garage_id` waere das Fahrzeug nirgends abholbar. Hat es noch keine, ist die
-     * Garagen-Angabe deshalb **Pflicht** — vorher setzte das Panel nur `in_garage = 1` und das
-     * Fahrzeug konnte in keiner Garage auftauchen.
+     * ⚠️ Without a garage the vehicle could not be retrieved anywhere, so if it has none yet the garage
+     * is **required**.
      *
-     * Der FiveM-Aufruf danach entfernt ein evtl. noch in der Welt stehendes Entity; schlaegt er
-     * fehl (Server offline), bleibt der DB-Stand trotzdem korrekt.
+     * The FiveM call afterwards removes an entity still in the world; if it fails (server offline) the
+     * database state is still correct.
      */
     fun storeVehicle(plate: String, target: GarageTarget?): VehicleActionResult {
         val current = getVehicleDetail(plate)
@@ -151,9 +147,8 @@ class FiveMVehicleService(
     }
 
     /**
-     * Fahrzeug in eine andere Garage verlegen. Nur bei `stored = 1` — ein ausgeparktes Fahrzeug
-     * steht in der Welt und landete beim naechsten Einparken ohnehin dort, wo der Fahrer es
-     * abstellt.
+     * Moves the vehicle to another garage. Only with `stored = 1`: a vehicle out in the world ends up
+     * wherever the driver stores it next anyway.
      */
     fun transferVehicle(plate: String, target: GarageTarget): VehicleActionResult {
         val current = getVehicleDetail(plate)
@@ -189,7 +184,7 @@ class FiveMVehicleService(
      * Removes [removeCount] of the item in [slot]. Writes the column of the vehicle row, or, where the inventory keeps
      * trunk and glovebox as stash rows (qb-inventory), that row, only while it still holds what was read.
      *
-     * @return Name des Items im Slot, wenn tatsächlich etwas geändert wurde — sonst `null`.
+     * @return name of the item in the slot if something was actually changed, otherwise `null`.
      */
     fun removeVehicleItem(plate: String, slot: Int, removeCount: Int, type: String): String? {
         val part = if (type == "trunk") VehiclePart.TRUNK else VehiclePart.GLOVEBOX

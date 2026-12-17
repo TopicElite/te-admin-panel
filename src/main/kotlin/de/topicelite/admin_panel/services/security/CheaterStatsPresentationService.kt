@@ -10,8 +10,8 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 
 /**
- * Eine Kennzahl als Plakette in der Nutzerakte. [tone] (`neutral`, `warn`, `danger`) ist ein
- * String, weil das Template ihn direkt als CSS-Klasse einsetzt.
+ * A metric shown as a badge in the user record. [tone] (`neutral`, `warn`, `danger`) is a string
+ * because the template uses it directly as a CSS class.
  */
 data class CheaterStatsMetricView(
     /** Message key of the name (`user.cs.metric.*`); the template shows it with `#{${m.labelKey}}`. */
@@ -20,7 +20,7 @@ data class CheaterStatsMetricView(
     val tone: String = "neutral",
 )
 
-/** Ein Einzelfund aus dem Roh-JSON (Bann, Nachricht, verknüpftes Konto). */
+/** A single finding from the raw JSON (ban, message, linked account). */
 data class CheaterStatsDetailView(
     /** Text from the provider; `null` → [titleFallbackKey]. */
     val title: String?,
@@ -28,13 +28,13 @@ data class CheaterStatsDetailView(
     /** Parts of the second line, joined with " · " (provider values as `user.cs.text`). */
     val subtitleParts: List<UiMessage> = emptyList(),
     val body: String? = null,
-    /** Externer Link (Videobeleg); wird nur verlinkt, nie eingebettet. */
+    /** External link (video evidence); only linked, never embedded. */
     val link: String? = null,
 )
 
 /**
- * Eine Endpunkt-Karte in der Nutzerakte. [signal] bewertet das **gespeicherte** Ergebnis gegen die
- * **aktuelle** Konfiguration und kann deshalb von der damals eingetretenen Folge abweichen.
+ * An endpoint card in the user record. [signal] evaluates the **stored** result against the
+ * **current** configuration and may therefore differ from the consequence applied back then.
  */
 data class CheaterStatsCardView(
     val endpoint: CheaterStatsEndpoint,
@@ -46,24 +46,24 @@ data class CheaterStatsCardView(
 ) {
     val hasSnapshot: Boolean get() = snapshot != null
 
-    /** Die härteste Stufe, die dieses Ergebnis heute auslösen würde. */
+    /** The harshest stage this result would trigger today. */
     val stage: CheaterStatsActionStage? get() = signal?.stage
 }
 
 /**
- * Übersetzt Snapshots in die Anzeige der Nutzerakte: Kennzahlen aus den **Spalten** des Snapshots,
- * Einzelfunde aus dem **Roh-JSON**. Ein unlesbares Roh-JSON ist folgenlos (`runCatching`): die
- * Karte zeigt weiter ihre Kennzahlen, statt die Nutzerakte abzubrechen.
+ * Turns snapshots into the user record view: metrics from the snapshot **columns**, single
+ * findings from the **raw JSON**. Unreadable raw JSON has no effect (`runCatching`): the card
+ * still shows its metrics instead of breaking the user record.
  */
 @Service
 class CheaterStatsPresentationService {
 
     private val logger = LoggerFactory.getLogger(CheaterStatsPresentationService::class.java)
 
-    /** Kotlin-fähig, Pflicht (siehe [CheaterStatsApiResponse]). */
+    /** Kotlin module is mandatory (see [CheaterStatsApiResponse]). */
     private val mapper = jacksonObjectMapper()
 
-    /** Wie viele Einzelfunde je Karte höchstens gezeigt werden. */
+    /** Maximum number of single findings shown per card. */
     private val maxDetails = 15
 
     fun buildCard(
@@ -87,8 +87,9 @@ class CheaterStatsPresentationService {
     }
 
     /**
-     * Nur befüllte Kennzahlen. Die Farbe folgt festen Grenzen, **nicht** den Schwellen: sie sagt
-     * „auffällig“, die Schwelle „löst aus“ — sonst sähe ein Ergebnis bei hoher Schwelle harmlos aus.
+     * Only populated metrics. The color follows fixed limits, **not** the thresholds: color means
+     * "suspicious", the threshold means "triggers"; otherwise a result under a high threshold would
+     * look harmless.
      */
     private fun metricsOf(s: CheaterStatsSnapshot): List<CheaterStatsMetricView> {
         val out = mutableListOf<CheaterStatsMetricView>()
@@ -152,7 +153,6 @@ class CheaterStatsPresentationService {
         else -> "neutral"
     }
 
-    /** Scheitert das Lesen, bleibt die Liste leer. */
     private fun detailsOf(s: CheaterStatsSnapshot): List<CheaterStatsDetailView> {
         val raw = s.rawJson ?: return emptyList()
 

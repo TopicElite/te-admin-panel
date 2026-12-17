@@ -10,22 +10,22 @@ import net.dv8tion.jda.api.entities.channel.middleman.GuildMessageChannel
 import org.springframework.stereotype.Service
 import java.util.EnumSet
 
-/** Wofür eine Rolle konfiguriert ist — bestimmt, wie streng geprüft wird. */
+/** What a role is configured for; determines how strictly it is checked. */
 enum class RolePurpose { AUTO_ROLE, VERIFICATION_GRANT, VERIFICATION_REMOVE, SELF_ROLE, REQUIRED, IGNORED }
 
-/** Wofür ein Kanal konfiguriert ist. PANEL braucht zusätzlich den Nachrichtenverlauf (Bearbeiten). */
+/** What a channel is configured for. PANEL additionally needs message history (editing). */
 enum class ChannelPurpose { PANEL, POST, LOG }
 
-/** BLOCKED = nie speichern/vergeben · ERROR = funktioniert so nicht · WARNING = geht, aber Vorsicht. */
+/** BLOCKED = never save/assign · ERROR = does not work like this · WARNING = works, but careful. */
 enum class IssueLevel { BLOCKED, ERROR, WARNING }
 
-/** Ein Problem mit einer Rolle; [message] ist der Text fürs Panel (Sprache der Anfrage). */
+/** A problem with a role; [message] is the text for the panel (language of the request). */
 data class RoleIssue(val roleId: Long, val roleName: String, val level: IssueLevel, val message: UiMessage)
 
 /**
- * **Die eine** Stelle für Rollen-, Kanal- und Bot-Rechte-Prüfungen der Discord-Community und
- * -Logs: Auswahllisten (`DiscordGuildOptionsService.roles`), Speichern im Panel, Publisher und
- * Klick-Handler nutzen sie alle. Liest nur JDA-Cache — auch auf dem Event-Thread unbedenklich.
+ * **The single** place for role, channel and bot permission checks of the Discord community and
+ * logs: selects (`DiscordGuildOptionsService.roles`), saving in the panel, the publisher and the
+ * click handlers all use it. Reads only the JDA cache, so it is safe on the event thread.
  */
 @Service
 class DiscordRoleCheckService(
@@ -34,7 +34,7 @@ class DiscordRoleCheckService(
 ) {
     private val guild: Guild get() = discordGateway.requireGuild()
 
-    /** Prüft alle [roleIds] für [purpose]; IDs 0 werden übersprungen. */
+    /** Checks all [roleIds] for [purpose]; IDs of 0 are skipped. */
     fun checkRoles(roleIds: Collection<Long>, purpose: RolePurpose): List<RoleIssue> =
         roleIds.distinct().filter { it != 0L }.flatMap { id ->
             val role = guild.getRoleById(id)
@@ -47,9 +47,9 @@ class DiscordRoleCheckService(
         }
 
     /**
-     * Prüft eine vorhandene Rolle. Für Pflicht-/Ausnahme-Rollen (REQUIRED, IGNORED) gibt es nichts
-     * zu beanstanden; für alle vergebenden Zwecke gelten die Regeln unten (Reihenfolge = Wichtigkeit,
-     * die erste Meldung dient in Auswahllisten als Hinweis).
+     * Checks an existing role. Required/exempt roles (REQUIRED, IGNORED) have nothing to object to;
+     * all assigning purposes follow the rules below (order = importance, the first message serves
+     * as the hint in selects).
      */
     fun checkRole(role: Role, purpose: RolePurpose): List<RoleIssue> {
         if (!purpose.isAssign()) return emptyList()
@@ -69,7 +69,7 @@ class DiscordRoleCheckService(
 
     fun hasBlocking(issues: List<RoleIssue>): Boolean = issues.any { it.level == IssueLevel.BLOCKED }
 
-    /** Fehlertexte für einen Kanal (Sprache der Anfrage); leer = alles in Ordnung. */
+    /** Error texts for a channel (language of the request); empty = all fine. */
     fun checkChannel(channelId: Long, purpose: ChannelPurpose): List<UiMessage> {
         if (channelId == 0L) return listOf(UiMessage("discord-admin.channel-issue.none"))
         val channel = guild.getGuildChannelById(channelId) ?: return listOf(UiMessage("discord-admin.channel-issue.missing"))
@@ -86,8 +86,8 @@ class DiscordRoleCheckService(
     }
 
     /**
-     * Server-weite Bot-Rechte. „Rollen verwalten" immer; „Audit-Log anzeigen" für alle Logs mit
-     * Auslöser; „Server verwalten" für das Einladungs-Tracking.
+     * Server-wide bot permissions. "Manage Roles" always; "View Audit Log" for all logs with an
+     * actor; "Manage Server" for invite tracking.
      */
     fun botIssues(needAuditLog: Boolean, needInvites: Boolean): List<UiMessage> {
         val self = guild.selfMember
@@ -104,7 +104,7 @@ class DiscordRoleCheckService(
         }
     }
 
-    /** Laufzeit-Prüfung vor jedem Vergeben/Entziehen — nie die API mit einer ungeeigneten Rolle rufen. */
+    /** Runtime check before every assign/remove: never call the API with an unsuitable role. */
     fun canAssign(role: Role): Boolean {
         val self = guild.selfMember
         return !role.isPublicRole &&
@@ -134,7 +134,7 @@ class DiscordRoleCheckService(
             RolePurpose.AUTO_ROLE, RolePurpose.VERIFICATION_GRANT, RolePurpose.VERIFICATION_REMOVE, RolePurpose.SELF_ROLE,
         )
 
-        /** Wer eine dieser Rechte hat, darf nie per Button/Auto-Rolle vergeben werden. */
+        /** A role with any of these permissions may never be assigned via button/auto-role. */
         val DANGEROUS_PERMISSIONS: Set<Permission> = EnumSet.of(
             Permission.ADMINISTRATOR,
             Permission.MANAGE_SERVER,

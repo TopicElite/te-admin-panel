@@ -22,19 +22,17 @@ import java.io.IOException
 import java.nio.file.Path
 
 /**
- * Löscht einen FiveM-Charakter vollständig aus der Game-DB — inkl. der Telefon-Kaskade, die
- * [FiveMPhoneCascadeService] beschreibt. Vor dem ersten DELETE wird ein SQL-Backup aller betroffenen
- * Zeilen geschrieben ([FiveMSqlBackupService]). Kein Rollback möglich (autocommit, jede Action ein
- * eigenes Statement) — das Backup ist die einzige Wiederherstellungs-Garantie.
+ * Deletes a FiveM character completely from the game database, including the phone cascade of
+ * [FiveMPhoneCascadeService]. An SQL backup of all affected rows is written before the first DELETE
+ * ([FiveMSqlBackupService]). No rollback is possible (autocommit, one statement per action), so the
+ * backup is the only way to restore.
  *
- * Die Game-DB hat FK-Constraints (v.a. lb-phone/lbtablet): CASCADE-FKs regelt die DB beim
- * Parent-DELETE selbst; RESTRICT/NO-ACTION-FKs blockieren das Parent-DELETE, solange Child-Zeilen
- * existieren → die Actions werden per [FiveMPhoneCascadeService.orderByBlockingFks] child-vor-parent
- * sortiert.
+ * The game database has FK constraints (mainly lb-phone/lbtablet): CASCADE FKs are handled by the
+ * database; RESTRICT/NO ACTION FKs block the parent DELETE while child rows exist, so the actions are
+ * sorted child before parent via [FiveMPhoneCascadeService.orderByBlockingFks].
  *
- * Echtgeld-Fahrzeuge werden vor der Löschung "gestasht": owner = "stash:<licenseHash>"
- * in der Fahrzeug-Tabelle der Zuordnung (`vehicle`) — und können später via [assignStashedVehicle] einem neuen Char
- * derselben Lizenz zugewiesen werden.
+ * Chosen vehicles are stashed before deletion (owner = "stash:<licenseHash>" in the mapped vehicle
+ * table) and can later be assigned to a new character of the same license via [assignStashedVehicle].
  */
 @Service
 class FiveMCharacterDeleteService(
@@ -57,7 +55,7 @@ class FiveMCharacterDeleteService(
     }
 
     fun assignStashedVehicle(id: CharacterId, plate: String): Boolean {
-        // Nur ein Charakter derselben Lizenz: die Kennung muss die Lizenz im Format des Servers tragen
+        // Only a character of the same license: the id must carry the license in the server's format
         val hash = characterIds.licenseHash(id) ?: return false
         val count = vehicles.transfer(plate, from = "stash:$hash", to = id.value) ?: 0
         if (count > 0) {
@@ -67,9 +65,8 @@ class FiveMCharacterDeleteService(
     }
 
     /**
-     * Löscht den Charakter. Reihenfolge (kritisch): prüfen ohne
-     * Schreibzugriff, Telefon-Schlüssel sammeln (vor jedem DELETE), Fahrzeuge aufbewahren, Lösch-Plan,
-     * Backup als Abbruchpunkt, DELETEs (Fehler werden notiert, es geht weiter), Notiz.
+     * Order is critical: read-only checks, collect phone keys (before any DELETE), stash vehicles,
+     * delete plan, backup as abort point, DELETEs (errors are noted, it continues), note.
      */
     fun deleteCharacter(
         id: CharacterId,
@@ -109,7 +106,7 @@ class FiveMCharacterDeleteService(
         return result(target, run, stashedPlates, backupFile, noteHint)
     }
 
-    /** Was über den zu löschenden Charakter feststeht, bevor irgendetwas geschrieben wird. */
+    /** What is known about the character before anything is written. */
     private data class DeleteTarget(
         val identifier: String,
         val licenseHash: String,
@@ -128,9 +125,9 @@ class FiveMCharacterDeleteService(
     }
 
     /**
-     * Prüfungen ohne Schreibzugriff. Fahrzeuge werden je Lizenz aufbewahrt: das geht nur, wenn die
-     * Kennung die Lizenz trägt. Der Spieler darf auch mit keinem **anderen** Charakter online sein,
-     * sonst schreiben LB-Phone/ESX während der Löschung Zeilen nach.
+     * Read-only checks. Vehicles are stashed per license, which needs the license in the id. The
+     * player must not be online with any **other** character either, otherwise the phone or framework
+     * writes rows during the deletion.
      */
     private fun check(id: CharacterId, confirmName: String, affectedUser: User?): Checked {
         fun refused(message: UiMessage) = Checked.Refused(CharDeleteResult(false, message))
@@ -146,7 +143,7 @@ class FiveMCharacterDeleteService(
         if (fiveMCharacterService.isCharOnline(id)) return refused(UiMessage("fivem.char.delete.online"))
         if (!affectedUser?.fiveMUser?.activeId.isNullOrBlank()) return refused(UiMessage("fivem.char.delete.player-online"))
 
-        // Alle Spalten aller Typen: fehlt eine Tabelle/Spalte der Kaskade (LB-Phone-Version), fällt die Regel weg.
+        // All columns of all types: a cascade rule whose table/column is missing (phone version) is dropped.
         val schemaColumns = phoneCascadeService.getAllSchemaColumns()
         if (schemaColumns.isEmpty()) return refused(UiMessage("fivem.common.schema-failed"))
         return Checked.Ok(
@@ -154,7 +151,7 @@ class FiveMCharacterDeleteService(
         )
     }
 
-    /** Erster Schreibzugriff, vor Backup und Scan: die gewählten Fahrzeuge gehen an den Stash der Lizenz. */
+    /** First write, before backup and scan: the chosen vehicles go to the license's stash. */
     private fun stashVehicles(keepPlates: List<String>, target: DeleteTarget): List<String> {
         val stashed = mutableListOf<String>()
         for (plate in keepPlates.distinct()) {
@@ -169,14 +166,14 @@ class FiveMCharacterDeleteService(
         return stashed
     }
 
-    /** Kennzeichen, die nach dem Aufbewahren noch am Charakter hängen — sie werden gelöscht. */
+    /** Plates still owned by the character after stashing; they get deleted. */
     private fun remainingPlates(charIdentifier: String): List<String> =
         vehicles.ownedBy(charIdentifier).orEmpty().map { it.plate }.filter { it.isNotBlank() }
 
     /**
-     * Lösch- und Backup-Umfang, ohne Doppelte: die Telefon-Kaskade, Tabellen am Charakter-Identifier,
-     * `vehicle_parking` je Kennzeichen (im JSON `tuning[0]`) und jede Text-Spalte, die die Kennung trägt
-     * (Laufzeit-Scan plus `CHARACTER_ID`-Verweise der Zuordnung, ohne die, die sie stehen lässt).
+     * Delete and backup scope without duplicates: the phone cascade, tables keyed by the character id,
+     * `vehicle_parking` per plate (JSON `tuning[0]`) and every text column holding the id (runtime scan
+     * plus `CHARACTER_ID` references of the mapping, minus those it keeps).
      */
     private fun deletePlan(target: DeleteTarget, phoneKeys: FiveMPhoneCascadeService.PhoneKeys, deletePlates: List<String>): List<SqlScope> {
         val plan = LinkedHashSet<SqlScope>()
@@ -203,7 +200,7 @@ class FiveMCharacterDeleteService(
         false
     }
 
-    /** Backup vor dem ersten DELETE — der Abbruchpunkt. */
+    /** Backup before the first DELETE: the abort point. */
     private fun writeBackup(target: DeleteTarget, plan: List<SqlScope>, stashedPlates: List<String>, fromUser: User): Path =
         sqlBackupService.write(
             plan,
@@ -220,7 +217,7 @@ class FiveMCharacterDeleteService(
 
     private class DeleteRun(val deletedRows: Int, val tables: Set<String>, val failedTables: List<String>)
 
-    /** DELETEs ohne Transaktion: ein Fehler wird notiert, es geht weiter — das Backup ist die Wiederherstellung. */
+    /** No transaction: an error is noted and it continues; the backup is the restore path. */
     private fun runDeletes(plan: List<SqlScope>): DeleteRun {
         var deletedRows = 0
         val tables = mutableSetOf<String>()
@@ -241,7 +238,7 @@ class FiveMCharacterDeleteService(
         return DeleteRun(deletedRows, tables, failedTables)
     }
 
-    /** Notiz in der Akte; ohne Panel-User ins Protokoll des Panels (`GameDataAuditTrail`), dann mit Hinweis für die Meldung. */
+    /** Without a panel user the note goes to the panel audit log (`GameDataAuditTrail`) and a hint is returned. */
     private fun saveNote(
         target: DeleteTarget,
         run: DeleteRun,
@@ -266,9 +263,9 @@ Tabellen: ${run.tables.sorted().joinToString(", ")}"""
     }
 
     /**
-     * Alles fehlgeschlagen (z. B. fehlendes DELETE-Recht) ist ein Fehler. Die Meldung nennt nur die
-     * Zahl der fehlgeschlagenen Tabellen — die Liste steht in Log und Notiz, in der Meldung landete sie
-     * URL-kodiert im Redirect (zu lange Header = Bad Gateway).
+     * Everything failed (e.g. missing DELETE grant) is an error. The message only names the number of
+     * failed tables: the list is in log and note; in the message it would end up URL-encoded in the
+     * redirect (too long header = bad gateway).
      */
     private fun result(
         target: DeleteTarget,
@@ -303,7 +300,6 @@ Tabellen: ${run.tables.sorted().joinToString(", ")}"""
         )
     }
 
-    /** Aufbewahrte Kennzeichen für die Meldung, „keine“ als eigener Text. */
     private fun platesText(plates: List<String>): Any =
         if (plates.isEmpty()) UiMessage("fivem.char.delete.none") else plates.joinToString(", ")
 

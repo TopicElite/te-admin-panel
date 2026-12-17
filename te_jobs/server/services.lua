@@ -1,7 +1,8 @@
 -- Exports for the app "Dienste" of te_apps (setting Services.resource = 'te_jobs' there): company directory,
 -- the jobs of a character with duty and shop, members, and the boss menu (staff, grades, hiring, personnel
 -- file, bonus, business account, menu card). Framework, money, duty and multijob only through te_bridge.
--- Which jobs are listed comes from Config.services.directory; picture, "opened by hand" and menu card live in
+-- Which jobs are listed and how comes from the job data (`services`, panel job creator) with
+-- Config.services.directory as default (TeJobsDirectory); picture, "opened by hand" and menu card live in
 -- te_jobs_services, hire date, suspension and duty minutes in te_jobs_staff, the personnel file in
 -- te_jobs_staff_notes. Answers are tables ({ ok = true, ... } / { ok = false, reason = ... }) because an export
 -- returns only its first value across resources.
@@ -23,9 +24,10 @@ local function directory()
     return type(d) == 'table' and d or {}
 end
 
+-- job data first, the config entry as default (server/directory.lua)
 local function entryOf(job)
-    local e = directory()[job]
-    return type(e) == 'table' and e or nil
+    local data = Jobs[job]
+    return TeJobsDirectory.entry(directory()[job], data and data.services)
 end
 
 local function load()
@@ -51,9 +53,7 @@ local function saveStored(job, data)
         { job, data.logo, data.open and 1 or 0, json.encode(data.menu or {}) })
 end
 
-local function isLink(value)
-    return type(value) == 'string' and #value <= 500 and value:match('^https://[%w%.%-]+/%S*$') ~= nil
-end
+local isLink = TeJobsDirectory.isLink
 
 local function defaultJob()
     TeJobs.AwaitSettings()
@@ -146,8 +146,9 @@ end
 local function ServiceList()
     TeJobs.AwaitReady()
     local out = {}
-    for name, e in pairs(directory()) do
-        if type(e) == 'table' and e.show ~= false then
+    for _, name in ipairs(TeJobsDirectory.names(directory(), Jobs)) do
+        local e = entryOf(name)
+        if e and e.show ~= false then
             local job = Jobs[name]
             local mine = storedOf(name)
             local blips = {}
@@ -167,8 +168,9 @@ end
 
 local function GetManualOpenSocieties()
     local out = {}
-    for name, e in pairs(directory()) do
-        if type(e) == 'table' and e.shop == true then out[name] = true end
+    for _, name in ipairs(TeJobsDirectory.names(directory(), Jobs)) do
+        local e = entryOf(name)
+        if e and e.shop == true then out[name] = true end
     end
     return out
 end

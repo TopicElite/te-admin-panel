@@ -13,19 +13,19 @@ import java.time.LocalDateTime
 import jakarta.persistence.GenerationType
 
 /**
- * Eine gelöschte Panel-Definition (Item/Shop/Crafting/Garage), deren Löschung noch nicht live ist.
+ * A deleted panel definition (item/shop/crafting/garage) whose deletion is not live yet.
  *
- * Eine Löschung entfernt die Zeile — danach gibt es nichts mehr, das auf TESTING stehen und
- * „Veröffentlichen" freischalten könnte. Dieser Platzhalter läuft deshalb denselben Workflow wie
- * eine Änderung: DRAFT (gelöscht) → TESTING (Dev neu generiert) → REVIEW (Deploy-Anfrage) →
- * nach dem Prod-Transfer entfernt. Zustände nur über `PendingRemovalService`.
+ * Deleting removes the row, so nothing would be left to sit in TESTING and unlock "publish". This
+ * placeholder therefore runs the same workflow as a change: DRAFT (deleted) → TESTING (regenerated on the
+ * test server) → REVIEW (deploy request) → removed after the transfer to live. States only via
+ * `PendingRemovalService`.
  */
 @Entity
 @Table(name = "pending_removals")
 data class PendingRemoval(
     @JdbcTypeCode(SqlTypes.VARCHAR)
     var scope: RemovalScope = RemovalScope.ITEM,
-    /** Schlüssel des gelöschten Eintrags (Item-Name, Shop-Key, garageKey, …) — nur zur Anzeige. */
+    /** Key of the deleted entry (item name, shop key, garageKey, …); display only. */
     var entryKey: String = "",
     @JdbcTypeCode(SqlTypes.VARCHAR)
     var publishState: PublishState = PublishState.DRAFT,

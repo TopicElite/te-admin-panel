@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** Wochenwechsel montags 00:00 (Systemzeitzone): alte Woche abschließen, neue anlegen, offene Dienste schließen. */
+/** Week rollover on Monday 00:00 (system time zone): close the old week, create the new one, close open duties. */
 @BelongsToModule("support-activity")
 @Service
 @Transactional
@@ -36,7 +36,7 @@ class SupportWeeklySnapshotService(
         val newWeekStart = SupportWeeks.start(monday)
         val prevWeekStart = SupportWeeks.start(monday.minusDays(SupportWeeks.DAYS))
 
-        // ⚠️ Beide Wochen einmal laden, nie je WebUser nachschlagen (N+1 über den ganzen Team-Bestand).
+        // ⚠️ Load both weeks once, never look up per WebUser (N+1 over the whole team).
         val prevByWebUserId = supportWeeklyRecordRepository.findByWeekStart(prevWeekStart).associateBy { it.webUser.id }
         val newByWebUserId = supportWeeklyRecordRepository.findByWeekStart(newWeekStart).associateBy { it.webUser.id }
 

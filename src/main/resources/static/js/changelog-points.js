@@ -1,18 +1,17 @@
 /**
- * Changelog-Felder: ein Punkt je Zeile (Gegenstück zu `utils/ChangelogLines.kt`, Grenzen dort).
+ * Changelog fields: one point per line (counterpart of `utils/ChangelogLines.kt`, limits there).
  *
- * Jedes `textarea[data-changelog-points]` bekommt darunter einen Hinweis mit Zähler und eine Vorschau
- * der Punkte, so wie sie im Changelog stehen. Bei überschrittener Grenze setzt das Feld
- * `setCustomValidity`, das Formular geht dann nicht ab. Die Prüfung im Browser ist Bequemlichkeit,
- * der Server prüft dieselben Grenzen.
+ * Every `textarea[data-changelog-points]` gets a hint with a counter below it and a preview of the
+ * points as they appear in the changelog. Over the limit the field sets `setCustomValidity`, so the
+ * form does not submit. The browser check is a convenience, the server checks the same limits.
  *
- * Attribute am Feld:
- * - `data-changelog-points="compact"`: nur der Hinweis, keine Vorschau (Overlay „Changelog senden“)
- * - `data-type-emoji="✏️"`: festes Emoji vor jedem Punkt
- * - `data-type-radios="changeType"`: Emoji aus `data-emoji` des gewählten Radio-Knopfs mit diesem Namen
- * Liegt im selben Formular ein `input[data-changelog-internal]` (Schalter „Nur intern“ aus
- * `fragments/changelog-visibility.html`), sagt der Hinweis, wo die Punkte landen.
- * Ein unveränderter Alttext (bis 1.96 eine Zeile mit bis zu 500 Zeichen) gilt als in Ordnung.
+ * Attributes on the field:
+ * - `data-changelog-points="compact"`: hint only, no preview (overlay "Send changelog")
+ * - `data-type-emoji="✏️"`: fixed emoji before every point
+ * - `data-type-radios="changeType"`: emoji from `data-emoji` of the checked radio button with this name
+ * If the same form holds an `input[data-changelog-internal]` (switch "Internal only" from
+ * `fragments/changelog-visibility.html`), the hint says where the points end up.
+ * An unchanged legacy text (one line of up to 500 characters) counts as valid.
  */
 (function () {
     const MAX_POINTS = 10;

@@ -6,17 +6,15 @@ import org.springframework.stereotype.Service
 import java.time.Instant
 
 /**
- * Versionsnummer für Item-Bild-Adressen (`<Basis>/<name>.png?v=<version>`, Basis aus `ItemImages`).
+ * Version number for item image URLs (`<base>/<name>.png?v=<version>`, base from `ItemImages`).
  *
- * Bilder werden unter **gleichem Namen** ersetzt. Ohne wechselnde Adresse zeigt jeder Browser seine
- * gespeicherte Kopie weiter — bis 25.09.2026 lieferte der Bild-Server sogar „1 Jahr, immutable".
- * Die Version ist der jüngste Änderungszeitpunkt im Bildordner (erfasst auch Dateien, die von Hand in
- * `<panel.data-dir>/items` gelegt wurden), mindestens [BASELINE]: Ab diesem Stichtag sind alle alten Jahres-Kopien
- * durch neue Adressen abgelöst.
+ * Images are replaced under the **same name**; without a changing URL every browser keeps showing its cached copy.
+ * The version is the latest modification time in the image folder (also catches files placed into
+ * `<panel.data-dir>/items` by hand), at least [BASELINE].
  *
- * Der Ordner (gut 2000 Dateien) wird höchstens einmal pro Minute gelesen; ein Panel-Upload erhöht
- * die Version sofort über [bump]. Fehlt der Ordner, gilt [BASELINE]. Gelesen wird nur bei der Quelle
- * „Panel“: Webserver und Spielserver kosten je Abruf eine Verbindung, dort zählt nur [bump].
+ * The folder (some 2000 files) is read at most once a minute; a panel upload raises the version at once via
+ * [bump]. Without the folder [BASELINE] applies. Only read for the source "Panel": web server and game server cost
+ * a connection per read, there only [bump] counts.
  */
 @Service
 class ItemImageVersionService(
@@ -35,7 +33,7 @@ class ItemImageVersionService(
         return cached
     }
 
-    /** Nach einem Upload: sofort neue Adresse, nicht erst beim nächsten Ordner-Scan. */
+    /** After an upload: new URL at once, not only at the next folder scan. */
     fun bump() {
         cached = maxOf(cached, Instant.now().epochSecond)
         checkedAtMillis = System.currentTimeMillis()
@@ -49,7 +47,7 @@ class ItemImageVersionService(
     }
 
     companion object {
-        /** 25.09.2026 13:00 Berlin — Umstellung des Bild-Servers von „1 Jahr immutable" auf 5 Minuten. */
+        /** Lowest version: older URLs may still sit in browser caches as long-lived immutable copies. */
         const val BASELINE = 1_790_334_000L
         private const val RESCAN_MILLIS = 60_000L
     }

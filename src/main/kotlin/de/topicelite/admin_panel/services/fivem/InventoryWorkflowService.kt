@@ -14,10 +14,10 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Workflow-Übergänge, die alle Inventar-Typen betreffen:
- *  - „Auf Dev generieren"  → DRAFT → TESTING (alles Generierte ist jetzt auf Dev).
- *  - Deploy-Transfer fertig → REVIEW → PUBLISHED (live).
- * Gemerkte Löschungen ([PendingRemovalService]) laufen mit; nach dem Transfer werden sie entfernt.
+ * Workflow transitions shared by all inventory types:
+ *  - "Generate on dev" → DRAFT → TESTING (everything generated is now on the dev server).
+ *  - Deploy transfer done → REVIEW → PUBLISHED (live).
+ * Remembered deletions ([PendingRemovalService]) move along and are removed after the transfer.
  */
 @Service
 class InventoryWorkflowService(
@@ -31,12 +31,12 @@ class InventoryWorkflowService(
     private val pendingRemovalService: PendingRemovalService,
     private val extensionSettings: ItemExtensionSettings,
 ) {
-    /** Alle DRAFT → TESTING (nach dem Schreiben auf Dev). */
+    /** All DRAFT → TESTING (after writing to the dev server). */
     @Transactional
     fun markAllTesting(): Int =
         promote(PublishState.DRAFT, PublishState.TESTING) + pendingRemovalService.markTesting(RemovalScope.INVENTORY)
 
-    /** Alle REVIEW → PUBLISHED (nach erfolgreichem Prod-Transfer). */
+    /** All REVIEW → PUBLISHED (after a successful transfer to live). */
     @Transactional
     fun markAllPublished(): Int =
         promote(PublishState.REVIEW, PublishState.PUBLISHED) + pendingRemovalService.clearPublished(RemovalScope.INVENTORY)
@@ -52,7 +52,7 @@ class InventoryWorkflowService(
         return n
     }
 
-    /** Prüft, ob eine Deploy-Anfrage (per filePaths) eine Inventar-Veröffentlichung ist. */
+    /** Whether a deploy request (by its filePaths) is an inventory publication. */
     fun isInventoryDeploy(filePaths: String?): Boolean {
         if (filePaths.isNullOrBlank()) return false
         val invPaths = itemFilePaths.allPaths() + extensionSettings.allPaths()

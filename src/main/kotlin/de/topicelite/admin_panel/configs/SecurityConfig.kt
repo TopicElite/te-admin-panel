@@ -53,14 +53,14 @@ class SecurityConfig(
     }
 
     /**
-     * Persönliche API-Tokens: `/api/v1/…` mit `Authorization: Bearer tep_…`. Eigene Kette **vor** der
-     * Browser-Kette, greift nur über den `securityMatcher` — für alle anderen Pfade bleibt alles beim Alten.
+     * Personal API tokens: `/api/v1/…` with `Authorization: Bearer tep_…`. Own chain **before** the
+     * browser chain, applied only through the `securityMatcher`; all other paths are unaffected.
      *
-     * - Kein Session-Cookie: `NullSecurityContextRepository` + STATELESS. Nur deshalb ist CSRF hier aus —
-     *   mit Cookie-Anmeldung wäre das eine CSRF-Lücke.
-     * - Kein OAuth2-Login, kein Basic/Form, kein Anonymous: ohne gültigen Token antwortet der Filter mit 401.
-     * - Jeder Endpunkt braucht eine eigene Regel mit seinem Scope, alles andere ist `denyAll` (fail-closed).
-     * Tiefe: `docs/api.md`.
+     * - No session cookie: `NullSecurityContextRepository` + STATELESS. That is the only reason CSRF is off
+     *   here; with cookie login it would be a CSRF hole.
+     * - No OAuth2 login, no basic/form, no anonymous: without a valid token the filter answers 401.
+     * - Every endpoint needs its own rule with its scope, everything else is `denyAll` (fail-closed).
+     * Details: `docs/api.md`.
      */
     @Bean
     @Order(1)
@@ -102,7 +102,7 @@ class SecurityConfig(
                         .hasAuthority(ApiTokenScope.PANEL_CHANGELOG.authority)
                     .requestMatchers(HttpMethod.DELETE, "/api/v1/panel-changelog/*")
                         .hasAuthority(ApiTokenScope.PANEL_CHANGELOG.authority)
-                    // txAdmin nur für Testserver — Live-Server weist ApiV1TxAdminController ab
+                    // txAdmin for test servers only; ApiV1TxAdminController rejects live servers
                     .requestMatchers(HttpMethod.GET, "/api/v1/txadmin/servers", "/api/v1/txadmin/*/status", "/api/v1/txadmin/*/resources",
                         "/api/v1/txadmin/*/console", "/api/v1/txadmin/*/logs/system", "/api/v1/txadmin/*/logs/server")
                         .hasAuthority(ApiTokenScope.TXADMIN_TEST_READ.authority)
@@ -112,7 +112,7 @@ class SecurityConfig(
                         .hasAuthority(ApiTokenScope.TXADMIN_TEST_CONSOLE.authority)
                     .requestMatchers(HttpMethod.POST, "/api/v1/txadmin/*/server")
                         .hasAuthority(ApiTokenScope.TXADMIN_TEST_CONTROL.authority)
-                    // Inventar-Panel: lesen/schreiben je Bereich, Generieren nur auf Dev, Veröffentlichen = Deploy-Anfrage
+                    // Inventory: read/write per area; publishing creates a deploy request
                     .requestMatchers(HttpMethod.GET, "/api/v1/items", "/api/v1/items/*")
                         .hasAuthority(ApiTokenScope.ITEMS_READ.authority)
                     .requestMatchers(HttpMethod.POST, "/api/v1/items")
@@ -171,8 +171,8 @@ class SecurityConfig(
                             "Dem Token fehlt die Berechtigung für diesen Endpunkt, oder den Endpunkt gibt es nicht.")
                     }
             }
-            // Vor dem ExceptionTranslationFilter: dann ist eine 403 der Scope-Regel schon geschrieben, wenn der
-            // Filter nach der Anfrage den Status ins Protokoll schreibt (hinter ihm stünde dort noch 200)
+            // Before the ExceptionTranslationFilter: a 403 of the scope rule is then already written when the
+            // filter logs the status after the request (behind it, the log would still say 200)
             .addFilterBefore(ApiTokenAuthenticationFilter(apiTokenService, apiTokenRateLimiter), ExceptionTranslationFilter::class.java)
 
         return http.build()
@@ -183,27 +183,25 @@ class SecurityConfig(
         http
             .authorizeHttpRequests { authorize ->
                 authorize
-                    // ASYNC Dispatches erlauben (SSE Timeout-Handling), da der ursprüngliche Request bereits autorisiert war
+                    // ASYNC dispatches (SSE timeouts): the original request was already authorized
                     .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                     // Setup and recovery: protected by the one-time code and the setup session (SetupService)
                     .requestMatchers("/setup", "/setup/**").permitAll()
                     .requestMatchers("/login", "/login/**", "/error", "/no-access", "/css/**", "/js/**", "/images/**", "/pictures/**", "/branding/**", "/vendor/**", "/favicon.ico").permitAll()
                     // Item images: public so ox_inventory (`inventory:imagepath`) can load them; ItemImageController checks the name
                     .requestMatchers(HttpMethod.GET, "/item-images/*").permitAll()
-                    // FiveM API + interne Admin Panel Endpoints (/api/fivem/**, /api/internal/**) - Zugang nur,
-                    // wenn FiveMApiKeyFilterService (läuft vor dieser Chain) Key und IP geprüft hat.
-                    // Kein permitAll: erkennt der Filter einen Pfad nicht, bleibt er hier zu (fail-closed).
+                    // FiveM and internal endpoints: allowed only once FiveMApiKeyFilterService (runs before this
+                    // chain) has checked key and IP. No permitAll: a path the filter does not know stays closed.
                     .requestMatchers(FiveMApiKeyFilterService.API_PATHS).access(AuthorizationManager<RequestAuthorizationContext> { _, context ->
                         AuthorizationDecision(context.request.getAttribute(FiveMApiKeyFilterService.VERIFIED_ATTRIBUTE) == true)
                     })
-                    // Plane-Webhook - geschützt durch HMAC-Signatur (X-Plane-Signature) und
-                    // dadurch, dass ufw Port 8081 nur aus dem Docker-Netz zulässt
+                    // Plane webhook: protected by the HMAC signature (X-Plane-Signature)
                     .requestMatchers("/api/plane/**").permitAll()
                     .anyRequest().authenticated()
             }
             .csrf { csrf ->
-                // CSRF für API-Endpoints deaktivieren. /api/anticheat/** bewusst NICHT: Session-Auth aus dem
-                // Browser (user-view.js sendet X-CSRF-TOKEN)
+                // No CSRF for the server endpoints. Deliberately not /api/anticheat/**: it uses the browser
+                // session (user-view.js sends X-CSRF-TOKEN)
                 csrf.ignoringRequestMatchers("/api/fivem/**", "/api/internal/**", "/api/plane/**")
             }
             // S8: CSP with nonce and Permissions-Policy in SecurityHeadersFilter, the static headers here (docs/security.md)

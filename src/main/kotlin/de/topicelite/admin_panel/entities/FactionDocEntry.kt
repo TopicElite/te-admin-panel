@@ -17,24 +17,22 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Interner Dokumentations-Eintrag des Fraktionsteams — der Ersatz für den Doku-Channel
- * („Gespräch Syndikat 14.05.", „Angezählt, dass …").
+ * Internal documentation entry of the faction team (meeting notes, remarks).
  *
- * **n:m zu [Faction], nicht 1:n.** Die Discord-Historie zeigt durchgängig Einträge, die mehrere
- * Fraktionen betreffen. Bei 1:n müsste man den Eintrag je Fraktion duplizieren und hätte beim
- * Nachbearbeiten zwei Wahrheiten.
+ * **n:m to [Faction], not 1:n**: entries often concern several factions, and 1:n would need a duplicate
+ * per faction with two truths when editing.
  *
- * [entryDate] ist das *fachliche* Datum (wann das Gespräch war), [createdAt] das technische —
- * Nachträge werden oft Tage später erfasst.
+ * [entryDate] is the *business* date (when the meeting took place), [createdAt] the technical one;
+ * entries are often recorded days later.
  *
- * Gelöscht wird nur weich ([deleted]), weil Doku Historie ist (Muster [UserNote]).
+ * Only soft-deleted ([deleted]) because documentation is history (pattern of [UserNote]).
  */
 @Entity
 data class FactionDocEntry(
     var title: String = "",
     @Column(length = Length.LONG32)
     var body: String = "",
-    /** Fachliches Datum des Vorgangs — nicht der Erfassungszeitpunkt. */
+    /** Business date of the event, not the time of recording. */
     var entryDate: LocalDate = SystemTime.today(),
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
@@ -55,12 +53,10 @@ data class FactionDocEntry(
     var deletedBy: WebUser? = null,
     var deletedAt: LocalDateTime? = null,
     /**
-     * Discord-Nachricht, aus der dieser Eintrag beim einmaligen Import stammt.
+     * Discord message this entry came from in the one-time import; `null` = created in the panel.
      *
-     * `null` = im Panel angelegt.
-     *
-     * Zugleich der Idempotenz-Schlüssel: der Import überspringt Nachrichten, zu denen schon ein
-     * Eintrag existiert — er lässt sich damit gefahrlos wiederholen.
+     * Also the idempotency key: the import skips messages that already have an entry, so it can be
+     * repeated safely.
      */
     var sourceMessageId: Long? = null,
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -125,7 +125,7 @@ class SchemaProfilesTest {
     }
 
     /**
-     * The lists that stood in the code before phase 6.5 come out of the profiles unchanged. Only the public script
+     * The lists that used to stand in the code come out of the profiles unchanged. Only the public script
      * profiles: the private ones (`game-schema/private/`) are not in the exported build.
      */
     @Test

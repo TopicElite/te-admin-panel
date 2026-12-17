@@ -21,11 +21,11 @@ import java.time.LocalDateTime
 import jakarta.persistence.GenerationType
 
 /**
- * Persönlicher API-Token (`/api/v1/…`, `Authorization: Bearer tep_…`). Gespeichert wird **nur** der
- * SHA-256 des Tokens; der Klartext wird beim Erstellen genau einmal angezeigt. [displayPrefix] = die
- * ersten 12 Zeichen, damit Besitzer und Admins den Token wiedererkennen. Siehe `docs/api.md`.
+ * Personal API token (`/api/v1/…`, `Authorization: Bearer tep_…`). Only the SHA-256 of the token is
+ * stored; the plain text is shown exactly once on creation. [displayPrefix] = the first 12 characters so
+ * owner and admins recognize the token. See `docs/api.md`.
  *
- * Nie löschen, nur widerrufen ([revokedAt]) — das Nutzungsprotokoll verweist über die ID darauf.
+ * Never delete, only revoke ([revokedAt]): the usage log references it by ID.
  */
 @Entity
 @Table(name = "api_token", indexes = [Index(name = "idx_api_token_owner", columnList = "owner_id")])
@@ -51,14 +51,15 @@ class ApiToken(
     @Column(length = 64)
     var lastUsedIp: String? = null,
     var revokedAt: LocalDateTime? = null,
-    /** Wer widerrufen hat; null = automatisch (Sperre des Besitzers). */
+    /** Who revoked it; null = automatic (owner blocked). */
     @ManyToOne
     var revokedBy: User? = null,
     @Column(length = 200)
     var revokeReason: String? = null,
     /**
-     * Erlaubte Quell-IPs bzw. Netze, kommagetrennt und normalisiert (`ApiTokenIpAllowList`). Pflicht für jeden Token;
-     * null/leer = Token gilt nirgends (fail-closed). Der Besitzer kann sie jederzeit ändern (`ApiTokenService.update`).
+     * Allowed source IPs or networks, comma-separated and normalized (`ApiTokenIpAllowList`). Required for
+     * every token; null/empty = token valid nowhere (fail-closed). The owner can change them at any time
+     * (`ApiTokenService.update`).
      */
     @Column(length = 400)
     var allowedIps: String? = null,
@@ -68,9 +69,9 @@ class ApiToken(
 )
 
 /**
- * Eine Änderung an Scopes oder IP-Bindung eines bestehenden Tokens, alt → neu (`ApiTokenService.update`).
- * Anders als [ApiTokenUsage] ohne Aufbewahrungsfrist: Wer einem Token wann was gegeben hat, bleibt nachvollziehbar.
- * Scopes als kommagetrennte Keys (`deploy:create,…`), IPs normalisiert wie [ApiToken.allowedIps].
+ * A change to scopes or IP binding of an existing token, old → new (`ApiTokenService.update`). Unlike
+ * [ApiTokenUsage] kept without retention limit, so who granted what to a token stays traceable.
+ * Scopes as comma-separated keys (`deploy:create,…`), IPs normalized like [ApiToken.allowedIps].
  */
 @Entity
 @Table(name = "api_token_change", indexes = [Index(name = "idx_api_token_change_token", columnList = "token_id, changed_at")])
@@ -81,7 +82,7 @@ class ApiTokenChange(
     var changedBy: User = User(),
     @Column(name = "changed_at", nullable = false)
     var changedAt: LocalDateTime = utcNow(),
-    /** IP, von der aus geändert wurde (Browser). */
+    /** IP the change was made from (browser). */
     @Column(length = 64)
     var ip: String? = null,
     @Column(length = 1000, nullable = false)
@@ -98,9 +99,9 @@ class ApiTokenChange(
 )
 
 /**
- * Eine Zeile je Anfrage mit erkanntem Token, auch abgewiesene (401/403/429), dazu `TOKEN_CREATED`,
- * `TOKEN_EDITED` (Kurzfassung, voll in [ApiTokenChange]) und `TOKEN_REVOKED` als [method]. Kein Fremdschlüssel (Muster `ChangelogEntry.deployRequestId`).
- * Aufbewahrung 90 Tage (`ApiTokenService.cleanupUsage`).
+ * One row per request with a recognized token, including rejected ones (401/403/429), plus `TOKEN_CREATED`,
+ * `TOKEN_EDITED` (short form, full in [ApiTokenChange]) and `TOKEN_REVOKED` as [method]. No foreign key
+ * (pattern of `ChangelogEntry.deployRequestId`). Retention 90 days (`ApiTokenService.cleanupUsage`).
  */
 @Entity
 @Table(name = "api_token_usage", indexes = [Index(name = "idx_api_token_usage_token", columnList = "token_id, created_at")])
@@ -116,7 +117,7 @@ class ApiTokenUsage(
     var ip: String? = null,
     @Column(length = 200)
     var userAgent: String? = null,
-    /** z. B. die ID der angelegten Deploy-Anfrage. */
+    /** E.g. the ID of the created deploy request. */
     var targetId: Long? = null,
     @Column(length = 200)
     var detail: String? = null,

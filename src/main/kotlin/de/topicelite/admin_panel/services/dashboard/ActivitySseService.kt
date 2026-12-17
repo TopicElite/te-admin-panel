@@ -12,7 +12,7 @@ import org.springframework.transaction.event.TransactionalEventListener
 import org.springframework.transaction.event.TransactionPhase
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 
-/** FiveM-Aktivitäten live auf der Activity-Seite. */
+/** Live FiveM activity on the activity page. */
 @BelongsToModule("characters")
 @Service
 class ActivitySseService {
@@ -20,7 +20,7 @@ class ActivitySseService {
     private val logger = LoggerFactory.getLogger(ActivitySseService::class.java)
     private val clients = SseClients()
 
-    /** Ohne ersten Versand: die Seite ist schon serverseitig gerendert. */
+    /** No initial event: the page is already rendered server-side. */
     fun subscribe(): SseEmitter {
         val emitter = clients.register()
         logger.debug("[SSE Activity] Client connected, {} active connections", clients.size)

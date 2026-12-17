@@ -10,9 +10,9 @@ import java.time.temporal.ChronoUnit
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * Live-Daten **eines** txAdmin (Status, Konsole, Server-Log) — eine Socket.io-Verbindung, beliebig
- * viele Browser per SSE. Verbunden nur, solange jemand zusieht ([IDLE_CLOSE]). Das erste
- * `consoleData`/`logData` nach jedem (Neu-)Verbinden ist bei txAdmin der komplette Puffer, kein Zuwachs.
+ * Live data of **one** txAdmin (status, console, server log): one Socket.io connection, any number of
+ * browsers via SSE. Connected only while someone is watching ([IDLE_CLOSE]). After every (re)connect the
+ * first `consoleData`/`logData` from txAdmin is the full buffer, not an increment.
  */
 class TxAdminLiveHub(private val client: TxAdminClient) {
 
@@ -20,11 +20,11 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
         private val IDLE_CLOSE: Duration = Duration.ofSeconds(60)
         private val RECONNECT_DELAY: Duration = Duration.ofSeconds(5)
         /**
-         * Nach einem **fehlgeschlagenen Login** länger warten: txAdmin sperrt `/auth/password` nach ein
-         * paar Fehlversuchen für 15 Minuten je IP. Alle 5 s neu zu versuchen, hält die Sperre nur am Leben.
+         * Wait longer after a **failed login**: txAdmin locks `/auth/password` for 15 minutes per IP after a few
+         * failed attempts. Retrying every 5 s only keeps the lock alive.
          */
         private val LOGIN_FAILURE_DELAY: Duration = Duration.ofSeconds(60)
-        /** txAdmin schickt den Status regelmäßig; ein älterer gilt als verloren. */
+        /** txAdmin sends the status regularly; an older one counts as lost. */
         private val STATUS_FRESH_FOR: Duration = Duration.ofSeconds(15)
         private const val CONSOLE_MAX_CHARS = 400_000
         private const val SERVER_LOG_MAX = 2_000
@@ -37,8 +37,8 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
     }
 
     /**
-     * Ein Eintrag im Server-Log (`{ts, type, src: {id, name}, msg}`). Typisiert statt `JsonNode`:
-     * Spring Boot 4 schreibt mit Jackson 3 und kann kein Jackson-2-`JsonNode` ausgeben.
+     * An entry of the server log (`{ts, type, src: {id, name}, msg}`). Typed instead of `JsonNode`: Spring
+     * Boot 4 writes with Jackson 3 and cannot serialize a Jackson 2 `JsonNode`.
      */
     data class ServerLogEntry(val ts: Long, val type: String, val srcId: String?, val srcName: String, val msg: String) {
         companion object {
@@ -57,7 +57,7 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
 
     private data class Subscriber(val emitter: SseEmitter, val console: Boolean, val serverLog: Boolean)
 
-    /** Status, wie ihn die Seite anzeigt. [nextRestartAt] ist absolut (Epoch-ms), nicht relativ. */
+    /** Status as the page shows it. [nextRestartAt] is absolute (epoch ms), not relative. */
     data class StatusView(
         val connected: Boolean,
         val error: String?,
@@ -73,11 +73,11 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
         val nextIsTemp: Boolean = false,
     ) {
         companion object {
-            /** Aus dem Status-Paket [st], empfangen um [receivedAt]. */
+            /** From the status packet [st], received at [receivedAt]. */
             internal fun of(st: JsonNode, receivedAt: Instant, connected: Boolean, error: String?): StatusView {
                 val scheduler = st.path("scheduler")
                 val rel = scheduler.path("nextRelativeMs")
-                // txAdmin rechnet relativ zum Beginn der laufenden Minute (setSeconds(0, 0)).
+                // txAdmin counts relative to the start of the current minute (setSeconds(0, 0)).
                 val nextAt = if (rel.isNumber) {
                     receivedAt.truncatedTo(ChronoUnit.MINUTES).toEpochMilli() + rel.asLong()
                 } else null
@@ -107,10 +107,9 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
     @Volatile private var connected = false
     @Volatile private var connectionError: String? = null
     /**
-     * Derselbe Fehler für die Seite: `unreachable`, `session-expired`, `shutting-down` oder `closed`, dazu
-     * das technische Detail. Alle Browser teilen sich diesen Hub, deshalb baut der Browser den Text
-     * (`txadmin.js`, `js.txadmin.conn.*`) in der Sprache jedes Betrachters; [connectionError] bleibt der
-     * deutsche Text für die API.
+     * The same error for the page: `unreachable`, `session-expired`, `shutting-down` or `closed`, plus the
+     * technical detail. All browsers share this hub, so each browser builds the text (`txadmin.js`,
+     * `js.txadmin.conn.*`) in its viewer's language; [connectionError] stays the German text for the API.
      */
     @Volatile private var connectionErrorKey: String? = null
     @Volatile private var connectionErrorDetail: String? = null
@@ -119,8 +118,8 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
     @Volatile private var lastUse: Instant = Instant.EPOCH
     @Volatile private var nextConnectAttempt: Instant = Instant.EPOCH
 
-    // Puffer — Zugriff nur unter synchronized(this), Versand an die Browser ebenfalls, damit ein
-    // neuer Abonnent keinen Zuwachs doppelt bekommt (Schnappschuss + gleich danach derselbe Chunk).
+    // Buffers: access only under synchronized(this), sending to the browsers too, so a new subscriber
+    // never gets an increment twice (snapshot plus the same chunk right after).
     private val console = ConsoleBuffer(CONSOLE_MAX_CHARS)
     private val serverLog = ServerLogBuffer(SERVER_LOG_MAX)
     private var consoleInitPending = true
@@ -149,8 +148,8 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
     }
 
     /**
-     * Startzeit des FXServer aus der Laufzeit im letzten frischen Status. Null, wenn txAdmin nicht
-     * antwortet oder der Server nicht läuft. Gerechnet ab dem Empfang des Status, nicht ab jetzt.
+     * Start time of the FXServer from the uptime in the last fresh status. Null when txAdmin does not answer
+     * or the server is not running. Counted from when the status was received, not from now.
      */
     fun serverStartedAt(waitMs: Long = BUFFER_WAIT_MS): Instant? {
         status(waitMs)
@@ -162,15 +161,15 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
         return lastStatusAt.minusMillis(uptime)
     }
 
-    /** Aktueller Status; verbindet bei Bedarf und wartet bis zu [waitMs] auf das erste Status-Paket. */
+    /** Current status; connects if needed and waits up to [waitMs] for the first status packet. */
     fun status(waitMs: Long = STATUS_WAIT_MS): StatusView {
         awaitConnection(waitMs) { freshStatus() }
         return statusView()
     }
 
     /**
-     * Schnappschuss für die API (`/api/v1/txadmin/{server}/console`, `…/logs/server`): verbindet bei Bedarf und wartet
-     * bis zu [waitMs], bis txAdmin den Puffer geschickt hat. [maxChars] bzw. [maxEntries] = das Ende davon.
+     * Snapshot for the API (`/api/v1/txadmin/{server}/console`, `…/logs/server`): connects if needed and
+     * waits up to [waitMs] until txAdmin has sent the buffer. [maxChars] or [maxEntries] = the tail of it.
      */
     fun consoleTail(maxChars: Int, waitMs: Long = BUFFER_WAIT_MS): String {
         awaitConnection(waitMs) { synchronized(this) { !consoleInitPending } }
@@ -186,7 +185,7 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
         }
     }
 
-    /** Verbindet bei Bedarf und wartet bis zu [waitMs] auf [ready]; gibt auf, sobald der Verbindungsversuch gescheitert ist. */
+    /** Connects if needed and waits up to [waitMs] for [ready]; gives up as soon as the connection attempt failed. */
     private fun awaitConnection(waitMs: Long, ready: () -> Boolean) {
         touch()
         ensureConnected()
@@ -197,7 +196,7 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
         }
     }
 
-    /** Socket.io-Ereignis an txAdmin, z. B. ein Konsolenbefehl. Verbindet bei Bedarf. */
+    /** Socket.io event to txAdmin, e.g. a console command. Connects if needed. */
     fun emit(event: String, arg: Any) {
         touch()
         ensureConnected()
@@ -210,7 +209,7 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
         s.emit(event, arg)
     }
 
-    /** Alle paar Sekunden vom [TxAdminService] aufgerufen: neu verbinden bzw. ungenutzt schließen. */
+    /** Called every few seconds by [TxAdminService]: reconnect, or close when unused. */
     fun watchdog(keepalive: Boolean) {
         if (subscribers.isNotEmpty()) {
             touch()
@@ -232,7 +231,7 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
         }
     }
 
-    /** Der Server ist weg oder hat einen neuen Zugang: Die Browser verbinden neu und finden den neuen Hub. */
+    /** The server is gone or has new credentials: the browsers reconnect and find the new hub. */
     fun shutdown() {
         close()
         subscribers.forEach { runCatching { it.emitter.complete() } }
@@ -254,7 +253,7 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
     private fun freshStatus(): Boolean =
         lastStatus != null && connected && Duration.between(lastStatusAt, Instant.now()) < STATUS_FRESH_FOR
 
-    /** Eigene Sperre statt `this`: der Login kann Sekunden dauern und soll die Puffer nicht blockieren. */
+    /** Own lock instead of `this`: the login can take seconds and must not block the buffers. */
     private val connectLock = Any()
 
     private fun ensureConnected() {
@@ -302,7 +301,7 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
                     lastStatusAt = Instant.now()
                     broadcast("status", statusView())
                 }
-                // ANSI-Farben bleiben drin — die färbt der Browser ein (txadmin.js → ansiRenderer).
+                // ANSI colours stay in; the browser renders them (txadmin.js → ansiRenderer).
                 "consoleData" -> onConsole(data?.asText() ?: "")
                 "logData" -> onServerLog(data)
                 "logout" -> onLogout()
@@ -310,7 +309,7 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
             }
         }
 
-        /** Sitzung verworfen (Passwort geändert, txAdmin-Neustart) — mit frischem Login neu. */
+        /** Session dropped (password changed, txAdmin restart): reconnect with a fresh login. */
         private fun onLogout() {
             client.invalidate()
             setError("session-expired", null, "txAdmin-Sitzung abgelaufen — verbinde neu.")
@@ -319,9 +318,9 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
         }
 
         /**
-         * Nur unerwartete Abbrüche kommen hier an — [close] zählt die Generation vorher hoch. Dann ist die
-         * Sitzung meist mit weg (txAdmin-Neustart): Cookie verwerfen, damit der nächste Versuch gleich
-         * frisch anmeldet statt es erst mit dem alten Cookie zu probieren.
+         * Only unexpected disconnects arrive here; [close] bumps the generation first. The session is then
+         * usually gone too (txAdmin restart): drop the cookie so the next attempt logs in fresh right away
+         * instead of trying the old cookie first.
          */
         override fun onClosed(reason: String) {
             if (!current) return
@@ -360,7 +359,7 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
         }
     }
 
-    /** Texte als Objekt verschicken — ein nackter String ginge am JSON-Konverter vorbei roh raus. */
+    /** Send texts as an object; a bare string would bypass the JSON converter and go out raw. */
     private fun textPayload(value: String): Map<String, String> = mapOf("text" to value)
 
     private fun setError(key: String?, detail: String?, text: String?) {

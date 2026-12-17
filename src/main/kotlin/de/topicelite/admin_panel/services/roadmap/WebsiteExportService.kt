@@ -23,15 +23,15 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermissions
 import java.time.format.DateTimeFormatter
 
-/** Gesendete Changelog-Posts haben sich geändert (neu, bearbeitet, neu gepostet, entfernt). */
+/** Sent changelog posts changed (new, edited, reposted, removed). */
 class ChangelogPostsChangedEvent
 
 /**
- * Schreibt `changelog.json` und `roadmap.json` für eine Website in den Ordner `website.data-dir`.
+ * Writes `changelog.json` and `roadmap.json` for a website into the folder `website.data-dir`.
  *
- * Der Ordner ist frei einstellbar, deshalb schreibt dieser Code ausschließlich die zwei festen
- * Dateinamen in genau diesen Ordner, erst in eine temporäre Datei daneben, dann per Umbenennen.
- * So liest die Seite nie eine halbe Datei.
+ * The folder is freely configurable, so this code only ever writes these two fixed file names into
+ * exactly that folder, first to a temporary file next to it, then by renaming. So the site never reads a
+ * half-written file.
  */
 @Service
 class WebsiteExportService(

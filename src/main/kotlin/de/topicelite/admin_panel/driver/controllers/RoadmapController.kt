@@ -21,8 +21,8 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
 /**
- * Roadmap-Spiegel der Plane-Tickets (Konzept Stufe 2). Sehen darf jeder mit Zugang zur
- * Deploy-Liste, ändern und freischalten nur `canManageDeployRequests`.
+ * Roadmap mirror of the Plane tickets. Anyone with access to the deploy list may view it; editing
+ * and publishing needs `canManageDeployRequests`.
  */
 @Controller
 @RequestMapping("/roadmap")
@@ -67,7 +67,7 @@ class RoadmapController(
         return "roadmap/list"
     }
 
-    /** Für das Selbst-Aktualisieren der offenen Seite (`roadmap.js`, alle 5 s). */
+    /** For the open page's self-refresh (`roadmap.js`, every 5 s). */
     @GetMapping("/snapshot")
     @org.springframework.web.bind.annotation.ResponseBody
     fun snapshot(authentication: Authentication): org.springframework.http.ResponseEntity<Map<String, Any?>> {

@@ -22,7 +22,7 @@ data class GrafanaAccessView(
     val orgs: List<GrafanaOrg> = emptyList(),
     val log: List<GrafanaActionLog> = emptyList(),
     val publicUrl: String = "",
-    /** Organisationen der Grafana-Gruppen (`/admin/grafana-groups`): dort gibt es keine Admin-Rolle. */
+    /** Organisations of the Grafana groups (`/admin/grafana-groups`): they have no admin role. */
     val groupOrgIds: List<Long> = emptyList(),
 ) {
     val freeOrgs: List<GrafanaOrg>

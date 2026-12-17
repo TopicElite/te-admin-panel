@@ -1,24 +1,22 @@
 /**
- * Fraktionsliste (`templates/faction/list.html`).
+ * Faction list (`templates/faction/list.html`).
  *
- * Die Tabelle wird serverseitig gerendert (Fraktionen sind zweistellig, keine Pagination nötig) —
- * hier laufen nur Suche, Filter und Sortierung clientseitig über die vorhandenen `<tr>`.
- * Bewusst nicht über `users.js`: das arbeitet gegen `/api/users` mit Pagination.
+ * The table is rendered on the server (factions number in the tens, no pagination needed) —
+ * only search, filters and sorting run client side over the existing `<tr>`.
+ * Deliberately not via `users.js`: that works against `/api/users` with pagination.
  */
 (function () {
     'use strict';
 
-    // Filter-Auswahl überlebt den Seitenwechsel: von der Liste auf eine Fraktion und zurück ist
-    // der Normalweg, und jedes Mal neu zu klicken war der Hauptärger am alten Filter.
+    // The filter selection survives navigation: list → faction → back is the normal path,
+    // and re-clicking every time would be a nuisance.
     const STORAGE_KEY = 'bl.factionFilter';
 
     /**
-     * Drei UNABHÄNGIGE Gruppen, verknüpft mit UND — innerhalb einer Gruppe gilt ODER:
-     *   (Aktiv ODER Testphase ODER …) UND (Legal ODER Illegal ODER Neutral) UND mit aktiven Warns
+     * Three INDEPENDENT groups combined with AND — within a group OR applies:
+     *   (Active OR Trial OR …) AND (Legal OR Illegal OR Neutral) AND with active warns
      *
-     * Eine LEERE Gruppe schränkt nicht ein. Vorher gab es nur einen einzigen `activeFilter`, der
-     * mit `status === f || type === f` gegen beide Spalten gleichzeitig verglichen wurde — damit
-     * liess sich "Aktiv" und "Illegal" grundsätzlich nicht kombinieren.
+     * An EMPTY group does not restrict.
      */
     const state = { status: [], type: [], warns: false };
 
@@ -37,7 +35,7 @@
         return Array.prototype.slice.call(document.querySelectorAll('.filter-buttons .filter-btn'));
     }
 
-    /** Buttons an den Zustand angleichen. „Alle" leuchtet genau dann, wenn nichts gewählt ist. */
+    /** Sync the buttons with the state. "All" is lit exactly when nothing is selected. */
     function syncButtons() {
         const nothing = !state.status.length && !state.type.length && !state.warns;
         filterButtons().forEach(function (btn) {
@@ -59,8 +57,8 @@
         try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (_) {}
         if (!saved) return;
 
-        // Nur Werte übernehmen, zu denen es auch einen Button gibt: ein gespeicherter Wert ohne
-        // Knopf würde Zeilen ausblenden, ohne dass man ihn wieder abwählen kann.
+        // Only take values that have a button: a stored value without a button would hide
+        // rows without a way to deselect it.
         ['status', 'type'].forEach(function (group) {
             const known = filterButtons()
                 .filter(function (b) { return b.dataset.group === group; })
@@ -72,8 +70,8 @@
     }
 
     function apply() {
-        // Läuft seit der Filter-Persistenz auch beim Laden — also ohne das Suchfeld auskommen,
-        // statt die Seite mit einem TypeError zu zerlegen, bevor ein Klick passiert ist.
+        // Also runs on load (restored filters), so it must cope without the search field
+        // instead of breaking the page with a TypeError before any click.
         const searchEl = document.getElementById('factionSearch');
         const q = ((searchEl && searchEl.value) || '').trim().toLowerCase();
         let visible = 0;
@@ -91,8 +89,8 @@
         if (noResults) noResults.style.display = (visible === 0 && rows().length > 0) ? '' : 'none';
     }
 
-    // Sortierung über den sichtbaren Zellentext. Zahlenspalten (Mitglieder/Warns) werden
-    // numerisch verglichen, sonst sortiert "10" vor "9".
+    // Sort by the visible cell text. Number columns (members/warns) compare
+    // numerically, otherwise "10" sorts before "9".
     function sortBy(colIndex, asc) {
         const body = document.getElementById('factionTableBody');
         const sorted = rows().sort(function (a, b) {
@@ -113,7 +111,7 @@
         filterButtons().forEach(function (btn) {
             btn.addEventListener('click', function () {
                 const group = btn.dataset.group;
-                if (!group) {                     // „Alle" = alles abwählen
+                if (!group) {                     // "All" = deselect everything
                     state.status = [];
                     state.type = [];
                     state.warns = false;

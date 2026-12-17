@@ -4,17 +4,16 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 
 /**
- * Die **ausgehende** Bremse vor CheaterStats: ein Sendetakt für alle Aufrufe des Panels. Nicht zu
- * verwechseln mit [CheaterStatsRateLimiter], der Klicks im Panel bremst.
+ * The **outgoing** brake in front of CheaterStats: one send rate for all panel calls. Not to be
+ * confused with [CheaterStatsRateLimiter], which throttles clicks in the panel.
  *
- * Connects einer Neustart-Welle gingen sonst als Salve raus, CheaterStats antwortet mit 429, und
- * ein 429 ist fail-open — der Spieler kommt ungeprüft herein. Jeder Aufrufer reserviert deshalb
- * vorab einen Sendeplatz ([reserve]); ein echtes Ratelimit schiebt über [penalize] **alle**
- * folgenden Aufrufe nach hinten, so korrigiert sich der Takt ohne bekanntes Limit selbst. Der
- * Abstand kommt je Aufruf aus `CheaterStatsConfig.minRequestIntervalMs`, weil das echte Limit
- * unbekannt ist.
+ * Otherwise the connects of a restart wave would go out as a burst, CheaterStats answers 429, and
+ * a 429 is fail-open: the player gets in unchecked. Each caller therefore reserves a send slot
+ * up front ([reserve]); a real rate limit pushes **all** following calls back via [penalize], so
+ * the rate self-corrects without a known limit. The interval comes per call from
+ * `CheaterStatsConfig.minRequestIntervalMs`, because the real limit is unknown.
  *
- * In-Memory, also je laufender Instanz.
+ * In-memory, so per running instance.
  */
 @Component
 class CheaterStatsThrottle {
@@ -24,17 +23,17 @@ class CheaterStatsThrottle {
     private val lock = Any()
 
     /**
-     * Frühester Zeitpunkt für den nächsten Aufruf. ⚠️ `nanoTime`, nicht Wanduhrzeit: ein
-     * NTP-Sprung höbe sonst den Takt auf oder ließe alle Wartenden auf einmal durch.
+     * Earliest time for the next call. `nanoTime`, not wall clock: an NTP jump would otherwise
+     * cancel the rate or release all waiters at once.
      */
     private var nextSlotAtNanos: Long = 0L
 
     /**
-     * @param maxWaitMs Wie lange der Aufrufer höchstens warten kann; im Connect-Pfad steht so lange
-     *   ein Spieler im Verbindungsbildschirm.
-     * @return Wartezeit in Millisekunden bis zum reservierten Platz, oder `null`, wenn der
-     *   nächste Platz weiter entfernt liegt als [maxWaitMs]. **Bei `null` wird kein Platz
-     *   verbraucht** — der Aufrufer soll dann gar nicht erst senden, statt in ein 429 zu laufen.
+     * @param maxWaitMs how long the caller can wait at most; in the connect path a player waits on
+     *   the connect screen meanwhile.
+     * @return wait in milliseconds until the reserved slot, or `null` if the next slot is further
+     *   away than [maxWaitMs]. **`null` consumes no slot**: the caller should not send at all
+     *   rather than run into a 429.
      */
     fun reserve(minIntervalMs: Long, maxWaitMs: Long): Long? = synchronized(lock) {
         val now = System.nanoTime()
@@ -46,7 +45,7 @@ class CheaterStatsThrottle {
         waitMs
     }
 
-    /** Nach einem echten Ratelimit: sonst rennen die parallelen Connects weiter hinein und verlängern die Strafe. */
+    /** After a real rate limit; otherwise parallel connects keep running into it and extend the penalty. */
     fun penalize(seconds: Long) = synchronized(lock) {
         val until = System.nanoTime() + seconds.coerceAtLeast(0) * 1_000_000_000
         if (until > nextSlotAtNanos) {
@@ -55,7 +54,7 @@ class CheaterStatsThrottle {
         }
     }
 
-    /** Wie lange der nächste Aufruf gerade warten müsste. Für Diagnose und Tests. */
+    /** How long the next call would currently have to wait. For diagnostics and tests. */
     fun currentWaitMs(): Long = synchronized(lock) {
         ((nextSlotAtNanos - System.nanoTime()) / 1_000_000).coerceAtLeast(0)
     }

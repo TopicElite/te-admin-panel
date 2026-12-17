@@ -11,8 +11,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Die reinen Formatierfunktionen der Discord-Logs. Ein Fehler hier landet ungeprüft in jedem
- * Log-Kanal — vor allem Rechte-Diffs und Kürzungen müssen stimmen.
+ * The pure formatting functions of the Discord logs. An error here lands unchecked in every log
+ * channel; above all permission diffs and truncation must be right.
  */
 class DiscordLogFormatterTest {
 

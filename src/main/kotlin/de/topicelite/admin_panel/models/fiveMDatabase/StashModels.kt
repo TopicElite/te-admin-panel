@@ -4,27 +4,27 @@ import de.topicelite.admin_panel.gameschema.CharacterLinks
 import java.time.LocalDateTime
 
 /*
- * `ox_inventory.owner` ist bei geteilten Lagern leer (`''` oder `NULL`), bei persönlichen Lagern steht die
- * Charakter-Kennung drin. Alles andere (z. B. der Text `true`) wird nur als Rohwert gezeigt. Die Lizenz des
- * Besitzers ermittelt der Controller über `CharacterIds`, nie aus dem Text hier.
+ * `ox_inventory.owner` is empty for shared stashes (`''` or `NULL`) and holds the character key for personal
+ * ones. Anything else (e.g. the text `true`) is only shown as the raw value. The controller resolves the
+ * owner's license via `CharacterIds`, never from the text here.
  */
 
-/** Eine Zeile der Lager-Suche — bewusst **ohne** `data`, die Spalte ist je Lager bis zu 35 kB groß. */
+/** A row of the stash search, deliberately **without** `data`: that column is up to 35 kB per stash. */
 data class StashListItem(
     val name: String,
-    /** Rohwert aus der DB, leer = geteiltes Lager. */
+    /** Raw value from the DB, empty = shared stash. */
     val owner: String,
     val ownerName: String?,
-    /** Belegte Slots laut `JSON_LENGTH(data)`; `null`, wenn das Lager leer oder nie gespeichert ist. */
+    /** Used slots per `JSON_LENGTH(data)`; `null` if the stash is empty or was never saved. */
     val itemCount: Int?,
     val lastUpdated: LocalDateTime?,
 ) {
-    /** Akte des Besitzers, nur wenn er als Charakter gefunden wurde (sonst steht im Feld z. B. `true`). */
+    /** The owner's file, only if found as a character (otherwise the field holds e.g. `true`). */
     val ownerPath: String? get() = ownerName?.let { CharacterLinks.view(owner) }
     val hasOwner: Boolean get() = owner.isNotBlank()
 }
 
-/** Ein Lager mit Inhalt — der **zuletzt gespeicherte** Stand, nicht der Live-Stand im Spiel. */
+/** A stash with contents: the **last saved** state, not the live state in game. */
 data class StashDetail(
     val name: String,
     val owner: String,
@@ -32,21 +32,21 @@ data class StashDetail(
     val items: List<InventoryItem>,
     val lastUpdated: LocalDateTime?,
 ) {
-    /** Akte des Besitzers, nur wenn er als Charakter gefunden wurde (sonst steht im Feld z. B. `true`). */
+    /** The owner's file, only if found as a character (otherwise the field holds e.g. `true`). */
     val ownerPath: String? get() = ownerName?.let { CharacterLinks.view(owner) }
     val hasOwner: Boolean get() = owner.isNotBlank()
 }
 
 /**
- * Welche Zeilen es zu einem Lagernamen in `ox_inventory` gibt — für den Link vom Job-Standort.
+ * Which rows exist for a stash name in `ox_inventory`; used for the link from the job location.
  *
- * ox_inventory legt die Zeile erst beim ersten Speichern an. Ein geteiltes Lager hat höchstens
- * eine Zeile ohne `owner`, ein persönliches eine je Charakter, der es benutzt hat.
+ * ox_inventory only creates the row on the first save. A shared stash has at most one row without
+ * `owner`, a personal one has one per character that used it.
  */
 data class StashPresence(
-    /** Zeile mit leerem `owner` (`''` oder `NULL`) vorhanden. */
+    /** A row with empty `owner` (`''` or `NULL`) exists. */
     val sharedRow: Boolean,
-    /** Zeilen mit gesetztem `owner`. */
+    /** Rows with an `owner` set. */
     val ownerRows: Int,
 ) {
     val exists: Boolean get() = sharedRow || ownerRows > 0
@@ -54,15 +54,15 @@ data class StashPresence(
 }
 
 /**
- * Ergebnis von „Item aus Lager entfernen". `message` ist anzeigefertig (Flash-Attribut).
+ * Result of "remove item from stash".
  *
- * @param itemName entferntes Item, `null` wenn nichts geändert wurde
- * @param count tatsächlich entfernte Menge
- * @param live `true` = im laufenden Spiel entfernt, `false` = direkt in der Datenbank
+ * @param itemName removed item, `null` if nothing changed
+ * @param count amount actually removed
+ * @param live `true` = removed in the running game, `false` = directly in the database
  */
 data class StashRemoveResult(
     val success: Boolean,
-    /** Übersetzt der Controller für das Flash-Attribut. */
+    /** Translated by the controller for the flash attribute. */
     val message: de.topicelite.admin_panel.i18n.UiMessage,
     val itemName: String? = null,
     val count: Int = 0,

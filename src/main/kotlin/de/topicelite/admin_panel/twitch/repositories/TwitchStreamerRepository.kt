@@ -17,22 +17,21 @@ interface TwitchStreamerRepository : JpaRepository<TwitchStreamer, Long> {
 
     fun findAllByOrderByLoginNameAsc(): List<TwitchStreamer>
 
-    /** Karte auf der User-Detailseite. */
     fun findByUser(user: User): List<TwitchStreamer>
 
     @Query("SELECT s FROM TwitchStreamer s LEFT JOIN FETCH s.user ORDER BY s.loginName ASC")
     fun findAllWithUser(): List<TwitchStreamer>
 
     /**
-     * Detailseite. `user` muss mitgeladen werden: `spring.jpa.open-in-view=false` — ohne JOIN FETCH
-     * fliegt beim Rendern der Discord-Verknüpfung eine `LazyInitializationException`.
+     * Fetches `user` eagerly: open-in-view is off, so rendering the Discord link would otherwise throw
+     * a `LazyInitializationException`.
      */
     @Query("SELECT s FROM TwitchStreamer s LEFT JOIN FETCH s.user WHERE s.id = :id")
     fun findByIdWithUser(id: Long): Optional<TwitchStreamer>
 
     /**
-     * User-Suche für die Streamer-Verknüpfung. Bewusst hier statt über `/api/users`: die Suche
-     * hängt an `canManageTwitchStreamers`, nicht an `canViewUser`.
+     * User search for linking a streamer. Lives here rather than in `/api/users` because it is guarded
+     * by `canManageTwitchStreamers`, not `canViewUser`.
      */
     @Query(
         """

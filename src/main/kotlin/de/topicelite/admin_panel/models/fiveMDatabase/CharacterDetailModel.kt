@@ -7,9 +7,9 @@ import java.time.LocalDateTime
 
 data class CharacterDetailModel(
     val identifier: String,
-    /** Lizenz-Hash des Spielers; `null`, wenn die Game-DB keinen nennt (dann keine Nutzerakte). */
+    /** The player's license hash; `null` if the game DB has none (then no user file). */
     val licenseHash: String?,
-    /** Slot des ESX-Schlüssels `char<n>:…`, sonst `null`. */
+    /** Slot of the ESX key `char<n>:…`, otherwise `null`. */
     val charNum: Int?,
     val firstName: String,
     val lastName: String,
@@ -22,18 +22,18 @@ data class CharacterDetailModel(
     val gang: String?,
     val gangRank: String?,
     val lastSeen: LocalDateTime?,
-    /** Am Boden laut `ina_bl_ambulance` (offener Eintrag in `ems_deaths`), siehe [EmsDeathStage]. */
+    /** Downed according to the ambulance script (open row in `ems_deaths`), see [EmsDeathStage]. */
     val isDead: Boolean,
     val account: Account,
     val inventory: List<InventoryItem> = emptyList(),
     val vehicles: List<OwnedVehicle> = emptyList(),
     val isOnline: Boolean = false,
-    /** Stufe am Boden, `null` = steht. */
+    /** Downed stage, `null` = standing. */
     val deathStage: String? = null,
 ) {
     val deathLabel: String? get() = EmsDeathStage.label(deathStage)
     /** Message key of the stage (`fivem.death.*`), `null` while standing. */
     val deathLabelKey: String? get() = EmsDeathStage.labelKey(deathStage)
-    /** `/fivem/character/<kennung>`, die Seiten hängen `/view`, `/phone`, `/jobs/add` … an. */
+    /** `/fivem/character/<id>`; pages append `/view`, `/phone`, `/jobs/add` … */
     val path: String get() = CharacterLinks.path(CharacterId(identifier))
 }

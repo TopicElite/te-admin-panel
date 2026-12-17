@@ -16,18 +16,18 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Best-Effort-Ermittlung, **wer** eine Nachricht gelöscht hat.
+ * Best-effort lookup of **who** deleted a message.
  *
- * Discord fasst `MESSAGE_DELETE`-Einträge zusammen (gleicher Löscher, Verfasser, Kanal → nur `count`
- * steigt, kein neues Gateway-Event) und schreibt bei Selbstlöschung gar keinen. Deshalb:
- * - Neue Einträge über das Gateway ([onAuditEntry]) werden direkt offenen Anfragen zugeordnet.
- * - Sonst holt ein gebündelter Abruf ([FETCH_DELAY_MS] nach dem Delete, höchstens einer je
- *   [FETCH_INTERVAL_MS]) die letzten Einträge; neue Einträge oder gestiegene `count`-Werte mit
- *   passendem Verfasser + Kanal nennen den Löscher. Kein Treffer → `null` („Verfasser selbst oder unbekannt").
- * - Massenlöschungen: Gateway-Eintrag des Kanals aus [BULK_GATEWAY_WINDOW_MS], sonst Abruf
- *   ([BULK_FETCH_WINDOW_SECONDS]-Fenster).
+ * Discord merges `MESSAGE_DELETE` entries (same deleter, author, channel → only `count` rises, no
+ * new gateway event) and writes none for self-deletion. Therefore:
+ * - New entries from the gateway ([onAuditEntry]) are matched to open requests directly.
+ * - Otherwise a batched fetch ([FETCH_DELAY_MS] after the delete, at most one per
+ *   [FETCH_INTERVAL_MS]) reads the latest entries; new entries or risen `count` values with
+ *   matching author + channel name the deleter. No match → `null` ("author or unknown").
+ * - Bulk deletes: gateway entry of the channel within [BULK_GATEWAY_WINDOW_MS], otherwise a fetch
+ *   ([BULK_FETCH_WINDOW_SECONDS] window).
  *
- * Braucht „Audit-Log anzeigen". Nur `queue()`.
+ * Needs "View Audit Log". Only `queue()`.
  */
 @BelongsToModule("discord-logs")
 @Component
@@ -42,9 +42,9 @@ class DiscordDeleteActorResolver(
     private class Delta(val entry: AuditLogEntry, var remaining: Int)
 
     private val lock = Any()
-    private val pending = mutableListOf<PendingDelete>() // nur unter `lock`
+    private val pending = mutableListOf<PendingDelete>() // guarded by `lock`
     private val lastSeenCount = ConcurrentHashMap<Long, Int>()
-    private val recentBulk = ConcurrentHashMap<Long, Pair<Long, Long>>() // Kanal → (Auslöser, Zeitpunkt)
+    private val recentBulk = ConcurrentHashMap<Long, Pair<Long, Long>>() // channel → (actor, timestamp)
 
     @Volatile
     private var seeded = false
@@ -67,7 +67,7 @@ class DiscordDeleteActorResolver(
         scheduler.shutdownNow()
     }
 
-    /** Merkt den aktuellen Stand, damit Alt-Einträge nach dem Start nicht als „neu" gelten. */
+    /** Records the current state so old entries do not count as "new" after start. */
     private fun seed() {
         if (!canReadAudit()) return
         try {
@@ -83,7 +83,7 @@ class DiscordDeleteActorResolver(
         }
     }
 
-    /** Vom Audit-Listener: neue `MESSAGE_DELETE`/`MESSAGE_BULK_DELETE`-Einträge. */
+    /** From the audit listener: new `MESSAGE_DELETE`/`MESSAGE_BULK_DELETE` entries. */
     fun onAuditEntry(entry: AuditLogEntry) {
         when (entry.type) {
             ActionType.MESSAGE_BULK_DELETE ->
@@ -105,7 +105,7 @@ class DiscordDeleteActorResolver(
         matched?.let { safe(it.callback, entry.userIdLong) }
     }
 
-    /** Löscher einer einzelnen Nachricht; [callback] kommt genau einmal, `null` = unbekannt. */
+    /** Deleter of a single message; [callback] fires exactly once, `null` = unknown. */
     fun request(authorId: Long, channelId: Long, callback: (Long?) -> Unit) {
         if (!discordGateway.sendsToDiscord() || !canReadAudit()) return safe(callback, null)
         if (!seeded) {
@@ -119,7 +119,7 @@ class DiscordDeleteActorResolver(
         scheduleFetch()
     }
 
-    /** Auslöser einer Massenlöschung in [channelId]; `null` = unbekannt. */
+    /** Actor of a bulk delete in [channelId]; `null` = unknown. */
     fun resolveBulk(channelId: Long, callback: (Long?) -> Unit) {
         if (!discordGateway.sendsToDiscord()) return safe(callback, null)
         scheduler.schedule(Runnable { resolveBulkNow(channelId, callback) }, FETCH_DELAY_MS, TimeUnit.MILLISECONDS)
@@ -180,7 +180,7 @@ class DiscordDeleteActorResolver(
         }
     }
 
-    /** Neue Einträge und gestiegene `count`-Werte seit dem letzten Blick. */
+    /** New entries and risen `count` values since the last look. */
     private fun countIncreases(entries: List<AuditLogEntry>): List<Delta> = synchronized(lock) {
         entries.map { entry ->
             val now = count(entry)
@@ -189,7 +189,7 @@ class DiscordDeleteActorResolver(
         }.filter { it.remaining > 0 }
     }
 
-    /** Vergisst die ältesten Einträge (kleinste IDs), wenn die Liste zu lang wird. */
+    /** Forgets the oldest entries (smallest IDs) when the list grows too long. */
     private fun trimLastSeen() {
         if (lastSeenCount.size > LAST_SEEN_MAX) {
             lastSeenCount.keys.sorted().take(lastSeenCount.size - LAST_SEEN_KEEP).forEach { lastSeenCount.remove(it) }

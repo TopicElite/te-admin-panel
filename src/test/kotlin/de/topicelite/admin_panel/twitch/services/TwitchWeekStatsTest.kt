@@ -6,10 +6,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * `aggregate` ist die einzige Rechenstelle hinter den Wochenkacheln der Streamer-Detailseite.
- * Die Zahlen sind nicht nachpruefbar: Twitch gibt vergangene Zuschauerzahlen nicht heraus, es gibt
- * also keine zweite Quelle, gegen die ein falscher Wert auffallen wuerde. Deshalb sind hier vor
- * allem die Faelle festgehalten, in denen sich still eine Null oder eine Division einschleicht.
+ * `aggregate` is the only calculation behind the weekly tiles of the streamer detail page. The
+ * numbers cannot be verified: Twitch does not hand out past viewer counts, so there is no second
+ * source a wrong value would stand out against. That is why mostly the cases are pinned where a
+ * zero or a division slips in silently.
  */
 class TwitchWeekStatsTest {
 
@@ -56,7 +56,7 @@ class TwitchWeekStatsTest {
 
     @Test
     fun `Dauer kommt aus den Helix-Zeitstempeln, nicht aus den Messabstaenden`() {
-        // matchedSeconds ist bewusst kleiner als die Laufzeit: der Titel passte nur zeitweise.
+        // matchedSeconds is deliberately smaller than the runtime: the title matched only part of the time.
         val stats = TwitchWeekStats.aggregate(
             listOf(session(durationMinutes = 120, matched = true, matchedSeconds = 1800)),
         )
@@ -66,15 +66,15 @@ class TwitchWeekStatsTest {
 
     @Test
     fun `laufende Session zaehlt bis zur letzten Sichtung`() {
-        // endedAt ist null - ohne den Rueckgriff auf lastSeenAt waere die Dauer 0 oder negativ.
+        // endedAt is null; without falling back to lastSeenAt the duration would be 0 or negative.
         val stats = TwitchWeekStats.aggregate(listOf(session(durationMinutes = 45, running = true)))
         assertEquals(2700L, stats.totalSeconds)
     }
 
     @Test
     fun `Durchschnitt wiegt Messungen, nicht Sessions`() {
-        // Ein langer Stream mit 6 Messungen a 100 und ein kurzer mit 2 Messungen a 20:
-        // (600 + 40) / 8 = 80 - nicht der Mittelwert der beiden Session-Schnitte, der waere 60.
+        // A long stream with 6 samples of 100 and a short one with 2 samples of 20:
+        // (600 + 40) / 8 = 80, not the mean of the two session averages, which would be 60.
         val stats = TwitchWeekStats.aggregate(
             listOf(
                 session(viewerSum = 600, viewerSamples = 6, peak = 140),
@@ -94,7 +94,7 @@ class TwitchWeekStatsTest {
                     viewerSum = 300, viewerSamples = 3, peak = 150,
                     matchedViewerSum = 300, matchedViewerSamples = 3, matchedPeak = 150,
                 ),
-                // Fremder Stream: taucht in "gesamt" auf, darf die Titel-Spalte nicht anfassen.
+                // Unrelated stream: shows in the total but must not touch the title column.
                 session(startOffsetHours = 24, viewerSum = 900, viewerSamples = 3, peak = 400),
             ),
         )
@@ -108,7 +108,7 @@ class TwitchWeekStatsTest {
 
     @Test
     fun `Session ohne jede Messung hat eine Dauer, aber keinen Zuschauerschnitt`() {
-        // Faengt zwischen zwei Ticks an und endet wieder - viewerSamples bleibt 0.
+        // Starts and ends between two ticks; viewerSamples stays 0.
         val stats = TwitchWeekStats.aggregate(listOf(session(durationMinutes = 1)))
         assertEquals(60L, stats.totalSeconds)
         assertEquals(0, stats.totalAvgViewers)

@@ -1,60 +1,51 @@
 package de.topicelite.admin_panel.enums
 
 /**
- * Was bei einem Treffer passieren soll — die drei Folgen sind **getrennt konfigurierbar** und
- * haben jede ihre eigenen Schwellen.
+ * What happens on a hit. The three consequences are **configured separately**, each with its own
+ * thresholds.
  *
- * ## Warum eigene Schwellen je Stufe und nicht ein Häkchen auf einer gemeinsamen
- * Vorher teilten „blockiert Connect" und „Auto-Ban" **denselben** Schwellensatz; beides war nur
- * ein Ja/Nein darauf. Damit ließ sich die naheliegendste Fahrweise überhaupt nicht abbilden:
- * *ab einem Server-Eintrag abweisen, ab zweien bannen*. Wer abweisen wollte, ohne zu bannen,
- * musste die Schwelle für beides gleich setzen — und wer bannen wollte, bannte ab derselben
- * Zahl, ab der er nur hatte abweisen wollen.
+ * Separate thresholds per stage (instead of one shared set with a checkbox) make the most obvious
+ * setup possible: *reject from one server entry, ban from two*. With a shared set, rejecting without
+ * banning would ban at the same count.
  *
- * Die Reihenfolge ist aufsteigend nach Härte. Eine Stufe **setzt die vorherige nicht voraus**:
- * Bannen ohne Abweisen wäre unsinnig, wird aber technisch nicht verhindert — der Ban wirft den
- * Spieler ohnehin heraus.
+ * Ordered by increasing severity. A stage **does not require the previous one**: banning without
+ * rejecting makes little sense but is not prevented, since the ban kicks the player anyway.
  */
 enum class CheaterStatsActionStage(
     val displayName: String,
-    /** Kurzform für Badges in der Nutzerakte. */
+    /** Short form for badges in the user file. */
     val shortLabel: String,
 ) : de.topicelite.admin_panel.i18n.Translatable {
     /**
-     * Nur melden: Der Spieler kommt durch, das Team bekommt eine Discord-Nachricht.
-     *
-     * Der Beobachtungsmodus mit Ton — bisher hieß „beobachten", dass ein Treffer stillschweigend
-     * in der Datenbank landete und niemand ihn sah, solange niemand die Nutzerakte öffnete.
+     * Report only: the player gets in, the team receives a Discord message (so a hit does not sit
+     * unnoticed in the database until someone opens the user file).
      */
     WARN(
         "Nur melden",
         "Meldung",
     ),
 
-    /** Der Connect wird abgelehnt, der Spieler bleibt aber unbestraft und kann sich melden. */
+    /** The connect is rejected, but the player stays unpunished and can get in touch. */
     BLOCK_CONNECT(
         "Beitritt verweigern",
         "Abweisung",
     ),
 
-    /** Security-Ban (dauerhaft) inklusive Anticheat-Weiterleitung. */
+    /** Permanent security ban, forwarded to the anti-cheat. */
     BAN(
         "Sicherheitsbann",
         "Bann",
     ),
     ;
 
-    /**
-     * Name auf umgestellten Seiten (`user.cs.stage.*`, Nutzerakte). [displayName] bleibt deutsch,
-     * weil er in Discord-Meldungen und Protokollen steht.
-     */
+    /** [displayName] stays German because it appears in Discord messages and logs. */
     override val labelKey: String get() = "user.cs.stage." + name.lowercase().replace('_', '-')
 
-    /** Erklärung auf der Konfigurationsseite (`cheaterstats.stage.*.description`). */
+    /** Explanation on the configuration page. */
     val descriptionKey: String get() = "cheaterstats.stage." + name.lowercase().replace('_', '-') + ".description"
 
     companion object {
-        /** Härteste zuerst — so wird bei mehreren zutreffenden Stufen die schärfste gewählt. */
+        /** Most severe first, so the strictest matching stage wins. */
         val bySeverityDesc: List<CheaterStatsActionStage> get() = listOf(BAN, BLOCK_CONNECT, WARN)
     }
 }

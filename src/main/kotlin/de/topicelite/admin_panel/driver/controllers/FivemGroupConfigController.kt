@@ -129,8 +129,8 @@ class FivemGroupConfigController(
                 redirectAttributes.addFlashAttribute("error", messages.get("team.group.not-found"))
                 return "redirect:/admin/fivem-groups"
             }
-        // Geprüft wird gegen den ACE-Namen: der ist eindeutig, während displayName
-        // freier Text ist und zweimal gleich heißen darf.
+        // Checked against the ACE name: it is unique, while displayName is free text
+        // and may repeat.
         if (!ConfirmName.matches(confirmName, group.name)) {
             redirectAttributes.addFlashAttribute("error", messages.get("team.confirm-mismatch", group.name))
             return "redirect:/admin/fivem-groups?selectedGroupId=$id"
@@ -141,7 +141,7 @@ class FivemGroupConfigController(
             val deletion = fivemGroupConfigService.deleteGroup(id)
             rightsAudit.fivemGroupDeleted(group, deletion.affectedUsers.size, webUser)
             fiveMApiService.postSyncGroupPermissions(groupName)
-            // verwaiste Kind-Gruppen live von der gelöschten Gruppe auf die Standard-Gruppe umhängen
+            // move orphaned child groups live from the deleted group to the default group
             val defaultName = fivemGroupConfigService.defaultGroupName()
             deletion.orphanedChildren.forEach { child ->
                 fiveMApiService.postSyncGroupParent(child, groupName, defaultName.takeIf { it != child })
@@ -195,8 +195,8 @@ class FivemGroupConfigController(
 
         val redirectUrl = "redirect:/admin/fivem-groups?selectedGroupId=$groupId"
         val groupName = fivemGroupConfigService.getGroupById(groupId)?.name ?: return redirectUrl
-        // Nur ein ACE dieser Gruppe — sonst löscht die Route einen fremden Eintrag und synct die falsche
-        // Gruppe; der entfernte ACE bliebe dann in FiveM aktiv.
+        // Only an ACE of this group — otherwise the route deletes a foreign entry and syncs the wrong
+        // group; the removed ACE would then stay active in FiveM.
         val removed = fivemGroupConfigService.getAcesForGroup(groupId).firstOrNull { it.id == aceId } ?: return redirectUrl
         fivemGroupConfigService.removeAce(aceId)
         rightsAudit.fivemGroupAceRemoved(groupName, removed.ace, removed.value, webUser)

@@ -53,7 +53,7 @@ data class ItemWrite(val changed: Int, val removed: Int)
 
 /**
  * SQL on the tables of te_bridge in a game database (`te_bridge/sql/items.sql`, created by the bridge at its
- * start). All names are fixed: the tables belong to the bridge, there is no schema mapping (plan 2.15). Every
+ * start). All names are fixed: the tables belong to the bridge, there is no schema mapping. Every
  * function takes an open connection, so that a publication runs in one transaction.
  */
 object BridgeItemStore {

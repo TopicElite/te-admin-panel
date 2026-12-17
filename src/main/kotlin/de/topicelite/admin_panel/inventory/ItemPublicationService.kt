@@ -26,7 +26,7 @@ data class ItemDbResult(val ok: Boolean, val message: UiMessage, val publication
  *    `items.published_revision` and an action `items.reload` in the mailbox of te_bridge;
  * 2. the publication is kept in the panel as a revision with the full list ([ItemPublication]).
  *
- * A **test server** gets everything the panel has, drafts included (like „Auf Dev generieren“); drafts become
+ * A **test server** gets everything the panel has, drafts included (like "Generate on the workshop server"); drafts become
  * TESTING. A **live server** gets exactly the list last published to a test server (by default the workshop
  * server) — what was tested goes live, not what someone edited since. TESTING and REVIEW of those names become
  * PUBLISHED.
@@ -57,7 +57,7 @@ class ItemPublicationService(
                 if (from.kind != GameServerKind.TEST) return fail(UiMessage("inventory.db.error.source-not-test"))
                 val last = publications.findFirstByServerIdOrderByRevisionDesc(from.id!!)
                     ?: return fail(UiMessage("inventory.db.error.source-empty", from.name))
-                // Code nur, wo der Live-Server ihn erlaubt: sonst geht das Item mit seinem Datenteil.
+                // Code only where the live server allows it; otherwise the item goes with its data part only.
                 val snapshot = BridgeItemJson.readSnapshot(last.snapshot)
                 if (extensionSettings.codeAllowed(target)) snapshot to last.skippedItems()
                 else snapshot.map { it.copy(code = null) } to last.skippedItems() + snapshot.filter { it.code != null }.map {
@@ -158,8 +158,9 @@ class ItemPublicationService(
     }
 
     /**
-     * Abgeschaltete Erweiterungen, die Werte im Item selbst hätten (Konsum über ox_inventory), ausdrücklich im Verlauf
-     * vermerken. Erweiterungen mit eigener Datei gehen nicht über die Game-DB, sondern über „Auf Dev generieren“.
+     * Notes switched-off extensions that would put values into the item itself (consumption through ox_inventory) in
+     * the history. Extensions with a file of their own do not go through the game database but through "Generate on
+     * the workshop server".
      */
     private fun extensionNotes(target: GameServer, items: List<ItemDefinition>): List<SkippedItem> {
         val enabled = extensionSettings.enabled(target)

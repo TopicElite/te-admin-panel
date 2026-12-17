@@ -3,23 +3,18 @@ package de.topicelite.admin_panel.utils
 import org.springframework.stereotype.Component
 
 /**
- * Rendert die **Changelog-Texte** in eine kleine, feste Teilmenge von HTML.
+ * Renders the **changelog texts** (written in Markdown) into a small, fixed subset of HTML.
  *
- * Hintergrund: `changelog/list.html` gab den Text bis v1.49.4 per `th:text` aus — damit stand
- * `**fett**` wörtlich auf der Seite. Geschrieben werden die Einträge aber seit jeher in Markdown
- * (auch die per SQL nachgetragenen), weil sie lang sind und Zwischenüberschriften brauchen.
+ * > ⚠️ **The order is the security:** first the whole text is HTML-escaped, then the allowed markup is
+ * > put back in. Never the other way round, or a changelog text could put any HTML/JS on the page. Only
+ * > administrators create changelogs, but `th:utext` without escaping first would still be an open door.
  *
- * > ⚠️ **Die Reihenfolge ist die Sicherheit:** Erst wird der komplette Text HTML-escaped, danach
- * > werden die erlaubten Auszeichnungen wieder eingesetzt. Nie umgekehrt — sonst käme über einen
- * > Changelog-Text beliebiges HTML/JS auf die Seite. Changelogs darf zwar nur `administrator`
- * > anlegen, aber `th:utext` ohne vorheriges Escaping wäre trotzdem eine offene Tür.
+ * Deliberately **no** Markdown library: three kinds of markup are needed, and every extra dependency has
+ * to be maintained. Discord Markdown (mentions, code blocks, headings) stays in `TicketTranscriptService`,
+ * which depends on JDA.
  *
- * Bewusst **kein** Markdown-Framework: gebraucht werden drei Auszeichnungen, und jede zusätzliche
- * Abhängigkeit müsste mitgepflegt werden. Discord-Markdown (Mentions, Codeblöcke, Headings) bleibt
- * in `TicketTranscriptService` — das hängt an JDA und hat hier nichts zu suchen.
- *
- * Zeilenumbrüche werden **nicht** zu `<br>`: `.cl-body` hat `white-space: pre-line`, das erledigt
- * sie bereits. Beides zusammen ergäbe doppelte Abstände.
+ * Line breaks do **not** become `<br>`: `.cl-body` has `white-space: pre-line`, which already handles
+ * them. Both together would double the spacing.
  */
 @Component("changelogMarkdown")
 class ChangelogMarkdown {
@@ -27,9 +22,8 @@ class ChangelogMarkdown {
     fun toHtml(text: String?): String {
         if (text.isNullOrBlank()) return ""
 
-        // Inline-Code zuerst herausziehen: sein Inhalt darf nicht als Markdown gelesen werden.
-        // Der Platzhalter traegt keine Sonderzeichen und keine Leerzeichen — er muss das Escaping
-        // unveraendert ueberstehen und darf die Abstaende ringsum nicht verschieben.
+        // Pull out inline code first: its content must not be read as Markdown. The placeholder has no
+        // special characters and no spaces, so it survives escaping unchanged and keeps the spacing around it.
         val code = mutableListOf<String>()
         var out = Regex("`([^`\\n]+)`").replace(text) { m ->
             code.add(escapeHtml(m.groupValues[1]))
@@ -38,11 +32,11 @@ class ChangelogMarkdown {
 
         out = escapeHtml(out)
 
-        // Fett vor kursiv — sonst frisst die Kursiv-Regel die Sternchen von `**`.
+        // Bold before italic, otherwise the italic rule eats the asterisks of `**`.
         out = Regex("\\*\\*(.+?)\\*\\*").replace(out) { m -> "<strong>${m.groupValues[1]}</strong>" }
         out = Regex("(?<![*])\\*(?![*])(.+?)(?<![*])\\*(?![*])").replace(out) { m -> "<em>${m.groupValues[1]}</em>" }
 
-        // Aufzaehlungen: im Panel-Editor tippt man "- ", die Bestandseintraege nutzen bereits "•".
+        // Bullets: the panel editor types "- ", existing entries already use "•".
         out = Regex("^[ \\t]*- (?=\\S)", RegexOption.MULTILINE).replace(out, "• ")
 
         code.forEachIndexed { i, c -> out = out.replace("INLINECODE${i}X", "<code>$c</code>") }

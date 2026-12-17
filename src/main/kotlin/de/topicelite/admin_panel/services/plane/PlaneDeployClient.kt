@@ -1,6 +1,6 @@
 package de.topicelite.admin_panel.services.plane
 
-/** Die Plane-Aufrufe, die [PlaneDeploySyncService] braucht. Umgesetzt von [PlaneApiService]. */
+/** The Plane calls [PlaneDeploySyncService] needs. Implemented by [PlaneApiService]. */
 interface PlaneDeployClient {
     fun findIssueByKey(key: String): PlaneApiService.IssueRef?
     fun getIssue(projectId: String, issueId: String): PlaneApiService.IssueRef?

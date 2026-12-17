@@ -7,7 +7,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** IP-Bindung der Tokens: nur Literale, keine zu breiten Netze, IPv4 und IPv6. */
+/** IP binding of tokens: literals only, no networks that are too wide, IPv4 and IPv6. */
 class ApiTokenIpAllowListTest {
 
     @Test

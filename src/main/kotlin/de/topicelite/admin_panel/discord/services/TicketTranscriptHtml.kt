@@ -22,14 +22,14 @@ import java.time.format.DateTimeFormatter
 private fun hex(color: Color): String = HexColor.of(color.rgb)
 
 /**
- * Baut das Transcript eines Tickets als HTML im Discord-Dark-Theme. Namen sind frei wählbare
- * Discord-Anzeigenamen → alles Fremde wird escaped.
+ * Builds a ticket transcript as HTML in Discord's dark theme. Names are free Discord display names, so
+ * everything foreign is escaped.
  *
- * ⚠️ Bewusst kein JavaScript: `UserController.getTicketTranscript` liefert es mit CSP-Sandbox ohne
- * Skripte aus. Bild-Zoom deshalb rein per CSS (`tabindex` + `:focus`).
+ * Deliberately no JavaScript: `UserController.getTicketTranscript` serves it with a CSP sandbox without
+ * scripts. Image zoom is therefore pure CSS (`tabindex` + `:focus`).
  *
- * @param embedAttachment Anhang als `data:`-URI, `null` = nur verlinken
- * @param bot feste Beschriftungen in der Systemsprache
+ * @param embedAttachment attachment as a `data:` URI, `null` = link only
+ * @param bot fixed labels in the system language
  */
 internal class TicketTranscriptHtml(
     private val markdown: TranscriptMarkdown,
@@ -77,7 +77,7 @@ $STYLE
   <div class="messages">""")
     }
 
-    /** Gleicher Autor innerhalb von [CONTINUATION_MINUTES] = Fortsetzung ohne neuen Kopf. */
+    /** Same author within [CONTINUATION_MINUTES] = continuation without a new header. */
     private fun StringBuilder.renderMessages(messages: List<Message>) {
         var lastAuthorId = 0L
         var lastMessageTime: LocalDateTime? = null
@@ -211,7 +211,7 @@ $STYLE
     }
 
     companion object {
-        /** Zeiten in der Systemzeitzone (`time/SystemTime`). */
+        /** Times in the system time zone (`time/SystemTime`). */
         private const val TIME_PATTERN = "dd.MM.yyyy HH:mm"
         private val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern(TIME_PATTERN)
         private const val CONTINUATION_MINUTES = 7L

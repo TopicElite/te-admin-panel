@@ -17,7 +17,7 @@ interface TxAdminConfigFileRepository : JpaRepository<TxAdminConfigFile, Long> {
     fun findAllByGroupsId(groupId: Long): List<TxAdminConfigFile>
 }
 
-/** Verlaufszeile ohne den (großen) Inhalt — für die Liste auf der Editor-Seite. */
+/** History row without the (large) content, for the list on the editor page. */
 data class TxAdminConfigRevisionSummary(
     val id: Long,
     val action: TxAdminConfigAction,

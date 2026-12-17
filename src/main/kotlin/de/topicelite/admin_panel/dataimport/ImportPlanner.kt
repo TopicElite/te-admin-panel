@@ -148,7 +148,7 @@ class ImportPlanner(
     private var nextNewPlayer = -1L
 
     /**
-     * Dry run over all records. Repeats inside the same source count as "schon vorhanden" from the second
+     * Dry run over all records. Repeats inside the same source count as "already present" from the second
      * one on, just like the run skips them.
      */
     fun preview(records: List<ImportRecord>, options: ImportOptions, samplesPerOutcome: Int = 5): ImportPreview {

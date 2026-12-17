@@ -30,12 +30,12 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * Changelog per Token (`docs/api.md`):
- * - `changelog-entries` (`changelog:entries`, Recht `canManageDeployRequests`): offene Zeilen des Sonntags-Changelogs
- *   wie im Overlay „Changelog senden“ — lesen, ohne Anfrage anlegen (ersetzt die leeren DEPLOYED-Pseudo-Anfragen
- *   per SQL), ändern, verwerfen. **Senden** gibt es per Token nicht.
- * - `panel-changelog` (`panel-changelog:write`, nur Administratoren): Einträge unter `/changelog` wie
- *   `ChangelogController`; die ID vergibt die Datenbank.
+ * Changelog via token (`docs/api.md`):
+ * - `changelog-entries` (`changelog:entries`, right `canManageDeployRequests`): open lines of the Discord changelog
+ *   as in the "send changelog" overlay — read, create without a request, edit, drop. **Sending** is not possible
+ *   via token.
+ * - `panel-changelog` (`panel-changelog:write`, administrators only): entries under `/changelog` like
+ *   `ChangelogController`; the database assigns the ID.
  */
 @RestController
 @RequestMapping("/api/v1")
@@ -105,7 +105,7 @@ class ApiV1ChangelogController(
         entryDto(saved)
     }
 
-    /** Wie „×“ im Overlay: ohne Anfrage gelöscht, mit Anfrage auf DROPPED. */
+    /** Like "×" in the overlay: deleted without a request, set to DROPPED with one. */
     @Transactional
     @DeleteMapping("/changelog-entries/{id}")
     fun dropEntry(authentication: Authentication, @PathVariable id: Long, request: HttpServletRequest): Map<String, Any?> =
@@ -138,7 +138,7 @@ class ApiV1ChangelogController(
         val version = panelVersion(body) ?: ""
         val text = panelBody(body, required = true)!!
         val category = ApiV1.enumValue<ChangelogCategory>(body, "category", required = true)!!
-        // Wie das NOT EXISTS der alten SQL-Dateien: ein zweiter Lauf legt nichts doppelt an
+        // Idempotent: a second run creates no duplicates
         changelogRepository.findAllByOrderByCreatedAtDescIdDesc().firstOrNull { it.version == version && it.title == title }?.let {
             throw ApiRequestException(409, "DUPLICATE", "Einen Eintrag „$title“ für Version „$version“ gibt es schon (ID ${it.id}).",
                 mapOf("id" to it.id))
@@ -186,7 +186,7 @@ class ApiV1ChangelogController(
             linkedMapOf("id" to id, "deleted" to true)
         }
 
-    /** Zweite Sicherung neben der Scope-Regel: genau das Recht des Browsers. */
+    /** Second guard besides the scope rule: exactly the browser's right. */
     private fun requireManage(principal: ApiPrincipal) =
         ApiV1.requireRight(principal, "Deploy-Anfragen verwalten") { it.canManageDeployRequests }
 
@@ -202,7 +202,7 @@ class ApiV1ChangelogController(
         return entry
     }
 
-    /** Name wie im Browser (`webUser.user.username`), damit Einträge unter demselben Namen erscheinen. */
+    /** Name as in the browser (`webUser.user.username`) so entries appear under the same name. */
     private fun username(principal: ApiPrincipal): String =
         webUserRepository.findById(principal.webUserId).map { it.user.username }.orElse(principal.username)
 

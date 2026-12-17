@@ -6,7 +6,7 @@ import org.springframework.test.context.DynamicPropertySource
 
 class PostgresPanelDbTest : PanelDbTestBase() {
     companion object {
-        // Ältestes unterstütztes Release.
+        // Oldest supported release.
         private val db = PostgreSQLContainer("postgres:14-alpine")
 
         @JvmStatic

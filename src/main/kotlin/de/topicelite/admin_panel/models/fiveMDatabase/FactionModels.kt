@@ -4,15 +4,15 @@ import de.topicelite.admin_panel.gameschema.CharacterLinks
 import java.time.LocalDateTime
 
 /**
- * Ein Charakter aus der FiveM-Game-DB, wie ihn die Fraktions-Mitgliederliste braucht.
+ * A character from the FiveM game DB as the faction member list needs it.
  *
- * Bewusst nicht [CharacterListItem] wiederverwendet: dort fehlen `jobGrade` und `gradeLabel`,
- * die für die Rangfolge innerhalb einer Fraktion die eigentliche Information sind.
+ * Deliberately not [CharacterListItem]: it lacks `jobGrade` and `gradeLabel`, which are the actual
+ * information for the ranking within a faction.
  */
 data class FactionJobMember(
-    /** `users.identifier`, Format `char{n}:{hash}`. */
+    /** `users.identifier`, format `char{n}:{hash}`. */
     val identifier: String,
-    /** Hash ohne `char{n}:`-Prefix — Teil der Charakter-Detail-URL. */
+    /** Hash without the `char{n}:` prefix; part of the character detail URL. */
     val licenseHash: String,
     val charNum: Int,
     val firstName: String,
@@ -20,25 +20,24 @@ data class FactionJobMember(
     val job: String,
     val jobLabel: String,
     val jobGrade: Int,
-    /** Rang-Label aus `job_grades` — `null`, wenn der Grade dort nicht gepflegt ist. */
+    /** Grade label from `job_grades`; `null` if the grade is not set up there. */
     val gradeLabel: String?,
     val lastSeen: LocalDateTime?,
-    /** Am Boden laut `ina_bl_ambulance` (offener Eintrag in `ems_deaths`), siehe [EmsDeathStage]. */
+    /** Downed according to the ambulance script (open row in `ems_deaths`), see [EmsDeathStage]. */
     val isDead: Boolean,
-    /** Stufe am Boden, `null` = steht. */
+    /** Downed stage, `null` = standing. */
     val deathStage: String? = null,
     /**
-     * Anstellung suspendiert (Feld `employment.suspended`) — der Charakter kann mit diesem Job nicht
-     * in den Dienst. Read-only im Panel; gesetzt wird das ausschließlich im Multijob-Skript.
+     * Employment suspended (field `employment.suspended`): the character cannot go on duty with this
+     * job. Read-only in the panel; only the multijob script sets it.
      */
     val suspended: Boolean = false,
     /**
-     * Die Zugehörigkeit kommt aus einer Anstellung (Entität `employment`) und nicht nur aus
-     * dem aktiven Job des Charakters.
+     * The membership comes from an employment (entity `employment`), not only from the character's
+     * active job.
      *
-     * Aktuell nicht angezeigt — die Entscheidung war, Zweitjob-Mitglieder gleichberechtigt zu
-     * listen. Das Feld fällt beim Zusammenführen ohnehin ab und erspart eine zweite Abfrage, falls die
-     * Unterscheidung später doch gewünscht wird.
+     * Currently not shown (second-job members are listed as equals). The field falls out of the merge
+     * anyway and saves a second query should the distinction be wanted later.
      */
     val fromMultiJob: Boolean = false,
 ) {

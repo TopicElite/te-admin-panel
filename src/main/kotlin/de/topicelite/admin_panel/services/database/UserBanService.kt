@@ -26,8 +26,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.LocalDateTime
 
 /**
- * Perm-Banns anlegen (UI, Sicherheit, txAdmin, Anti-Cheat, Ban-Evasion, Import) und aufheben, im
- * Panel und bei WaveShield. Tiefe: `docs/handbook/sanctions.md`.
+ * Creates permanent bans (UI, security, txAdmin, anti-cheat, ban evasion, import) and revokes them,
+ * in the panel and in WaveShield.
  */
 @Service
 @Transactional
@@ -42,10 +42,10 @@ class UserBanService(
     private val templates: DiscordTemplateService,
 ) {
     companion object {
-        /** Endung des Grunds bei Banns des Anti-Cheats; `BanMassRevokeService.classify` erkennt die Quelle daran. */
+        /** Reason suffix of anti-cheat bans; `BanMassRevokeService.classify` recognises the source by it. */
         internal const val ANTI_CHEAT_REASON_SUFFIX = "Durchgeführt vom AntiCheat"
         internal const val ANTI_CHEAT_ERROR_MAX_LENGTH = 1000
-        /** Lua `tostring(nil)` liefert den Text "nil" — gilt als fehlende WaveShield-ID. */
+        /** Lua `tostring(nil)` yields the text "nil"; counts as a missing WaveShield ID. */
         private const val LUA_NIL = "nil"
     }
 
@@ -76,8 +76,8 @@ class UserBanService(
     }
 
     /**
-     * Ban aus der UI. Ist der Spieler online, bannt und kickt ihn der Anti-Cheat; dessen Antwort
-     * findet den Ban über seine ID (`correlationId`), deshalb wird zuerst gespeichert.
+     * Ban from the UI. If the player is online, the anti-cheat bans and kicks them; its response finds
+     * the ban by its ID (`correlationId`), hence the ban is saved first.
      */
     fun executeBan(affectedUser: User, fromUser: User, reason: String): String {
         rateLimiter.checkAndRecord(fromUser.id!!)
@@ -102,8 +102,8 @@ class UserBanService(
     }
 
     /**
-     * Erst nach dem Commit senden: Schickt der Anti-Cheat sein Ban-Ereignis zurück, muss der Ban
-     * schon sichtbar sein, sonst entsteht ein zweiter.
+     * Sent only after commit: when the anti-cheat reports its ban event back, the ban must already be
+     * visible, otherwise a second one is created.
      */
     private fun requestAntiCheatBan(banId: Long, activeId: String, affectedUser: User, reason: String) {
         logger.info("Player is online (activeId: $activeId) - triggering anticheat ban with correlationId: $banId")
@@ -132,7 +132,7 @@ class UserBanService(
         })
     }
 
-    /** @return der aufgehobene Ban (mit [UserBan.antiCheatUnbanStatus]) oder `null`, wenn es ihn nicht gibt. */
+    /** @return the revoked ban (with [UserBan.antiCheatUnbanStatus]) or `null` if it does not exist. */
     fun revokeBan(id: Long, revokedBy: User, reason: String): UserBan? {
         return try {
             revokeSingle(getById(id), revokedBy, reason)
@@ -141,7 +141,7 @@ class UserBanService(
         }
     }
 
-    /** Hat der Ban eine WaveShield-ID, die ein Entbannen dort braucht? Kopien nie (die ID gehört dem Original). */
+    /** Whether the ban has a WaveShield ID that needs an unban there. Never for copies (the ID belongs to the original). */
     fun needsAntiCheatUnban(ban: UserBan): Boolean =
         ban.copiedFromBan == null && !ban.antiCheatId.isNullOrEmpty() && ban.antiCheatId != LUA_NIL
 
@@ -158,8 +158,8 @@ class UserBanService(
     }
 
     /**
-     * Hebt nur die Panel-Sperre auf. Die Massen-Entbannung schickt WaveShield danach selbst, je ID
-     * **einmal** (eine WaveShield-ID kann mehrere Panel-Konten treffen) und gedrosselt.
+     * Revokes only the panel ban. The mass unban then calls WaveShield itself, **once** per ID (one
+     * WaveShield ID can cover several panel accounts) and throttled.
      */
     fun revokePanelOnly(ban: UserBan, revokedBy: User, reason: String): UserBan {
         ban.revoked = true
@@ -180,8 +180,8 @@ class UserBanService(
     }
 
     /**
-     * „Erneut senden“ aus der Akte: nur für einen aufgehobenen Ban, dessen WaveShield-Entbannung
-     * fehlschlug. Andere Panel-Banns mit **derselben** WaveShield-ID bekommen das Ergebnis mit.
+     * "Resend" from the player file: only for a revoked ban whose WaveShield unban failed. Other panel
+     * bans with the **same** WaveShield ID get the result too.
      */
     fun retryAntiCheatUnban(id: Long): UserBan? {
         val ban = userBanRepository.findById(id).orElse(null) ?: return null
@@ -193,7 +193,7 @@ class UserBanService(
         return applyAntiCheatUnban(ban, result)
     }
 
-    /** @return alle aufgehobenen Banns (Original + Kopien) — der Controller prüft daran das WaveShield-Ergebnis. */
+    /** @return all revoked bans (original + copies); the controller checks the WaveShield result on them. */
     fun revokeAllRelatedBans(ban: UserBan, revokedBy: User, reason: String): List<UserBan> {
         val root = findRootBan(ban)
         val revoked = mutableListOf(revokeSingle(root, revokedBy, reason))
@@ -214,17 +214,17 @@ class UserBanService(
         }
     }
 
-    /** Alle Ban-Evasion-Kopien unterhalb von [ban], rekursiv. */
     /** Is [ban] a ban-evasion copy or the original of one? Only then does "revoke linked bans" change anything. */
     fun hasLinkedBans(ban: UserBan): Boolean =
         ban.copiedFromBan != null || userBanRepository.existsByCopiedFromBan(ban)
 
+    /** All ban-evasion copies below [ban], recursively. */
     fun findAllCopies(ban: UserBan): List<UserBan> =
         userBanRepository.findByCopiedFromBan(ban).flatMap { listOf(it) + findAllCopies(it) }
 
     /**
-     * [at] = echter Zeitpunkt aus FiveM; [delayed] = nachgeliefert (Ereignis-Warteschlange) — die
-     * Discord-Meldung kommt dann trotzdem, aber als nachgeliefert beschriftet.
+     * [at] = real time from FiveM; [delayed] = delivered late by the event queue, the Discord message is
+     * still sent but labelled as delayed.
      */
     fun saveAPITxAdminBan(event: TxAdminBanEvent, at: LocalDateTime = utcNow(), delayed: Boolean = false): Boolean {
         val affectedUsers = fiveMUserService.findUsersByIds(event.targetIds?: emptyList(), event.targetHwids?: emptyList())
@@ -244,8 +244,8 @@ class UserBanService(
     }
 
     /**
-     * [at]/[delayed] wie bei [saveAPITxAdminBan]. Mit `correlationId` hat das Panel den Ban selbst
-     * angestoßen ([executeBan]); dann bekommt der vorhandene Ban die WaveShield-ID.
+     * [at]/[delayed] as in [saveAPITxAdminBan]. With a `correlationId` the panel triggered the ban itself
+     * ([executeBan]); the existing ban then receives the WaveShield ID.
      */
     fun saveAPIAntiCheatBan(event: AnticheatBanEvent, at: LocalDateTime = utcNow(), delayed: Boolean = false): Boolean {
         val correlationId = event.correlationId ?: return createNewAntiCheatBan(event, at, delayed)
@@ -320,12 +320,12 @@ class UserBanService(
         return savedBan
     }
 
-    /** Auch eine aufgehobene Kopie zählt: derselbe Original-Ban wird nicht zweimal kopiert. */
+    /** A revoked copy counts too: the same original ban is never copied twice. */
     fun findCopiedBanForBan(affectedUser: User, originalBan: UserBan): UserBan? {
         return userBanRepository.findByAffectedUserAndCopiedFromBan(affectedUser, originalBan)
     }
 
-    /** Ban-Evasion: Kopie für ein weiteres Konto, ohne WaveShield- und txAdmin-ID (die gehören dem Original). */
+    /** Ban evasion: copy for another account, without WaveShield and txAdmin ID (they belong to the original). */
     fun copyBanForUser(originalBan: UserBan, targetUser: User): UserBan {
         val copiedBan = UserBan(
             affectedUser = targetUser,
@@ -357,7 +357,7 @@ class UserBanService(
         return userBanRepository.existsByAffectedUserAndSecurityBanTrueAndRevokedFalse(user)
     }
 
-    /** Import-Bereich (`ImportWriter`): ein Ban aus einem anderen System, ohne Discord-Meldung und Kick. */
+    /** Import (`ImportWriter`): a ban from another system, without Discord message and kick. */
     fun createImported(sanction: ImportedSanction, txAdminId: String?, antiCheatId: String?): UserBan = save(UserBan(
         affectedUser = sanction.affected,
         fromUser = sanction.from,

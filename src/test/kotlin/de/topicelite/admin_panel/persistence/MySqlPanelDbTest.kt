@@ -6,7 +6,7 @@ import org.springframework.test.context.DynamicPropertySource
 
 class MySqlPanelDbTest : PanelDbTestBase() {
     companion object {
-        // Ältestes unterstütztes Release (utf8mb4 ist ab MySQL 8 Standard).
+        // Oldest supported release (utf8mb4 is the default from MySQL 8 on).
         private val db = MySQLContainer("mysql:8.0")
 
         @JvmStatic

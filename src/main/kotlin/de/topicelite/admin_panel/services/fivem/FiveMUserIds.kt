@@ -10,14 +10,14 @@ import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
 
 /**
- * Die Kennungs-Arten, die ein [FiveMUser] sammelt, in der Reihenfolge der Anzeige. Eine Stelle für
- * Präfix, Sammlung am Spieler, Suche im Repository und die Beschriftungen der Doppelt-Ansichten.
+ * The id kinds a [FiveMUser] collects, in display order. One place for prefix, collection on the
+ * player, repository lookup and the labels of the duplicate views.
  */
 internal enum class FiveMIdKind(
     val prefix: String,
-    /** Schlüssel des Filters auf der Seite „Mehrere IDs“. */
+    /** Filter key on the "multiple ids" page. */
     val filterKey: String,
-    /** Überschrift in „geteilte IDs“ eines Spielers. */
+    /** Heading in a player's "shared ids". */
     val sharedLabel: String,
     val ids: (FiveMUser) -> MutableSet<String>,
     val findUsers: (FiveMUserRepository, String) -> List<FiveMUser>,
@@ -29,7 +29,7 @@ internal enum class FiveMIdKind(
     XBL("xbl:", "xbl", "Xbox Live", FiveMUser::xblIds, FiveMUserRepository::findUsersByXblId),
     FIVEM("fivem:", "fivem", "FiveM", FiveMUser::fiveMIds, FiveMUserRepository::findUsersByFiveMId);
 
-    /** Hinweis „mehrere IDs“ mit Anzahl; bei FiveM ohne, wie schon immer auf der Seite. */
+    /** "Multiple ids" hint with count; FiveM without count. */
     fun multipleLabel(count: Int): String = when (this) {
         LICENSE1 -> "License1: $count"
         LICENSE2 -> "License2: $count"
@@ -45,8 +45,8 @@ internal enum class FiveMIdKind(
 }
 
 /**
- * Lesende Abfragen über die Kennungen der Spieler: mehrere IDs an einem Spieler, dieselbe ID an
- * mehreren Spielern. Baut [FiveMUserService] selbst.
+ * Read queries over player ids: several ids on one player, the same id on several players.
+ * Constructed by [FiveMUserService].
  */
 internal class FiveMUserIdLookup(
     private val repository: FiveMUserRepository,
@@ -59,8 +59,8 @@ internal class FiveMUserIdLookup(
             .takeIf { it.isNotEmpty() }?.joinToString(", ")
 
     /**
-     * Ohne [filter] blättert die Datenbank; mit Filter auf eine ID-Art werden alle Kandidaten geladen
-     * und im Speicher geblättert.
+     * Without [filter] the database pages; with a filter on an id kind all candidates are loaded and
+     * paged in memory.
      */
     fun usersWithMultipleIds(page: Int, size: Int, filter: String?): Pair<List<FiveMUser>, Long> {
         if (filter.isNullOrBlank()) return inPageOrder(repository.findMultipleIdsUserIds(PageRequest.of(page, size)))
@@ -79,7 +79,7 @@ internal class FiveMUserIdLookup(
     fun usersWithSharedIds(page: Int, size: Int): Pair<List<FiveMUser>, Long> =
         inPageOrder(repository.findSharedIdsUserIds(PageRequest.of(page, size)))
 
-    /** Die Spieler einer Seite von IDs, in der Reihenfolge der Seite. */
+    /** The players of a page of ids, in page order. */
     private fun inPageOrder(idsPage: Page<Long>): Pair<List<FiveMUser>, Long> {
         if (idsPage.content.isEmpty()) return Pair(emptyList(), idsPage.totalElements)
         val idOrder = idsPage.content.withIndex().associate { it.value to it.index }
@@ -87,15 +87,15 @@ internal class FiveMUserIdLookup(
         return Pair(users, idsPage.totalElements)
     }
 
-    /** Jede geteilte Kennung der Art [kind] mit allen Spielern, die sie tragen. */
+    /** Every shared id of [kind] with all players carrying it. */
     fun sharedWithUsers(kind: FiveMIdKind, usersWithShared: List<FiveMUser>): Map<String, List<FiveMUser>> =
         usersWithShared.flatMap { kind.ids(it) }.toSet()
             .associateWith { kind.findUsers(repository, it) }
             .filterValues { it.size > 1 }
 
     /**
-     * Alle Panel-User, deren Spieler eine der [ids] (mit Präfix, `discord:` eingeschlossen) oder der
-     * [hardwareIds] trägt.
+     * All panel users whose player carries one of the [ids] (with prefix, `discord:` included) or of
+     * the [hardwareIds].
      */
     fun usersByIds(ids: List<String>, hardwareIds: List<String>): Set<User> {
         val users = mutableSetOf<User>()
@@ -111,7 +111,7 @@ internal class FiveMUserIdLookup(
         return users
     }
 
-    /** Je ID-Art die Kennungen von [fiveMUser], die auch ein anderer Spieler trägt. */
+    /** Per id kind, the ids of [fiveMUser] that another player carries too. */
     fun sharedIdsOf(fiveMUser: FiveMUser): Map<String, Map<String, List<FiveMUser>>> =
         FiveMIdKind.entries.associate { kind ->
             kind.sharedLabel to kind.ids(fiveMUser)

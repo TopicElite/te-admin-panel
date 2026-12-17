@@ -3,8 +3,8 @@ package de.topicelite.admin_panel.services.report
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 
 /**
- * `POST /api/fivem/report/create` — Schnappschuss aus te_staff (`server/report.lua`), gesendet von
- * te_bridge (`reportCreate`). Positionen in Metern, `distance`/`heightDiff` relativ zum Melder.
+ * `POST /api/fivem/report/create`: snapshot from te_staff (`server/report.lua`), sent by te_bridge
+ * (`reportCreate`). Positions in meters, `distance`/`heightDiff` relative to the reporter.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class IngameReportCreateRequest(
@@ -43,20 +43,20 @@ data class IngameReportPlayerDto(
     val dead: Boolean = false,
     val onDuty: Boolean = false,
     val reporter: Boolean = false,
-    /** `pending` = Screenshot angefordert, `skipped` = nicht angefordert (aus bzw. Teamler im Dienst). */
+    /** `pending` = screenshot requested, `skipped` = not requested (disabled, or staff member on duty). */
     val screenshot: String = "pending",
 )
 
-/** `POST /api/fivem/report/{id}/screenshot` — entweder [image] (Base64, mit oder ohne `data:`-Präfix) oder [error]. */
+/** `POST /api/fivem/report/{id}/screenshot`: either [image] (Base64, with or without `data:` prefix) or [error]. */
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class IngameReportScreenshotRequest(
     val serverId: Int = 0,
     val image: String? = null,
-    /** `timeout` oder `failed` (Text der Fehlermeldung von screenshot-basic geht nur ins Log). */
+    /** `timeout` or `failed` (the screenshot-basic error text only goes to the log). */
     val error: String? = null,
 )
 
-/** Antwort an te_staff. [message] geht wörtlich als Hinweis an den Melder (Ich-Form, kein „wir“). */
+/** Answer to te_staff. [message] is shown verbatim to the reporter (first person singular, no "we"). */
 data class IngameReportCreateResult(
     val accepted: Boolean,
     val message: String,
@@ -66,7 +66,7 @@ data class IngameReportCreateResult(
     val capturedNotice: String? = null,
 )
 
-/** Einstellungen für te_staff (`GET /api/fivem/report/config`). FiveM prüft damit nur vor, das Panel entscheidet. */
+/** Settings for te_staff (`GET /api/fivem/report/config`). FiveM only pre-checks with them, the panel decides. */
 data class IngameReportFiveMConfig(
     val enabled: Boolean,
     val radius: Int,

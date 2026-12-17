@@ -19,12 +19,12 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 /**
- * Stammdaten der Fraktionen.
+ * Master data of the factions.
  *
- * **Ablauf-Logik sitzt ausschließlich hier.** Testphase und Aufbauschutz werden als absolutes
- * Enddatum gespeichert; ob sie noch laufen, wird bei jedem Mapping gegen `SystemTime.today()`
- * gerechnet. Es gibt bewusst **keinen `@Scheduled`-Job**, der Status automatisch weiterdreht —
- * eine abgelaufene Testphase ist eine Entscheidungsvorlage fürs Team, kein Automatismus.
+ * **Expiry logic lives only here.** Test phase and build protection are stored as absolute end
+ * dates; whether they are still running is computed against `SystemTime.today()` on every mapping.
+ * There is deliberately **no `@Scheduled` job** advancing the status: an expired test phase is a
+ * decision for the team, not an automatism.
  */
 @Service
 @Transactional
@@ -40,16 +40,16 @@ class FactionService(
 ) {
 
     /**
-     * Mitgliederplätze, die **jede** illegale Fraktion ohne Zukauf hat (Einstellung `factions.base-slots`,
-     * 0 = Plätze werden nicht geführt), und die Obergrenze der zukaufbaren Zusatzplätze
-     * (`factions.max-extra-slots`). Serverweite Regel, deshalb Einstellung und keine Spalte — siehe `Faction.extraSlots`.
+     * Member slots **every** illegal faction has without purchase (setting `factions.base-slots`,
+     * 0 = slots are not tracked), and the cap on purchasable extra slots (`factions.max-extra-slots`).
+     * A server-wide rule, hence a setting and not a column; see `Faction.extraSlots`.
      */
     private val baseSlots: Int get() = settings.get(de.topicelite.admin_panel.settings.HouseRuleSettings.FACTION_BASE_SLOTS)
     private val maxExtraSlots: Int get() = settings.get(de.topicelite.admin_panel.settings.HouseRuleSettings.FACTION_MAX_EXTRA_SLOTS)
 
     /**
-     * Übersichtsliste. Bewusst mit vier Sammel-Queries statt je Fraktion nachzuschlagen —
-     * bei ~40 Fraktionen wäre das sonst ein N+1 über zwei Datenbanken.
+     * Overview list. Deliberately uses four aggregate queries instead of per-faction lookups, which
+     * would be an N+1 across two databases.
      */
     @Transactional(readOnly = true)
     fun getOverview(): List<FactionListItemDto> {
@@ -122,26 +122,24 @@ class FactionService(
     }
 
     /**
-     * Platzauslastung einer illegalen Fraktion — `null` für alle anderen Typen, weil dort weder
-     * Plätze zugekauft werden noch eine Überschreitung existiert.
+     * Slot usage of an illegal faction; `null` for all other types, which buy no slots.
      *
-     * Nimmt die **fertige** Mitgliederliste entgegen statt selbst zu zählen: der Aufrufer hat sie
-     * für den Mitglieder-Reiter ohnehin geladen (ein FiveM-DB-Roundtrip), und nur so zeigt die
-     * Warnung dieselbe Zahl wie die Tabelle darunter.
+     * Takes the **finished** member list instead of counting itself: the caller loaded it for the
+     * members tab anyway (one FiveM DB round trip), and only this way the warning shows the same
+     * count as the table below it.
      */
     fun slotUsage(faction: Faction, members: FactionMembersDto): FactionSlotUsageDto? {
         if (faction.type != FactionType.ILLEGAL) return null
         val base = baseSlots
-        if (base == 0) return null  // Plätze werden auf dieser Installation nicht geführt
+        if (base == 0) return null  // slots are not tracked on this installation
         return FactionSlotUsageDto(
             baseSlots = base,
             extraSlots = faction.extraSlots,
             maxExtraSlots = maxExtraSlots,
             totalSlots = base + faction.extraSlots,
             used = members.rows.size,
-            // Ohne Job-Bindung stehen die Mitglieder vollständig in unserer eigenen DB — ein
-            // FiveM-Ausfall macht die Zahl dann nicht ungenau. Genau das ist bei illegalen
-            // Fraktionen der Normalfall.
+            // Without a job binding all members are in the panel DB, so a FiveM outage does not
+            // make the count inaccurate. That is the usual case for illegal factions.
             reliable = members.dbReachable || !members.jobBound,
         )
     }
@@ -150,11 +148,11 @@ class FactionService(
     fun getEntity(id: Long): Faction =
         factionRepository.findById(id).orElseThrow { FactionException(UiMessage("faction.error.not-found")) }
 
-    /** Fraktionen, die diesen FiveM-Job tragen — für den Rückverweis auf `/fivem/jobs/{name}`. */
+    /** Factions bound to this FiveM job, for the back link on the job page. */
     @Transactional(readOnly = true)
     fun findByJobName(jobName: String): List<Faction> = factionRepository.findByJobName(jobName)
 
-    /** Job-Auswahl im Stammdaten-Formular. Leer, wenn die FiveM-DB gerade nicht erreichbar ist. */
+    /** Empty while the FiveM DB is unreachable. */
     @Transactional(readOnly = true)
     fun getAllJobsForSelect(): List<FiveMJobInfo> = fiveMCharacterService.getAllJobs()
 
@@ -177,16 +175,14 @@ class FactionService(
     }
 
     /**
-     * Einzelfeld-Update für die Inline-Bearbeitung auf der Detailseite (Stift → Feld → Speichern).
+     * Single-field update for inline editing on the detail page.
      *
-     * Bewusst **eine** Route mit Whitelist ([editableFields]) statt zwölf Einzel-Endpunkte: die Felder
-     * verhalten sich bis auf Parsing und Validierung identisch, und eine Whitelist macht sofort
-     * sichtbar, was von außen schreibbar ist. Alles nicht Gelistete fliegt raus — insbesondere
-     * `status` (läuft über [transitionTo]/[dissolve], die die Auflösungsdaten mitpflegen) und alle
-     * abgeleiteten Werte.
+     * Deliberately **one** route with an allowlist ([editableFields]) instead of one endpoint per field:
+     * the allowlist shows at a glance what is writable from outside. Everything else is refused, notably
+     * `status` (goes through [transitionTo]/[dissolve], which maintain the dissolution data) and all
+     * derived values.
      *
-     * Leerer Wert = Feld leeren, wo das fachlich erlaubt ist; beim Namen wäre das ein kaputter
-     * Datensatz, deshalb wird dort abgelehnt.
+     * A blank value clears the field where allowed; the name refuses it.
      */
     fun updateField(id: Long, field: String, rawValue: String?, webUser: WebUser) {
         val faction = getEntity(id)
@@ -199,7 +195,7 @@ class FactionService(
         factionAuditService.record(faction, field, before, editable.display(faction), webUser.user)
     }
 
-    /** Ein von außen schreibbares Feld: Wert für den Verlauf, Prüfen und Setzen (Beschriftung `faction.history.field.<feld>`). */
+    /** A field writable from outside: value for the history, check and set (label `faction.history.field.<field>`). */
     private class EditableField(
         val display: (Faction) -> String,
         val apply: (Faction, String?) -> Unit,
@@ -235,10 +231,7 @@ class FactionService(
         },
     )
 
-    /**
-     * Leer = keine Zusatzplätze. Ein Pflichtfeld wäre hier unnötig streng: „nichts eingetragen" und
-     * „nichts dazugekauft" meinen dasselbe.
-     */
+    /** Blank = no extra slots: "nothing entered" and "nothing purchased" mean the same. */
     private fun parseExtraSlots(value: String?): Int {
         val extra = if (value == null) 0 else value.toIntOrNull()
             ?: throw FactionException(UiMessage("faction.error.not-a-number", value))
@@ -254,14 +247,12 @@ class FactionService(
         }
 
     /**
-     * Führt die Fraktion in eine andere Phase.
+     * Moves the faction to another phase.
      *
-     * Erlaubt sind ausschließlich die Übergänge aus [FactionStatus.allows] — es gibt bewusst
-     * kein freies Status-Feld mehr, jede Phase hat ihren eigenen Button. Der Server prüft
-     * trotzdem gegen, damit ein zusammengebauter POST nicht an der UI vorbei springt.
+     * Only the transitions from [FactionStatus.allows] are permitted; each phase has its own button,
+     * and the server checks again so a crafted POST cannot bypass the UI.
      *
-     * [FactionStatus.DISSOLVED] ist hier nicht erreichbar: Auflösen braucht einen Grund und
-     * läuft über [dissolve].
+     * [FactionStatus.DISSOLVED] is not reachable here: dissolving needs a reason and goes through [dissolve].
      */
     fun transitionTo(id: Long, target: FactionStatus, webUser: WebUser) {
         if (target == FactionStatus.DISSOLVED) throw FactionException(UiMessage("faction.error.use-dissolve"))
@@ -270,8 +261,8 @@ class FactionService(
             throw FactionException(UiMessage("faction.error.transition", UiMessage(faction.status.labelKey), UiMessage(target.labelKey)))
         }
 
-        // Aus einer Auflösung zurück: die Auflösungsdaten müssen mit weg, sonst hängt die rote
-        // Kachel an einer wieder aktiven Fraktion.
+        // Back from dissolution: clear the dissolution data, otherwise the red tile stays on an
+        // active faction.
         if (faction.status == FactionStatus.DISSOLVED) {
             faction.dissolvedAt = null
             faction.dissolvedReason = null
@@ -286,10 +277,7 @@ class FactionService(
         factionAuditService.record(faction, "status", before, factionAuditService.value(target), webUser.user)
     }
 
-    /**
-     * Setzt Testphase und Aufbauschutz. Gespeichert werden nur die *Enddaten* — ab dann
-     * beantwortet sich „läuft noch?" allein aus dem Datum.
-     */
+    /** Sets test phase and build protection. Only the *end dates* are stored; "still running?" follows from them. */
     fun startTrial(id: Long, startAt: LocalDate, trialDays: Long, buildProtectionDays: Long, webUser: WebUser) {
         rules.requireTrial()
         if (trialDays !in 1..MAX_TRIAL_DAYS) throw FactionException(UiMessage("faction.error.trial-days"))
@@ -311,8 +299,7 @@ class FactionService(
         faction.updatedAt = utcNow()
         factionRepository.save(faction)
 
-        // Drei Einzeleintraege statt eines Sammel-Eintrags: im Verlauf will man sehen, welches
-        // Datum sich wie verschoben hat, nicht nur "Testphase gestartet".
+        // Three separate entries so the history shows how each date moved.
         factionAuditService.record(faction, "status", beforeStatus, factionAuditService.value(faction.status), webUser.user)
         factionAuditService.record(faction, "trialEndAt", beforeTrial,
             factionAuditService.format(faction.trialEndAt), webUser.user)
@@ -337,12 +324,11 @@ class FactionService(
             factionAuditService.value(FactionStatus.DISSOLVED) + " ($trimmed)", webUser.user)
     }
 
-    /** `null`/leer = bewusst keine Job-Bindung. Sonst muss der Job in der Game-DB existieren. */
+    /** `null`/blank = no job binding. Otherwise the job must exist in the game DB. */
     private fun validateJob(jobName: String?): String? {
         val trimmed = jobName?.trim()?.ifBlank { null } ?: return null
         val jobs = fiveMCharacterService.getAllJobs()
-        // Leere Liste = FiveM-DB nicht erreichbar. Dann lieber durchlassen als das Speichern
-        // der Stammdaten an einem Ausfall der Game-DB scheitern zu lassen.
+        // Empty list = FiveM DB unreachable; let it pass rather than fail saving on a game DB outage.
         if (jobs.isEmpty()) return trimmed
         if (jobs.none { it.name == trimmed }) throw FactionException(UiMessage("faction.error.unknown-job", trimmed))
         return trimmed
@@ -351,7 +337,7 @@ class FactionService(
     private fun jobLabelMap(): Map<String, String> =
         fiveMCharacterService.getAllJobs().associate { it.name to it.label }
 
-    /** Verbleibende volle Tage bis [end]; `null` wenn kein Datum, `0` wenn abgelaufen. */
+    /** Remaining full days until [end]; `null` without a date, `0` when expired. */
     private fun remainingDays(end: LocalDate?): Long? {
         if (end == null) return null
         return ChronoUnit.DAYS.between(SystemTime.today(), end).coerceAtLeast(0)
@@ -360,12 +346,11 @@ class FactionService(
     private fun isTrialExpired(f: Faction): Boolean =
         f.status == FactionStatus.TEST_PHASE && f.trialEndAt != null && f.trialEndAt!!.isBefore(SystemTime.today())
 
-    /** `SELECT id, COUNT(..) GROUP BY id` liefert `List<Array<Any>>` — hier in eine Map überführt. */
+    /** Turns the `List<Array<Any>>` of `SELECT id, COUNT(..) GROUP BY id` into a map. */
     private fun List<Array<Any>>.toCountMap(): Map<Long, Long> =
         associate { (it[0] as Number).toLong() to (it[1] as Number).toLong() }
 
     private companion object {
-        /** Farbe einer Fraktion ohne eigene Wahl. */
         const val DEFAULT_COLOR = "#818cf8"
         const val MAX_TRIAL_DAYS = 365L
         const val MAX_BUILD_PROTECTION_DAYS = 90L

@@ -13,8 +13,8 @@ import net.dv8tion.jda.api.utils.MarkdownSanitizer
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Gemeinsames der Community-Klicks ([VerificationInteractions], [RolePanelInteractions]):
- * Antworten, Cooldown, Rollen auflösen und die Einträge in den Discord-Logs.
+ * Shared parts of the community clicks ([VerificationInteractions], [RolePanelInteractions]):
+ * replies, cooldown, role resolution and the entries in the Discord logs.
  */
 internal class CommunityInteractionSupport(
     private val roleCheckService: DiscordRoleCheckService,
@@ -23,7 +23,7 @@ internal class CommunityInteractionSupport(
 ) {
     private val logger = logger()
 
-    /** Merkt je Nutzer den letzten Klick; `true` = zu schnell nach dem letzten. */
+    /** Remembers each user's last click; `true` = too soon after the previous one. */
     class Cooldown(private val cooldownMs: Long) {
         private val lastClick = ConcurrentHashMap<DiscordId, Long>()
 
@@ -49,7 +49,7 @@ internal class CommunityInteractionSupport(
 
     fun canAssign(role: Role): Boolean = roleCheckService.canAssign(role)
 
-    /** Löst Rollen-IDs auf; fehlende oder nicht vergebbare Rollen landen als Problemtext in `second`. */
+    /** Resolves role IDs; missing or non-assignable roles end up as problem text in `second`. */
     fun resolveRoles(guild: Guild, roleIds: List<Long>): Pair<List<Role>, List<String>> {
         val roles = mutableListOf<Role>()
         val problems = mutableListOf<String>()

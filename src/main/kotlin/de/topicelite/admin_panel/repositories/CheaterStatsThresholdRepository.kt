@@ -6,11 +6,10 @@ import de.topicelite.admin_panel.enums.CheaterStatsActionStage
 import org.springframework.data.jpa.repository.JpaRepository
 
 /**
- * Die Schwellen je Endpunkt und Folge.
+ * The thresholds per endpoint and consequence.
  *
- * Gelesen werden sie fast immer ueber `CheaterStatsEndpointPolicy.thresholds` (EAGER) — dieses
- * Repository braucht es nur, um einzelne Zeilen gezielt zu speichern, ohne die ganze Policy
- * durch den Cascade zu schicken.
+ * Almost always read through `CheaterStatsEndpointPolicy.thresholds` (EAGER); this repository only saves
+ * single rows without sending the whole policy through the cascade.
  */
 interface CheaterStatsThresholdRepository : JpaRepository<CheaterStatsThreshold, Long> {
 

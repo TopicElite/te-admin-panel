@@ -18,12 +18,12 @@ import de.topicelite.admin_panel.services.fivem.LuaText.tok
 import de.topicelite.admin_panel.services.fivem.LuaText.vec3Of
 
 /**
- * Erzeugt die Configs der Shops (`ox_inventory`), Ankauf-Shops und des Craftings (eigene Skripte, Pfad je
- * Server über `ItemFilePaths`). Rein funktional wie [LuaGeneratorService], der hierher weiterreicht.
+ * Generates the configs of the shops (`ox_inventory`), sell shops and crafting (own scripts, path per server via
+ * `ItemFilePaths`). Pure like [LuaGeneratorService], which delegates here.
  */
 internal object ShopLuaGenerator {
 
-    /** Ziel: `ox_inventory/data/shops.lua`. */
+    /** Target: `ox_inventory/data/shops.lua`. */
     fun generateShops(
         shops: List<ShopDefinition>,
         itemsByShopId: Map<Long, List<ShopItem>>,
@@ -38,7 +38,7 @@ internal object ShopLuaGenerator {
         val sb = StringBuilder(HEADER)
         sb.append("return {\n")
         for (shop in filtered) {
-            // Vorab, damit die Meldung den Shop nennt — tok() selbst weiß nicht, wo es steht.
+            // Checked up front so the message names the shop; tok() itself does not know where it is.
             LuaGeneratorService.requireShopNumbers("Shop '${shop.shopKey}': ", shop.groupsText, shop.locationsText, shop.targetsText)
             sb.append("\t[").append(luaStr(shop.shopKey)).append("] = {\n")
             sb.append("\t\tname = ").append(luaStr(shop.label)).append(",\n")
@@ -64,7 +64,7 @@ internal object ShopLuaGenerator {
         return sb.toString()
     }
 
-    /** `job|grade` je Zeile → `groups = { ['job'] = grade }`. */
+    /** `job|grade` per line → `groups = { ['job'] = grade }`. */
     private fun appendGroups(sb: StringBuilder, groupsText: String?) {
         val groups = rows(groupsText).takeIf { it.isNotEmpty() } ?: return
         sb.append("\t\tgroups = {\n")
@@ -75,7 +75,7 @@ internal object ShopLuaGenerator {
         sb.append("\t\t},\n")
     }
 
-    /** `x|y|z` je Zeile → `locations = { vec3(…) }`. */
+    /** `x|y|z` per line → `locations = { vec3(…) }`. */
     private fun appendLocations(sb: StringBuilder, locationsText: String?) {
         val locations = rows(locationsText).takeIf { it.isNotEmpty() } ?: return
         sb.append("\t\tlocations = {\n")
@@ -83,7 +83,7 @@ internal object ShopLuaGenerator {
         sb.append("\t\t},\n")
     }
 
-    /** `x|y|z|length|width|heading|minZ|maxZ|distance` je Zeile → Target-Zonen. */
+    /** `x|y|z|length|width|heading|minZ|maxZ|distance` per line → target zones. */
     private fun appendTargets(sb: StringBuilder, targetsText: String?) {
         val targets = rows(targetsText).takeIf { it.isNotEmpty() } ?: return
         sb.append("\t\ttargets = {\n")
@@ -116,12 +116,11 @@ internal object ShopLuaGenerator {
     }
 
     /**
-     * Ziel: Config des Ankauf-Skripts (`Config.Shops`).
+     * Target: config of the sell script (`Config.Shops`).
      *
-     * [catalogPrices] `null` = eingetragene Preise. Sonst bekommt jede Zeile ihren Katalog-Schlüssel
-     * `key = 'sellitems.<shop>.<item>'`, und `price` ist der wirksame Katalogwert, falls der Katalog den
-     * Schlüssel kennt — das Ankauf-Skript kommt so mit und ohne Preisabfrage beim Wirtschafts-Skript auf
-     * denselben Betrag.
+     * [catalogPrices] `null` = entered prices. Otherwise every line gets its catalog key
+     * `key = 'sellitems.<shop>.<item>'`, and `price` is the effective catalog value if the catalog knows the key, so
+     * the sell script arrives at the same amount with or without asking the economy script for the price.
      */
     fun generateSellShops(
         shops: List<SellShop>,
@@ -182,7 +181,7 @@ internal object ShopLuaGenerator {
         return sb.toString()
     }
 
-    /** Ziel: Config des Crafting-Skripts (`Config.Categories/Recipes/Workbenches`). */
+    /** Target: config of the crafting script (`Config.Categories/Recipes/Workbenches`). */
     fun generateCrafting(
         categories: List<CraftCategory>,
         recipes: List<CraftRecipe>,
@@ -258,8 +257,8 @@ internal object ShopLuaGenerator {
 
     /**
      * `registered=true; serial=PD` -> `{ registered = true, serial = 'PD' }`.
-     * Trennt an `;` (und Zeilenumbrüchen), Schlüssel/Wert am **ersten** `=`. Gibt `null` zurück,
-     * wenn nichts Verwertbares drinsteht — dann schreibt der Generator gar kein `metadata`.
+     * Splits at `;` (and line breaks), key/value at the **first** `=`. Returns `null` when nothing usable is in it;
+     * the generator then writes no `metadata` at all.
      */
     private fun luaMetadata(text: String?): String? {
         val pairs = (text ?: "").split(";", "\n").mapNotNull { entry ->
@@ -274,18 +273,17 @@ internal object ShopLuaGenerator {
     }
 
     /**
-     * Gültiger Bezeichner -> `key`, sonst `['key']` (Lua erlaubt beides). Lua-Schlüsselwörter sind
-     * keine Bezeichner: `{ end = 1 }` wäre ein Syntaxfehler und die ganze shops.lua lüde nicht.
+     * Valid identifier -> `key`, otherwise `['key']` (Lua allows both). Lua keywords are no identifiers:
+     * `{ end = 1 }` would be a syntax error and the whole shops.lua would not load.
      */
     private fun luaKey(key: String): String =
         if (key.matches(LuaGeneratorService.LUA_IDENTIFIER) && key !in LuaGeneratorService.LUA_KEYWORDS) key else "[${luaStr(key)}]"
 
     /**
-     * Typ eines metadata-Werts: `true`/`false` und Zahlen bleiben Literale, alles andere wird
-     * String. Bereits quotierte Eingaben werden entquotet und sauber neu escaped — sonst stünde
-     * bei `serial='PD'` am Ende `'\'PD\''` in der Lua.
-     * Zahl heißt [LuaGeneratorService.LUA_NUMBER], nicht `toDoubleOrNull()`: das nimmt auch `+5`, `1d`, `NaN`, `Infinity`
-     * und Hex-Floats an — unverpackt in der Lua ein Syntaxfehler bzw. ein Zugriff auf eine globale Variable.
+     * Type of a metadata value: `true`/`false` and numbers stay literals, everything else becomes a string. Quoted
+     * input is unquoted and escaped again, otherwise `serial='PD'` would end up as `'\'PD\''` in the Lua.
+     * A number means [LuaGeneratorService.LUA_NUMBER], not `toDoubleOrNull()`: that also accepts `+5`, `1d`, `NaN`,
+     * `Infinity` and hex floats, which unwrapped in the Lua are a syntax error or an access to a global variable.
      */
     private fun luaValue(raw: String): String = when {
         raw.equals("true", ignoreCase = true) || raw.equals("false", ignoreCase = true) -> raw.lowercase()

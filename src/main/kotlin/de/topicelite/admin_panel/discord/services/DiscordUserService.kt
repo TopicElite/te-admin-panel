@@ -28,10 +28,10 @@ class DiscordUserService(
     }
 
     /**
-     * Alle Guild-Member (fuer den naechtlichen Namens-Abgleich).
+     * All guild members (for the nightly name sync).
      *
-     * `loadMembers()` liefert den Cache, sobald dieser vollstaendig ist -- mit
-     * `MemberCachePolicy.ALL` + `GUILD_MEMBERS`-Intent ist das der Normalfall.
+     * `loadMembers()` returns the cache once it is complete; with
+     * `MemberCachePolicy.ALL` + `GUILD_MEMBERS` intent that is the normal case.
      */
     fun getAllMembers(): List<DiscordMemberDto> {
         return try {

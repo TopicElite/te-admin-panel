@@ -20,24 +20,20 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 /**
- * Der einzige Ort, an dem HTTP zu CheaterStats gesprochen wird.
+ * The only place that talks HTTP to CheaterStats.
  *
- * ## `NOT_SUPPORTED` ist der Kern dieser Klasse
- * Der Aufruf hängt im Connect-Pfad, und `PlayerConnectService` ist klassenweit `@Transactional`.
- * Ohne diese Annotation hielte jeder HTTP-Call eine **offene DB-Transaktion** für die Dauer der
- * Antwort — bei mehreren Endpunkten je Connect summiert sich das zu Sperren, die nichts mit der
- * Datenbank zu tun haben. `NOT_SUPPORTED` setzt die laufende Transaktion für die Dauer des Calls
- * aus (Muster: `UserBanService`); zur Antwortzeit kommt noch die Wartezeit der Drossel
- * ([CheaterStatsThrottle]).
+ * ## `NOT_SUPPORTED` is essential
+ * The call runs in the connect path, and `PlayerConnectService` is `@Transactional` class-wide.
+ * Without suspending the transaction, every HTTP call (plus throttle wait) would hold an open DB
+ * transaction for the duration of the response.
  *
- * Damit das trägt, nimmt die Klasse **ausschließlich Primitive** entgegen und gibt **rohe
- * Strings** zurück: Käme eine JPA-Entity herein, würde ein Lazy-Zugriff während der ausgesetzten
- * Transaktion sofort scheitern. Persistiert wird ausschließlich beim Aufrufer.
+ * For this to work the class takes **only primitives** and returns **raw strings**: a JPA entity
+ * passed in would fail on lazy access while the transaction is suspended. Persisting happens at
+ * the caller.
  *
- * ## Fehlerzuordnung
- * 4xx ist eine **Ablehnung** (unser Problem — Token,
- * Kontingent, Ratelimit), alles andere ein **Ausfall**. Nur Letzteres darf den Cache-Fallback
- * auslösen; die Entscheidung trifft [CheaterStatsErrorType.allowsFallback], nicht der Aufrufer.
+ * ## Error mapping
+ * 4xx is a **rejection** (our problem: token, quota, rate limit), anything else an **outage**.
+ * Only an outage may trigger the cache fallback; [CheaterStatsErrorType.allowsFallback] decides.
  */
 @Service
 class CheaterStatsApiClient(
@@ -46,7 +42,7 @@ class CheaterStatsApiClient(
 
     private val logger = LoggerFactory.getLogger(CheaterStatsApiClient::class.java)
 
-    /** ⚠️ Timeouts sind Pflicht: der Call blockiert einen Spieler im Verbindungsbildschirm. */
+    /** Timeouts are mandatory: the call blocks a player on the connect screen. */
     private val restClient = RestClient.builder()
         .requestFactory(HttpComponentsClientHttpRequestFactory(
             HttpClients.custom()
@@ -62,16 +58,15 @@ class CheaterStatsApiClient(
         .build()
 
     /**
-     * Ruft einen Endpunkt auf und gibt die **rohe** Antwort zurück.
+     * Calls an endpoint and returns the **raw** response.
      *
-     * Bewusst kein `body<T>()`: Jackson würde hier deserialisieren, und ein Schemafehler käme als
-     * dieselbe Exception an wie ein Netzwerkfehler. Geparst wird beim Aufrufer, wo ein Fehlschlag
-     * als eigener [CheaterStatsErrorType.PARSE_ERROR] sichtbar wird.
+     * Deliberately no `body<T>()`: a schema error would arrive as the same exception as a network
+     * error. The caller parses, so a failure shows up as [CheaterStatsErrorType.PARSE_ERROR].
      *
-     * @param extraParams zusätzliche Query-Parameter (`game` bei `threadscore`, `keyword` bei
-     *   `checkMessages`). Werte werden URL-kodiert — `keyword` ist Freitext aus der UI.
-     * @param queryParamOverride überschreibt den Standard-Parameternamen; nötig für `ws`, das
-     *   wahlweise `discordId`, `license` oder `name` entgegennimmt.
+     * @param extraParams additional query parameters (`game` for `threadscore`, `keyword` for
+     *   `checkMessages`). Values are URL-encoded; `keyword` is free text from the UI.
+     * @param queryParamOverride overrides the default parameter name; needed for `ws`, which takes
+     *   `discordId`, `license` or `name`.
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     fun call(
@@ -92,20 +87,19 @@ class CheaterStatsApiClient(
     )
 
     /**
-     * Wie [call], aber mit **fertiger** URL (für `checkUser`). Alle Endpunkte laufen über diesen
-     * einen Client, damit jeder Drossel, Wiederholung und Fehlerzuordnung bekommt.
+     * Like [call], but with a **ready-made** URL (for `checkUser`). All endpoints go through this
+     * one client so each gets throttling, retry and error mapping.
      *
-     * ## Ablauf
-     * 1. Sendeplatz reservieren und bis dahin warten. Ist der Platz weiter weg als
-     *    [maxThrottleWaitMs], wird **gar nicht** gesendet ([CheaterStatsCallResult.Skipped]) —
-     *    ein absehbares 429 hilft niemandem und verlängert nur die Strafe.
-     * 2. Aufrufen.
-     * 3. Bei einem echten Ratelimit `retry_after_seconds` auswerten, die Drossel für **alle**
-     *    nachziehen und **genau einmal** wiederholen — aber nur, wenn die Wartezeit kurz ist und
-     *    das Zeitbudget des Aufrufers sie noch hergibt.
+     * ## Flow
+     * 1. Reserve a send slot and wait for it. If the slot is further away than
+     *    [maxThrottleWaitMs], nothing is sent ([CheaterStatsCallResult.Skipped]): a predictable 429
+     *    only extends the penalty.
+     * 2. Call.
+     * 3. On a real rate limit, read `retry_after_seconds`, delay the throttle for **everyone** and
+     *    retry **exactly once**, but only if the wait is short and the caller's budget allows it.
      *
-     * @param maxThrottleWaitMs Zeitbudget für Warten **insgesamt** (Sendeplatz + Wiederholung).
-     *   Im Connect-Pfad steht dahinter ein Spieler im Verbindungsbildschirm.
+     * @param maxThrottleWaitMs total waiting budget (send slot + retry). In the connect path a
+     *   player is waiting on the connect screen.
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     fun callUrl(
@@ -119,7 +113,7 @@ class CheaterStatsApiClient(
 
         val waitMs = throttle.reserve(minIntervalMs, maxThrottleWaitMs)
         if (waitMs == null) {
-            // Bewusste Auslassung, kein Fehler: wird nicht protokolliert und weist niemanden ab.
+            // Deliberate skip, not an error: not recorded and rejects nobody.
             logger.warn(
                 "CheaterStats {} skipped: next send slot is more than {} ms away (throttle/rate limit)",
                 endpoint.path, maxThrottleWaitMs,
@@ -131,7 +125,7 @@ class CheaterStatsApiClient(
         val first = execute(endpoint, url, apiToken)
         val retryAfter = rateLimitRetryAfter(first) ?: return first
 
-        // Gilt für alle: der nächste Aufruf — egal aus welchem Connect-Thread — wartet mit.
+        // Applies globally: the next call from any connect thread waits as well.
         throttle.penalize(retryAfter)
 
         val remainingMs = (deadlineNanos - System.nanoTime()) / NANOS_PER_MILLI
@@ -149,7 +143,7 @@ class CheaterStatsApiClient(
         return execute(endpoint, url, apiToken)
     }
 
-    /** Ein einzelner HTTP-Versuch, ohne Drossel und ohne Wiederholung. */
+    /** A single HTTP attempt, without throttle or retry. */
     private fun execute(endpoint: CheaterStatsEndpoint, url: String, apiToken: String): CheaterStatsCallResult =
         try {
             val body = restClient.get()
@@ -162,8 +156,8 @@ class CheaterStatsApiClient(
         } catch (e: HttpClientErrorException) {
             val status = e.statusCode.value()
             val body = e.responseBodyAsString.take(MAX_ERROR_BODY)
-            // Der Body entscheidet bei 429 über den Typ — „Kontingent leer" und „zu schnell"
-            // teilen sich den Statuscode, brauchen aber gegensätzliche Maßnahmen.
+            // For 429 the body decides the type: "quota exhausted" and "too fast" share the
+            // status code but need opposite countermeasures.
             val type = CheaterStatsErrorType.fromHttpStatus(status, body)
             logger.warn("CheaterStats {} rejected: HTTP {} ({})", endpoint.path, status, type.displayName)
             CheaterStatsCallResult.Rejected(
@@ -178,8 +172,8 @@ class CheaterStatsApiClient(
                 type = CheaterStatsErrorType.SERVER_ERROR,
             )
         } catch (e: RestClientException) {
-            // RestClient verpackt Timeout und Connect-Fehler beide hierin; die Unterscheidung
-            // steckt nur in der Ursachenkette.
+            // RestClient wraps both timeout and connect failure here; only the cause chain tells
+            // them apart.
             val timedOut = generateSequence(e as Throwable) { it.cause }
                 .any { it is java.net.SocketTimeoutException }
             CheaterStatsCallResult.Unreachable(
@@ -189,10 +183,10 @@ class CheaterStatsApiClient(
         }
 
     /**
-     * Die Wartezeit aus einem **echten** Ratelimit, sonst `null`.
+     * The wait time from a **real** rate limit, otherwise `null`.
      *
-     * `OUT_OF_TOKENS` fällt hier bewusst heraus, obwohl es denselben Statuscode trägt: Warten
-     * hilft dagegen nicht, das Kontingent füllt sich erst zum Abrechnungstermin wieder.
+     * `OUT_OF_TOKENS` is excluded despite sharing the status code: waiting does not help, the
+     * quota only refills at the next billing date.
      */
     private fun rateLimitRetryAfter(result: CheaterStatsCallResult): Long? {
         if (result !is CheaterStatsCallResult.Rejected) return null
@@ -201,11 +195,10 @@ class CheaterStatsApiClient(
     }
 
     /**
-     * Liest die Wartezeit — erst aus dem Standard-Header `Retry-After`, dann aus dem Body.
+     * Reads the wait time, first from the `Retry-After` header, then from the body.
      *
-     * Der Body wird per Regex gelesen statt per Jackson: die Antwort ist ein Fehlerobjekt fremder
-     * Bauart, und ein Schemawechsel dort darf nicht als Parse-Fehler in unserer Fehlerliste
-     * landen. Findet die Regex nichts, greift der Standardwert des Aufrufers.
+     * Regex instead of Jackson: the body is a foreign error object, and a schema change there must
+     * not end up as a parse error in our error log. No match means the caller's default applies.
      */
     private fun parseRetryAfter(header: String?, body: String?): Long? {
         header?.trim()?.toLongOrNull()?.let { if (it >= 0) return it }
@@ -213,7 +206,7 @@ class CheaterStatsApiClient(
         return match.groupValues[1].toLongOrNull()
     }
 
-    /** Das Unterbrechungs-Flag bleibt stehen, sonst hängt der Shutdown an einem Aufruf, den niemand mehr auswertet. */
+    /** Restores the interrupt flag, otherwise shutdown hangs on a call nobody evaluates anymore. */
     private fun sleepQuietly(millis: Long) {
         try {
             Thread.sleep(millis)
@@ -222,7 +215,7 @@ class CheaterStatsApiClient(
         }
     }
 
-    /** Öffentlich, weil der Fehlerdienst die URL (redigiert) mitprotokolliert. */
+    /** Public because the error service logs the (redacted) URL. */
     fun buildUrl(
         endpoint: CheaterStatsEndpoint,
         baseUrl: String,
@@ -245,16 +238,16 @@ class CheaterStatsApiClient(
     }
 
     companion object {
-        /** Fällt nur an, wo keine Config zur Hand ist (Tests); im Betrieb kommt der Wert aus der DB. */
+        /** Only used without a config (tests); in production the value comes from the DB. */
         const val DEFAULT_MIN_INTERVAL_MS = 400L
 
-        /** Obergrenze fürs Warten, wenn der Aufrufer kein eigenes Zeitbudget nennt. */
+        /** Wait limit when the caller gives no budget of its own. */
         const val DEFAULT_MAX_THROTTLE_WAIT_MS = 5_000L
 
-        /** Länger wird nie auf eine Wiederholung gewartet: dahinter steht ein Spieler im Verbindungsbildschirm. */
+        /** Never wait longer for a retry: a player is waiting on the connect screen. */
         const val MAX_RETRY_AFTER_SECONDS = 3L
 
-        /** Wenn CheaterStats ein Ratelimit meldet, aber keine Wartezeit dazu. */
+        /** When CheaterStats reports a rate limit without a wait time. */
         const val DEFAULT_RETRY_AFTER_SECONDS = 2L
 
         private const val CONNECT_TIMEOUT_SECONDS = 3L

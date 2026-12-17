@@ -11,9 +11,9 @@ import net.dv8tion.jda.api.entities.Message
 import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent
 
 /**
- * Wertet die Modals der `/ticket`-Unterbefehle aus ([TicketCommandModals], `ticket_cmd_<unterbefehl>_<channelId>`).
- * Eingabefehler antworten sofort ephemer; vor der eigentlichen Arbeit kommt `deferReply`, weil
- * Discord die erste Antwort binnen 3 s will.
+ * Handles the modals of the `/ticket` subcommands ([TicketCommandModals], `ticket_cmd_<subcommand>_<channelId>`).
+ * Input errors reply ephemerally right away; before the actual work comes `deferReply`, because Discord
+ * wants the first reply within 3 s.
  */
 internal class TicketCommandSubmissions(
     private val guild: () -> Guild,
@@ -70,7 +70,7 @@ internal class TicketCommandSubmissions(
         val refused = mutableListOf<String>()
     }
 
-    /** `addToTicket` braucht den Member im Cache — wer nicht auf dem Server ist, wird nur gemeldet. */
+    /** `addToTicket` needs the member in the cache; anyone not on the server is only reported. */
     private fun addUser(ticket: Ticket, id: Long, result: AddResult) {
         val member = guild().getMemberById(id)
         if (member == null) {
@@ -82,8 +82,8 @@ internal class TicketCommandSubmissions(
     }
 
     /**
-     * `@everyone` öffnete das Ticket für den ganzen Server; verwaltete Rollen (Bots, Integrationen,
-     * Booster) vergibt Discord selbst — beides gehört nicht in ein Ticket.
+     * `@everyone` would open the ticket to the whole server; managed roles (bots, integrations, boosters)
+     * are assigned by Discord itself. Neither belongs in a ticket.
      */
     private fun addRole(ticket: Ticket, id: Long, result: AddResult) {
         val role = guild().getRoleById(id)
@@ -160,7 +160,7 @@ internal class TicketCommandSubmissions(
         event.hook.sendMessage(bot.get("bot.tickets.close-request.sent")).queue()
     }
 
-    /** Discord erzwingt den Haken schon (Pflicht-Gruppe) — hier nur die Gegenprobe. */
+    /** Discord already enforces the check (required group); this is only the double check. */
     private fun submitDelete(event: ModalInteractionEvent, ticket: Ticket) {
         if (TicketCommandModals.CONFIRM_YES !in TicketCommandModals.selectedValues(event, TicketCommandModals.CONFIRM))
             return event.replyEphemeral(bot.get("bot.tickets.delete.confirm-missing"))

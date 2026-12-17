@@ -2,18 +2,18 @@
 -- the online characters with their job.
 -- Signature and IP are checked in server/core/http.lua before a route runs.
 
-local VERSION = GetResourceMetadata(GetCurrentResourceName(), "version", 0) or "?"
-
 local function trimmed(value)
     return tostring(value or ""):match("^%s*(.-)%s*$")
 end
 
---- Also read by the panel's "Test connection": it keeps framework, integrations and characterIdFormat.
+--- Also read by the panel's "Test connection": it keeps framework, integrations and characterIdFormat. resources[]
+--- carry bridgeMin/compatible (manifest entry te_bridge_min), updates the newer releases (server/status/updates.lua).
 Http.route("GET", "^/v1/server/health", function(_, response)
     local adapter = Framework.get()
-    Http.sendJson(response, 200, {
+    local updates = Updates.list()
+    local answer = json.encode({
         status            = "online",
-        bridge            = VERSION,
+        bridge            = BridgeVersion,
         framework         = adapter and adapter.name or nil,
         characterIdFormat = CharacterKey.format(),
         inventory         = Inventory.system(),
@@ -21,7 +21,11 @@ Http.route("GET", "^/v1/server/health", function(_, response)
         playerCount       = #GetPlayers(),
         integrations      = Integrations.report(),
         resources         = RunningResources.list(),
+        updates           = #updates > 0 and updates or nil,
     })
+    -- json.encode({}) gives an empty object, which the panel does not read as a list: an empty list is written here
+    if #updates == 0 then answer = answer:gsub("^{", '{"updates":[],', 1) end
+    Http.sendRaw(response, 200, answer)
 end)
 
 local PANEL_CHECK_MS = 5000

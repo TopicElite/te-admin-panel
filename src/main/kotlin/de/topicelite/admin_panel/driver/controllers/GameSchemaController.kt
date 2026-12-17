@@ -96,7 +96,7 @@ class GameSchemaController(
         model.addAttribute("referenceMatches", ReferenceMatch.entries)
         model.addAttribute("referenceRoles", ReferenceRole.entries)
         if (probe && catalog != null) model.addAttribute("probe", gameSql.of(server)?.let { GameSchemaProbe.run(schema, it) })
-        // Format der Charakter-Kennung: eingestellt, Vorschlag aus echten Zeilen, was die Bridge meldet
+        // Character identifier format: configured value, suggestion from real rows, what the bridge reports
         val samples = if (catalog != null) gameSql.of(server)?.let { GameSchemaProbe.characterIdSamples(schema, it) } else null
         model.addAttribute("characterIdFormat", schema.characterIdFormat)
         model.addAttribute("characterIdSource", schema.characterIdSource)

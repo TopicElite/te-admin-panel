@@ -3,20 +3,19 @@ package de.topicelite.admin_panel.services.fivem
 import de.topicelite.admin_panel.enums.ConsumeType
 
 /**
- * Standardwerte für konsumierbare Items (esx_basicneeds) — die EINE Stelle dafür.
+ * Defaults for consumable items (esx_basicneeds), the single source for them.
  *
- * Zwei Abnehmer, die nicht auseinanderlaufen dürfen:
- *  - `LuaGeneratorService` schreibt [ConsumePreset.animLines] für Items ohne Anim-Override.
- *  - `inventory/items.html` bekommt die Werte als data-Attribute und belegt damit beim Aktivieren
- *    von „Konsumierbar" bzw. beim Typwechsel die leeren Felder vor (`static/js/item-editor.js`).
+ * Two consumers that must not drift apart:
+ *  - `LuaGeneratorService` writes [ConsumePreset.animLines] for items without an anim override.
+ *  - `inventory/items.html` gets the values as data attributes and prefills empty fields when "consumable" is
+ *    enabled or the type changes (`static/js/item-editor.js`).
  *
- * Status und Clip entsprechen dem häufigsten Wert der importierten Bestands-Items
- * (einmaliger Bestandsimport): Essen 650000 mit `mp_player_int_eat_burger_fp`,
- * Trinken 600000 mit `loop_bottle`. Der Clip ist bewusst die `_fp`-Variante — alle 130 importierten
- * Burger-Items nutzen sie, ein neues Item soll sich genauso bewegen wie die bestehenden.
- * Die Props sind Vanilla-Modelle, damit die Vorbelegung ohne Streaming-Resource sichtbar ist.
+ * Status and clip are the most common values of the imported items: food 650000 with
+ * `mp_player_int_eat_burger_fp`, drink 600000 with `loop_bottle`. The clip is the `_fp` variant on purpose so a
+ * new item moves like the existing ones. The props are vanilla models so the prefill shows without a streaming
+ * resource.
  *
- * ⚠️ Format-Kontrakt mit esx_basicneeds: `anim.name` (nie `clip`), `settings` ist Pflicht.
+ * ⚠️ Format contract with esx_basicneeds: `anim.name` (never `clip`), `settings` is required.
  */
 object ConsumeDefaults {
 
@@ -26,7 +25,7 @@ object ConsumeDefaults {
         val remove: Boolean,
         val animLines: List<String>,
     ) {
-        /** Genau das Format, in dem die Import-Items ihren `consumeAnimOverride` tragen. */
+        /** Exactly the format the imported items carry in their `consumeAnimOverride`. */
         val animLua: String get() = animLines.joinToString("\n")
     }
 

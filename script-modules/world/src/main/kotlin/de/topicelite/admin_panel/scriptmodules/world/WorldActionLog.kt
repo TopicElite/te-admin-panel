@@ -14,8 +14,8 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Protokoll der Welt-Seite (`/fivem/world`). Bisher nur Änderungen der Bevölkerung
- * (`action = POPULATION`): [detail] = vorher → nachher. Siehe `docs/jobs-world.md`.
+ * Log of the world page (`/fivem/world`). Currently only population changes
+ * (`action = POPULATION`): [detail] = before → after. See `docs/jobs-world.md`.
  */
 @Entity
 @Table(indexes = [Index(columnList = "createdAt")])

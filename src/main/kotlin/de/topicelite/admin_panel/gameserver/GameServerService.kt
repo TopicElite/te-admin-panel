@@ -181,6 +181,19 @@ class GameServerService(
         publish(server, deleted = false)
     }
 
+    /**
+     * Stores the newer releases te_bridge found for running resources ([ResourceUpdates]); `null` = a bridge that
+     * sends none, then the panel shows none. Not audited and no schema rebuild: it is only shown.
+     */
+    @Transactional
+    fun recordResourceUpdates(key: ServerKey, updates: List<ResourceUpdate>?) {
+        val server = find(key) ?: return
+        val json = ResourceUpdates.write(updates)
+        if (server.resourceUpdates == json) return
+        server.resourceUpdates = json
+        repository.save(server)
+    }
+
     /** The character key format te_bridge reported; `null` = a bridge that reports none. */
     @Transactional
     fun recordCharacterIdFormat(key: ServerKey, format: String?) {

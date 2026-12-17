@@ -6,7 +6,7 @@ import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
 
 /**
- * A contribution of a script module to a core page: a Thymeleaf [fragment] (`"fivem/tablet :: character-actions"`)
+ * A contribution of a script module to a core page: a Thymeleaf [fragment] (`"fivem/example :: character-actions"`)
  * that the core page inserts at the named [slot]. The core page never knows which modules exist; without
  * a module the slot stays empty.
  *

@@ -139,7 +139,7 @@
 
                         <div class="panel-card__body" style="display: flex; flex-direction: column; gap: 24px;">
 
-                            <!-- Basisfelder -->
+                            <!-- Base fields -->
                             <div class="permission-section">
                                 <h3 th:text="#{inventory.items.basic}">Basis</h3>
                                 <div class="form-grid">
@@ -213,7 +213,7 @@
                                 </div>
                             </div>
 
-                            <!-- devcore_needs (Alkohol/Essen/Trinken) -->
+                            <!-- devcore_needs (alcohol/food/drink) -->
                             <div class="permission-section" th:if="${#sets.contains(editorSections, 'ALCOHOL')}">
                                 <h3 th:text="#{item.editor.alcohol}">Alkohol</h3>
                                 <label class="permission-item" style="cursor: pointer;">
@@ -296,7 +296,7 @@
                                         </div>
                                     </div>
 
-                                    <!-- Rauchware -->
+                                    <!-- Smokables -->
                                     <div class="smoke-group" data-smoke-show="SMOKING_ITEM">
                                         <div class="t-caps t-muted smoke-group-title" th:text="#{inventory.smoke.group.usage}">Verbrauch</div>
                                         <div class="smoke-grid smoke-grid-3">
@@ -429,7 +429,7 @@
                                 </div>
                             </div>
 
-                            <!-- Raw-Lua (Recht canEditItemRawLua) -->
+                            <!-- Raw Lua (right canEditItemRawLua) -->
                             <div class="permission-section" th:if="${canEditRawLua}">
                                 <h3 th:text="#{item.editor.raw.heading}">Raw-Lua</h3>
                                 <p class="t-meta t-muted" style="margin: 0 0 4px;" th:text="#{item.editor.raw.hint}"></p>

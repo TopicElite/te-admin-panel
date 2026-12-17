@@ -55,9 +55,8 @@ data class WebUser(
     @ManyToOne
     var toolPermissionGroup: ToolPermissionGroup? = null,
     var teamJoinDate: LocalDate? = null,
-    // Design-Einstellungen (Selbstbedienung unter /profile/design). KEINE Rechte — nicht in
-    // ToolPermissionGroup spiegeln. SQL-Default wie bei icOnly: ddl-auto=update legt die Spalte
-    // sonst als NULL an und Hibernate liest NULL in das non-null-Feld → NPE bei Bestandszeilen.
+    // Design settings (self-service under /profile/design). NOT rights: do not mirror them in
+    // ToolPermissionGroup.
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(length = 20, nullable = false)
     var designTheme: DesignTheme = DesignTheme.PURE_BLACK,
@@ -70,9 +69,9 @@ data class WebUser(
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(length = 20, nullable = false)
     var designDensity: DesignDensity = DesignDensity.COMFORTABLE,
-    // Höchste bereits gesehene Changelog-id. Ist ein neuerer Eintrag da, feuert das
-    // "Neue Änderungen"-Popup. Nur über WebUserRepository.updateLastSeenChangelog() setzen
-    // (isoliertes UPDATE) — NIE save(webUser), sonst Cascade-Falle auf permissions.
+    // Highest changelog id already seen; a newer entry triggers the "new changes" popup. Set only via
+    // WebUserRepository.updateLastSeenChangelog() (isolated UPDATE), NEVER save(webUser): cascade trap
+    // on permissions.
     @Column(nullable = false)
     var lastSeenChangelogId: Long = 0,
     /**
@@ -107,10 +106,10 @@ data class WebUser(
     val inTeamList: Boolean get() = activeStaff || (icOnly && !blocked)
 
     /**
-     * Effektive Tool-Rechte (eigene OR Tool-Gruppe, Administrator = alle) als neues, nicht verwaltetes Objekt.
-     * `permissions` selbst bleibt unverändert — grantAll()/applyTo() am Entity speicherte Hibernate per
-     * Dirty Checking bzw. Cascade dauerhaft nach web_user_permissions. Bewusst kein Getter (Jackson/Thymeleaf).
-     * Behält `permissions.id`, damit ein verbotenes save() keine neue Zeile anlegt und den FK nicht umhängt.
+     * Effective tool rights (own OR tool group, administrator = all) as a new, unmanaged object.
+     * `permissions` itself stays untouched: grantAll()/applyTo() on the entity would be persisted to
+     * web_user_permissions by dirty checking or cascade. Deliberately no getter (Jackson/Thymeleaf).
+     * Keeps `permissions.id` so a forbidden save() neither creates a new row nor moves the FK.
      */
     fun effectivePermissions(): WebUserPermissions {
         val effective = WebUserPermissions(id = permissions.id)

@@ -10,10 +10,10 @@ import org.springframework.data.jpa.repository.Query
 import java.time.LocalDateTime
 
 interface IngameReportRepository : JpaRepository<IngameReport, Long> {
-    /** Letzter angenommener Report eines Melders (Abklingzeit). */
+    /** Last accepted report of a reporter (cooldown). */
     fun findFirstByReporterDiscordIdAndStatusInOrderByCreatedAtDesc(reporterDiscordId: Long, status: Collection<String>): IngameReport?
 
-    /** Angenommene Reports aller Melder seit [since] (Stundengrenze). */
+    /** Accepted reports of all reporters since [since] (hourly limit). */
     fun countByStatusInAndCreatedAtAfter(status: Collection<String>, since: LocalDateTime): Long
 
     fun findAllByOrderByCreatedAtDesc(pageable: Pageable): Page<IngameReport>
@@ -24,17 +24,17 @@ interface IngameReportRepository : JpaRepository<IngameReport, Long> {
 
     fun findByTicketId(ticketId: Long): IngameReport?
 
-    /** Kandidaten für das Löschen der Bilder: noch nicht gelöscht und älter als [before]. */
+    /** Candidates for deleting the images: not deleted yet and older than [before]. */
     fun findAllByImagesDeletedAtIsNullAndCreatedAtBefore(before: LocalDateTime): List<IngameReport>
 
-    /** Angenommene Reports eines Melders (Akte). */
+    /** Accepted reports of a reporter (player file). */
     fun countByReporterDiscordIdAndStatusIn(reporterDiscordId: Long, status: Collection<String>): Long
 
-    /** In wie vielen Reports ein Spieler erfasst wurde, ohne selbst zu melden (Akte). */
+    /** In how many reports a player was captured without reporting (player file). */
     @Query("SELECT COUNT(DISTINCT p.report.id) FROM IngameReportPlayer p WHERE p.discordId = :discordId AND p.reporter = false")
     fun countInvolving(discordId: Long): Long
 
-    /** Reports, in denen ein Spieler erfasst wurde, ohne selbst zu melden — neueste zuerst (Reiter „Reports“ der Akte). */
+    /** Reports in which a player was captured without reporting, newest first ("Reports" tab of the player file). */
     @Query(
         "SELECT r FROM IngameReport r WHERE r.id IN " +
             "(SELECT p.report.id FROM IngameReportPlayer p WHERE p.discordId = :discordId AND p.reporter = false) " +

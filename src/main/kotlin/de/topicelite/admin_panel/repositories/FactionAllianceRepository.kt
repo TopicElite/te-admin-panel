@@ -44,9 +44,8 @@ interface FactionAllianceRepository : JpaRepository<FactionAlliance, Long> {
     fun findByIdWithFactions(@Param("id") id: Long): FactionAlliance?
 
     /**
-     * Duplikat-Schutz: zwischen zwei Fraktionen darf nur ein *offenes* Bündnis existieren
-     * (SUBMITTED oder ACTIVE). Beide Richtungen werden geprüft, weil der Service das Paar zwar
-     * sortiert ablegt, Bestandsdaten aus einem Import das aber nicht garantieren.
+     * Duplicate guard: only one *open* alliance (SUBMITTED or ACTIVE) may exist between two factions. Both
+     * directions are checked: the service stores the pair sorted, imported data does not guarantee that.
      */
     @Query(
         """

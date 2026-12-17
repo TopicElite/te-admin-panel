@@ -5,7 +5,7 @@ import de.topicelite.admin_panel.gameserver.files.RelativePath
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The way files take from one root folder to another. Chosen by [TransferStrategies]. */
+/** The way files take from one root folder to another: rsync ([DirectTransfer]) or Java ([FileAccessTransfer]). Chosen by [TransferStrategies]. */
 interface TransferStrategy {
     /**
      * Brings the file or folder [path] to the same path on the target: missing folders are created, existing

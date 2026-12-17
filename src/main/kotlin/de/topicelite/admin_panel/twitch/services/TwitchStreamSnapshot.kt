@@ -4,10 +4,7 @@ import de.topicelite.admin_panel.time.SystemTime
 import com.github.twitch4j.helix.domain.Stream
 import java.time.LocalDateTime
 
-/**
- * Momentaufnahme eines laufenden Streams. `null` statt eines Snapshots bedeutet „offline" —
- * genau diese Unterscheidung treibt die Zustandsmaschine in [TwitchNotifyService].
- */
+/** Snapshot of a running stream. `null` means offline, which drives the state machine in [TwitchNotifyService]. */
 data class TwitchStreamSnapshot(
     val title: String,
     val gameName: String,
@@ -20,7 +17,7 @@ data class TwitchStreamSnapshot(
             title = stream.title.orEmpty(),
             gameName = stream.gameName.orEmpty(),
             viewerCount = stream.viewerCount,
-            // Twitch liefert die Preview als Template mit {width}/{height}-Platzhaltern.
+            // Twitch returns the preview as a template with {width}/{height} placeholders.
             thumbnailUrl = stream.getThumbnailUrl(1280, 720).orEmpty(),
             startedAt = stream.startedAtInstant.let(SystemTime::fromInstant),
         )

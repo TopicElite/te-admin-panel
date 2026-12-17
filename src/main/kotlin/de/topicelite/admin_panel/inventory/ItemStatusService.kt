@@ -73,7 +73,7 @@ data class ItemServerView(
 
 /**
  * Status of the items on a server (from `te_items`, `te_item_report` and `te_bridge_state`) and the one-time
- * import of hand-made items into the panel (plan 2.15 „Einmaliger Import“).
+ * import of hand-made items into the panel.
  */
 @Service
 class ItemStatusService(

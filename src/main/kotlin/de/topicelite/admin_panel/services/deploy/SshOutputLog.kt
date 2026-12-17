@@ -4,18 +4,18 @@ import de.topicelite.admin_panel.i18n.StoredText
 import org.slf4j.Logger
 
 /**
- * Ausgabezeilen von ssh/rsync ins Anwendungslog (und damit nach Loki), auch bei Erfolg: eine SSH-Warnung
- * bei erfolgreichem Transfer (Host-Key, Post-Quanten …) stünde sonst nur kurz im Live-Protokoll.
+ * Output lines of ssh/rsync to the application log (and so to Loki), also on success: an SSH warning on a
+ * successful transfer (host key, post-quantum …) would otherwise only show briefly in the live log.
  */
 object SshOutputLog {
     // "Warning: Permanently added …", "** WARNING: connection is not using a post-quantum …",
     // "@@@@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @@@@", "rsync: [sender] link_stat … failed".
-    // \b statt contains: ein Dateiname wie warning_sign.ytd soll keine Warnung sein.
+    // \b instead of contains: a file name like warning_sign.ytd is no warning.
     private val warningRegex = Regex("""\bwarning\b|@@@|^rsync( error)?:""", RegexOption.IGNORE_CASE)
 
     fun isWarning(line: String): Boolean = warningRegex.containsMatchIn(line)
 
-    /** Eine Zeile je Log-Eintrag: journald zerlegt mehrzeilige Meldungen, der Kontext ginge sonst verloren. */
+    /** One line per log entry: journald splits multi-line messages, which would lose the context. */
     fun log(logger: Logger, context: String, line: String) {
         if (line.isBlank()) return
         if (isWarning(line)) logger.warn("{}: {}", context, line) else logger.info("{}: {}", context, line)
@@ -23,10 +23,9 @@ object SshOutputLog {
 }
 
 /**
- * Sammelt das Protokoll eines Transfers für `deploy_request.transfer_log`. Die Spalte ist TEXT
- * (64 KB in MariaDB), rsync --info=name1 listet aber jede Datei — ein Kleidungspaket sprengt das.
- * Deshalb stehen Warnungen und Fehler vollständig vorneweg, das übrige Protokoll wird in der Mitte
- * gekürzt (Anfang und Ende bleiben). Vollständig steht es im Anwendungslog.
+ * Collects a transfer's log for `deploy_request.transfer_log`. The column is TEXT (64 KB in MariaDB), but
+ * rsync --info=name1 lists every file, and a clothing pack exceeds that. So warnings and errors come first
+ * in full, the rest is shortened in the middle (start and end stay). The full log is in the application log.
  */
 class TransferLogCollector(private val maxBytes: Int = 60_000) {
     private val lines = mutableListOf<String>()
@@ -71,7 +70,7 @@ class TransferLogCollector(private val maxBytes: Int = 60_000) {
          */
         const val WARNINGS_KEY = "js.deploy.log.warnings"
         private const val MAX_WARNINGS = 100
-        /** Platz für die Zeile „… gekürzt …“. */
+        /** Room for the "… shortened …" line. */
         private const val TRUNCATION_NOTE_RESERVE = 200
     }
 }

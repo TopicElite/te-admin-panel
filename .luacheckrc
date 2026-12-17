@@ -19,9 +19,14 @@ ignore = {
     "6..",   -- whitespace and line length
 }
 
-include_files = { "te_bridge/**/*.lua", "te_staff/**/*.lua", "te_jobs/**/*.lua", "te_world/**/*.lua" }
--- Further resources, one per line: the public export keeps a line only when the resource is part of it.
-exclude_files = { "te_staff/html/**" }
+-- One resource per line: the public export keeps a line only when the resource is part of it.
+include_files = {}
+include_files[#include_files + 1] = "te_bridge/**/*.lua"
+include_files[#include_files + 1] = "te_staff/**/*.lua"
+include_files[#include_files + 1] = "te_jobs/**/*.lua"
+include_files[#include_files + 1] = "te_world/**/*.lua"
+exclude_files = {}
+exclude_files[#exclude_files + 1] = "te_staff/html/**"
 
 -- GlobalState is a state bag of FiveM: scripts write its fields, they never replace it.
 globals = { "GlobalState" }

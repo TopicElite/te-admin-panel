@@ -7,15 +7,15 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Unveränderlicher Speicher-Stand einer Community-Konfiguration für den Klickpfad vor `replyModal`
- * (Discords 3-Sekunden-Frist: davor kein DB-Zugriff).
+ * Immutable in-memory state of a community configuration for the click path before `replyModal`
+ * (Discord's 3-second deadline: no DB access before it).
  *
- * - [get] liefert den Stand aus dem Speicher; fehlt er (Start, gerade gespeichert, Ladefehler),
- *   wird einmal synchron geladen — ein kurzer Lesezugriff als Notfall-Weg.
- * - [invalidateAfterCommit] verwirft den Stand **nach** dem Commit der laufenden Transaktion und
- *   lädt ihn auf einem eigenen Thread neu (nicht im `afterCommit`-Callback selbst: dort hängt noch
- *   der alte EntityManager am Thread). Ohne Transaktion passiert das sofort.
- * - Ein Ladevorgang, der vor dem Verwerfen begann, schreibt seinen (alten) Stand nicht mehr zurück.
+ * - [get] returns the in-memory state; if missing (startup, just saved, load error) it loads once
+ *   synchronously, a short read as emergency path.
+ * - [invalidateAfterCommit] drops the state **after** the current transaction commits and reloads it
+ *   on its own thread (not in the `afterCommit` callback itself: the old EntityManager is still bound
+ *   to the thread there). Without a transaction this happens immediately.
+ * - A load that started before the invalidation does not write back its (stale) state.
  */
 class DiscordCommunitySnapshotCache<T : Any>(
     private val name: String,
@@ -30,7 +30,7 @@ class DiscordCommunitySnapshotCache<T : Any>(
 
     fun get(): T = value ?: load()
 
-    /** Lädt neu und merkt den Stand, sofern zwischendurch nichts verworfen wurde. */
+    /** Reloads and stores the state unless it was invalidated in the meantime. */
     fun load(): T {
         val gen = generation.get()
         val loaded = loader()
@@ -40,7 +40,7 @@ class DiscordCommunitySnapshotCache<T : Any>(
         return loaded
     }
 
-    /** Beim Start: Stand vorab laden, Fehler nur loggen (der Klick lädt dann selbst). */
+    /** At startup: preload the state, only log errors (the click then loads it itself). */
     fun warmUp() {
         try {
             load()

@@ -5,7 +5,7 @@ lua54 'yes'
 name 'te_jobs'
 description 'te_jobs - job creator: jobs, grades, stashes and cloakrooms, faction bans; edited from the TE Admin Panel and te_staff'
 author 'TopicElite'
-version '0.1.0'
+version '1.1.0-SNAPSHOT'
 
 -- te_bridge: framework (ESX, QBCore, Qbox) for jobs, grades and players, clothing menu, settings,
 -- target script and inventory (stashes need one that has them, e.g. ox_inventory or qb-inventory).
@@ -14,6 +14,8 @@ dependencies {
     'ox_lib',
     'oxmysql',
 }
+-- oldest te_bridge with every export this resource uses (te_bridge checks it at the start, docs/bridge-api.md#versions)
+te_bridge_min '1.1.0'
 
 files {
     'config*.lua',
@@ -41,6 +43,8 @@ server_scripts {
     -- Game rules: plain checks (rules.lua), values from config.lua and the panel (settings.lua).
     'server/rules.lua',
     'server/settings.lua',
+    -- Entries of the app "Dienste": job data over Config.services.directory (plain Lua).
+    'server/directory.lua',
     -- Jobs: grade checks (plain Lua), cache and framework, exports.
     'server/jobs/grades.lua',
     'server/jobs/store.lua',

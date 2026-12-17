@@ -27,13 +27,13 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes
 import java.time.LocalDate
 
 /**
- * Handy-Apps eines Charakters (LB-Phone): `/fivem/character/{id}/phone?tab=…` (Kennung als URL-Token, `CharacterLinks`).
+ * Phone apps of a character (LB-Phone): `/fivem/character/{id}/phone?tab=…` (identifier as URL token, `CharacterLinks`).
  *
- * Rechte: Ansehen braucht `canViewFiveMCharacterDetails` **und** `canViewFiveMPhoneApps` (private
- * Chats — bewusst ein eigenes Recht), Ändern zusätzlich `canEditFiveMPhoneApps`. Geschrieben wird nur
- * offline; das prüft [FiveMPhoneAppsService] bei jeder Änderung selbst.
+ * Rights: viewing needs `canViewFiveMCharacterDetails` **and** `canViewFiveMPhoneApps` (private chats —
+ * deliberately a separate right), editing also `canEditFiveMPhoneApps`. Writes happen only offline;
+ * [FiveMPhoneAppsService] checks that on every change itself.
  *
- * Meldungen als Flash-Attribut (`phoneAppMessage`/`phoneAppMessageOk`): sie nennen den Backup-Dateinamen.
+ * Messages as flash attribute (`phoneAppMessage`/`phoneAppMessageOk`): they name the backup file.
  */
 @Controller
 @GameDataPage
@@ -126,8 +126,8 @@ class FiveMPhoneAppsController(
     }
 
     /**
-     * Gemeinsamer Rahmen aller Änderungen: Recht prüfen, Besitzer laden, Ergebnis als Flash-Attribut,
-     * zurück auf den Reiter (ggf. mit offenem Chat bzw. Fotoseite).
+     * Shared frame of all changes: check the right, load the owner, result as flash attribute,
+     * back to the tab (with the open chat or photo page, if any).
      */
     private fun change(
         authentication: Authentication,

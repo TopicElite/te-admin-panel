@@ -10,8 +10,8 @@ import org.springframework.stereotype.Service
 import java.time.Instant
 
 /**
- * Werte für die Platzhalter einer Nachricht. Ohne User (Panels, [DiscordPlaceholderService.guildContext])
- * sind [userId]/[accountCreatedEpoch] `null` und die Namen leer.
+ * Values for the placeholders of a message. Without a user (panels, [DiscordPlaceholderService.guildContext])
+ * [userId]/[accountCreatedEpoch] are `null` and the names empty.
  */
 data class PlaceholderContext(
     val userId: Long?,
@@ -24,8 +24,8 @@ data class PlaceholderContext(
 )
 
 /**
- * Ersetzt `{user}`, `{server}` & Co. in Begrüßung, Verifizierungs-Antworten und Panels.
- * Die Logik steckt rein in [render] (Companion) — testbar ohne Spring und JDA-Mocks.
+ * Replaces `{user}`, `{server}` etc. in welcome messages, verification replies and panels.
+ * The logic is pure in [render] (companion), testable without Spring and JDA mocks.
  */
 @Service
 class DiscordPlaceholderService(
@@ -43,7 +43,7 @@ class DiscordPlaceholderService(
         memberCount = member.guild.memberCount,
     )
 
-    /** Für den Abschied — das Mitglied ist dann schon weg, es bleibt nur der User. */
+    /** For the farewell: the member is already gone, only the user remains. */
     fun contextFor(user: User): PlaceholderContext = PlaceholderContext(
         userId = user.idLong,
         userName = user.name,
@@ -54,7 +54,7 @@ class DiscordPlaceholderService(
         memberCount = guild.memberCount,
     )
 
-    /** Ohne User (Panels): `{user_avatar}` wird zum Server-Icon, damit ein Thumbnail nicht leer bleibt. */
+    /** Without a user (panels): `{user_avatar}` becomes the server icon so a thumbnail is never empty. */
     fun guildContext(): PlaceholderContext = PlaceholderContext(
         userId = null,
         userName = "",
@@ -68,7 +68,7 @@ class DiscordPlaceholderService(
     fun apply(text: String, ctx: PlaceholderContext): String = render(text, ctx)
 
     companion object {
-        /** Token + Beschreibung für die Platzhalter-Tabelle im Panel. */
+        /** Token + description for the placeholder table in the panel. */
         val PLACEHOLDERS: List<Pair<String, UiMessage>> = listOf(
             "{user}" to UiMessage("discord-admin.placeholder.user"),
             "{user_name}" to UiMessage("discord-admin.placeholder.user-name"),
@@ -85,9 +85,8 @@ class DiscordPlaceholderService(
         private val TOKEN = Regex("\\{([a-z_]+)}")
 
         /**
-         * Ersetzt alle bekannten Tokens in **einem** Durchgang — ein Name wie „{server}" wird also
-         * nicht noch einmal ersetzt. Unbekannte Tokens bleiben stehen. Namen werden
-         * Markdown-escaped, damit „**Fett**" im Namen nichts formatiert.
+         * Replaces all known tokens in **one** pass, so a name like "{server}" is not replaced again.
+         * Unknown tokens stay. Names are Markdown-escaped so "**bold**" in a name formats nothing.
          */
         fun render(text: String, ctx: PlaceholderContext, nowEpoch: Long = Instant.now().epochSecond): String {
             if (!text.contains('{')) return text

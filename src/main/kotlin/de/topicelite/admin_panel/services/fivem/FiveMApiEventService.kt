@@ -16,12 +16,10 @@ import java.time.Instant
 import java.time.LocalDateTime
 
 /**
- * Zeitpunkt und Duplikat-Erkennung für die Ereignisse aus der Warteschlange von `te_bridge`
- * (Join/Leave, Charakter-Login/-Logout, Duty, Einreise, Admin-Log, Banns, Anticheat-Medien,
- * Whitelist-Import).
+ * Event time and duplicate detection for the events from the `te_bridge` queue.
  *
- * Beide Felder (`occurredAt`, `eventId`) sind optional: ein alter te_bridge-Stand schickt sie
- * nicht, dann gilt „jetzt" und es gibt keine Duplikat-Prüfung.
+ * Both fields (`occurredAt`, `eventId`) are optional: without them the event counts as "now"
+ * and there is no duplicate check.
  */
 @Service
 class FiveMApiEventService(
@@ -33,8 +31,8 @@ class FiveMApiEventService(
     private val tx = TransactionTemplate(transactionManager)
 
     /**
-     * @param live `false` = nachgeliefert (älter als [LIVE_WINDOW]). Dann keine Live-Effekte:
-     *   kein SSE-Push, keine Beobachtungs-Meldung in Discord.
+     * @param live `false` = delivered late (older than [LIVE_WINDOW]); then no live effects:
+     *   no SSE push, no watch notification in Discord.
      */
     data class EventTime(val timestamp: LocalDateTime, val live: Boolean)
 
@@ -42,20 +40,18 @@ class FiveMApiEventService(
         val now = utcNow()
         if (occurredAtMs == null || occurredAtMs <= 0) return EventTime(now, true)
         val occurred = SystemTime.fromInstant(Instant.ofEpochMilli(occurredAtMs))
-        // Spielserver und Panel laufen auf demselben Host — eine Zeit in der Zukunft ist ein
-        // Uhrfehler, nicht ein echter Zeitpunkt.
+        // A time in the future is a clock error, not a real event time.
         if (occurred.isAfter(now)) return EventTime(now, true)
         return EventTime(occurred, Duration.between(occurred, now) < LIVE_WINDOW)
     }
 
     /**
-     * Führt [block] in **einer** Transaktion mit dem Vermerk der [eventId] aus — scheitert [block],
-     * fällt auch der Vermerk weg und die Wiederholung aus FiveM wird verarbeitet.
-     * Gibt `null` zurück, wenn die eventId schon verarbeitet ist (Duplikat).
+     * Runs [block] in **one** transaction with the record of [eventId]: if [block] fails, the
+     * record is rolled back too and the retry from FiveM gets processed.
+     * Returns `null` if the eventId was already processed (duplicate).
      *
-     * Kommen zwei gleiche Meldungen gleichzeitig (Timeout in FiveM, erste noch in Arbeit), wartet
-     * der zweite INSERT auf die Sperre der ersten und scheitert am Primärschlüssel → 500 → FiveM
-     * wiederholt → dann greift `existsById`.
+     * Two identical concurrent deliveries: the second INSERT waits for the first one's lock and
+     * fails on the primary key → 500 → FiveM retries → then `existsById` applies.
      */
     fun <T : Any> once(eventId: String?, eventType: String, time: EventTime, block: () -> T): T? = tx.execute<T?> {
         val id = eventId?.trim()?.take(64)
@@ -72,7 +68,7 @@ class FiveMApiEventService(
         block()
     }
 
-    /** 03:35 Berlin, abseits der belegten Slots. Wiederholungen kommen nur innerhalb eines Ausfalls. */
+    /** Retries only arrive within an outage, so old entries are safe to drop. */
     @BelongsToModule("panel")
     @Scheduled(cron = "0 35 3 * * *")
     @Transactional
@@ -86,7 +82,7 @@ class FiveMApiEventService(
     }
 
     companion object {
-        /** Bis zu diesem Alter gilt ein Ereignis als live (normale Laufzeit liegt im Millisekundenbereich). */
+        /** Up to this age an event counts as live (normal latency is milliseconds). */
         val LIVE_WINDOW: Duration = Duration.ofSeconds(60)
         const val RETENTION_DAYS = 14L
     }

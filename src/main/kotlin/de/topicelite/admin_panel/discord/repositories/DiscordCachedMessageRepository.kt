@@ -11,8 +11,8 @@ import java.time.LocalDateTime
 interface DiscordCachedMessageRepository : JpaRepository<DiscordCachedMessage, Long> {
 
     /**
-     * Aufbewahrungsfrist: löscht alles vor [cutoff] in **einem** DELETE. Bewusst als JPQL statt
-     * abgeleiteter Löschmethode — die würde jede Zeile erst laden und einzeln löschen.
+     * Retention: deletes everything before [cutoff] in **one** DELETE. JPQL on purpose: a derived delete method
+     * would load every row and delete it on its own.
      */
     @Modifying
     @Transactional

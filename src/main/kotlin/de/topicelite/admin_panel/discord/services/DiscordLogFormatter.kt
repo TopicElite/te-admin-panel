@@ -16,25 +16,25 @@ import java.time.OffsetDateTime
 import kotlin.math.abs
 
 /**
- * Formatierung der Discord-Logs: Audit-Log-Änderungen, Rechte-Diffs, Dauern und der Aufbau eines
- * Log-Eintrags als Components-V2-Container.
+ * Formatting of the Discord logs: audit log changes, permission diffs, durations and building a
+ * log entry as a Components V2 container.
  *
- * Alles außer [render]/[renderTest] ist rein (keine JDA-Verbindung, kein Spring) und in
- * `DiscordLogFormatterTest` abgedeckt.
+ * Everything except [render]/[renderTest] is pure (no JDA connection, no Spring) and covered by
+ * `DiscordLogFormatterTest`.
  */
 object DiscordLogFormatter {
 
-    /** Maximal je Zeile eines Eintrags. */
+    /** Maximum per line of an entry. */
     const val MAX_LINE = 1000
 
-    /** Maximal je Einzelwert einer Audit-Änderung. */
+    /** Maximum per single value of an audit change. */
     const val MAX_VALUE = 300
 
-    /** Maximal je Eintrag (Titel + Zeilen) — fünf Einträge müssen unter 4000 Zeichen bleiben. */
+    /** Maximum per entry (title + lines): five entries must stay below 4000 characters. */
     const val MAX_BODY = 3000
 
     private const val MAX_TITLE = 200
-    /** Grau, unabhängig von jedem Ereignistyp. */
+    /** Grey, independent of any event type. */
     private const val TEST_COLOR = 0x95A5A6
 
     private const val MINUTES_PER_DAY = 1_440L
@@ -43,9 +43,9 @@ object DiscordLogFormatter {
     private const val SECONDS_PER_DAY = 86_400L
 
     /**
-     * Wandelt die Änderungen eines Audit-Log-Eintrags (Schlüssel → alt/neu) in Zeilen
-     * „**Label:** alt → neu" um. Unveränderte Werte fallen weg, unbekannte Schlüssel erscheinen roh.
-     * Rechte-Bitfelder werden als Rechte-Diff, Kanal-/Nutzer-IDs als Erwähnung ausgegeben.
+     * Turns the changes of an audit log entry (key → old/new) into lines "**Label:** old → new".
+     * Unchanged values are dropped, unknown keys appear raw. Permission bit fields become a
+     * permission diff, channel/user IDs become mentions.
      */
     fun auditChangeLines(bot: BotTexts, changes: Map<String, Pair<Any?, Any?>>): List<String> {
         val order = DiscordLogLabels.KEY_ORDER
@@ -90,7 +90,7 @@ object DiscordLogFormatter {
         }
     }
 
-    /** Ein Einzelwert, schon gekürzt auf [MAX_VALUE]. */
+    /** A single value, already shortened to [MAX_VALUE]. */
     fun formatValue(bot: BotTexts, key: String, value: Any?): String {
         val text = when {
             value == null -> "—"
@@ -146,8 +146,8 @@ object DiscordLogFormatter {
     }
 
     /**
-     * Rechte-Unterschied zweier Bitfelder: „+ Name" für hinzugekommene, „− Name" für entfallene Rechte,
-     * in der Reihenfolge des `Permission`-Enums.
+     * Permission difference of two bit fields: "+ Name" for added, "− Name" for removed permissions,
+     * in the order of the `Permission` enum.
      */
     fun permissionDiff(bot: BotTexts, old: Long?, new: Long?): List<String> {
         val before = Permission.getPermissions(old ?: 0L)
@@ -159,7 +159,7 @@ object DiscordLogFormatter {
 
     fun permissionName(bot: BotTexts, permission: Permission): String = DiscordLogLabels.permissionName(bot, permission) ?: permission.getName()
 
-    /** Dauer zwischen zwei Zeitpunkten, gröbste Einheit plus die nächste, z. B. „3 Tage 4 Std.". */
+    /** Duration between two instants, the coarsest unit plus the next one, e.g. "3 days 4 h". */
     fun duration(bot: BotTexts, from: OffsetDateTime, to: OffsetDateTime): String {
         val minutes = abs(Duration.between(from, to).seconds) / 60
         if (minutes < 1) return bot.get("bot.logs.duration.under-a-minute")
@@ -178,7 +178,7 @@ object DiscordLogFormatter {
         return if (first + 1 < values.size && values[first + 1] > 0) "${parts[first]} ${parts[first + 1]}" else parts[first]
     }
 
-    /** Kürzt auf höchstens [max] Zeichen, mit „…" am Ende, wenn gekürzt wurde. */
+    /** Shortens to at most [max] characters, ending with "…" if shortened. */
     fun truncate(s: String, max: Int): String = when {
         max <= 0 -> ""
         s.length <= max -> s
@@ -186,36 +186,36 @@ object DiscordLogFormatter {
         else -> s.take(max - 1) + "…"
     }
 
-    /** Entschärft ``` — Nutzerinhalt darf keinen Codeblock öffnen oder schließen. */
+    /** Defuses ```, so user content cannot open or close a code block. */
     fun codeBlockSafe(content: String): String = content.replace("```", "`​`​`")
 
-    /** Nutzerinhalt als Zitat („> "-Zeilen), gekürzt auf [max] Zeichen. */
+    /** User content as a quote ("> " lines), shortened to [max] characters. */
     fun quote(bot: BotTexts, content: String, max: Int = 900): String {
         if (content.isBlank()) return "> " + bot.get("bot.logs.value.empty")
         return truncate(codeBlockSafe(content), max).lines().joinToString("\n") { "> $it" }
     }
 
-    /** Text in Inline-Code; Backticks im Text würden ihn sonst beenden. */
+    /** Text in inline code; backticks in the text would otherwise end it. */
     fun code(text: String): String = "`" + text.replace("`", "ˋ").ifEmpty { " " } + "`"
 
-    /** „<@id> · `name` · `id`" — Standardzeile für ein Mitglied. */
+    /** "<@id> · `name` · `id`": the standard line for a member. */
     fun userLine(id: Long, name: String?): String =
         if (name.isNullOrBlank()) "<@$id> · ${code(id.toString())}" else "<@$id> · ${code(name)} · ${code(id.toString())}"
 
-    /** Ein fertig gerenderter Eintrag samt der Werte, die der Dispatcher für die Limits braucht. */
+    /** A rendered entry with the values the dispatcher needs for its limits. */
     class RenderedEntry(val container: Container, val textLength: Int, val componentCount: Int)
 
     /**
-     * Baut einen Eintrag als eigenen Container mit Akzentfarbe des Typs:
-     * `Section(Thumbnail, "### Titel\nZeilen")` oder `TextDisplay`, optional „Im Panel öffnen",
-     * Fußzeile „-# Kategorie · Auslöser · ID · Zeit".
+     * Builds an entry as its own container with the type's accent colour:
+     * `Section(Thumbnail, "### Title\nLines")` or `TextDisplay`, optionally "Open in panel",
+     * footer "-# Category · Actor · ID · Time".
      */
     fun render(bot: BotTexts, entry: DiscordLogEntry, domain: String, epochSecond: Long): RenderedEntry {
         val body = body(entry)
         val footer = footer(bot, entry, epochSecond)
 
         val children = mutableListOf<ContainerChildComponent>()
-        var components = 1 // der Container selbst
+        var components = 1 // the container itself
         val thumb = entry.thumbnailUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
         if (thumb != null) {
             children += Section.of(Thumbnail.fromUrl(thumb), TextDisplay.of(body))
@@ -255,7 +255,7 @@ object DiscordLogFormatter {
         append(" · <t:").append(epochSecond).append(":f>")
     }
 
-    /** Der Test-Eintrag aus dem Panel — unabhängig von jedem Ereignistyp. */
+    /** The test entry from the panel, independent of any event type. */
     fun renderTest(bot: BotTexts, editorName: String, epochSecond: Long): Container =
         Container.of(
             TextDisplay.of("### " + bot.get("bot.logs.test.title") + "\n" + bot.get("bot.logs.test.body", editorName)),

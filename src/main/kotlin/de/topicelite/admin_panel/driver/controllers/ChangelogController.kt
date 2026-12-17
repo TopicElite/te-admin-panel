@@ -43,7 +43,7 @@ class ChangelogController(
         return "changelog/list"
     }
 
-    /** Vom WebUser noch nicht gesehene Einträge — Datenquelle des „Neue Änderungen"-Popups. */
+    /** Entries the web user has not seen yet — data source of the "new changes" popup. */
     @GetMapping("/changelog/unseen")
     @ResponseBody
     fun unseen(authentication: Authentication): List<Map<String, Any?>> {
@@ -65,7 +65,7 @@ class ChangelogController(
             }
     }
 
-    /** Alles als gesehen markieren (Popup-Button „Verstanden"). */
+    /** Marks everything as seen (popup button "Got it"). */
     @PostMapping("/changelog/seen")
     @ResponseBody
     fun markSeen(authentication: Authentication): Map<String, Any> {

@@ -11,7 +11,7 @@ import org.springframework.ui.Model
  * Further login providers (OIDC, OAuth2). Optional: without one the step stays open until the owner
  * skips it — "done" from the start would count as set up and keep a fresh owner from landing on the
  * guide (`SetupGuide.landingPageAfterLogin`). A provider that is switched on but does not work is a
- * problem: its button is missing from the login page. Owner-only like the tab "Anmeldung".
+ * problem: its button is missing from the login page. Owner-only like the tab "Login".
  */
 @Component
 class LoginProvidersStep(private val overview: LoginProviderOverview) : SetupGuideStep {

@@ -34,7 +34,7 @@ data class GameFeatureGap(
     val serverKey: String,
     val message: String = problemOf(feature, missing).toString(),
 ) {
-    /** „Vorname (character.firstName), …" as part of the message. */
+    /** "First name (character.firstName), …" as part of the message. */
     val problem: UiMessage get() = problemOf(feature, missing)
 
     val databasePath: String get() = "/settings/servers/$serverKey/database"

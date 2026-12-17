@@ -35,11 +35,11 @@ import java.util.concurrent.TimeUnit
 import org.springframework.stereotype.Component as SpringComponent
 
 /**
- * `/plane todo` — legt eine Aufgabe in Plane an, ohne dass jemand Plane öffnen muss: Modal mit
- * Projekt, Titel, Beschreibung, Priorität und Screenshots; die Aufgabe landet im Standardstatus.
+ * `/plane todo`: creates a Plane task without anyone opening Plane. Modal with project, title,
+ * description, priority and screenshots; the task lands in the default state.
  *
- * Modal-ID `plane_todo-<KÜRZEL>`: das Kürzel ist nur die Vorbelegung aus der alten Befehls-Option
- * `projekt` (falls noch so registriert) bzw. der Rückfall für ein Modal ohne Projektfeld.
+ * Modal ID `plane_todo-<KEY>`: the key is only the preset from the old command option `projekt`
+ * (if still registered that way) or the fallback for a modal without project field.
  */
 @BelongsToModule("plane")
 @SpringComponent
@@ -53,12 +53,12 @@ class PlaneCommandListener(
 
     private val logger = LoggerFactory.getLogger(PlaneCommandListener::class.java)
 
-    /** Anlegen, Herunterladen und Hochladen dauern Sekunden — nicht auf dem einzigen JDA-Event-Thread. */
+    /** Creating, downloading and uploading take seconds; keep them off the single JDA event thread. */
     private val worker = Executors.newFixedThreadPool(2) { runnable ->
         Thread(runnable, "plane-todo").apply { isDaemon = true }
     }
 
-    /** Eine Aufgabe aus dem Modal, gelesen vor `deferReply` (kein I/O). */
+    /** A task from the modal, read before `deferReply` (no I/O). */
     private data class TodoInput(
         val identifier: String,
         val title: String,
@@ -76,7 +76,7 @@ class PlaneCommandListener(
         const val FIELD_DESCRIPTION = "description"
         const val FIELD_FILES = "screenshots"
 
-        /** Höchstzahl Screenshots je Aufgabe (Discord erlaubt bis zu 10). */
+        /** Maximum screenshots per task (Discord allows up to 10). */
         const val MAX_FILES = 5
 
         private const val TITLE_MIN = 3
@@ -85,11 +85,11 @@ class PlaneCommandListener(
         private const val NOT_TRANSFERRED_TEXT_MAX = 1200
         private const val NO_PRIORITY = "none"
 
-        /** Plane-Prioritäten in der Reihenfolge der Radio-Gruppe. */
+        /** Plane priorities in the order of the radio group. */
         private val PRIORITY_VALUES = listOf(NO_PRIORITY, "low", "medium", "high", "urgent")
     }
 
-    /** Plane-Priorität → Beschriftung. */
+    /** Plane priority → label. */
     private fun priorityLabel(value: String): String = when (value) {
         "low" -> bot.get("bot.plane.priority.low")
         "medium" -> bot.get("bot.plane.priority.medium")
@@ -98,7 +98,7 @@ class PlaneCommandListener(
         else -> bot.get("bot.plane.priority.none")
     }
 
-    /** Vor `replyModal` nur die Konfiguration im Speicher lesen (3-Sekunden-Regel). */
+    /** Before `replyModal` only read the in-memory configuration (3-second rule). */
     override fun onSlashCommandInteraction(event: SlashCommandInteractionEvent) {
         if (event.name != "plane") return
         if (!discordGateway.sendsToDiscord()) return
@@ -120,7 +120,7 @@ class PlaneCommandListener(
         event.replyModal(modal).queue()
     }
 
-    /** Genau 5 Elemente — mehr erlaubt Discord nicht (`Modal.MAX_COMPONENTS`). */
+    /** Exactly 5 components; Discord allows no more (`Modal.MAX_COMPONENTS`). */
     private fun buildModal(projects: Map<String, String>, preselected: String?): Modal {
         val priority = RadioGroup.create(FIELD_PRIORITY)
             .addOptions(PRIORITY_VALUES.map { value -> RadioGroupOption.of(priorityLabel(value), value) })
@@ -154,7 +154,7 @@ class PlaneCommandListener(
             .build()
     }
 
-    /** Das Modal kann lange offen gewesen sein — Rolle erneut prüfen. Plane dauert länger als 3 s → `deferReply`. */
+    /** The modal may have been open for a long time, so check the role again. Plane takes longer than 3 s → `deferReply`. */
     override fun onModalInteraction(event: ModalInteractionEvent) {
         if (!event.modalId.startsWith(MODAL_PREFIX)) return
         if (!discordGateway.sendsToDiscord()) return
@@ -220,10 +220,10 @@ class PlaneCommandListener(
     }
 
     /**
-     * Die CDN-Adressen aus dem Modal sind signiert und laufen ab — ein Link in Plane wäre nach Tagen
-     * tot. Vorgefiltert auf Typ und Planes Größengrenze.
+     * The CDN URLs from the modal are signed and expire; a link in Plane would be dead after days.
+     * Prefiltered by type and Plane's size limit.
      *
-     * @return geladene Dateien und die übersprungenen (Name + Grund)
+     * @return loaded files and the skipped ones (name + reason)
      */
     private fun download(files: List<Message.Attachment>): Pair<List<BugAttachment>, List<String>> {
         val loaded = mutableListOf<BugAttachment>()
@@ -245,7 +245,7 @@ class PlaneCommandListener(
         return loaded to skipped
     }
 
-    /** Anders als bei einer Bugmeldung hält kein Forenbeitrag die Eingabe fest — deshalb kommt sie zurück. */
+    /** Unlike a bug report, no forum post keeps the input, so it is sent back. */
     private fun failedText(input: TodoInput): String = buildString {
         append(bot.get("bot.plane.todo.failed", input.title))
         if (input.description.isNotBlank()) append("\n").append(bot.get("bot.plane.todo.failed.description", input.description))

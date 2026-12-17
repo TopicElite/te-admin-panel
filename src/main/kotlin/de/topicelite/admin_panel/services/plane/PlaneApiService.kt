@@ -17,11 +17,10 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Zugriff auf Planes REST-API (`/api/v1/`) mit dem Service-Token.
+ * Access to Plane's REST API (`/api/v1/`) with the service token.
  *
- * ⚠️ Bodies gehen als selbst serialisierter JSON-String raus, Antworten als typisierte Klassen statt
- * `JsonNode` (Jackson 3). Warum, und warum eine Bugmeldung zweistufig angelegt wird:
- * `docs/integrations.md`.
+ * ⚠️ Bodies go out as self-serialized JSON strings, responses come back as typed classes instead of
+ * `JsonNode` (Jackson 3). Why, and why a bug report is created in two steps: `docs/integrations.md`.
  */
 @Service
 class PlaneApiService(
@@ -31,16 +30,15 @@ class PlaneApiService(
     private val logger = LoggerFactory.getLogger(PlaneApiService::class.java)
 
     companion object {
-        /** Planes `FILE_SIZE_LIMIT`, größeres lehnt es ohnehin ab. */
+        /** Plane's `FILE_SIZE_LIMIT`; it rejects anything larger anyway. */
         const val MAX_ATTACHMENT_BYTES = 5L * 1024 * 1024
 
-        /** Werte des Felds `priority` eines Arbeitselements. */
         val PRIORITIES = listOf("urgent", "high", "medium", "low", "none")
 
-        /** Status-Gruppe „abgebrochen“: solche Tickets fasst das Panel nie an. */
+        /** State group "cancelled": the panel never touches such tickets. */
         const val CANCELLED_GROUP = "cancelled"
 
-        /** Grobfilter vor dem Hochladen; was Plane trotzdem ablehnt, zählt als nicht übertragen. */
+        /** Rough filter before uploading; whatever Plane still rejects counts as not transferred. */
         fun isUploadableType(mimeType: String): Boolean =
             mimeType.startsWith("image/") || mimeType.startsWith("video/")
 
@@ -56,16 +54,15 @@ class PlaneApiService(
 
     private val jsonMapper = jacksonObjectMapper()
 
-    /** Projekt-Kürzel → UUID; ändert sich nie. */
+    /** Project identifier → UUID; never changes. */
     private val projectIdCache = ConcurrentHashMap<String, String>()
 
-    /** `projektId/labelName` → Label-UUID. */
+    /** `projectId/labelName` → label UUID. */
     private val labelIdCache = ConcurrentHashMap<String, String>()
 
-    /** `projektId/stateUuid` → Status-Name. */
+    /** `projectId/stateUuid` → state name. */
     private val stateNameCache = ConcurrentHashMap<String, String>()
 
-    /** Nutzer-UUID → Anzeigename. */
     private val memberNameCache = ConcurrentHashMap<String, String>()
 
     private data class CachedStates(val states: List<StateEntry>, val at: Long)
@@ -108,7 +105,7 @@ class PlaneApiService(
             .toBodilessEntity()
     }
 
-    /** Null, wenn es das Projekt nicht gibt — dann ist die Tag-Zuordnung veraltet. */
+    /** Null if the project does not exist, which means the tag mapping is stale. */
     fun resolveProjectId(identifier: String): String? {
         projectIdCache[identifier]?.let { return it }
         fetchProjects() ?: return null
@@ -122,7 +119,7 @@ class PlaneApiService(
             projects.forEach { if (it.identifier.isNotBlank() && it.id.isNotBlank()) projectIdCache[it.identifier] = it.id }
         }
 
-    /** Legt kein Label an — fehlt es, wird ohne Label gemeldet. */
+    /** Does not create the label; if it is missing, the report goes out without one. */
     fun resolveLabelId(projectId: String, labelName: String): String? {
         val cacheKey = "$projectId/$labelName"
         labelIdCache[cacheKey]?.let { return it }
@@ -136,7 +133,7 @@ class PlaneApiService(
     private fun fetchLabels(projectId: String): List<LabelEntry>? =
         getJson<LabelListResponse>("${projectUrl(projectId)}/labels/?per_page=$PAGE_SIZE")?.results
 
-    /** Wie [resolveLabelId], legt das Label aber an, wenn es fehlt. Null, wenn auch das scheitert. */
+    /** Like [resolveLabelId], but creates a missing label. Null if that fails too. */
     fun ensureLabel(projectId: String, labelName: String, color: String = DEFAULT_LABEL_COLOR): String? {
         resolveLabelId(projectId, labelName)?.let { return it }
         val created = post("${projectUrl(projectId)}/labels/", mapOf("name" to labelName, "color" to color))
@@ -148,12 +145,12 @@ class PlaneApiService(
     }
 
     /**
-     * [sequenceId] braucht der Link. [existed] = Plane hat mit 409 geantwortet (gleiche
-     * `external_source`/`external_id` im Projekt), [id] ist dann das vorhandene Element.
+     * [sequenceId] is needed for the link. [existed] = Plane answered 409 (same
+     * `external_source`/`external_id` in the project); [id] is then the existing item.
      */
     data class CreatedIssue(val id: String, val sequenceId: Int, val existed: Boolean = false)
 
-    /** Schritt 1 einer Bugmeldung: Triage + Intake-Warteschlange, Ersteller ist der Token-Besitzer. */
+    /** Step 1 of a bug report: triage + intake queue, creator is the token owner. */
     fun createIntakeIssue(projectId: String, title: String, descriptionHtml: String): CreatedIssue {
         val payload = mapOf(
             "issue" to mapOf(
@@ -173,9 +170,9 @@ class PlaneApiService(
     }
 
     /**
-     * Normales Arbeitselement in einem Aufruf (`created_by` geht direkt mit), ohne `state` im
-     * Standardstatus des Projekts. Unbekannte [priority] wird zu `none`, damit ein veraltetes Modal
-     * nicht an einer 400 scheitert.
+     * Regular work item in one call (`created_by` is sent directly), without `state` it lands in the
+     * project's default state. An unknown [priority] becomes `none` so a stale modal does not fail with
+     * a 400.
      */
     fun createWorkItem(
         projectId: String,
@@ -214,8 +211,8 @@ class PlaneApiService(
     }
 
     /**
-     * Die 409 nennt die `id` des vorhandenen Elements. Planes Prüfung ist nicht atomar, der
-     * Doppelklick-Schutz der Übergabe sitzt deshalb im Panel.
+     * The 409 names the `id` of the existing item. Plane's check is not atomic, so the double-click
+     * guard of the handover lives in the panel.
      */
     private fun existingAfterConflict(projectId: String, conflict: HttpClientErrorException.Conflict): CreatedIssue {
         val existingId = runCatching {
@@ -226,8 +223,8 @@ class PlaneApiService(
     }
 
     /**
-     * Schritt 2 einer Bugmeldung: Melder als Ersteller und Label in einem PATCH. Scheitert er, bleibt
-     * die Meldung mit dem Bot als Ersteller bestehen.
+     * Step 2 of a bug report: reporter as creator and label in one PATCH. If it fails, the report stays
+     * with the bot as creator.
      */
     fun updateAuthorAndLabel(projectId: String, issueId: String, planeUserId: String?, labelId: String?) {
         val payload = buildMap<String, Any> {
@@ -237,7 +234,7 @@ class PlaneApiService(
         patch("${issueUrlOf(projectId, issueId)}/", payload)
     }
 
-    /** Der Webhook liefert bei einem Statuswechsel oft nur die UUID (`state_id`). */
+    /** On a state change the webhook often delivers only the UUID (`state_id`). */
     fun resolveStateName(projectId: String, stateId: String): String? {
         stateNameCache["$projectId/$stateId"]?.let { return it }
         fetchStates(projectId) ?: return null
@@ -262,8 +259,8 @@ class PlaneApiService(
         projectStates(projectId).firstOrNull { it.name.equals(stateName, ignoreCase = true) }?.id
 
     /**
-     * UUID des Token-Besitzers, um eigene Kommentare im Webhook zu erkennen. Bewusst über die API statt
-     * als Einstellung, damit nichts auseinanderläuft, wenn der Service-Account neu angelegt wird.
+     * UUID of the token owner, to recognize our own comments in the webhook. Read from the API instead of
+     * a setting so nothing drifts apart when the service account is recreated.
      */
     fun resolveSelfUserId(): String? {
         selfUserId?.let { return it }
@@ -279,10 +276,10 @@ class PlaneApiService(
     }
 
     /**
-     * Presign anfordern, Datei hochladen, Upload bestätigen. ⚠️ Die Bestätigung prüft nicht, ob die
-     * Datei ankam; deshalb erst nach dem erfolgreichen Upload.
+     * Request presign, upload the file, confirm the upload. ⚠️ The confirmation does not check whether the
+     * file arrived, so it only runs after a successful upload.
      *
-     * @return true, wenn die Datei im Objektspeicher liegt
+     * @return true if the file is in object storage
      */
     fun uploadAttachment(
         projectId: String,
@@ -312,16 +309,16 @@ class PlaneApiService(
             .toBodilessEntity()
     }
 
-    /** Autor ist technisch der Service-Account; wer wirklich schrieb, steht deshalb im Text. */
+    /** The author is technically the service account, so the real writer is named in the text. */
     override fun addComment(projectId: String, issueId: String, commentHtml: String) {
         post("${issueUrlOf(projectId, issueId)}/comments/", mapOf("comment_html" to commentHtml)).toBodilessEntity()
     }
 
-    /** ⚠️ Die `browse`-Route, nicht `/projects/…/issues/…`: nur sie trägt auch in der Intake-Warteschlange. */
+    /** ⚠️ The `browse` route, not `/projects/…/issues/…`: only it also works for the intake queue. */
     fun issueUrl(projectIdentifier: String, sequenceId: Int): String =
         "${planeConfig.browseBase()}$projectIdentifier-$sequenceId/"
 
-    /** Wie [issueUrl], aber aus dem Kürzel (`PROJ-170`). */
+    /** Like [issueUrl], but from the identifier (`PROJ-170`). */
     fun issueUrl(issueKey: String): String =
         "${planeConfig.browseBase()}$issueKey/"
 
@@ -333,7 +330,7 @@ class PlaneApiService(
             "${projectUrl(projectId)}/modules/$moduleId/module-issues/?per_page=$PAGE_SIZE&fields=id"
         )?.results.orEmpty().map { it.id }.filter { it.isNotBlank() }
 
-    /** Alle Arbeitselemente eines Projekts (ohne Intake), seitenweise über den Cursor. */
+    /** All work items of a project (without intake), paged via the cursor. */
     fun listIssues(projectId: String): List<IssueSummary> {
         val all = mutableListOf<IssueSummary>()
         var cursor: String? = null
@@ -348,7 +345,7 @@ class PlaneApiService(
         return all
     }
 
-    /** Null, wenn es das Kürzel nicht gibt. */
+    /** Null if the identifier does not exist. */
     override fun findIssueByKey(key: String): IssueRef? = try {
         getJson<IssueRef>("${base()}/issues/$key/")?.takeIf { it.id.isNotBlank() }
     } catch (e: HttpClientErrorException.NotFound) {
@@ -463,7 +460,7 @@ class PlaneApiService(
         val labels: List<String> = emptyList(),
     )
 
-    /** Der Mitglieder-Endpunkt liefert ein blankes Array, kein `{results: […]}`. */
+    /** The members endpoint returns a bare array, not `{results: […]}`. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     data class MemberEntry(
         val id: String = "",

@@ -4,8 +4,8 @@ import com.github.difflib.DiffUtils
 import com.github.difflib.UnifiedDiffUtils
 
 /**
- * Text einer `.cfg` zwischen Platte und Formular. **Das Format der Datei bleibt:** BOM und CRLF werden
- * beim Lesen fürs Formular entfernt und beim Schreiben wieder angesetzt, wie die Datei sie vorher hatte.
+ * Text of a `.cfg` between disk and form. **The file keeps its format:** BOM and CRLF are stripped when
+ * reading for the form and restored on writing, as the file had them before.
  */
 internal object ConfigText {
     private const val BOM_CHAR = "﻿"
@@ -26,7 +26,7 @@ internal object ConfigText {
 
     fun editorText(bytes: ByteArray) = editorText(decode(bytes))
 
-    /** Formular → LF, ohne BOM. */
+    /** Form → LF, without BOM. */
     fun normalize(text: String) = text.removePrefix(BOM_CHAR).replace("\r\n", "\n").replace('\r', '\n')
 
     fun encode(text: String, bom: Boolean, crlf: Boolean): ByteArray {
@@ -41,7 +41,7 @@ internal object ConfigText {
         return Diff(lines.joinToString("\n"), patch.deltas.sumOf { it.target.size() }, patch.deltas.sumOf { it.source.size() })
     }
 
-    /** Diff zweier Dateistände, wie das Formular sie zeigt. */
+    /** Diff of two file states as the form shows them. */
     fun unifiedDiff(fromName: String, toName: String, from: ByteArray, to: ByteArray): Diff =
         unifiedDiff(fromName, toName, editorText(from).lines(), editorText(to).lines())
 }

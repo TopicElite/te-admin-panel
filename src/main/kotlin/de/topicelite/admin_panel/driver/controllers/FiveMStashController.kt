@@ -18,14 +18,14 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
 /**
- * Lager (ox_inventory-Stashes): Suche, Detailansicht, Item entfernen.
+ * Stashes (ox_inventory): search, detail view, remove item.
  *
- * Ein Lager ist über `(name, owner)` eindeutig. Beide kommen als **Query-Parameter**, nicht als
- * Pfadteil: Lagernamen sind freier Text aus fremden Resources (Leerzeichen, Umlaute, Schrägstriche).
+ * A stash is unique by `(name, owner)`. Both come as **query parameters**, not path segments:
+ * stash names are free text from third-party resources (spaces, umlauts, slashes).
  *
- * Rechte: `canViewFiveMStashes` zum Ansehen, `canRemoveItemFromFiveMStash` zum Entfernen — bewusst
- * getrennt von `canViewFiveMCharacterDetails`/`canRemoveItemForFiveMCharacter`, weil hier auch
- * Fraktions- und Firmenlager liegen, die an keinem einzelnen Charakter hängen.
+ * Rights: `canViewFiveMStashes` to view, `canRemoveItemFromFiveMStash` to remove — deliberately
+ * separate from `canViewFiveMCharacterDetails`/`canRemoveItemForFiveMCharacter`, because faction and
+ * company stashes not tied to a single character live here too.
  */
 @Controller
 @GameDataPage
@@ -90,8 +90,8 @@ class FiveMStashController(
     }
 
     /**
-     * Ergebnis als Flash-Attribut (`stashMessage`/`stashMessageOk`): die Meldung nennt den Weg
-     * (live im Spiel oder Datenbank) und passt nicht in einen Query-Parameter.
+     * Result as flash attribute (`stashMessage`/`stashMessageOk`): the message names the path taken
+     * (live in game or database) and does not fit into a query parameter.
      */
     @PostMapping("/remove-item")
     fun postRemoveItem(
@@ -112,7 +112,7 @@ class FiveMStashController(
         if (result.success) {
             val change = "Item aus Lager entfernt: ${result.count}x ${result.itemName} (Lager „${stash.name}“, Slot $slot, " +
                 "${if (result.live) "live im Spiel" else "Datenbank"})"
-            // Geteilte Lager gehören keinem Charakter — dort gibt es keine Nutzerakte, es bleibt beim Log.
+            // Shared stashes belong to no character — there is no player record, only the log.
             logger.info("[STASH] {} by {} — owner: {}", change, webUser.user.username, stash.owner.ifBlank { "—" })
             val hash = stash.ownerName?.let { characterIds.playerLicenseHash(stash.owner) }
             val ownerId = CharacterId.orNull(stash.owner)
@@ -123,7 +123,7 @@ class FiveMStashController(
 
         redirectAttributes.addFlashAttribute("stashMessage", messages.get(result.message))
         redirectAttributes.addFlashAttribute("stashMessageOk", result.success)
-        // addAttribute statt String-Verkettung: Spring kodiert Name und Besitzer für die Redirect-URL.
+        // addAttribute instead of string concatenation: Spring encodes name and owner for the redirect URL.
         redirectAttributes.addAttribute("name", stash.name)
         redirectAttributes.addAttribute("owner", stash.owner)
         return "redirect:/fivem/stash/view"

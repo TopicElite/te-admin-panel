@@ -161,7 +161,7 @@
             area.style.opacity = '0';
             document.body.appendChild(area);
             area.select();
-            try { document.execCommand('copy'); done(); } catch (e) { /* ignoriert */ }
+            try { document.execCommand('copy'); done(); } catch (e) { /* ignored */ }
             document.body.removeChild(area);
         }
 

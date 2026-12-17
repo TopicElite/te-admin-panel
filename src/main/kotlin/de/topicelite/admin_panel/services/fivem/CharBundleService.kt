@@ -26,17 +26,16 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 
 /**
- * Vergibt ein Bundle (`te_bundle`) an einen Charakter — Erstattungen aus dem Web-Panel, ohne IC zu
- * sein, egal ob der Spieler online ist.
+ * Grants a bundle (`te_bundle`) to a character: refunds from the web panel, out of character, whether or not the
+ * player is online.
  *
- * Zuerst wird FiveM gefragt; nur wenn der Charakter nicht geladen ist (oder der Server sicher nichts
- * gesehen hat und der Charakter laut Panel offline ist), schreibt der Service selbst — in einer
- * Transaktion ins Inventar-Feld der Schema-Zuordnung (`character.inventory`, ESX `users.inventory`, QBCore/Qbox
- * `players.inventory`), nie in die Tabelle `ox_inventory` (die hält nur Stashes).
+ * FiveM is asked first; only when the character is not loaded (or the server certainly saw nothing and the panel
+ * lists the character as offline) the service writes itself, in one transaction into the inventory field of the
+ * schema mapping (`character.inventory`, ESX `users.inventory`, QBCore/Qbox `players.inventory`), never into the
+ * `ox_inventory` table (it only holds stashes).
  *
- * ⚠️ Race-Grenze: Loggt sich der Spieler genau zwischen Prüfung und `UPDATE` ein, überschreibt
- * ox_inventory die Spalte beim nächsten Speichern. Die erneute `active_char`-Prüfung direkt vor dem
- * Schreiben verkleinert das Fenster, schließt es aber nicht.
+ * ⚠️ Race: if the player logs in exactly between check and `UPDATE`, ox_inventory overwrites the column on its
+ * next save. Re-checking `active_char` right before the write narrows the window but does not close it.
  */
 @Service
 class CharBundleService(
@@ -63,15 +62,13 @@ class CharBundleService(
         const val MAX_ITEMS = 20
 
         /**
-         * Obergrenze je Item im Bundle — bewusst hoch, damit Geld-Erstattungen nicht bei 10.000
-         * hängen bleiben.
+         * Upper limit per item in a bundle, high on purpose so money refunds do not stop at 10,000.
          *
-         * ⚠️ Nicht mit `MenuShared.clampCount` (`te_staff/server/menu/shared.lua`, Grenze 10.000) verwechseln: das
-         * ist der **IC-Menü**-Weg. Die Online-Vergabe prüft in `bundleGrant` gegen `GRANT_MAX_COUNT`
-         * — **beide Konstanten müssen gleich bleiben**.
+         * ⚠️ Not to be confused with `MenuShared.clampCount` (`te_staff/server/menu/shared.lua`, limit 10,000): that is
+         * the in-game menu path. The online grant checks against `GRANT_MAX_COUNT` in `bundleGrant`; **both constants
+         * must stay equal**.
          *
-         * Sie darf `Int.MAX_VALUE` nicht erreichen: `parseItems` summiert in `Long` und castet
-         * danach auf `Int`.
+         * Must stay below `Int.MAX_VALUE`: `parseItems` sums in `Long` and casts to `Int` afterwards.
          */
         const val MAX_COUNT = 1_000_000_000
 
@@ -86,7 +83,7 @@ class CharBundleService(
 
     }
 
-    /** Ein Eintrag im Bundle — die Felder von `contents` in den Metadaten. */
+    /** One bundle entry: the fields of `contents` in the metadata. */
     private data class BundleContent(val name: String, val count: Int, val label: String, val weight: Int)
 
     private sealed interface OfflineOutcome {
@@ -95,9 +92,8 @@ class CharBundleService(
     }
 
     /**
-     * Auswahl im Modal: alle Items aus `ItemDefinition` (ohne Filter nach `PublishState`) plus Waffen,
-     * außer `te_bundle`. Nicht die Game-DB-Tabelle `items`: ihr fehlt ein verlässliches Gewicht, das der
-     * Offline-Weg braucht.
+     * Choices in the modal: every `ItemDefinition` (regardless of `PublishState`) plus weapons, except `te_bundle`.
+     * Not the game database table `items`: it lacks a reliable weight, which the offline path needs.
      */
     fun itemOptions(): List<BundleItemOption> =
         allDefinitions().values
@@ -106,11 +102,10 @@ class CharBundleService(
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
 
     /**
-     * Panel-Items **plus** Waffen/Munition/Aufsätze aus `weapons.lua` ([WeaponCatalogService]) —
-     * die pflegt das Panel nicht, ox_inventory führt sie aber als ganz normale Items. Ohne sie ließ
-     * sich keine Waffe in ein Bundle legen. Die Waffen-Einträge sind **nicht gespeicherte**
-     * `ItemDefinition`s (nur Name/Label/Gewicht) und dienen Auswahl, Prüfung und Gewichtsrechnung.
-     * Bei Namensgleichheit (auch nur in der Schreibweise) gewinnt das Panel-Item.
+     * Panel items **plus** weapons/ammo/attachments from `weapons.lua` ([WeaponCatalogService]): the panel does not
+     * maintain those, but ox_inventory treats them as ordinary items. The weapon entries are **unsaved**
+     * `ItemDefinition`s (name/label/weight only) for selection, validation and weight. On a name clash (even by case
+     * only) the panel item wins.
      */
     private fun allDefinitions(): Map<String, ItemDefinition> {
         val defs = itemDefinitionRepository.findAll().associateByTo(LinkedHashMap()) { it.name }
@@ -125,9 +120,9 @@ class CharBundleService(
         charBundleGrantRepository.findTop50ByIdentifierOrderByCreatedAtDesc(id.value)
 
     /**
-     * @param charName Anzeigename des Charakters (`Vorname Nachname`) — `ownerName` der Metadaten.
-     * @param itemsJson `[{"name":"water","count":5}, …]` aus dem Modal.
-     * @param affectedUser Panel-User zur Lizenz für die `UserNote`; `null` ist erlaubt.
+     * @param charName display name of the character (`First Last`), `ownerName` in the metadata.
+     * @param itemsJson `[{"name":"water","count":5}, …]` from the modal.
+     * @param affectedUser panel user of the license for the `UserNote`; may be `null`.
      */
     fun grant(
         id: CharacterId,
@@ -153,9 +148,8 @@ class CharBundleService(
         val createdByDiscordId = fromUser.discordIdLong.takeIf { it > 0 }?.toString()
         val apiItems = objectMapper.writeValueAsString(contents.map { mapOf("name" to it.name, "count" to it.count) })
 
-        // Vor dem FiveM-Aufruf merken: nur ein Wechsel offline → online während des Vorgangs ist ein
-        // Login. Ein schon vorher gesetztes active_char, zu dem FiveM keinen geladenen Spieler kennt,
-        // ist verwaist (Absturz ohne Logout) — dort gilt die Auskunft des Servers.
+        // Taken before the FiveM call: only a switch offline → online during the grant is a login. An active_char set
+        // earlier that FiveM knows no loaded player for is orphaned (crash without logout); there the server's answer counts.
         val identifier = id.value
         val wasOnline = fiveMCharacterService.isCharOnline(id)
 
@@ -181,7 +175,7 @@ class CharBundleService(
         }
     }
 
-    /** Rückgabe: Inhalt oder `null` + Fehlertext. Doppelte Namen werden zusammengezählt. */
+    /** Returns the contents, or `null` and an error text. Duplicate names are summed up. */
     private fun parseItems(itemsJson: String?, defs: Map<String, ItemDefinition>): Pair<List<BundleContent>?, UiMessage?> {
         val root = runCatching { objectMapper.readTree(itemsJson.orEmpty()) }.getOrNull()
         if (root == null || !root.isArray) return null to UiMessage("fivem.bundle.list-unreadable")
@@ -212,12 +206,10 @@ class CharBundleService(
         return contents to null
     }
 
-    // Metadaten (Nachbau von BuildBundleMetadataFrom)
-
     /**
-     * **Nachbau von `BuildBundleMetadataFrom` in `te_staff/server/features/bundle.lua`.** Feldnamen, Formate und
-     * Rechenweg müssen dort und hier gleich bleiben. Label und Stückgewicht kommen hier aus
-     * `ItemDefinition` (Lua: ox-Katalog) — dieselbe Quelle, weil die `items.lua` daraus generiert wird.
+     * **Mirror of `BuildBundleMetadataFrom` in `te_staff/server/features/bundle.lua`.** Field names, formats and
+     * calculation must stay identical in both. Label and unit weight come from `ItemDefinition` here (Lua: the ox
+     * catalog), the same source, because `items.lua` is generated from it.
      */
     private fun buildMetadata(
         owner: String,
@@ -241,7 +233,7 @@ class CharBundleService(
             "contents" to entries,
             "createdBy" to createdBy,
         ).apply {
-            // Lua: `createdByDiscordId = nil` fehlt im JSON ganz — hier genauso.
+            // Like Lua, where `createdByDiscordId = nil` leaves the field out of the JSON.
             if (createdByDiscordId != null) put("createdByDiscordId", createdByDiscordId)
             put("createdAt", createdAt)
             put("bundleId", bundleId)
@@ -250,13 +242,13 @@ class CharBundleService(
         }
     }
 
-    /** Format von `_newBundleId()` in `bundle.lua`: `<Unix-Sekunden hex>-<Zähler hex>-<24-Bit-Zufall hex>`. */
+    /** Format of `_newBundleId()` in `bundle.lua`: `<unix seconds hex>-<counter hex>-<24-bit random hex>`. */
     private fun newBundleId(): String {
         val seq = bundleSeq.updateAndGet { if (it >= 0xFFFFFF) 1 else it + 1 }
         return "%x-%x-%x".format(Instant.now().epochSecond, seq, Random.nextInt(0, 0x1000000))
     }
 
-    /** Kürzt nach **Zeichen** wie `PanelShared.utf8Cut` — nicht nach UTF-16-Einheiten. */
+    /** Truncates by **characters** like `PanelShared.utf8Cut`, not by UTF-16 units. */
     private fun cutCodePoints(text: String, max: Int): String {
         if (text.codePointCount(0, text.length) <= max) return text
         return text.substring(0, text.offsetByCodePoints(0, max))
@@ -276,7 +268,7 @@ class CharBundleService(
         fun failed(message: UiMessage) = InventoryChange<OfflineOutcome>(null, OfflineOutcome.Failed(message))
         if (raw == null) return@changeInventory failed(UiMessage("fivem.bundle.char-not-found"))
 
-        // Direkt vor dem Schreiben: hat sich der Spieler seit der ersten Prüfung eingeloggt?
+        // Right before the write: has the player logged in since the first check?
         if (!wasOnline && fiveMCharacterService.isCharOnline(id)) return@changeInventory failed(UiMessage("fivem.bundle.login-race"))
 
         val entries = parseInventory(raw) ?: return@changeInventory failed(UiMessage("fivem.bundle.legacy-format"))
@@ -304,10 +296,10 @@ class CharBundleService(
     }
 
     /**
-     * Das Inventar (`character.inventory`) im Format von ox_inventory `minimal()`: Array aus `{name, count, slot, metadata?}`.
-     * Leer/`null`/`{}` ⇒ leeres Array. Alles andere — insbesondere das ESX-Altformat `{name: count}`
-     * oder Einträge **ohne** `slot` — ⇒ `null`: ox_inventory würde beim Laden `convertInventory`
-     * über das ganze Inventar laufen lassen, ein angehängter Eintrag hätte darin keinen Platz.
+     * The inventory (`character.inventory`) in ox_inventory's `minimal()` format: an array of
+     * `{name, count, slot, metadata?}`. Empty/`null`/`{}` ⇒ empty array. Anything else, especially the old ESX format
+     * `{name: count}` or entries **without** `slot`, ⇒ `null`: ox_inventory would run `convertInventory` over the
+     * whole inventory on load, leaving no place for an appended entry.
      */
     private fun parseInventory(raw: String): ArrayNode? {
         val text = raw.trim()
@@ -321,10 +313,9 @@ class CharBundleService(
     }
 
     /**
-     * Näherung von `Inventory.SlotWeight` (ox_inventory): Stückgewicht × Menge + `metadata.weight` × Menge.
-     * Munition und Waffen-Komponenten rechnet ox zusätzlich dazu, das Panel nicht — ein voll
-     * beladenes Inventar mit Waffen kann dadurch minimal leichter erscheinen, als ox es sieht.
-     * Unbekannte Items verwirft ox beim Laden, sie zählen hier mit 0.
+     * Approximates `Inventory.SlotWeight` (ox_inventory): unit weight × count + `metadata.weight` × count. ox also adds
+     * ammo and weapon components, the panel does not, so a full inventory with weapons may look slightly lighter than
+     * ox sees it. ox drops unknown items on load; they count as 0 here.
      */
     private fun slotWeight(entry: JsonNode, defs: Map<String, ItemDefinition>): Double {
         val count = entry.get("count")?.asDouble(1.0) ?: 1.0
@@ -347,9 +338,8 @@ class CharBundleService(
         affectedUser: User?,
     ): BundleGrantResult {
         val summary = contents.joinToString(", ") { "${it.count}x ${it.label}" }
-        // Die Notiz beantwortet vier Fragen: von wem, an wen, was, warum. Der Slot steht bewusst
-        // NICHT drin (Team-Wunsch 09/2026) — er sagt nur, wo im Inventar es landete, und ist am
-        // nächsten Tag ohnehin falsch. Wo es landete, hält die Protokolltabelle fest.
+        // The note answers four questions: by whom, to whom, what, why. The slot is left out on purpose: it only says
+        // where in the inventory it landed and is outdated the next day. The grant table records that.
         val noteText = buildString {
             append("[Bundle-Erstattung] ").append(delivery.noteText).append('\n')
             append("Von: ").append(fromUser.username).append('\n')
@@ -361,8 +351,7 @@ class CharBundleService(
         // Recipient, contents and reason are in the grant table and the note; the log line names the bundle only.
         logger.info("[Bundle] {} ({}) by {} to {}: {} item(s)", bundleId, delivery, fromUser.username, characterIds.masked(identifier), contents.size)
 
-        // Das Bundle IST zugestellt — ein Fehler beim Protokollieren darf nicht als Fehlschlag
-        // zurückkommen, sonst vergibt der Nächste es ein zweites Mal.
+        // The bundle IS delivered: a logging error must not come back as a failure, or someone grants it a second time.
         var hint: UiMessage? = null
         try {
             charBundleGrantRepository.save(CharBundleGrant(

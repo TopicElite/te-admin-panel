@@ -141,10 +141,10 @@
          th:data-fullname="${char.firstName + ' ' + char.lastName}">
     </div>
 
-    <!-- Detail Layout: Links Inventar | Mitte Char-Daten | Rechts Fahrzeuge -->
+    <!-- Detail layout: left inventory | middle character data | right vehicles -->
     <div class="detail-columns">
 
-        <!-- Links: Inventar -->
+        <!-- Left: inventory -->
         <div style="min-width:0;">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
                 <span class="storage-label" style="margin-bottom:0;" th:text="#{fivem.char.inventory}">Inventar</span>
@@ -286,9 +286,9 @@
                     </div>
                 </div>
             </div>
-        </div><!-- /mitte -->
+        </div><!-- /middle -->
 
-        <!-- Rechts: Fahrzeuge -->
+        <!-- Right: vehicles -->
         <div style="min-width:0;overflow:hidden;">
                 <div class="storage-label" style="margin-bottom:10px;">
                     <th:block th:text="#{fivem.char.vehicles}">Fahrzeuge</th:block>
@@ -420,7 +420,7 @@
                         </table>
                     </div>
                 </div>
-        </div><!-- /rechts Fahrzeuge -->
+        </div><!-- /right: vehicles -->
 
     </div><!-- /detail-layout -->
 
@@ -863,7 +863,7 @@
     </div>
 </div>
 
-<!-- Handy entfernen Modal -->
+<!-- Remove phone modal -->
 <div th:if="${webUser.permissions.canChangePhoneNumberForFiveMCharacter and lbPhone}" id="phoneRemoveModal" class="modal-overlay">
     <div class="modal">
         <div class="modal-header">

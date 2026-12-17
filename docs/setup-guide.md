@@ -23,7 +23,7 @@ The guide never covers another page.
 
 | Step | What you set | Done when | Problem when |
 |---|---|---|---|
-| Appearance | System language and time zone (both also picked in `/setup`), panel name, short name and community name; colours, links, logo and images on the appearance tab | a setting of the tab differs from its default or an image is uploaded | — |
+| Appearance | System language and time zone (both also picked in `/setup`), panel name, short name and community name; colours, links, logo and images on the appearance tab | the system time zone is chosen (saved, also as `UTC`, in the form, in `/setup` or via `PANEL_SETTING_GENERAL_TIME_ZONE`); the default UTC alone does not count, so the step stays open and says so. Skip it to keep UTC without saving it | — |
 | Choose modules | Which modules (features) the panel offers; switch on the integrations you want to use here, otherwise the step *Integrations* does not appear | any module has been switched once | — |
 | Discord bot | Bot token, server ID and "This instance sends to Discord" (off for a second instance sharing the bot); the step explains the Developer Portal, the required intents and offers an invite link with the needed permissions | the bot is connected | the connection failed (reason shown) |
 | Roles | Which Discord roles count as team, whitelist and so on | a team role is chosen | "Whitelist required" is on but cannot be checked |

@@ -22,12 +22,12 @@ interface FactionMemberRepository : JpaRepository<FactionMember, Long> {
 
     fun existsByFactionAndCharacterIdentifier(faction: Faction, characterIdentifier: String): Boolean
 
-    /** Ein Charakter kann in mehreren Fraktionen geführt sein → `List`, nie `Optional`. */
+    /** A character can be listed in several factions → `List`, never `Optional`. */
     fun findByCharacterIdentifier(characterIdentifier: String): List<FactionMember>
 
     fun countByFaction(faction: Faction): Long
 
-    /** Zähler für die Übersichtsliste — EINE Query für alle Fraktionen. */
+    /** Counts for the overview list, ONE query for all factions. */
     @Query("SELECT m.faction.id, COUNT(m) FROM FactionMember m GROUP BY m.faction.id")
     fun countGroupedByFaction(): List<Array<Any>>
 }

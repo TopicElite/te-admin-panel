@@ -24,7 +24,7 @@ werden sie unter **Einstellungen → Server** (`/settings/servers`, nur für Adm
 | Zeitzone der Spiel-Datenbank | Die Zeitzone, in der die Spiel-Datenbank ihre Zeiten schreibt, meist die des Spielservers (`Europe/Berlin`). Leer = die [Systemzeitzone](configuration.de.md#time-zone) des Panels. Das Panel rechnet jede Zeit um, die es dort liest oder schreibt; die Seiten zeigen sie in der Systemzeitzone |
 | Bridge | Adresse (`http://<host>:30120/te_bridge`) und Schlüssel der Resource [te_bridge](bridge.de.md). Jeder Server bekommt einen eigenen Schlüssel; er steht auf dem Spielserver als `te_bridge_key` und wird nie verschickt, beide Seiten signieren damit jede Anfrage; **Schlüssel erzeugen** legt einen an und zeigt ihn einmal. Das Panel sendet an die Bridge des Hauptservers und nimmt Meldungen nur von dessen Bridge an, von dessen Host oder einem **weiteren erlaubten Absender** (Adressen oder Netze, für ein Panel in Docker, hinter NAT oder Proxy: [te_bridge](bridge.de.md#panel-in-docker-hinter-nat-oder-proxy)) |
 | Framework | Meldet te_bridge (ESX, QBCore, Qbox), wenn du **Verbindung testen** drückst; nur lesbar. Bestimmt das Framework-Profil der [Zuordnung der Spiel-Datenbank](game-database.de.md), sofern du dort keins auswählst |
-| Im Spiel erkannt | Meldet te_bridge beim selben Test: je [Integrations-Bereich](bridge-api.de.md#integrationen) (Framework, Inventar, Tanken, Schlüssel …) die Einstellung, das genutzte Skript mit Version und ob der eingebaute Rückfall antwortet und warum. Nur lesbar; geändert wird auf dem Spielserver in `te_bridge/config/config.lua` |
+| Im Spiel erkannt | Meldet te_bridge beim selben Test: je [Integrations-Bereich](bridge-api.de.md#integrationen) (Framework, Inventar, Tanken, Schlüssel …) die Einstellung, das genutzte Skript mit Version und ob der eingebaute Rückfall antwortet und warum. Nur lesbar; geändert wird auf dem Spielserver in `te_bridge/config/config.lua`. Darunter, von einer te_bridge, die das prüft: Resources, die eine neuere te_bridge brauchen, und neuere Releases der laufenden Resources ([Update-Prüfung](configuration.de.md#update-prufung)) |
 
 Passwörter und Schlüssel werden mit `panel.secret-key` verschlüsselt
 ([Konfiguration](configuration.de.md#geheimer-schlussel)). Sie gehen nie zurück an den Browser: Das Formular
@@ -130,18 +130,28 @@ Besitzer weiterzugeben braucht root; ohne gehören neue Dateien dem Panel-Benutz
 unter demselben Benutzer laufen oder gib beiden eine gemeinsame Gruppe.
 
 Nicht erlaubt als Ordner: ganze Laufwerke und Ordner der obersten Ebene, `/etc`, `/proc`, `/sys`,
-`/dev`, `/boot` und (lokal) alles, was sich mit dem eigenen Datenordner des Panels überschneidet.
+`/dev`, `/boot`, unter Windows `Windows`, `Program Files` und `ProgramData`, und (lokal) alles, was sich mit
+dem eigenen Datenordner des Panels überschneidet.
 
 ## SSH
 
-Voraussetzungen auf dem Server: ein SSH-Benutzer mit Zugriff auf die Ordner, `bash`, GNU coreutils und
-findutils (`realpath`, `stat`, `find -printf`, `sha256sum`), dazu `rsync` für Deploy-Anfragen. Der
-Panel-Rechner braucht `ssh`, `ssh-keyscan` und `rsync` (im Docker-Image enthalten). Ein Spielserver unter
-Windows erfüllt das nicht; was ohne Dateizugriff geht, steht unter [Windows](windows.de.md#spielserver-unter-windows).
+Voraussetzungen auf dem Server: ein SSH-Benutzer mit Zugriff auf die Ordner und das SFTP-Subsystem des
+SSH-Servers (bei OpenSSH von Haus aus an). Das Panel liest und schreibt Dateien per SFTP und führt dafür auf
+dem Server keinen Befehl aus; es braucht also weder eine bestimmte Shell noch weitere Werkzeuge. `rsync` auf
+dem Server ist freiwillig: Deploy-Anfragen nehmen es, wenn es da ist, und kopieren sonst Datei für Datei per
+SFTP, siehe [Deploy-Anfragen](#deploy-anfragen). Der Panel-Rechner braucht `ssh-keyscan` für **Host-Key
+abfragen**, `ssh` und `rsync` nur für den schnelleren rsync-Weg (alles im Docker-Image enthalten).
+
+Bei einem Spielserver unter Windows mit OpenSSH-Server trägst du die Ordner als `C:/FXServer/resources` ein
+(oder `/C:/FXServer/resources`, die Schreibweise von SFTP). Windows kennt keine POSIX-Besitzer und -Modi: neue
+Dateien bekommen die Rechte ihres Ordners. Das ist neu in 1.1.0 und unter Windows 11 getestet, unter Windows
+Server noch nicht, siehe [Windows](windows.de.md#spielserver-unter-windows).
 
 1. Lege für das Panel ein Schlüsselpaar ohne Passphrase an und leg den privaten Schlüssel dort ab, wo
    das Panel ihn lesen kann (Docker: der unter `/ssh` eingebundene Ordner, lesbar für `PUID`).
-2. Trag den öffentlichen Schlüssel in `~/.ssh/authorized_keys` des SSH-Benutzers ein.
+2. Trag den öffentlichen Schlüssel in `~/.ssh/authorized_keys` des SSH-Benutzers ein (Windows, Konto der
+   Administratorengruppe: `C:\ProgramData\ssh\administrators_authorized_keys`, siehe
+   [Windows](windows.de.md#openssh-server-einrichten)).
 3. Speichere den Server im Panel mit dem Dateizugriff **SSH**.
 4. **Host-Key abfragen** zeigt die Fingerabdrücke, die der Server vorlegt. Vergleiche mindestens einen
    davon **auf dem Server selbst**. Dieser Befehl listet die Fingerabdrücke aller Host-Keys, egal wo der
@@ -157,6 +167,14 @@ Windows erfüllt das nicht; was ohne Dateizugriff geht, steht unter [Windows](wi
    Oder aus den Schlüsseldateien: `sudo sshd -T | grep -i '^hostkey'` nennt sie (meist
    `/etc/ssh/ssh_host_*_key`, auf manchen Systemen woanders), dann je Datei `ssh-keygen -lf <Datei>.pub`.
    Das Panel zeigt SHA-256-Fingerabdrücke, wie aktuelles OpenSSH von Haus aus.
+
+   Auf einem **Windows-Server** mit OpenSSH gibt es weder `sudo` noch `sshd -T`. Der `ssh-keyscan`-Befehl oben
+   geht auch in der PowerShell; die Schlüsseldateien liegen in `C:\ProgramData\ssh` und sind nur für
+   Administratoren lesbar, also in einer PowerShell als Administrator:
+
+   ```powershell
+   ssh-keygen -lf C:\ProgramData\ssh\ssh_host_ed25519_key.pub
+   ```
 
 5. **Bestätige** sie („Diese Schlüssel bestätigen"). Ohne bestätigte Host-Keys verbindet sich das
    Panel nicht.
@@ -227,6 +245,16 @@ löschen" hat keine Quelle.
 | lokal | lokal | ein `rsync` auf dem Panel-Rechner |
 | lokal | SSH, oder SSH → lokal | ein `rsync` über SSH |
 | SSH | SSH | über das Panel: Alles wird zuerst nach `<panel.data-dir>/transfer` geholt und dann hochgeschoben; die beiden Server müssen einander nicht erreichen. Braucht freien Speicherplatz für den größten Pfad |
+
+`rsync` nimmt das Panel, wenn der Panel-Rechner es hat (nie, wenn das Panel direkt unter Windows läuft) und
+jeder per SSH erreichte Server es anbietet: Das Panel fragt einen solchen Server einmal (`rsync --version` über
+SSH, die Antwort gilt zehn Minuten), ein Spielserver unter Windows zählt nie. Sonst kopiert das Panel den Pfad
+selbst, Datei für Datei per SFTP oder über seinen lokalen Dateizugriff, auf denselben Wegen wie in der Tabelle:
+Das Ergebnis ist gleich (Dateien, die nur das Ziel hat, bleiben; Symlinks bleiben Symlinks), nur wird jede Datei
+neu geschrieben, statt unveränderte zu überspringen, große Pfade dauern also länger. Dateien jeder Größe gehen
+als Datenstrom, keine liegt als Ganzes im Speicher. Symlinks unter Windows anzulegen, auf dem Panel-Rechner oder
+auf einem Spielserver, braucht den Entwicklermodus oder das Recht, symbolische Links zu erstellen. Sicherung,
+Zurückspielen und Zurückrollen nehmen denselben Weg wie der Transfer.
 
 Eine Anfrage, deren Quelle und Ziel derselbe Ordner sind oder ineinander liegen, lehnt das Panel schon
 beim Anlegen und Ändern ab, und die Deploy-Liste bietet für eine solche Anfrage keinen Transfer an. Bevor

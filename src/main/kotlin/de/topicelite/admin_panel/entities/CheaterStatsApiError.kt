@@ -10,23 +10,15 @@ import java.time.LocalDateTime
 import org.hibernate.Length
 
 /**
- * Ein Fehler der CheaterStats-API — so festgehalten, dass er an den Anbieter weitergegeben
- * werden kann.
+ * An error of the CheaterStats API, recorded so it can be passed on to the provider.
  *
- * Vor v1.49.6 gab es davon **nichts**: ein fehlgeschlagener Aufruf hinterließ eine
- * `logger.warn`-Zeile und der Downtime-Zustand lebte in zwei `@Volatile`-Feldern, die ein
- * Neustart zurücksetzte. Beim Support von CheaterStats nachzufragen war damit unmöglich —
- * niemand konnte sagen, wann, wie oft und mit welcher Antwort es geknallt hat.
+ * One row per error pattern, not per call: during an outage a row per call would flood the table. Errors
+ * are merged on `(endpoint, errorType, httpStatus)` within a rolling window and [occurrenceCount] is
+ * incremented, which is also the first thing support asks: "how often, since when?"
  *
- * ## Eine Zeile je Fehlerbild, nicht je Aufruf
- * Bei einem Ausfall würde ein Log-je-Aufruf die Tabelle im Sekundentakt fluten, ausgerechnet
- * während des Vorfalls. Stattdessen wird auf `(endpoint, errorType, httpStatus)` innerhalb eines
- * rollenden Fensters zusammengefasst und [occurrenceCount] hochgezählt. Das Ergebnis ist zugleich
- * die Zahl, nach der der Support als Erstes fragt: „wie oft, seit wann?"
- *
- * ⚠️ [requestUrl] wird **redigiert** gespeichert. Der API-Token steht zwar im Header und nicht in
- * der URL, aber die Query enthält Discord-IDs und die URL landet sowohl im Panel als auch in
- * einer Discord-Nachricht — was hier hineingeschrieben wird, ist damit faktisch öffentlich.
+ * ⚠️ [requestUrl] is stored **redacted**. The token is in the header, but the query contains Discord IDs
+ * and the URL ends up in the panel and in a Discord message, so whatever is written here is effectively
+ * public.
  */
 @Entity
 @Table(
@@ -46,26 +38,26 @@ class CheaterStatsApiError(
     @Column(name = "error_type", nullable = false)
     var errorType: CheaterStatsErrorType,
 
-    /** `null` bei Timeout/Connection refused — dann gab es nie eine HTTP-Antwort. */
+    /** `null` on timeout/connection refused: there never was an HTTP response. */
     @Column(name = "http_status")
     var httpStatus: Int? = null,
 
     @Column(nullable = false, length = 500)
     var message: String = "",
 
-    /** Antwort-Body, gekappt — das eigentliche Beweismittel für den CheaterStats-Support. */
+    /** Response body, capped; the actual evidence for CheaterStats support. */
     @Column(name = "response_body", length = Length.LONG32)
     var responseBody: String? = null,
 
-    /** Aufgerufene URL, **ohne** Zugangsdaten (siehe Klassen-KDoc). */
+    /** Called URL **without** credentials (see class KDoc). */
     @Column(name = "request_url", length = 500)
     var requestUrl: String? = null,
 
-    /** Der abgefragte Wert (Discord-ID, Lizenz, Name) — für die Reproduktion beim Anbieter. */
+    /** The queried value (Discord ID, license, name), for reproduction by the provider. */
     @Column(name = "query_value", length = 200)
     var queryValue: String? = null,
 
-    /** Betroffener Spieler, falls der Fehler bei einer konkreten Prüfung auftrat. */
+    /** Affected player, if the error occurred during a specific check. */
     @Column(name = "affected_discord_id")
     var affectedDiscordId: Long? = null,
 
@@ -78,16 +70,16 @@ class CheaterStatsApiError(
     @Column(name = "occurrence_count", nullable = false)
     var occurrenceCount: Int = 1,
 
-    /** `connect` | `panel` | `scheduler` — Muster wie `ImmigrationLog.source`. */
+    /** `connect` | `panel` | `scheduler`, same pattern as `ImmigrationLog.source`. */
     @Column(nullable = false, length = 20)
     var source: String = "connect",
 
-    /** Wer die Prüfung ausgelöst hat; `null` bei Connect und Scheduler. */
+    /** Who triggered the check; `null` for connect and scheduler. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "triggered_by_id")
     var triggeredBy: WebUser? = null,
 
-    /** Gesetzt, sobald jemand den Fehler an CheaterStats gemeldet hat. */
+    /** Set once someone reported the error to CheaterStats. */
     @Column(name = "acknowledged_at")
     var acknowledgedAt: LocalDateTime? = null,
 
@@ -98,7 +90,7 @@ class CheaterStatsApiError(
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long? = null,
 ) {
-    /** Erledigt = an den Anbieter gemeldet. Rein informativ, unterdrückt keine Meldungen. */
+    /** Done = reported to the provider. Informational only, suppresses no notifications. */
     val acknowledged: Boolean get() = acknowledgedAt != null
 
     override fun equals(other: Any?): Boolean {

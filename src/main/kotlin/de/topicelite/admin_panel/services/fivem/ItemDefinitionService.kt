@@ -20,16 +20,16 @@ class ItemDefinitionService(
 ) {
     fun getAll(): List<ItemDefinition> = itemDefinitionRepository.findAll().sortedBy { it.name }
 
-    /** Items im Status TESTING (auf Dev, werden beim Veröffentlichen gezogen). */
+    /** Items in TESTING (on the dev server, taken along when publishing). */
     fun testingItems(): List<ItemDefinition> =
         itemDefinitionRepository.findAllByPublishState(PublishState.TESTING).sortedBy { it.name }
 
-    /** Gelöschte Items, deren Löschung auf Dev steht — zählen beim Veröffentlichen mit. */
+    /** Deleted items whose deletion is on the dev server; they count when publishing. */
     fun testingRemovals() = pendingRemovalService.testing(RemovalScope.ITEM)
 
     fun getById(id: Long): ItemDefinition? = itemDefinitionRepository.findById(id).orElse(null)
 
-    /** Item-Kern (name normalisiert: lowercase, keine Leerzeichen). */
+    /** Item core (name normalized: lowercase, no spaces). */
     private fun normalizeName(name: String): String =
         name.trim().lowercase().replace(Regex("\\s+"), "_")
 
@@ -57,14 +57,13 @@ class ItemDefinitionService(
         }
         val newName = normalizeName(form.name)
         if (newName != item.name) {
-            // Nur bei einer Umbenennung: ein Altname außerhalb der Regel soll andere Felder weiter speichern
-            // können. (`petrolCan` hilft das nicht — normalizeName macht daraus ohnehin eine Umbenennung.)
+            // Only on a rename: a legacy name outside the rule must not block saving the other fields
+            // (`petrolCan` gains nothing, normalizeName turns it into a rename anyway).
             requireValidName(newName)
             require(!itemDefinitionRepository.existsByName(newName)) { "Item '$newName' existiert bereits." }
             item.name = newName
         }
         applyForm(item, form, canEditRawLua)
-        // Jede Änderung setzt das Item zurück auf DRAFT (muss neu veröffentlicht werden).
         item.publishState = PublishState.DRAFT
         item.updatedAt = utcNow()
         item.updatedBy = actor
@@ -76,7 +75,7 @@ class ItemDefinitionService(
     fun delete(id: Long) {
         itemDefinitionRepository.findById(id).ifPresent { item ->
             itemDefinitionRepository.delete(item)
-            // Ohne Platzhalter stünde danach nichts auf TESTING → „Veröffentlichen" bliebe gesperrt.
+            // Without a placeholder nothing would be in TESTING and "Publish" would stay locked.
             pendingRemovalService.record(RemovalScope.ITEM, item.name)
         }
     }
@@ -114,8 +113,8 @@ class ItemDefinitionService(
     }
 
     /**
-     * Veröffentlichen: nur was auf TESTING steht (also wirklich auf Dev) → REVIEW. Gelöschte Items,
-     * deren Löschung auf Dev steht ([PendingRemovalService]), zählen mit.
+     * Publish: only what is in TESTING (really on the dev server) → REVIEW. Deleted items whose deletion is on the
+     * dev server ([PendingRemovalService]) count as well.
      */
     @Transactional
     fun publishTesting(): Int {
@@ -126,9 +125,9 @@ class ItemDefinitionService(
     }
 
     /**
-     * Der Name ist Schlüssel in ox_inventory **und** Dateiname des Bilds (`<name>.png` unter
-     * `<panel.data-dir>/items`, siehe `ItemManagementController.uploadImage`). `/` oder `..` darin
-     * schrieb den Upload als root an eine beliebige Stelle im Dateisystem.
+     * The name is the key in ox_inventory **and** the image file name (`<name>.png` under `<panel.data-dir>/items`,
+     * see `ItemManagementController.uploadImage`). A `/` or `..` in it would let an upload write anywhere in the file
+     * system.
      */
     private fun requireValidName(name: String) {
         require(name.matches(ITEM_NAME)) {
@@ -138,12 +137,11 @@ class ItemDefinitionService(
     }
 
     /**
-     * Prüft eingebettetes Roh-Lua auf ausgeglichene Klammern und Anführungszeichen.
+     * Checks embedded raw Lua for balanced brackets and quotes.
      *
-     * ⚠️ Diese Felder gehen **1:1** in die generierte Lua-Datei (`LuaGeneratorService` via
-     * `indentRaw`; die drei Daten-Blöcke prüft zusätzlich `LuaGeneratorService.requireLuaData`,
-     * `rawLua` gar nicht). Ein einziger abgeschnittener Wert macht damit die
-     * komplette Config unlesbar — nicht nur das eine Item
+     * ⚠️ These fields go **verbatim** into the generated Lua file (`LuaGeneratorService` via `indentRaw`; the three
+     * data blocks are also checked by `LuaGeneratorService.requireLuaData`, `rawLua` is not). A single truncated value
+     * makes the whole config unreadable, not just the one item.
      */
     private fun requireBalancedLua(field: String, value: String?) {
         val text = value?.takeIf { it.isNotBlank() } ?: return
@@ -154,7 +152,7 @@ class ItemDefinitionService(
             val c = text[i]
             when {
                 quote != null -> when {
-                    c == '\\' -> i++ // Escape im Lua-String überspringen
+                    c == '\\' -> i++ // skip the escaped character
                     c == quote -> quote = null
                 }
                 c == '\'' || c == '"' -> quote = c
@@ -178,20 +176,19 @@ class ItemDefinitionService(
     }
 
     /**
-     * [canEditRawLua] = `canEditItemRawLua` oder Administrator. Ohne das Recht wird `rawLua` aus dem
-     * Formular ignoriert und der gespeicherte Wert bleibt stehen — das Feld fehlt dann im Formular,
-     * und ein blindes Übernehmen würde vorhandenes Raw-Lua beim Speichern löschen.
+     * [canEditRawLua] = `canEditItemRawLua` or administrator. Without the right, `rawLua` from the form is ignored and
+     * the stored value stays: the field is missing from the form then, and taking it blindly would delete existing
+     * raw Lua on save.
      */
     private fun applyForm(item: ItemDefinition, form: ItemForm, canEditRawLua: Boolean) {
-        // Nur Abschnitte, die der Editor gezeigt hat: Werte abgeschalteter Erweiterungen bleiben stehen
-        // (inventory/extensions, docs/items.md). null = alle (API, Import).
+        // Only sections the editor showed: values of disabled extensions stay. null = all (API, import).
         fun shown(section: ItemEditorSection) = form.sections == null || section in form.sections
         if (canEditRawLua) requireValidRawLua(form.rawLua)
         if (shown(ItemEditorSection.CONSUME_ANIM)) requireBalancedLua("Animations-Override (esx_basicneeds)", form.consumeAnimOverride)
         if (shown(ItemEditorSection.ALCOHOL)) requireBalancedLua("Prop/Anim-Lua (devcore_needs)", form.devcorePropAnimLua)
         if (shown(ItemEditorSection.SMOKE)) requireBalancedLua("Positionen, Partikel & Animationen (devcore_smoke)", form.smokeLua)
-        // Diese drei Blöcke brauchen nur canManageItems — deshalb nur Daten, kein Code (nur was
-        // auch gespeichert wird; ausgeblendete Felder verwirft applyForm ohnehin).
+        // These three blocks only need canManageItems, so data only, no code (only what is stored; applyForm drops
+        // hidden fields anyway).
         if (shown(ItemEditorSection.CONSUME_ANIM) && form.consumable) LuaGeneratorService.requireLuaData("Animations-Override (esx_basicneeds)", form.consumeAnimOverride)
         if (shown(ItemEditorSection.ALCOHOL) && form.devcoreEnabled) LuaGeneratorService.requireLuaData("Prop/Anim-Lua (devcore_needs)", form.devcorePropAnimLua)
         if (shown(ItemEditorSection.SMOKE) && form.smokeCategory != null) LuaGeneratorService.requireLuaData("Positionen, Partikel & Animationen (devcore_smoke)", form.smokeLua)
@@ -231,9 +228,9 @@ class ItemDefinitionService(
     }
 
     /**
-     * Raw-Lua muss gültiges Lua sein ([LuaSyntax], ohne es auszuführen) — Code wie Daten. Ob Code auch rausgeht,
-     * entscheidet der Server beim Generieren („Raw-Lua mit Code erlauben“, docs/items.md); hier nur die Syntax,
-     * sonst legte ein Tippfehler die ganze Item-Datei lahm (früher nur Klammerzählung).
+     * Raw Lua must be valid Lua ([LuaSyntax], without running it), code as well as data. Whether code goes out is
+     * decided per server when generating ("Allow raw Lua with code"); here only the syntax, otherwise one typo would
+     * break the whole item file.
      */
     private fun requireValidRawLua(rawLua: String?) {
         val text = rawLua?.takeIf { it.isNotBlank() } ?: return
@@ -241,9 +238,9 @@ class ItemDefinitionService(
     }
 
     /**
-     * devcore_smoke: übernimmt nur, was zur Kategorie (und bei Rauchware zur Art) gehört — alles
-     * andere wird geleert. Das Formular schickt ausgeblendete Felder trotzdem mit; ohne diese
-     * Filterung bliebe z. B. nach einem Wechsel Bong → Zigarette die alte Befüllliste stehen.
+     * devcore_smoke: keeps only what belongs to the category (and for smokables the kind); everything else is
+     * cleared. The form sends hidden fields anyway; without this filter, switching bong → cigarette would keep the
+     * old fill list.
      */
     private fun applySmoke(item: ItemDefinition, form: ItemForm) {
         val cat = form.smokeCategory
@@ -280,13 +277,12 @@ class ItemDefinitionService(
     }
 
     /**
-     * Jeder Item-Verweis in den Rauch-Feldern muss auf ein bestehendes Item zeigen. Der Generator
-     * würfe tote Verweise zwar still heraus — dann fehlt ingame aber genau die Knospe oder das
-     * Liquid, das man eben eingetragen hat, ohne dass es jemand merkt.
+     * Every item reference in the smoke fields must point to an existing item. The generator would silently drop dead
+     * references, but then the bud or liquid just entered would be missing in game without anyone noticing.
      */
     private fun requireSmokeReferences(form: ItemForm, selfName: String) {
         val cat = form.smokeCategory ?: return
-        val refs = mutableListOf<Pair<String, String>>()   // Feld → Item-Name
+        val refs = mutableListOf<Pair<String, String>>()   // field → item name
         if (cat == SmokeCategory.CIGARETTE_PACK) {
             val inPack = form.smokeItemInPack
             require(!inPack.isNullOrBlank()) { "Zigarettenschachtel: „Inhalt“ (Item in der Schachtel) fehlt." }
@@ -315,15 +311,15 @@ class ItemDefinitionService(
             ?: emptyList()
 
     companion object {
-        /** `Type` in `Config.SmokingItems` — die vier Arten, die devcore_smoke kennt. */
+        /** `Type` in `Config.SmokingItems`: the four kinds devcore_smoke knows. */
         val SMOKE_TYPES = listOf("NEED_LIGHTER", "BONG", "VAPE", "VAPE-PUFF")
 
-        /** Erlaubte Item-Namen (Import: alle `[a-z0-9_]`, Munition à la ox mit `-`). */
+        /** Allowed item names (import: all `[a-z0-9_]`, ammo like ox with `-`). */
         val ITEM_NAME = Regex("[a-z0-9_-]+")
     }
 }
 
-/** DTO für Create/Update aus dem Formular. */
+/** DTO for create/update from the form. */
 data class ItemForm(
     val name: String,
     val label: String,
@@ -373,6 +369,6 @@ data class ItemForm(
     val smokeDurabilityMax: Int? = null,
     val smokeRollingItems: String? = null,
     val smokeLua: String? = null,
-    /** Abschnitte, die der Editor gezeigt hat; `null` = alle (API, Import). */
+    /** Sections the editor showed; `null` = all (API, import). */
     val sections: Set<ItemEditorSection>? = null,
 )

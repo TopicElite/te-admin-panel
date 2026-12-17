@@ -18,40 +18,38 @@ import jakarta.persistence.GenerationType
 @Entity
 @Table(name = "twitch_streamers")
 class TwitchStreamer(
-    /** Twitch-Login, immer lowercase — Helix erwartet ihn so. */
+    /** Twitch login, always lower case as Helix expects. */
     @Column(unique = true)
     var loginName: String = "",
     var displayName: String = "",
-    /** Helix-User-ID: bleibt auch bei einem Rename stabil. */
+    /** Helix user ID; stable across renames. */
     var twitchUserId: String = "",
     @Column(length = 512)
     var profileImageUrl: String = "",
     var enabled: Boolean = true,
 
     /**
-     * Discord-User, nicht WebUser: Streamer sind Community-Mitglieder und haben in der Regel
-     * keinen Panel-Account. Ohne Verknüpfung gibt es kein Ziel für die Live-Rolle — der Post
-     * erscheint trotzdem.
+     * Discord user, not WebUser: streamers are community members and usually have no panel account.
+     * Without a link there is no target for the live role, but the post still appears.
      */
     @ManyToOne(fetch = FetchType.LAZY)
     var user: User? = null,
 
     /**
-     * Creator-Stufe. `null` = noch nicht eingestuft — bewusst kein Default, siehe
-     * [TwitchCreatorTier]. VARCHAR statt Ordinal, damit ein neuer Wert die Bestandszeilen
-     * nicht verschiebt (Projektkonvention wegen stale CHECK-Constraints).
+     * `null` = not rated yet, deliberately no default (see [TwitchCreatorTier]). Stored as VARCHAR so
+     * a new value does not shift existing rows.
      */
     @JdbcTypeCode(SqlTypes.VARCHAR)
     var tier: TwitchCreatorTier? = null,
 
     var note: String = "",
 
-    /** Anlage im Panel — nicht zu verwechseln mit [twitchCreatedAt]. */
+    /** Created in the panel; not to be confused with [twitchCreatedAt]. */
     var createdAt: LocalDateTime = utcNow(),
 
     /**
-     * Erstellungsdatum des Twitch-Accounts (Helix `Get Users` → `created_at`). Nullable, weil
-     * Bestandszeilen von vor v1.49.0 es nicht haben — die Detailseite zieht es dann einmalig nach.
+     * Creation date of the Twitch account (Helix `Get Users` → `created_at`). Nullable for older rows;
+     * the detail page fills it in once.
      */
     var twitchCreatedAt: LocalDateTime? = null,
 

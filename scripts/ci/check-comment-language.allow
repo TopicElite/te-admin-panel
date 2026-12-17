@@ -1,0 +1,2 @@
+# Paths skipped by check-comment-language.mjs, one glob per line (* within a folder, ** across folders).
+# Only for test data whose comments are German on purpose; give the reason on the line above.

@@ -72,9 +72,9 @@ class ToolPermissionGroupController(
     }
 
     /**
-     * Speichert Name, Farbe und alle Rechte des Registers ([PanelPermissions]). Formularfelder heißen wie
-     * die Rechte; eine fehlende Checkbox = nicht gesetzt. Rechte abgeschalteter Module stehen nicht im
-     * Formular und behalten ihren Wert, ebenso Admin-Rechte, wenn kein Admin speichert.
+     * Saves name, colour and all rights of the registry ([PanelPermissions]). Form fields are named like
+     * the rights; a missing checkbox = not set. Rights of disabled modules are not in the form and keep
+     * their value, as do admin rights when a non-admin saves.
      */
     @PostMapping("/admin/tool-groups/{id}/save")
     fun saveGroup(
@@ -91,7 +91,7 @@ class ToolPermissionGroupController(
         val group = toolPermissionGroupService.getById(id)
             ?: return "redirect:/admin/tool-groups"
 
-        // Die eigene Gruppe ändert nur ein Administrator — sonst gibt sich ein Rechte-Verwalter über sie selbst alles.
+        // Only an administrator changes their own group — otherwise a rights manager could grant themselves everything through it.
         if (!webUser.administrator && webUser.toolPermissionGroup?.id == id) {
             redirectAttributes.addFlashAttribute("error", messages.get("team.tool-group.own-group"))
             return "redirect:/admin/tool-groups?selectedId=$id"
@@ -104,8 +104,8 @@ class ToolPermissionGroupController(
         var adminOnlyIgnored = false
         ModuleRegistry.permissions.filter { moduleService.isPermissionVisible(it) }.forEach { permission ->
             val requested = form[permission.key].let { it == "true" || it == "on" }
-            // Admin-Rechte bleiben für Nicht-Admins auf dem gespeicherten Wert — über den Gruppeninhalt
-            // ließe sich sonst vergeben, was edit/permission verweigert.
+            // Admin rights stay at the stored value for non-admins — otherwise the group content could
+            // grant what edit/permission refuses.
             if (permission.adminOnly && !webUser.administrator) {
                 if (requested != permission.getIn(group)) adminOnlyIgnored = true
                 return@forEach
@@ -138,7 +138,7 @@ class ToolPermissionGroupController(
                 redirectAttributes.addFlashAttribute("error", messages.get("team.group.not-found"))
                 return "redirect:/admin/tool-groups"
             }
-        // Löschen entzieht allen Mitgliedern die Gruppenrechte — bei Admin-Rechten also nur durch einen Admin.
+        // Deleting revokes the group rights from all members — so with admin rights only an admin may.
         if (!webUser.administrator && RightGrantRules.grantsAdminOnly(group)) {
             redirectAttributes.addFlashAttribute("error", messages.get("team.tool-group.delete-admin-only"))
             return "redirect:/admin/tool-groups?selectedId=$id"

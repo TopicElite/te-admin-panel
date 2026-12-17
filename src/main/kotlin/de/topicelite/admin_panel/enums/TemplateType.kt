@@ -2,7 +2,7 @@
 
 import de.topicelite.admin_panel.i18n.Translatable
 
-/** Wo eine Sanktions-Vorlage angeboten wird. Name im Panel über [labelKey] (Bündel `i18n/sanction-templates`). */
+/** Where a sanction template is offered. */
 enum class TemplateType : Translatable {
     EVERYWHERE,
     WARN,

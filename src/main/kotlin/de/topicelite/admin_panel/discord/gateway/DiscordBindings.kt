@@ -76,7 +76,7 @@ enum class ChannelBindingEvent(
     val described: Boolean = false,
     val kind: ChannelKind = ChannelKind.TEXT,
     val multiple: Boolean = false,
-    /** System channel: posts there cannot be imported into "Gesendete Embeds". */
+    /** System channel: posts there cannot be imported into "Sent embeds". */
     val system: Boolean = true,
     /** Only shown while this module is on; `null` = always. */
     val module: String? = null,

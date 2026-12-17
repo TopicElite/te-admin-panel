@@ -1,11 +1,11 @@
 package de.topicelite.admin_panel.enums
 
-/** Ob und wem die Bewertung eines geschlossenen Tickets angerechnet wird — je Ticket-Kategorie. */
+/** Whether and to whom the rating of a closed ticket is credited, per ticket category. */
 enum class TicketRatingMode(val displayName: String) {
-    /** Keine Bewertungsanfrage, kein automatisches Claimen. */
+    /** No rating request, no automatic claiming. */
     OFF("Aus"),
-    /** Die Bewertung zählt für den Teamler, dem das Ticket beim Schließen zugewiesen ist. */
+    /** The rating counts for the team member the ticket is assigned to when closed. */
     PERSONAL("Persönlich (Bearbeiter)"),
-    /** Die Bewertung zählt für die Kategorie als Ganzes und geht in keinen persönlichen Durchschnitt ein. */
+    /** The rating counts for the category as a whole and enters no personal average. */
     TEAM("Team (ohne Person)"),
 }

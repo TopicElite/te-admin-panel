@@ -83,7 +83,7 @@
             <a th:if="${page.number < page.totalPages - 1}" th:href="@{/activity/reports(status=${status},discordId=${discordId},page=${page.number + 1})}" class="btn btn-sm" th:text="#{activity.page.next}">Weiter →</a>
         </div>
 
-        <!-- Report-Verbote -->
+        <!-- Report bans -->
         <div class="panel-card">
             <div class="panel-card__head panel-card__head--block">
                 <h2 class="t-h3" th:text="#{activity.reports.blocks.heading}">Report-Verbote</h2>

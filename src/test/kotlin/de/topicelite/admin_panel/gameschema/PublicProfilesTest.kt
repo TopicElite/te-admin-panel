@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 /**
  * The profiles in `src/main/resources/game-schema/` ship with the public release, so each one must stand for a script
  * anybody can get (or be one of the panel's own examples). A profile of an unpublished script belongs in
- * `game-schema/private/` (the export drops that folder) or on the branch of the private script modules. A new public
+ * `game-schema/private/` (the export drops that folder). A new public
  * profile is added here on purpose, with where the script comes from; this test runs in the export build as well.
  */
 class PublicProfilesTest {

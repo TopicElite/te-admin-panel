@@ -37,7 +37,7 @@ data class ItemImageStatus(
 class ItemImageUnavailable(val problem: UiMessage) : FileAccessException(problem.key)
 
 /**
- * The one place that knows where item images are ([ItemImageSource], tab "Item-Bilder"): the address the
+ * The one place that knows where item images are ([ItemImageSource], tab "Item images"): the address the
  * browser loads them from, the address te_staff gets for the game, and where an upload goes. Every page,
  * script and the upload ask here instead of building `/item-images/…` themselves.
  *

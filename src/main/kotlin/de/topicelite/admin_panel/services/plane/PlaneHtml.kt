@@ -1,6 +1,6 @@
 package de.topicelite.admin_panel.services.plane
 
-/** Text für die HTML-Felder von Plane (Beschreibung, Kommentar). */
+/** Text for Plane's HTML fields (description, comment). */
 internal object PlaneHtml {
 
     fun escape(text: String): String =

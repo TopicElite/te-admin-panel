@@ -148,7 +148,7 @@ check(esx.hunger / 10000 >= frozen.hunger - 2.5 and esx.thirst / 10000 >= frozen
 
 -- ---- every listener takes the table ----
 -- Every client file of a te_ resource in this checkout that listens to the event (found, not named: the
--- resources present differ between the working repository and an export).
+-- resources present differ from checkout to checkout).
 local listeners = {}
 -- find (not grep --include): the CI runs the tests in an Alpine image with BusyBox
 local found = io.popen("find te_* -path '*/client/*' -name '*.lua' 2>/dev/null")

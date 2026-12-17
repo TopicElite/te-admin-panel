@@ -12,16 +12,16 @@ interface ItemDefinitionRepository : JpaRepository<ItemDefinition, Long> {
     fun findAllByPublishState(publishState: PublishState): List<ItemDefinition>
     fun existsByName(name: String): Boolean
 
-    /** Alle Item-Namen (für Such-Dropdowns in Shops/Crafting). */
+    /** All item names (search dropdowns in shops/crafting). */
     @Query("select i.name from ItemDefinition i order by i.name")
     fun findAllNames(): List<String>
 
-    /** Item-Key + Label (Such-Dropdowns zeigen so den lesbaren Namen, referenzieren aber den Key). */
+    /** Item key + label (search dropdowns show the readable name but reference the key). */
     @Query("select i.name as name, i.label as label from ItemDefinition i order by i.name")
     fun findAllNameLabels(): List<ItemNameLabel>
 }
 
-/** Projektion für Item-Such-Dropdowns: Key + Anzeige-Label. */
+/** Projection for item search dropdowns: key + display label. */
 interface ItemNameLabel {
     val name: String
     val label: String?

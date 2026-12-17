@@ -34,13 +34,13 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Ein Eintrag für die Discord-Logs. Wird vom [DiscordLogService] in den Kanal des Ereignistyps
- * gepostet — gebündelt, gedrosselt und ohne Pings.
+ * An entry for the Discord logs. [DiscordLogService] posts it to the channel of its event type,
+ * batched, throttled and without pings.
  *
- * @property actorId wer gehandelt hat (Audit-Log), `null` = unbekannt
- * @property targetUserId betroffenes Mitglied, erscheint als „ID …" in der Fußzeile
- * @property channelId Kanal des Geschehens — für `MESSAGE_*` Grundlage der Kanal-Ausnahmen
- * @property panelPath z. B. `/user/{id}/view`; ergibt „Im Panel öffnen", wenn `panel.base-url` gesetzt ist
+ * @property actorId who acted (audit log), `null` = unknown
+ * @property targetUserId affected member, shown as "ID …" in the footer
+ * @property channelId channel where it happened; for `MESSAGE_*` the basis of the channel exemptions
+ * @property panelPath e.g. `/user/{id}/view`; yields "Open in panel" if `panel.base-url` is set
  */
 data class DiscordLogEntry(
     val type: DiscordLogEventType,
@@ -54,8 +54,8 @@ data class DiscordLogEntry(
 )
 
 /**
- * Versand der Discord-Logs (Bot-Nachrichten, nie Webhooks): [log] reiht nur ein (kein DB-Zugriff,
- * kein REST), der Thread `discord-log-sender` leert die Warteschlangen je Kanal gedrosselt.
+ * Sends the Discord logs (bot messages, never webhooks): [log] only enqueues (no DB access, no
+ * REST); the thread `discord-log-sender` drains the per-channel queues with throttling.
  */
 @Service
 class DiscordLogService(
@@ -72,7 +72,7 @@ class DiscordLogService(
 
     private class QueuedEntry(val entry: DiscordLogEntry, val epochSecond: Long)
 
-    /** Warteschlange je Log-Kanal. `carry` gehört allein dem Versand-Thread. */
+    /** Queue per log channel. `carry` belongs to the sender thread alone. */
     private class ChannelQueue {
         val queue = ConcurrentLinkedQueue<QueuedEntry>()
         val size = AtomicInteger(0)
@@ -92,7 +92,7 @@ class DiscordLogService(
         const val QUEUE_CAP = 1000
         const val TICK_MS = 1500L
         const val MESSAGES_PER_TICK = 2
-        /** Mehr gleichzeitig unterwegs stauten sich bei einer Flut in JDAs Ratelimit-Warteschlange. */
+        /** More in flight at once piled up in JDA's rate limit queue during a flood. */
         const val MAX_IN_FLIGHT = 2
         const val ENTRIES_PER_MESSAGE = 5
         const val MAX_TEXT = 3800
@@ -104,7 +104,7 @@ class DiscordLogService(
     @PostConstruct
     fun start() {
         sender.scheduleWithFixedDelay(::tick, TICK_MS, TICK_MS, TimeUnit.MILLISECONDS)
-        // Snapshot einmal vorwärmen — sonst baut ihn das erste Ereignis auf dem JDA-Event-Thread.
+        // Warm up the snapshot once, otherwise the first event builds it on the JDA event thread.
         if (discordGateway.sendsToDiscord()) sender.execute { runCatching { configService.snapshot() } }
     }
 
@@ -113,7 +113,7 @@ class DiscordLogService(
         sender.shutdownNow()
     }
 
-    /** Nicht blockierend, von jedem Thread aus aufrufbar. */
+    /** Non-blocking, callable from any thread. */
     fun log(entry: DiscordLogEntry) {
         if (!discordGateway.sendsToDiscord()) return
         try {
@@ -129,8 +129,8 @@ class DiscordLogService(
     }
 
     /**
-     * MEMBER_JOIN — aufgerufen vom `MembershipListener` nach Account-Alter-Prüfung.
-     * Die genutzte Einladung kommt asynchron vom [DiscordInviteTracker] (höchstens 3 s).
+     * MEMBER_JOIN, called by `MembershipListener` after the account age check.
+     * The used invite arrives asynchronously from [DiscordInviteTracker] (at most 3 s).
      */
     fun memberJoined(member: Member, joinCount: Int?, accountAgeBlocked: Boolean) {
         if (!discordGateway.sendsToDiscord()) return
@@ -164,7 +164,7 @@ class DiscordLogService(
         }
     }
 
-    /** MEMBER_LEAVE — `member` ist `null`, wenn er nicht im Cache war (kurz nach einem Neustart). */
+    /** MEMBER_LEAVE: `member` is `null` if it was not cached (shortly after a restart). */
     fun memberLeft(user: User, member: Member?) {
         if (!discordGateway.sendsToDiscord()) return
         if (configService.snapshot().target(DiscordLogEventType.MEMBER_LEAVE) == null) return
@@ -196,8 +196,8 @@ class DiscordLogService(
     }
 
     /**
-     * Test-Post aus dem Panel. **Nur HTTP-Threads** (`complete`). `channelId = 0` → Standard-Kanal.
-     * @return `null` bei Erfolg, sonst die Fehlermeldung fürs Panel
+     * Test post from the panel. **HTTP threads only** (`complete`). `channelId = 0` → default channel.
+     * @return `null` on success, otherwise the error message for the panel
      */
     fun sendTest(channelId: Long, editorName: String): UiMessage? {
         if (!discordGateway.sendsToDiscord()) return UiMessage("discord-admin.sending-disabled")
@@ -221,7 +221,7 @@ class DiscordLogService(
             .setAllowedMentions(emptyList())
             .build()
         return try {
-            // complete(false): an JDAs Ratelimit-Speicher vorbei — kein minutenlanges Warten im HTTP-Thread.
+            // complete(false): bypasses JDA's rate limit buffer, so the HTTP thread never waits for minutes.
             channel.sendMessage(data).complete(false)
             null
         } catch (e: RateLimitedException) {
@@ -240,9 +240,8 @@ class DiscordLogService(
     }
 
     /**
-     * Liegt der Kanal (oder bei Threads der Elternkanal bzw. dessen Kategorie) in den Ausnahmen —
-     * oder ist er selbst ein Log-Kanal? Gilt für Nachrichten-Logs und den Nachrichten-Cache.
-     * Nur Cache-Zugriffe, kein REST.
+     * Is the channel (or for threads the parent channel or its category) exempt, or is it a log
+     * channel itself? Applies to message logs and the message cache. Cache access only, no REST.
      */
     fun isIgnoredChannel(channelId: Long, snap: DiscordLogSnapshot = configService.snapshot()): Boolean {
         if (channelId in snap.ignoredChannelIds || channelId in snap.logChannelIds) return true
@@ -276,7 +275,7 @@ class DiscordLogService(
                 }
             }
         } catch (t: Throwable) {
-            // Nie bis in den Executor durchreichen — eine Ausnahme beendet sonst den Zeitplan.
+            // Never let it reach the executor: an exception would cancel the schedule.
             logger.warn("Discord log sending: {}", t.message)
         }
     }
@@ -311,7 +310,7 @@ class DiscordLogService(
         }
     }
 
-    /** Stellt die nächste Nachricht zusammen (bis 5 Einträge, ≤ 3800 Zeichen, ≤ 38 Komponenten). */
+    /** Assembles the next message (up to 5 entries, ≤ 3800 characters, ≤ 38 components). */
     private fun nextMessage(cq: ChannelQueue, domain: String): List<MessageTopLevelComponent>? {
         val parts = mutableListOf<MessageTopLevelComponent>()
         var text = 0
@@ -348,7 +347,7 @@ class DiscordLogService(
             try {
                 return DiscordLogFormatter.render(bot, item.entry, domain, item.epochSecond)
             } catch (e: Exception) {
-                // Ein kaputter Eintrag (z. B. ungültige Bild-URL) darf die übrigen nicht blockieren.
+                // A broken entry (e.g. invalid image URL) must not block the others.
                 logger.warn("Discord log {} not renderable: {}", item.entry.type, e.message)
             }
         }
@@ -365,7 +364,7 @@ class DiscordLogService(
         return count
     }
 
-    /** Höchstens eine Warnung je Kanal alle 10 Minuten. */
+    /** At most one warning per channel every 10 minutes. */
     private fun warnLimited(channelId: Long, message: String) {
         val now = System.currentTimeMillis()
         val last = lastWarn[channelId]

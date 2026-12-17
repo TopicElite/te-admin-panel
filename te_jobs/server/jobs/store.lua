@@ -14,8 +14,9 @@ local ready = false
 local FRAMEWORK_WAIT_TRIES = 60
 local FRAMEWORK_ACTOR = 'te_jobs:framework'
 
+--- The JSON column `data` of te_jobs: type, boss grades and the entry of the app "Dienste" (nil = config default).
 function TeJobs.settingsOf(job)
-    return { type = job.type, bossGrades = job.bossGrades }
+    return { type = job.type, bossGrades = job.bossGrades, services = job.services }
 end
 
 --- Writes job and grades in one transaction. → true when stored
@@ -80,6 +81,7 @@ local function loadAll()
             managed = r.managed == 1 or r.managed == true,
             type = TeJobsRules.isKnownType(data.type) and data.type or 'legal',
             bossGrades = type(data.bossGrades) == 'table' and data.bossGrades or {},
+            services = TeJobsDirectory.clean(data.services),
             grades = grades[r.name] or {},
         }
     end
@@ -96,6 +98,8 @@ local function mirror(f, existing)
         managed = false,
         type = (existing and existing.type) or (f.type == 'leo' and 'state') or 'legal',
         bossGrades = #bossGrades > 0 and bossGrades or (existing and existing.bossGrades) or {},
+        -- the framework knows nothing of the app "Dienste": the panel's entry stays
+        services = existing and existing.services or nil,
         grades = grades,
     }
     if existing and json.encode(existing) == json.encode(job) then return end

@@ -8,14 +8,14 @@
         <div th:if="${error}" class="error-banner"><span class="icon">&#9888;</span><span th:text="${error}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
         <div th:if="${info}" class="info-banner"><span class="icon">&#9432;</span><span th:text="${info}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
         <div th:if="${!job.membersLive}" class="info-banner"><span class="icon">&#9432;</span><span th:text="#{jobs.members-not-live}">Spielserver nicht erreichbar: Mitglieder nur aus der Datenbank gezählt.</span></div>
-        <!-- Name aus dem Framework mit Großbuchstaben o. Ä. (JobDetail.validName): te_jobs speichert ihn nicht. -->
+        <!-- Name from the framework with capitals or the like (JobDetail.validName): te_jobs does not save it. -->
         <div th:if="${!job.validName}" class="warn-banner" role="alert">
             <span class="icon">&#9888;</span>
             <span th:text="#{jobs.detail.invalid-name(${job.name})}">Der interne Name passt nicht zur Regel (nur a–z, 0–9, _).
                 te_jobs speichert diesen Job deshalb nicht; er bleibt so, wie das Framework ihn kennt.</span>
         </div>
 
-        <!-- .page-header legt seine Kinder nebeneinander (flex): Text in EINEN Block, Knöpfe daneben. -->
+        <!-- .page-header lays out its children side by side (flex): text in ONE block, buttons next to it. -->
         <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;">
           <div>
             <p class="t-body" style="margin:0 0 6px;"><a href="/fivem/jobs">&larr; <th:block th:text="#{jobs.detail.back}">Alle Jobs</th:block></a></p>
@@ -33,7 +33,7 @@
                 <span th:if="${canManage}"> · <th:block th:text="#{jobs.detail.live}">Änderungen wirken sofort im Spiel.</th:block></span>
             </p>
           </div>
-            <!-- Stufe 3: Job-Name tippen (te-dialog.js), geprüft wird im Controller. -->
+            <!-- Level 3: type the job name (te-dialog.js), checked in the controller. -->
             <button th:if="${canManage}" type="button" class="btn btn-danger"
                     data-te-form="deleteJobForm"
                     th:data-te-confirm-title="#{jobs.delete.confirm-title}"
@@ -51,20 +51,20 @@
             <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/jobs/{n}(n=${job.name},tab='points')}"
                th:classappend="${tab == 'points'} ? 'active'" th:attr="aria-current=${tab == 'points'} ? 'page' : null"
                th:text="#{jobs.tab.points(${#lists.size(job.points)})}"></a>
-            <!-- Reiter der Skript-Module (PageSlot „job.tabs“, docs/modules.md) -->
+            <!-- Tabs of the script modules (PageSlot "job.tabs", docs/modules.md) -->
             <th:block th:each="slot : ${@pageSlots.of('job.tabs', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
         </nav>
 
-        <!-- ══════════════ Ränge ══════════════ -->
-        <!-- Eine Tabelle: bestehende Ränge vom Server, neue hängt jobs.js an. Beim Absenden
-             serialisiert jobs.js alle Zeilen nach gradesText (name|label|gehalt|boss). Boss-Rechte
-             speichert te_jobs (SaveJob, bossGrades) in die Einstellungen mit. -->
+        <!-- ══════════════ Grades ══════════════ -->
+        <!-- One table: existing grades from the server, jobs.js appends new ones. On submit
+             jobs.js serializes all rows into gradesText (name|label|salary|boss). te_jobs stores the
+             boss rights in the settings (SaveJob, bossGrades). -->
         <div th:if="${tab == 'grades'}">
             <form id="gradesForm" th:action="@{/fivem/jobs/{n}/grades(n=${job.name})}" method="post">
               <fieldset th:disabled="${!canManage}" style="border:0;padding:0;margin:0;">
                 <legend class="sr-only" th:text="#{jobs.grades.legend}">Stammdaten und Ränge</legend>
                 <div class="job-settings-grid">
-                    <!-- Überblick: links Kennzahlen (nur lesen), rechts die zwei editierbaren Stammdaten. -->
+                    <!-- Overview: figures on the left (read only), the two editable master fields on the right. -->
                     <section class="panel-card job-card job-card--wide" aria-labelledby="h-base">
                         <h2 id="h-base" class="t-h3" th:text="#{jobs.overview}">Überblick</h2>
                         <div class="job-overview">
@@ -121,8 +121,8 @@
                                         <button type="button" class="btn btn-sm" data-grade-up th:aria-label="#{jobs.grade.up(${g.label})}">↑</button>
                                         <button type="button" class="btn btn-sm" data-grade-down th:aria-label="#{jobs.grade.down(${g.label})}">↓</button>
                                     </td>
-                                    <!-- Kein pattern: bestehende Rangnamen mit Umlaut o. Ä. ("geschäftsführung") müssen
-                                         unverändert speicherbar bleiben. Neue/umbenannte prüft te_jobs (a–z, 0–9, _). -->
+                                    <!-- No pattern: existing grade names with umlauts or the like ("geschäftsführung") must
+                                         stay savable unchanged. te_jobs checks new/renamed ones (a–z, 0–9, _). -->
                                     <td><input type="text" class="form-input te-num" data-col="name" th:value="${g.name}" maxlength="50" required
                                                th:title="#{jobs.grade.name.hint}"
                                                th:aria-label="#{jobs.grade.aria.name(${g.grade.toString()})}"/></td>
@@ -155,9 +155,9 @@
             </form>
         </div>
 
-        <!-- ══════════════ Einstellungen ══════════════ -->
-        <!-- Typ des Jobs (te_jobs.data) und die Felder anderer Module (Seiten-Stelle job.settings). Ohne canManage
-             ist alles per <fieldset disabled> gesperrt, die Route prüft das Recht ohnehin. -->
+        <!-- ══════════════ Settings ══════════════ -->
+        <!-- Type of the job (te_jobs.data) and the fields of other modules (page slot job.settings). Without canManage
+             everything is locked by <fieldset disabled>; the route checks the right anyway. -->
         <div th:if="${tab == 'settings'}">
             <form th:action="@{/fivem/jobs/{n}/settings(n=${job.name})}" method="post">
               <fieldset th:disabled="${!canManage}" style="border:0;padding:0;margin:0;">
@@ -173,8 +173,60 @@
                         <p class="text-hint" style="margin:0;"><th:block th:text="${factionBanHint}">Als Fraktion zählen: …</th:block>
                             <th:block th:text="#{jobs.settings.type.hint}">QBCore/Qbox bekommen „Staatlich“ als Typ leo.</th:block></p>
                     </section>
-                    <!-- Karten der Skript-Module (PageSlot „job.settings“): ihre Felder gehen mit diesem Formular ab,
-                         gespeichert über SlotFormSavedEvent (docs/modules.md); Variable job -->
+                    <!-- Services app of te_apps (te_jobs.data.services). "default" = no own entry: te_jobs uses
+                         services.directory of its config.lua. jobs.js disables the fields while "default" is chosen. -->
+                    <section class="panel-card job-card" aria-labelledby="h-services">
+                        <h2 id="h-services" class="t-h3" th:text="#{jobs.services.title}">Dienste-App</h2>
+                        <div><label for="s-services-mode" class="form-label" th:text="#{jobs.services.mode}">Angaben</label>
+                            <select id="s-services-mode" name="servicesMode" class="form-input" data-services-mode>
+                                <option value="default" th:selected="${!servicesOwn}" th:text="#{jobs.services.mode.default}">Standard aus der config.lua von te_jobs</option>
+                                <option value="own" th:selected="${servicesOwn}" th:text="#{jobs.services.mode.own}">Eigene Angaben für diesen Job</option>
+                            </select></div>
+                        <fieldset id="s-services-fields" style="border:0;padding:0;margin:0;display:grid;gap:12px;" th:disabled="${!servicesOwn}">
+                            <legend class="sr-only" th:text="#{jobs.services.title}">Dienste-App</legend>
+                            <div><label for="s-services-label" class="form-label" th:text="#{jobs.services.label}">Name in der App</label>
+                                <input id="s-services-label" type="text" name="servicesLabel" class="form-input" maxlength="50" th:value="${services.label}" th:placeholder="#{jobs.services.label.placeholder}"/></div>
+                            <div><label for="s-services-logo" class="form-label" th:text="#{jobs.services.logo}">Firmenbild (Link)</label>
+                                <input id="s-services-logo" type="url" name="servicesLogo" class="form-input" maxlength="500" pattern="https://.*" th:value="${services.logo}" th:placeholder="#{jobs.services.logo.placeholder}"/></div>
+                            <label class="permission-item"><input type="checkbox" name="servicesShow" value="true" th:checked="${services.show}"/><span class="permission-label" th:text="#{jobs.services.show}">In der Dienste-App anzeigen</span></label>
+                            <label class="permission-item"><input type="checkbox" name="servicesCall" value="true" th:checked="${services.call}"/><span class="permission-label" th:text="#{jobs.services.call}">Anrufbar</span></label>
+                            <label class="permission-item"><input type="checkbox" name="servicesMessage" value="true" th:checked="${services.message}"/><span class="permission-label" th:text="#{jobs.services.message}">Anschreibbar</span></label>
+                            <div><label for="s-services-place" class="form-label" th:text="#{jobs.services.place}">Ort</label>
+                                <input id="s-services-place" type="text" name="servicesPlace" class="form-input" maxlength="60" th:value="${services.place}" th:placeholder="#{jobs.services.place.placeholder}"/></div>
+                            <div><label for="s-services-blips" class="form-label" th:text="#{jobs.services.blips}">Standorte auf der Karte</label>
+                                <textarea id="s-services-blips" name="servicesBlips" class="form-input" rows="3" th:text="${services.blipsText}" th:placeholder="#{jobs.services.blips.placeholder}" aria-describedby="s-services-hint"></textarea></div>
+                            <!-- three-way: "default" = value of services.directory in the config.lua, yes/no = own value -->
+                            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+                                <div><label for="s-services-top" class="form-label" th:text="#{jobs.services.top}">Oben in der Liste</label>
+                                    <select id="s-services-top" name="servicesTop" class="form-input" th:with="v=${services.flags['top']}">
+                                        <option value="default" th:selected="${v == 'default'}" th:text="#{jobs.services.flag.default}">Standard aus der config.lua</option>
+                                        <option value="yes" th:selected="${v == 'yes'}" th:text="#{jobs.services.flag.yes}">Ja</option>
+                                        <option value="no" th:selected="${v == 'no'}" th:text="#{jobs.services.flag.no}">Nein</option>
+                                    </select></div>
+                                <div><label for="s-services-shop" class="form-label" th:text="#{jobs.services.shop}">Von Hand geöffnet</label>
+                                    <select id="s-services-shop" name="servicesShop" class="form-input" th:with="v=${services.flags['shop']}">
+                                        <option value="default" th:selected="${v == 'default'}" th:text="#{jobs.services.flag.default}">Standard aus der config.lua</option>
+                                        <option value="yes" th:selected="${v == 'yes'}" th:text="#{jobs.services.flag.yes}">Ja</option>
+                                        <option value="no" th:selected="${v == 'no'}" th:text="#{jobs.services.flag.no}">Nein</option>
+                                    </select></div>
+                                <div><label for="s-services-menu" class="form-label" th:text="#{jobs.services.menu}">Speisekarte im Chef-Menü</label>
+                                    <select id="s-services-menu" name="servicesMenu" class="form-input" th:with="v=${services.flags['menu']}">
+                                        <option value="default" th:selected="${v == 'default'}" th:text="#{jobs.services.flag.default}">Standard aus der config.lua</option>
+                                        <option value="yes" th:selected="${v == 'yes'}" th:text="#{jobs.services.flag.yes}">Ja</option>
+                                        <option value="no" th:selected="${v == 'no'}" th:text="#{jobs.services.flag.no}">Nein</option>
+                                    </select></div>
+                                <div><label for="s-services-autoduty" class="form-label" th:text="#{jobs.services.autoDuty}">Immer im Dienst</label>
+                                    <select id="s-services-autoduty" name="servicesAutoDuty" class="form-input" th:with="v=${services.flags['autoDuty']}">
+                                        <option value="default" th:selected="${v == 'default'}" th:text="#{jobs.services.flag.default}">Standard aus der config.lua</option>
+                                        <option value="yes" th:selected="${v == 'yes'}" th:text="#{jobs.services.flag.yes}">Ja</option>
+                                        <option value="no" th:selected="${v == 'no'}" th:text="#{jobs.services.flag.no}">Nein</option>
+                                    </select></div>
+                            </div>
+                        </fieldset>
+                        <p id="s-services-hint" class="text-hint" style="margin:0;" th:text="#{jobs.services.hint}">…</p>
+                    </section>
+                    <!-- Cards of the script modules (PageSlot "job.settings"): their fields are submitted with this form,
+                         saved through SlotFormSavedEvent (docs/modules.md); variable job -->
                     <th:block th:each="slot : ${@pageSlots.of('job.settings', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
                 </div>
                 <div th:if="${canManage}" class="job-save-bar">
@@ -185,10 +237,10 @@
             </form>
         </div>
 
-        <!-- Reiter der Skript-Module (PageSlot „job.tab“: das Fragment zeigt sich nur bei seinem tab) -->
+        <!-- Tabs of the script modules (PageSlot "job.tab": the fragment shows only on its tab) -->
         <th:block th:each="slot : ${@pageSlots.of('job.tab', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
 
-        <!-- ══════════════ Standorte ══════════════ -->
+        <!-- ══════════════ Locations ══════════════ -->
         <div th:if="${tab == 'points'}">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
                 <p class="text-hint" style="margin:0;" th:text="#{jobs.points.hint}">Lager (ox_inventory) und Umkleiden. Am einfachsten ingame über te_staff → Jobs setzen („Hier setzen“); hier geht es per Koordinaten.</p>
@@ -215,8 +267,8 @@
                                     <span th:if="${p.global}" class="status-badge" style="margin-left:4px;" th:text="#{jobs.point.global}">für alle</span>
                                     <span th:if="${p.cooled}" class="status-badge" style="margin-left:4px;" th:text="#{jobs.point.cooled}">Kühlschrank</span>
                                     <div class="t-meta t-muted" style="font-family:monospace;" th:text="${p.stashName}" th:title="#{jobs.point.stash-name.hint}"></div>
-                                    <!-- Link in die Lager-Ansicht (docs/handbook/characters.md#stashes): geteilt → Detailseite,
-                                         je Spieler → Suche genau auf diesen Namen, noch nie gespeichert → Hinweis. -->
+                                    <!-- Link to the stash view (docs/handbook/characters.md#stashes): shared → detail page,
+                                         per player → search for exactly this name, never saved → notice. -->
                                     <div th:if="${canStashes and p.stashName != null and stashDbReachable != null}" class="t-meta" style="margin-top:4px;"
                                          th:with="sp=${stashPresence[p.stashName]}">
                                         <th:block th:if="${!stashDbReachable}"><span class="t-muted" th:text="#{jobs.point.stash-unreachable}">Lager-Daten nicht erreichbar</span></th:block>
@@ -240,7 +292,7 @@
                                             th:data-coords="${p.coordsText}" th:data-radius="${p.radius}" th:data-min-grade="${p.minGrade}"
                                             th:data-slots="${p.slots}" th:data-max-weight="${p.maxWeight}" th:data-private="${!p.shared}"
                                             th:data-global="${p.global}" th:data-cooled="${p.cooled}" th:text="#{jobs.point.edit}">Bearbeiten</button>
-                                    <!-- Stufe 2: geht nur der Standort verloren, der Lagerinhalt bleibt (gleicher Name stellt ihn wieder her). -->
+                                    <!-- Level 2: only the location is lost, the stash contents remain (the same name restores them). -->
                                     <form th:action="@{/fivem/jobs/{n}/points/{id}/delete(n=${job.name},id=${p.id})}" method="post" style="display:inline;"
                                           th:data-te-confirm-title="#{jobs.point.delete.confirm-title}"
                                           th:data-te-confirm-label="#{jobs.point.delete}"
@@ -309,7 +361,7 @@
     <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
     <script th:src="@{/js/inventory-rows.js}"></script>
     <script th:src="@{/js/jobs.js}"></script>
-    <!-- Dialoge und Skripte der Skript-Module (PageSlot „job.end“) -->
+    <!-- Dialogs and scripts of the script modules (PageSlot "job.end") -->
     <th:block th:each="slot : ${@pageSlots.of('job.end', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
 </body>
 </html>

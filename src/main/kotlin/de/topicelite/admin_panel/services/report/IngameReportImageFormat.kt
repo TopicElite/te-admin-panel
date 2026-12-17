@@ -1,12 +1,12 @@
 package de.topicelite.admin_panel.services.report
 
-/** Bildformat eines Screenshots an seiner Signatur, nicht an einer Angabe des Clients. */
+/** Image format of a screenshot from its signature, not from what the client claims. */
 internal object IngameReportImageFormat {
 
     private const val WEBP_TAG_OFFSET = 8
     private const val WEBP_TAG_LENGTH = 4
 
-    /** `jpg`, `png` oder `webp`; null für alles andere. */
+    /** `jpg`, `png` or `webp`; null for anything else. */
     fun extensionOf(bytes: ByteArray): String? = when {
         isJpeg(bytes) -> "jpg"
         isPng(bytes) -> "png"

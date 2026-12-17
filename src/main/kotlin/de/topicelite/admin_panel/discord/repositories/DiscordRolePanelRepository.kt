@@ -7,6 +7,6 @@ interface DiscordRolePanelRepository : JpaRepository<DiscordRolePanel, Long> {
 
     fun findAllByOrderBySortOrderAscIdAsc(): List<DiscordRolePanel>
 
-    /** Nur mit messageId != 0 aufrufen — 0 („nie gesendet") kann auf mehrere Panels passen. */
+    /** Call only with messageId != 0: 0 ("never sent") can match several panels. */
     fun findByMessageId(messageId: Long): DiscordRolePanel?
 }

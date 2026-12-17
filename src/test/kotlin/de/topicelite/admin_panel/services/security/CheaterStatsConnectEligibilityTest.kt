@@ -16,13 +16,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Wann ein Endpunkt bei **diesem** Connect laeuft.
+ * When an endpoint runs on **this** connect.
  *
- * Beide Fehlrichtungen kosten etwas: laeuft ein Endpunkt zu oft, verbrennt jeder Reconnect
- * Tokens aus einem gekauften Kontingent; laeuft er zu selten, kommt ein Spieler ungeprueft
- * herein. Die Stufe `AUTO_ON_FIRST_CONNECT` haengt bewusst an **zwei** Bedingungen — der
- * Snapshot-Guard ist kein Beiwerk, sondern das, was einen abgewiesenen Spieler daran hindert,
- * durch blosses Reconnecten beliebig viele Abrufe auszuloesen (`firstJoin` bleibt dabei `null`).
+ * Both kinds of error cost something: an endpoint that runs too often burns tokens of a bought
+ * quota on every reconnect; one that runs too rarely lets a player in unchecked. The level
+ * `AUTO_ON_FIRST_CONNECT` deliberately depends on **two** conditions: the snapshot guard is what
+ * stops a refused player from triggering any number of requests just by reconnecting (`firstJoin`
+ * stays `null` then).
  */
 class CheaterStatsConnectEligibilityTest {
 
@@ -86,11 +86,11 @@ class CheaterStatsConnectEligibilityTest {
             recheckCooldownMinutes = 0
         }
         val policies = mapOf(
-            // 25 Tokens — liegt ueber dem Budget und darf auch einmalig nicht laufen.
+            // 25 tokens: above the budget, must not run even once.
             CheaterStatsEndpoint.ACBANS to policy(CheaterStatsEndpoint.ACBANS, CheaterStatsCheckMode.AUTO_ON_FIRST_CONNECT),
-            // 2 Tokens
+            // 2 tokens
             CheaterStatsEndpoint.OCEAN to policy(CheaterStatsEndpoint.OCEAN, CheaterStatsCheckMode.AUTO_ON_FIRST_CONNECT),
-            // 4 Tokens, laeuft immer
+            // 4 tokens, always runs
             CheaterStatsEndpoint.THREADSCORE to policy(CheaterStatsEndpoint.THREADSCORE, CheaterStatsCheckMode.AUTO_ON_CONNECT),
         )
 
@@ -106,7 +106,7 @@ class CheaterStatsConnectEligibilityTest {
         )
     }
 
-    // ==================== Wiederhol-Cooldown ====================
+    // ==================== Repeat cooldown ====================
 
     @Test
     fun `Cooldown greift nur bei automatisch beim Verbinden`() {
@@ -122,8 +122,8 @@ class CheaterStatsConnectEligibilityTest {
             "vor 3 Minuten geprueft, Fenster 10 Minuten -> kein erneuter Abruf",
         )
 
-        // Die Stufe laeuft ohnehin nur einmal je Spieler; ein Cooldown darueber waere wirkungslos
-        // und wuerde die Bedingung nur verdoppeln.
+        // The level runs only once per player anyway; a cooldown on top would have no effect and
+        // only duplicate the condition.
         assertFalse(
             service.isWithinRecheckCooldown(
                 config,

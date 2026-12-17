@@ -27,7 +27,7 @@ import de.topicelite.admin_panel.settings.AuditActor
 
 /**
  * `/settings/servers/{key}/inventory`: the paths of the generated files on one server ([ItemFilePaths]), the item
- * extensions (on/off, path of the own file, suggested from what te_bridge reports) and „Raw-Lua mit Code erlauben“.
+ * extensions (on/off, path of the own file, suggested from what te_bridge reports) and "allow raw Lua with code".
  * Owners and administrators only, every change in the audit log. Docs: `docs/items.md` → "File paths", "Extensions"
  */
 @Controller

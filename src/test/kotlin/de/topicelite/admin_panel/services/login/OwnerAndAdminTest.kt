@@ -33,7 +33,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Owner and admin rules (plan 2.3, `docs/owner-and-permissions.md`): owner from `panel.owners`,
+ * Owner and admin rules (`docs/owner-and-permissions.md`): owner from `panel.owners`,
  * `isAdmin = isOwner || administratorGranted`, only owners grant admin, owners are protected,
  * removal from the property applies on the next request.
  */

@@ -4,9 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import jakarta.servlet.http.HttpServletResponse
 
 /**
- * Fehlerantworten der API (`/api/v1/…`) — immer `{"code": …, "message": …}` plus optionale Zusatzfelder und
- * `apiRevision` (Stand der API, `ApiChanges`), damit ein KI-Werkzeug auch am Fehler merkt, dass sich etwas geändert hat.
- * Fachliche Fehler sind 4xx, nie 5xx: Cloudflare ersetzt den Rumpf von 5xx-Antworten sonst durch eine eigene Seite.
+ * Error responses of the API (`/api/v1/…`): always `{"code": …, "message": …}` plus optional extra fields and
+ * `apiRevision` (`ApiChanges`), so an AI tool notices a change even from an error.
+ * Domain errors are 4xx, never 5xx: Cloudflare would otherwise replace the body of 5xx responses with its own page.
  */
 object ApiErrors {
     private val mapper = ObjectMapper()
@@ -26,7 +26,7 @@ object ApiErrors {
     }
 }
 
-/** Fachlicher Fehler in einem `/api/v1`-Controller → `ApiV1ExceptionHandler` macht daraus die JSON-Antwort. */
+/** Domain error in a `/api/v1` controller; `ApiV1ExceptionHandler` turns it into the JSON response. */
 class ApiRequestException(
     val status: Int,
     val code: String,

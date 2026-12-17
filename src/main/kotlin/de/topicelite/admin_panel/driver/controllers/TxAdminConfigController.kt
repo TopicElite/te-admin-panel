@@ -31,12 +31,12 @@ import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
 /**
- * Bereich „Configs" der txAdmin-Seite: `.cfg` im Datenordner der Server.
- * Die Liste lädt der Reiter auf `/fivem/txadmin` nach (Fragment `fivem/txadmin-configs :: list`),
- * bearbeitet wird auf einer eigenen Seite (`fivem/txadmin-config.html`).
+ * "Configs" area of the txAdmin page: `.cfg` in the servers' data folder.
+ * The tab on `/fivem/txadmin` loads the list (fragment `fivem/txadmin-configs :: list`),
+ * editing happens on its own page (`fivem/txadmin-config.html`).
  *
- * **Alle Rechte prüft `TxAdminConfigService`** (übergeordnet `canManageTxAdminConfigs<Test|Live>`, sonst je
- * Datei Tool-Gruppe oder Discord-Rolle). Eine Datei, die der Nutzer nicht sehen darf, ist eine 404.
+ * **`TxAdminConfigService` checks all rights** (general `canManageTxAdminConfigs<Test|Live>`, otherwise per
+ * file tool group or Discord role). A file the user may not see is a 404.
  * Details: `docs/handbook/txadmin.md#configs`.
  */
 @Controller
@@ -51,7 +51,7 @@ class TxAdminConfigController(
 ) {
     private val logger = LoggerFactory.getLogger(TxAdminConfigController::class.java)
 
-    /** Nicht vorhanden oder nicht freigegeben — für den Nutzer dasselbe, also 404 statt 403. */
+    /** Missing or not released — the same to the user, so 404 instead of 403. */
     @ExceptionHandler(NotVisibleException::class)
     fun notVisible(response: HttpServletResponse) {
         response.sendError(HttpStatus.NOT_FOUND.value())
@@ -61,7 +61,7 @@ class TxAdminConfigController(
 
     private fun user(authentication: Authentication): WebUser = discordOAuth2Service.getWebUser(authentication)
 
-    /** Liste für den Reiter „Configs" (HTML-Fragment, per JS nachgeladen). */
+    /** List for the "Configs" tab (HTML fragment, loaded via JS). */
     @GetMapping("/list")
     fun list(authentication: Authentication, @RequestParam server: String, model: Model): String {
         val webUser = user(authentication)
@@ -117,7 +117,7 @@ class TxAdminConfigController(
         model.addAttribute("file", file)
         model.addAttribute("editor", editor)
         model.addAttribute("canManage", canManage)
-        // Entwurf nach einem abgelehnten Speichern (Flash) statt des Plattenstands — sonst wäre die Arbeit weg.
+        // Draft after a rejected save (flash) instead of the disk state — otherwise the work would be lost.
         val draft = model.getAttribute("draft") as? String
         model.addAttribute("editorText", draft ?: editor?.text ?: "")
         model.addAttribute("groupIds", file.groups.mapNotNull { it.id }.toSet())

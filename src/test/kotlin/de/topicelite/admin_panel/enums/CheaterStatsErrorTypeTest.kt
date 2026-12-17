@@ -6,15 +6,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Diese Zuordnung entscheidet, ob ein Spieler den Server betreten darf.
+ * This mapping decides whether a player may join the server.
  *
- * `allowsFallback = true` schaltet in `SecurityCheckService` auf `CheckUserFallback`, und der
- * weist Spieler ab, die noch nie auf dem Server waren. Steht ein Fehlertyp faelschlich auf `true`,
- * sperrt ein Problem auf **unserer** Seite (abgelaufener Token, leeres Kontingent) reihenweise
- * unbeteiligte Neuspieler aus. Steht er faelschlich auf
- * `false`, laeuft ein echter CheaterStats-Ausfall ungeprueft durch.
+ * `allowsFallback = true` switches `SecurityCheckService` to `CheckUserFallback`, which refuses
+ * players who have never been on the server. An error type wrongly on `true` lets a problem on
+ * **our** side (expired token, empty quota) lock out uninvolved new players by the dozen. An error
+ * type wrongly on `false` lets a real CheaterStats outage pass unchecked.
  *
- * Deshalb sind beide Richtungen hier festgenagelt.
+ * That is why both directions are pinned here.
  */
 class CheaterStatsErrorTypeTest {
 
@@ -27,11 +26,10 @@ class CheaterStatsErrorTypeTest {
     }
 
     /**
-     * CheaterStats benutzt **429 fuer zwei Lagen**, die gegensaetzliche Massnahmen brauchen:
-     * ein leeres Kontingent will nachgekauft werden, ein Ratelimit will langsameres Senden.
-     * Unterscheidbar sind sie nur am Antwort-Body. Ohne diese Trennung stehen Vorfaelle wie die
-     * 2.686 vom 29./30.08.2026 auf Prod unter „Zu viele Anfragen" samt dem Hinweis „laeuft
-     * kurzzeitig gedrosselt" — und niemand kauft Tokens nach.
+     * CheaterStats uses **429 for two situations** that need opposite measures: an empty quota
+     * needs buying more tokens, a rate limit needs slower sending. Only the response body tells
+     * them apart. Without this split an empty quota shows as "too many requests" with the hint
+     * "briefly throttled", and nobody buys tokens.
      */
     @Test
     fun `429 wird am Body zwischen Kontingent und Ratelimit getrennt`() {
@@ -41,8 +39,7 @@ class CheaterStatsErrorTypeTest {
         assertEquals(CheaterStatsErrorType.OUT_OF_TOKENS, CheaterStatsErrorType.fromHttpStatus(429, tokenLimit))
         assertEquals(CheaterStatsErrorType.RATE_LIMITED, CheaterStatsErrorType.fromHttpStatus(429, rateLimit))
 
-        // Ohne Body bleibt es beim bisherigen Verhalten — raten waere hier schlimmer als der
-        // allgemeinere Typ.
+        // Without a body it stays a rate limit: guessing would be worse than the more general type.
         assertEquals(CheaterStatsErrorType.RATE_LIMITED, CheaterStatsErrorType.fromHttpStatus(429, null))
         assertEquals(CheaterStatsErrorType.RATE_LIMITED, CheaterStatsErrorType.fromHttpStatus(429, ""))
     }
@@ -61,7 +58,7 @@ class CheaterStatsErrorTypeTest {
 
     @Test
     fun `der Body aendert nur den 429`() {
-        // Ein Body, der wie ein Kontingentproblem klingt, darf einen 401 nicht umdeuten.
+        // A body that sounds like a quota problem must not reinterpret a 401.
         val tokenLimit = """{"error":"Token limit exceeded"}"""
         assertEquals(CheaterStatsErrorType.UNAUTHORIZED, CheaterStatsErrorType.fromHttpStatus(401, tokenLimit))
         assertEquals(CheaterStatsErrorType.SERVER_ERROR, CheaterStatsErrorType.fromHttpStatus(503, tokenLimit))
@@ -84,7 +81,7 @@ class CheaterStatsErrorTypeTest {
 
     @Test
     fun `Konfigurationsfehler erlauben KEINEN Fallback`() {
-        // Diese vier sind unsere Schuld — ein Spieler darf dafuer nicht ausgesperrt werden.
+        // These four are our fault; a player must not be locked out for them.
         assertFalse(CheaterStatsErrorType.UNAUTHORIZED.allowsFallback)
         assertFalse(CheaterStatsErrorType.FORBIDDEN.allowsFallback)
         assertFalse(CheaterStatsErrorType.OUT_OF_TOKENS.allowsFallback)
@@ -100,15 +97,15 @@ class CheaterStatsErrorTypeTest {
 
     @Test
     fun `PARSE_ERROR erlaubt keinen Fallback`() {
-        // Die API antwortet, wir verstehen sie nur nicht mehr. Daraus laesst sich ueber den
-        // Spieler nichts ableiten — weder gut noch schlecht.
+        // The API answers, we just no longer understand it. That says nothing about the
+        // player, good or bad.
         assertFalse(CheaterStatsErrorType.PARSE_ERROR.allowsFallback)
     }
 
     @Test
     fun `jeder Fehlertyp hat einen Handlungshinweis`() {
-        // Der Hinweis steht in der Discord-Meldung und auf der Fehler-Seite; ein leerer Text
-        // waere dort eine unbrauchbare Zeile.
+        // The hint shows in the Discord message and on the error page; an empty text would be
+        // a useless line there.
         CheaterStatsErrorType.entries.forEach {
             assertTrue(it.hint.isNotBlank(), "Kein Hinweis fuer ${it.name}")
             assertTrue(it.displayName.isNotBlank(), "Kein Anzeigename fuer ${it.name}")

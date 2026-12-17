@@ -17,9 +17,9 @@ import org.springframework.security.core.Authentication
 import java.time.LocalDateTime
 
 /**
- * Gemeinsame Hilfen der `/api/v1`-Controller: Besitzer aus dem Token, Rechte-Prüfung je Aktion, strenges
- * Lesen von JSON-Rümpfen. Die Scope-Regel der Kette ist die erste Sicherung; [requireRight] prüft zusätzlich
- * das **konkrete** Browser-Recht der Aktion, wo ein Scope mehrere Rechte bündelt (z. B. `txadmin-test:read`).
+ * Shared helpers of the `/api/v1` controllers: owner from the token, rights check per action, strict
+ * reading of JSON bodies. The chain's scope rule is the first guard; [requireRight] additionally checks
+ * the action's **specific** browser right where a scope bundles several rights (e.g. `txadmin-test:read`).
  */
 object ApiV1 {
 
@@ -31,14 +31,14 @@ object ApiV1 {
         (authentication as? ApiTokenAuthentication)?.principal
             ?: throw ApiRequestException(401, "UNAUTHORIZED", "Gültiger API-Token erforderlich.")
 
-    /** [right] = Name wie im Browser, für die Fehlermeldung. */
+    /** [right] = name as in the browser, for the error message. */
     fun requireRight(principal: ApiPrincipal, right: String, check: (WebUserPermissions) -> Boolean) {
         if (!check(principal.permissions)) {
             throw ApiRequestException(403, "NO_PERMISSION", "Dir fehlt im Panel das Recht „$right“.")
         }
     }
 
-    /** Fehler-Code ins Protokoll (`api_token_usage.detail`) und weiterwerfen. */
+    /** Writes the error code to the log (`api_token_usage.detail`) and rethrows. */
     inline fun <T> logged(request: HttpServletRequest, block: () -> T): T = try {
         block()
     } catch (e: ApiRequestException) {
@@ -46,7 +46,7 @@ object ApiV1 {
         throw e
     }
 
-    /** 429 mit der Wartezeit aus dem Rate-Limiter. */
+    /** 429 with the wait time from the rate limiter. */
     fun rateLimited(retryAfterSeconds: Long, message: String) =
         ApiRequestException(429, "RATE_LIMITED", message, mapOf("retryAfterSeconds" to retryAfterSeconds))
 
@@ -56,7 +56,7 @@ object ApiV1 {
 
     fun iso(at: LocalDateTime?): String? = at?.atOffset(SystemTime.UTC)?.toString()
 
-    /** Unbekannte Felder abweisen: sonst glaubt jemand, er könne z. B. `status` setzen. */
+    /** Rejects unknown fields: otherwise a caller might think it can set e.g. `status`. */
     fun rejectUnknown(body: Map<String, Any?>, allowed: Set<String>) {
         val unknown = body.keys - allowed
         if (unknown.isNotEmpty()) {
@@ -68,7 +68,7 @@ object ApiV1 {
     fun invalid(field: String, hint: String) =
         ApiRequestException(400, "INVALID_FIELD", "Feld „$field“: $hint.", mapOf("field" to field))
 
-    /** Getrimmter Text; leer zählt als fehlend. */
+    /** Trimmed text; empty counts as missing. */
     fun text(body: Map<String, Any?>, field: String, required: Boolean): String? {
         val raw = body[field]
         if (raw == null) {
@@ -102,9 +102,9 @@ object ApiV1 {
     }
 
     /**
-     * Changelog-Text (ein Punkt je Zeile, `ChangelogLines`): Text mit Zeilenumbrüchen oder Liste von Punkten.
-     * Gibt den bereinigten Text zurück. [previous] = bisheriger Text; bleibt er gleich, gelten die neuen
-     * Grenzen nicht (Alttexte bis 500 Zeichen in einer Zeile).
+     * Changelog text (one point per line, `ChangelogLines`): text with line breaks or a list of points.
+     * Returns the cleaned text. [previous] = current text; if unchanged, the line limits do not apply
+     * (older texts may hold up to 500 characters in one line).
      */
     fun changelogText(body: Map<String, Any?>, field: String, required: Boolean, previous: String? = null): String? {
         val raw = body[field]
@@ -131,7 +131,7 @@ object ApiV1 {
         return ChangelogLines.clean(joined)
     }
 
-    /** Liste oder Text mit Trennzeichen [separators] → getrimmte, nicht leere Einträge. */
+    /** List or text with [separators] → trimmed, non-empty entries. */
     fun list(body: Map<String, Any?>, field: String, hint: String, vararg separators: Char): List<String>? = when (val raw = body[field]) {
         null -> null
         is List<*> -> raw.map { it as? String ?: throw invalid(field, hint) }
@@ -139,7 +139,7 @@ object ApiV1 {
         else -> throw invalid(field, hint)
     }?.map { it.trim() }?.filter { it.isNotEmpty() }
 
-    /** Plane-Kürzel als Liste oder Text; `null`, wenn das Feld fehlt. Ungültige Kürzel sind ein Fehler, kein Verlust. */
+    /** Plane identifiers as list or text; `null` when the field is missing. Invalid identifiers are an error, not silently dropped. */
     fun planeTickets(body: Map<String, Any?>, field: String = "planeTickets"): Set<String>? =
         list(body, field, "Liste von Kürzeln wie SCRIPTING-121", ',', ' ', '\n', ';')?.let { raw ->
             val parsed = PlaneDeploySyncService.parseKeys(raw.joinToString(","))
@@ -148,23 +148,23 @@ object ApiV1 {
             parsed
         }
 
-    /** [value] unverändert, wenn es höchstens [max] Zeichen hat. */
+    /** [value] unchanged if it has at most [max] characters. */
     fun limited(field: String, value: String?, max: Int): String? = value?.also {
         if (it.length > max) throw invalid(field, "höchstens $max Zeichen")
     }
 
-    /** Notiz zur Deploy-Anfrage, höchstens [MAX_DEV_NOTE] Zeichen. */
+    /** Note on the deploy request, at most [MAX_DEV_NOTE] characters. */
     fun checkDevNote(devNote: String?): String? = limited("devNote", devNote, MAX_DEV_NOTE)
 
     fun visibility(changelogInternal: Boolean): ChangelogVisibility =
         if (changelogInternal) ChangelogVisibility.INTERNAL else ChangelogVisibility.PUBLIC
 
-    /** Das Panel-Konto des Token-Besitzers, frisch geladen. */
+    /** The token owner's panel account, freshly loaded. */
     fun owner(webUserRepository: WebUserRepository, principal: ApiPrincipal): WebUser =
         webUserRepository.findById(principal.webUserId).orElseThrow {
             ApiRequestException(403, "USER_INACTIVE", "Panel-Konto nicht gefunden.")
         }
 
-    /** Link auf die Deploy-Seite, wenn die Adresse des Panels bekannt ist. */
+    /** Link to the deploy page when the panel's address is known. */
     fun deployPageUrl(mainConfig: MainConfig): String? = mainConfig.domain.takeIf { it.isNotBlank() }?.let { "$it/deploy" }
 }

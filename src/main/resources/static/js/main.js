@@ -15,8 +15,8 @@ const TE = {
         this.initCollapsedFlyout();
     },
 
-    // Filter-Schalter tragen ihren An/Aus-Zustand als Klasse 'active'. aria-pressed wird hier an
-    // einer einzigen Stelle nachgezogen, damit es nicht in jedem Feature-Skript wiederholt wird.
+    // Filter toggles carry their on/off state as the class 'active'. aria-pressed is synced here in
+    // one place so no feature script has to repeat it.
     initTogglePressedState: function() {
         const selector = this.TOGGLE_BUTTONS;
         const sync = btn => btn.setAttribute('aria-pressed', btn.classList.contains('active') ? 'true' : 'false');
@@ -40,14 +40,14 @@ const TE = {
                 if (p === '/dashboard') {
                     return currentPath === '/dashboard' || currentPath === '/';
                 }
-                // "/pfad$" = exakter Vergleich (z. B. /embed neben /embed/sent)
+                // "/path$" = exact match (e.g. /embed next to /embed/sent)
                 if (p.endsWith('$')) return currentPath === p.slice(0, -1);
                 return currentPath.startsWith(p);
             });
             if (isActive) {
                 link.classList.add('active');
-                // Die aktive Seite auch fuer Screenreader auszeichnen; Dropdown-Schalter sind
-                // keine Links, dort waere aria-current="page" falsch.
+                // Mark the active page for screen readers too; dropdown toggles are not
+                // links, aria-current="page" would be wrong there.
                 if (link.tagName === 'A') link.setAttribute('aria-current', 'page');
                 // Auto-open parent dropdown if this toggle is inside one
                 const parentDropdown = link.closest('.nav-dropdown');
@@ -97,7 +97,7 @@ const TE = {
 
         overlay.addEventListener('click', closeNav);
 
-        // Sidebar auf Mobile schließen wenn direkter Nav-Link geklickt wird
+        // Close the sidebar on mobile when a direct nav link is clicked
         nav.querySelectorAll('.nav-link:not(.nav-dropdown-toggle), .nav-dropdown-item').forEach(link => {
             link.addEventListener('click', () => {
                 if (window.innerWidth <= 768) closeNav();
@@ -118,7 +118,7 @@ const TE = {
             if (save) localStorage.setItem(this.SIDEBAR_KEY, collapsed ? '1' : '0');
         };
 
-        // Gespeicherten Zustand laden + Pfeil-Icon initialisieren
+        // Load the saved state + initialize the arrow icon
         const stored = localStorage.getItem(this.SIDEBAR_KEY) === '1';
         apply(stored, false);
         document.documentElement.classList.remove('sidebar-pre-collapsed');

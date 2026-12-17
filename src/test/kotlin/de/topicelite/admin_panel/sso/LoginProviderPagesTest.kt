@@ -34,7 +34,7 @@ import kotlin.test.assertTrue
 
 /**
  * The pages of the login providers render with the real templates: login page with a button per provider,
- * the link page, the list on the tab "Anmeldung" and the provider page — and the audit log tab with rights
+ * the link page, the list on the tab "Login" and the provider page — and the audit log tab with rights
  * changes made through the real routes. Same context as
  * `SetupGuidePagesTest` (same properties and spy beans), so no second application starts.
  */

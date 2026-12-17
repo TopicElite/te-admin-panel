@@ -13,13 +13,13 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 
 /**
- * Interne Dokumentation des Fraktionsteams — Ersatz für den Doku-Channel.
+ * Internal documentation of the faction team.
  *
- * Ein Eintrag kann **mehrere** Fraktionen betreffen (n:m); gefiltert wird über `MEMBER OF`,
- * damit die Chips am Eintrag weiterhin alle Beteiligten zeigen und nicht nur die gefilterte
- * Fraktion (siehe [FactionDocEntryRepository.findByFactionWithFactions]).
+ * An entry can concern **several** factions (n:m); filtering uses `MEMBER OF` so the chips on an
+ * entry still show all factions, not just the filtered one
+ * (see [FactionDocEntryRepository.findByFactionWithFactions]).
  *
- * Gelöscht wird ausschließlich weich — Doku ist Historie.
+ * Deletes are soft only: the documentation is history.
  */
 @Service
 @Transactional

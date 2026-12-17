@@ -23,7 +23,7 @@ import java.nio.file.Files
 import java.time.Duration
 
 /**
- * "Verbindung testen" on the tab "Item-Bilder": loads the test image from the chosen source the way the panel
+ * "Test connection" on the tab "Item images": loads the test image from the chosen source the way the panel
  * would, and checks the upload path. Reads only; the one write it never does is a test upload.
  * Texts are `integration.check.item-images.*`.
  */

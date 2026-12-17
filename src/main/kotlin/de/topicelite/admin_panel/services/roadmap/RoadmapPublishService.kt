@@ -21,10 +21,9 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /**
- * „Roadmap aktualisieren“: baut aus den freigeschalteten Punkten den Text des bestehenden
- * Roadmap-Posts, zeigt die Änderungen seit dem letzten Stand und bearbeitet nach Bestätigung genau
- * diese Discord-Nachricht. Aufbau: Überschrift mit Stand-Datum,
- * Einleitung, vier Abschnitte, Gruß. Trenner und Rollen-Ping darunter bleiben unverändert.
+ * "Update roadmap": builds the text of the existing roadmap post from the released items, shows the
+ * changes since the last state and, after confirmation, edits exactly that Discord message. Layout:
+ * heading with date, intro, four sections, sign-off. Separator and role ping below stay unchanged.
  */
 @Service
 class RoadmapPublishService(
@@ -98,7 +97,7 @@ class RoadmapPublishService(
         )
     }
 
-    /** Payload des bestehenden Posts mit neuem Text im ersten Textbaustein. Alles andere bleibt. */
+    /** Payload of the existing post with new text in the first text block. Everything else stays. */
     fun buildPayloadJson(text: String): String {
         val entry = sentEmbedRepository.findById(roadmapConfig.sentEmbedId).orElse(null)
         val stored: List<EmbedComponentDto> = entry?.let { runCatching { mapper.readValue<List<EmbedComponentDto>>(it.componentsJson) }.getOrNull() }.orEmpty()
@@ -113,7 +112,7 @@ class RoadmapPublishService(
         data class Fail(val error: UiMessage) : Result()
     }
 
-    /** [webUser] = null: automatisch nach einem Plane-Statuswechsel (`RoadmapSyncService.scheduleAutoPublish`). */
+    /** [webUser] = null: automatic after a Plane state change (`RoadmapSyncService.scheduleAutoPublish`). */
     fun publish(webUser: WebUser?): Result {
         if (roadmapConfig.sentEmbedId <= 0) return Result.Fail(UiMessage("deploy.roadmap.no-post"))
         val today = SystemTime.today()

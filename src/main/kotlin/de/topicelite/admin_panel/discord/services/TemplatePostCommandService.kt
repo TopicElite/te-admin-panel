@@ -41,10 +41,9 @@ import net.dv8tion.jda.api.modals.Modal
 import org.springframework.stereotype.Service
 
 /**
- * `/template-post` — postet eine freigegebene `EmbedTemplate` in einen Kanal. Befehl und
- * Autocomplete kommen über `CommandListener`; das Modal (Zielkanal, „Im Panel bearbeitbar")
- * verarbeitet die Klasse selbst ([onModalInteraction]). Kanalauswahl und Prüfungen:
- * `docs/handbook/embed-builder.md#template-post`.
+ * `/template-post`: posts an approved `EmbedTemplate` into a channel. Command and autocomplete come
+ * through `CommandListener`; this class handles the modal (target channel, "editable in the panel")
+ * itself ([onModalInteraction]). Channel choice and checks: `docs/handbook/embed-builder.md#template-post`.
  */
 @BelongsToModule("embed-builder")
 @Service
@@ -63,7 +62,7 @@ class TemplatePostCommandService(
     private val log = logger()
 
     companion object {
-        /** Modal-ID `template_post-{templateId}` — überschneidet sich mit keinem anderen Präfix. */
+        /** Modal ID `template_post-{templateId}`; overlaps with no other prefix. */
         const val MODAL_PREFIX = "template_post-"
         const val FIELD_CHANNEL = "channel"
         const val FIELD_SAVE = "speichern"
@@ -80,7 +79,7 @@ class TemplatePostCommandService(
         event.replyChoices(choices).queue()
     }
 
-    /** Slash-Befehl: Vorlage prüfen und das Modal öffnen. Vor `replyModal` nur Cache + ein Zeilen-Lookup. */
+    /** Slash command: checks the template and opens the modal. Before `replyModal` only cache and one row lookup. */
     fun handle(event: SlashCommandInteractionEvent) {
         if (!event.isFromGuild) {
             return event.replyEphemeral(bot.get("bot.community.template-post.guild-only"))
@@ -98,8 +97,8 @@ class TemplatePostCommandService(
             return event.replyEphemeral(bot.get("bot.community.template-post.not-enabled"))
         }
 
-        // `attachedGuildChannel` statt `event.channel` (abgekoppelt, wenn der Bot den Kanal nicht
-        // sieht); `null` heißt nur: keine Vorbelegung.
+        // `attachedGuildChannel` instead of `event.channel` (detached when the bot cannot see the channel);
+        // `null` only means: no preselection.
         val current = event.attachedGuildChannel() as? GuildMessageChannel
         val channelInput = channelInput(member!!, current)
             ?: return event.replyEphemeral(bot.get("bot.community.template-post.no-channel"))
@@ -126,8 +125,8 @@ class TemplatePostCommandService(
             .build()
 
     /**
-     * Zielkanal-Auswahl, vorbelegt mit [current] (wenn dort gepostet werden darf).
-     * `null` = es gibt keinen einzigen passenden Kanal.
+     * Target channel selection, preselected with [current] (if posting there is allowed).
+     * `null` = there is not a single matching channel.
      */
     private fun channelInput(member: Member, current: GuildMessageChannel?): LabelChildComponent? {
         val currentOk = current?.takeIf { canPost(member, it) }
@@ -137,7 +136,7 @@ class TemplatePostCommandService(
             .filterIsInstance<GuildMessageChannel>()
             .filter { canPost(member, it) }
             .toMutableList()
-        // Thread oder Sprachkanal-Chat als aktueller Kanal: vorne mit anbieten
+        // Thread or voice channel chat as the current channel: offer it first
         if (currentOk != null && eligible.none { it.idLong == currentOk.idLong }) eligible.add(0, currentOk)
         if (eligible.isEmpty()) return null
 
@@ -172,7 +171,7 @@ class TemplatePostCommandService(
         val member = event.member
             ?: return event.replyEphemeral(bot.get("bot.community.template-post.guild-only"))
 
-        // Nur Werte aus der Interaktion lesen — DB und Senden erst nach deferReply
+        // Read only values from the interaction; DB and sending only after deferReply
         val channelId = readChannelId(event)
         val save = event.getValue(FIELD_SAVE)?.takeIf { it.type == Component.Type.CHECKBOX }?.asBoolean == true
 
@@ -189,7 +188,7 @@ class TemplatePostCommandService(
         send(hook, template, channel, member, save)
     }
 
-    /** Kanal erneut prüfen — das Modal kann lange offen gewesen sein, und die Kanal-Auswahl filtert nicht nach Rechten. */
+    /** Checks the channel again: the modal may have been open for long, and the channel picker does not filter by permission. */
     private fun checkedTarget(hook: InteractionHook, member: Member, channelId: Long?): GuildMessageChannel? {
         val channel = channelId?.let { guild.getChannelById(GuildMessageChannel::class.java, it) }
             ?.takeUnless { it.isDetached || it.isObfuscated }
@@ -235,7 +234,7 @@ class TemplatePostCommandService(
         }
     }
 
-    /** Speichert in `sent_embed`; Rückgabe = Zusatzzeile für die Antwort. */
+    /** Stores into `sent_embed`; returns an extra line for the reply. */
     private fun recordForPanel(message: Message, channel: GuildMessageChannel, payload: EmbedPayloadDto, template: EmbedTemplate, member: Member): String = try {
         sentEmbedService.record(
             message = message,
@@ -252,7 +251,7 @@ class TemplatePostCommandService(
         "\n" + bot.get("bot.community.template-post.not-saved")
     }
 
-    /** Kanal-ID aus der Auswahl — je nach tatsächlichem Komponententyp (Auswahlliste oder Kanal-Auswahl). */
+    /** Channel ID from the selection, by the actual component type (string select or channel select). */
     private fun readChannelId(event: ModalInteractionEvent): Long? {
         val mapping = event.getValue(FIELD_CHANNEL) ?: return null
         return when {
@@ -262,7 +261,7 @@ class TemplatePostCommandService(
         }
     }
 
-    /** Ersteller für `sent_embed` — `null`, wenn das Mitglied kein Panel-Konto hat (der Eintrag entsteht trotzdem). */
+    /** Creator for `sent_embed`; `null` when the member has no panel account (the entry is created anyway). */
     private fun webUserOf(member: Member): WebUser? = try {
         userService.getUserByDiscordIdLong(member.discordId)?.let { webUserService.findByUserOrNull(it) }
     } catch (e: Exception) {

@@ -50,7 +50,7 @@ class UserWarnService(
         return userWarnRepository.findByTxAdminId(txAdminID)
     }
 
-    /** Import-Bereich (`ImportWriter`): eine Verwarnung aus einem anderen System, ohne Discord-Meldung. */
+    /** Import (`ImportWriter`): a warning from another system, without Discord message. */
     fun createImported(sanction: ImportedSanction, txAdminId: String?): UserWarn = save(UserWarn(
         affectedUser = sanction.affected,
         fromUser = sanction.from,

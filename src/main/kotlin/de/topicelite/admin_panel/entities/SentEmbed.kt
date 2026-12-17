@@ -15,38 +15,37 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Eine Discord-Nachricht, die über den Embed Builder oder den Discord-Changelog gesendet (oder
- * nachträglich importiert) wurde — mit Message-ID, damit sie später per `editMessageById` geändert
- * werden kann.
+ * A Discord message sent via the embed builder or the Discord changelog (or imported later), with message
+ * ID so it can be changed later via `editMessageById`.
  *
- * [componentsJson] hat dasselbe Format wie `EmbedTemplate.componentsJson` (JSON-Array der
- * Builder-Blöcke). Beim Bearbeiten ist Discord die Wahrheit; der gespeicherte Stand ist nur Fallback.
+ * [componentsJson] has the same format as `EmbedTemplate.componentsJson` (JSON array of builder blocks).
+ * When editing, Discord is the truth; the stored state is only a fallback.
  */
 @Entity
 @Table(name = "sent_embed")
 data class SentEmbed(
     var channelId: Long = 0L,
-    /** Kanalname zum Zeitpunkt des Sendens, mit führendem `#`. */
+    /** Channel name at send time, with leading `#`. */
     var channelName: String = "",
     @Column(unique = true, nullable = false)
     var messageId: Long = 0L,
     @JdbcTypeCode(SqlTypes.VARCHAR)
     var source: SentEmbedSource = SentEmbedSource.BUILDER,
-    /** Anzeigename in der Liste: beim Senden eingegeben, sonst die erste Textzeile. */
+    /** Display name in the list: entered when sending, otherwise the first text line. */
     var title: String = "",
     var accentColor: String = "#5865F2",
     @Column(length = Length.LONG32)
     var componentsJson: String = "[]",
-    /** Vorlage, aus der gesendet wurde — reine Info, kein FK. */
+    /** Template it was sent from; informational only, no FK. */
     var templateId: Long? = null,
-    /** `null` bei importierten Nachrichten. */
+    /** `null` for imported messages. */
     @ManyToOne
     var createdBy: WebUser? = null,
     var createdAt: LocalDateTime = utcNow(),
     var editedAt: LocalDateTime? = null,
     @ManyToOne
     var editedBy: WebUser? = null,
-    /** Beim Bearbeiten meldete Discord `UNKNOWN_MESSAGE` — die Nachricht wurde dort gelöscht. */
+    /** Discord reported `UNKNOWN_MESSAGE` on edit: the message was deleted there. */
     @Column(nullable = false)
     var deletedInDiscord: Boolean = false,
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)

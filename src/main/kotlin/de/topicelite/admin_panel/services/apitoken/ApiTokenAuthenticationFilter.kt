@@ -10,13 +10,13 @@ import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.web.filter.OncePerRequestFilter
 
 /**
- * Bearer-Anmeldung für `/api/v1/…`. Läuft **nur** in `SecurityConfig.apiSecurityFilterChain`.
+ * Bearer login for `/api/v1/…`. Runs **only** in `SecurityConfig.apiSecurityFilterChain`.
  *
- * ⚠️ Bewusst **kein** `@Component`: Spring Boot registriert jede Filter-Bean zusätzlich als Servlet-Filter
- * für **alle** Pfade. Der Filter wird in der Security-Konfiguration von Hand erzeugt.
+ * Deliberately **not** a `@Component`: Spring Boot also registers every filter bean as a servlet filter for
+ * **all** paths. The security configuration creates the filter by hand.
  *
- * Reihenfolge der Prüfung: Header → Token (`ApiTokenService.authenticate`) → Rate-Limit → Anfrage →
- * Protokoll. Scopes prüft danach die `authorizeHttpRequests`-Regel des Endpunkts.
+ * Order of checks: header → token (`ApiTokenService.authenticate`) → rate limit → request → log. Scopes are
+ * checked afterwards by the endpoint's `authorizeHttpRequests` rule.
  */
 class ApiTokenAuthenticationFilter(
     private val apiTokenService: ApiTokenService,
@@ -26,7 +26,7 @@ class ApiTokenAuthenticationFilter(
     private val log = LoggerFactory.getLogger(ApiTokenAuthenticationFilter::class.java)
 
     override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
-        // Stand der API an jeder Antwort, auch an 401/429 (ApiChanges)
+        // API revision on every response, also on 401/429 (ApiChanges)
         response.setHeader(ApiChanges.HEADER, ApiChanges.REVISION.toString())
         val ip = ClientAddress.of(request)
         val userAgent = request.getHeader(HttpHeaders.USER_AGENT)
@@ -83,10 +83,10 @@ class ApiTokenAuthenticationFilter(
     }
 
     companion object {
-        /** Controller setzen das, damit das Protokoll die betroffene Anfrage-ID kennt. */
+        /** Controllers set this so the log knows the affected request ID. */
         const val TARGET_ID_ATTRIBUTE = "de.topicelite.admin_panel.apiTargetId"
 
-        /** Kurzer Text fürs Protokoll, z. B. der Fehler-Code einer abgewiesenen Anlage. */
+        /** Short text for the log, e.g. the error code of a refused creation. */
         const val DETAIL_ATTRIBUTE = "de.topicelite.admin_panel.apiDetail"
     }
 }

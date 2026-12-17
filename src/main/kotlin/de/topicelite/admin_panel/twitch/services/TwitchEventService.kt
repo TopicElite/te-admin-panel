@@ -10,10 +10,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Service
 
-/**
- * Anbindung der ClientHelper-Events. Reine Beschleunigung: ohne sie greift der
- * [TwitchRefreshScheduler] weiterhin, nur eben verzögert.
- */
+/** ClientHelper events. Only a speed-up: without them [TwitchRefreshScheduler] still catches up, just later. */
 @Service
 class TwitchEventService(
     private val helixService: TwitchHelixService,
@@ -42,14 +39,12 @@ class TwitchEventService(
         events.onEvent(ChannelChangeGameEvent::class.java) { handle(it.channel.name, it.stream) }
     }
 
-    /** Neuen Streamer in die Überwachung aufnehmen (nach dem Anlegen/Aktivieren im Panel). */
     fun watch(loginName: String) {
         val helper = helixService.client?.clientHelper ?: return
         runCatching { helper.enableStreamEventListener(loginName) }
             .onFailure { logger.warn("Could not enable listener for '{}': {}", loginName, it.message) }
     }
 
-    /** Überwachung beenden (Deaktivieren/Löschen im Panel). */
     fun unwatch(loginName: String) {
         val helper = helixService.client?.clientHelper ?: return
         runCatching { helper.disableStreamEventListener(loginName) }

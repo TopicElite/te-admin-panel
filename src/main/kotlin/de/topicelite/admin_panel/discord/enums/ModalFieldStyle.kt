@@ -3,23 +3,23 @@ package de.topicelite.admin_panel.discord.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Feldtyp im Ticket-Formular (`TicketModalField.style`). Die Umsetzung in Discord-Komponenten steht
- * in `TicketModalForm`, die Grenzen dort in `validate`.
+ * Field type in the ticket form (`TicketModalField.style`). The mapping to Discord components is in
+ * `TicketModalForm`, the limits in its `validate`.
  *
- * Die `uses…`-Schalter sagen, welche Eingaben im Panel für den Typ gelten — das Template blendet
- * danach ein und aus (`ticket-config.js`), `TicketModalForm.normalize` leert den Rest.
- * Gespeichert als VARCHAR (kein CHECK), neue Werte brauchen also keine Migration.
+ * The `uses…` flags say which panel inputs apply to the type: the template shows and hides them accordingly
+ * (`ticket-config.js`), `TicketModalForm.normalize` clears the rest. Stored as VARCHAR (no CHECK), so new values
+ * need no migration.
  *
- * Name und Erklärung auf der Seite: `discord-admin.field-style.<wert>` und `….hint`.
+ * Name and explanation on the page: `discord-admin.field-style.<value>` and `….hint`.
  */
 enum class ModalFieldStyle(
     val usesPlaceholder: Boolean = false,
-    /** Antwortmöglichkeiten (eine je Zeile, `Text` oder `Text|Beschreibung`). */
+    /** Options (one per line, `Text` or `Text|Description`). */
     val usesOptions: Boolean = false,
-    /** Mindest-/Höchstanzahl der Auswahl bzw. Dateien. */
+    /** Minimum and maximum count of selections or files. */
     val usesRange: Boolean = false,
     val usesFileTypes: Boolean = false,
-    /** `false` nur beim Infotext — der hat keine Antwort. */
+    /** `false` only for the info text, which has no answer. */
     val usesRequired: Boolean = true,
 ) : Translatable {
     SHORT(usesPlaceholder = true),
@@ -34,13 +34,13 @@ enum class ModalFieldStyle(
 
     override val labelKey: String get() = "discord-admin.field-style.${name.lowercase().replace('_', '-')}"
 
-    /** Kurze Erklärung unter der Typ-Auswahl. */
+    /** Short explanation below the type selection. */
     val hintKey: String get() = "$labelKey.hint"
 
-    /** Erzeugt der Typ eine Antwort, die am Ticket gespeichert wird? */
+    /** Does the type produce an answer that is stored on the ticket? */
     val hasAnswer: Boolean get() = this != TEXT_DISPLAY
 
-    /** Beschriftung des Beschreibungsfelds im Panel — beim Infotext ist es der Inhalt. */
+    /** Label of the description field in the panel; for the info text it is the content. */
     val descriptionLabelKey: String
         get() = if (this == TEXT_DISPLAY) "discord-admin.ticket.field.info-text" else "discord-admin.ticket.field.description"
 }

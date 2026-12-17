@@ -15,9 +15,9 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Was der Klickpfad **vor** `replyModal` braucht — unveränderlich, aus dem Speicher
- * ([DiscordVerificationConfigService.snapshot]). Alles andere liest der Pfad nach `deferReply`
- * frisch aus der DB.
+ * What the click path needs **before** `replyModal`: immutable, from memory
+ * ([DiscordVerificationConfigService.snapshot]). Everything else the path reads fresh from the DB
+ * after `deferReply`.
  */
 data class VerificationSnapshot(
     val enabled: Boolean,
@@ -27,7 +27,7 @@ data class VerificationSnapshot(
     val rules: VerificationRules,
 )
 
-/** Inhalt des Regel-Fensters. [wrongAnswers] schon zerlegt (eine je Zeile, ohne Leerzeilen). */
+/** Content of the rules modal. [wrongAnswers] already split (one per line, no blank lines). */
 data class VerificationRules(
     val enabled: Boolean,
     val fallback: Boolean,
@@ -58,8 +58,8 @@ data class VerificationRules(
 }
 
 /**
- * Verifizierungs-Config (Singleton) und „Regeln akzeptiert am“. Die Nachrichten-Referenz ändert nur
- * der Publisher über [updateMessageRef]; [snapshot] ist der Speicher-Stand für den Klickpfad.
+ * Verification config (singleton) and "rules accepted at". Only the publisher changes the message
+ * reference, via [updateMessageRef]; [snapshot] is the in-memory state for the click path.
  */
 @Service
 class DiscordVerificationConfigService(
@@ -83,16 +83,16 @@ class DiscordVerificationConfigService(
     @EventListener(ApplicationReadyEvent::class)
     fun warmUpSnapshot() = cache.warmUp()
 
-    /** Speicher-Stand für den Klickpfad — nur im Notfall (leer nach Start/Speichern) ein DB-Zugriff. */
+    /** In-memory state for the click path; DB access only as emergency path (empty after startup/save). */
     fun snapshot(): VerificationSnapshot = cache.get()
 
-    /** findOrCreate — legt beim ersten Aufruf die Zeile mit den Vorgaben an. */
+    /** findOrCreate: creates the row with defaults on first call. */
     fun get(): DiscordVerificationConfig =
         repository.findFirst() ?: repository.save(DiscordVerificationConfig())
 
     /**
-     * Speichert die vom Formular befüllte Config. Die Nachrichten-Referenz wird aus der DB
-     * nachgeladen und beibehalten — ein veraltetes Formular kann sie so nicht überschreiben.
+     * Saves the config filled by the form. The message reference is reloaded from the DB and kept,
+     * so a stale form cannot overwrite it.
      */
     @Transactional
     fun save(config: DiscordVerificationConfig, editorName: String): DiscordVerificationConfig {
@@ -102,7 +102,7 @@ class DiscordVerificationConfigService(
             config.messageChannelId = current.messageChannelId
             config.messageId = current.messageId
         } else if (current == null) {
-            // Zeile existiert nicht (mehr) → neu anlegen statt Merge auf eine tote ID
+            // Row does not exist (any more) → create it instead of merging onto a dead ID
             config.id = null
         }
         config.design.normalize()
@@ -130,7 +130,7 @@ class DiscordVerificationConfigService(
         return saved
     }
 
-    /** Vom Publisher nach Senden/Neu-Senden/Löschen (0/0) aufgerufen. */
+    /** Called by the publisher after send/resend/delete (0/0). */
     @Transactional
     fun updateMessageRef(channelId: Long, messageId: Long) {
         val config = repository.findFirst() ?: repository.save(DiscordVerificationConfig())
@@ -140,8 +140,8 @@ class DiscordVerificationConfigService(
     }
 
     /**
-     * Merkt „Regeln akzeptiert am“ (jetzt) für das Konto; eine bestehende Zeile wird
-     * überschrieben. Fehler werden nur geloggt — die Verifizierung selbst hängt nicht daran.
+     * Records "rules accepted at" (now) for the account, overwriting an existing row. Errors are
+     * only logged; verification itself does not depend on it.
      */
     fun recordRulesAccepted(discordId: DiscordId, viaFallback: Boolean) {
         try {
@@ -150,7 +150,7 @@ class DiscordVerificationConfigService(
             row.viaFallback = viaFallback
             acceptanceRepository.save(row)
         } catch (e: DataIntegrityViolationException) {
-            // Zwei Bestätigungen gleichzeitig — die andere hat die Zeile schon angelegt.
+            // Two confirmations at once: the other one already created the row.
             logger.debug("Rules acceptance {} duplicate: {}", discordId.value, e.message)
         } catch (e: Exception) {
             logger.warn("Rules acceptance for {} not saved: {}", discordId.value, e.message)
@@ -162,7 +162,7 @@ class DiscordVerificationConfigService(
     fun acceptanceCount(): Long = acceptanceRepository.count()
 
     companion object {
-        /** Ephemerale Antworten sind normale Nachrichten → 2000 Zeichen. */
+        /** Ephemeral replies are normal messages → 2000 characters. */
         const val MAX_REPLY = 2000
     }
 }

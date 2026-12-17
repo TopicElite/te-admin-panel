@@ -40,7 +40,7 @@ class ItemExtensionSetting(
     var id: Long? = null,
 )
 
-/** „Raw-Lua mit Code erlauben“ per server; no row = off. */
+/** "Allow raw Lua with code" per server; no row = off. */
 @Entity
 @Table(name = "item_code_setting")
 class ItemCodeSetting(
@@ -108,7 +108,7 @@ class ItemExtensionSettings(
     fun path(server: GameServer?, extension: ItemExtension): String? =
         states(server).first { it.extension.key == extension.key }.path
 
-    /** The own files of the switched-on extensions of [server] (for deploy requests and „Auf Dev generieren“). */
+    /** The own files of the switched-on extensions of [server] (for deploy requests and "Generate on the workshop server"). */
     fun filePaths(server: GameServer?): List<String> =
         states(server).filter { it.enabled && it.extension.target is ItemExtensionTarget.File }.mapNotNull { it.path }
 

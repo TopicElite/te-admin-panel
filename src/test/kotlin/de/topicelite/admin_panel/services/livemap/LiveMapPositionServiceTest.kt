@@ -6,9 +6,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Der Snapshot ist die einzige Quelle der Live-Karte. Zwei Eigenschaften muessen halten:
- * Spieler, die im neuen Batch fehlen, verschwinden sofort (sonst geistern Karteileichen ueber
- * die Karte, weil es kein Timeout gibt), und Eintraege ohne aufloesbare Discord-ID fallen raus.
+ * The snapshot is the only source of the live map. Two properties must hold: players missing
+ * from the new batch disappear at once (otherwise stale entries haunt the map, as there is no
+ * timeout), and entries without a resolvable Discord ID are dropped.
  */
 class LiveMapPositionServiceTest {
 

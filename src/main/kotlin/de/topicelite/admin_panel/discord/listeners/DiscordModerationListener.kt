@@ -15,11 +15,11 @@ import org.springframework.stereotype.Component
 import java.time.OffsetDateTime
 
 /**
- * Übernimmt Timeouts und Banns, die **direkt in Discord** vergeben oder aufgehoben werden, ins Panel.
+ * Imports timeouts and bans given or lifted **directly in Discord** into the panel.
  *
- * Quelle ist das Audit-Log (Intent `GUILD_MODERATION`, Bot-Recht „Audit-Log anzeigen") — nur dort
- * steht, **wer** gehandelt hat. Einträge, deren Urheber der Bot selbst ist, werden übersprungen:
- * Panel und Spam-Falle protokollieren ihre Aktionen schon selbst, sonst stünde alles doppelt da.
+ * Source is the audit log (intent `GUILD_MODERATION`, bot permission "View Audit Log"); only it
+ * knows **who** acted. Entries made by the bot itself are skipped: the panel and the spam trap log
+ * their own actions, otherwise everything would appear twice.
  */
 @BelongsToModule("discord-sanctions")
 @Component
@@ -31,7 +31,7 @@ class DiscordModerationListener(
     private val logger = LoggerFactory.getLogger(DiscordModerationListener::class.java)
 
     override fun onGuildAuditLogEntryCreate(event: GuildAuditLogEntryCreateEvent) {
-        // Zwei Instanzen mit demselben Bot würden sonst beide protokollieren
+        // Otherwise two instances sharing the bot would both log
         if (!discordGateway.sendsToDiscord()) return
         val entry = event.entry
         if (entry.userIdLong == event.jda.selfUser.idLong) return

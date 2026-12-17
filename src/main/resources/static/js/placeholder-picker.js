@@ -1,41 +1,40 @@
 /*
- * Platzhalter-Auswahl für Vorlagenfelder (settings/discord-template.html).
+ * Placeholder picker for template fields (settings/discord-template.html).
  *
- * Tippt man `{` in ein Textfeld des Formulars, öffnet sich an der Schreibmarke die Liste der
- * Platzhalter, die diese Nachrichtenart kennt. Weitertippen filtert, Pfeiltasten wählen, Enter/Tab
- * fügt `{name}` ein, Esc schließt, Klick geht auch. Steht die Marke schon in einem `{…}`, wird dieser
- * Teil ersetzt. Ein Knopf „Platzhalter einfügen“ je Feld öffnet dieselbe Liste (Maus, Touch);
- * Strg+Leertaste ebenso. Unbekannte Platzhalter zeigt ein Hinweis unter dem Feld schon beim Tippen
- * (die Prüfung beim Speichern bleibt, TemplateRenderer.problems).
+ * Typing `{` in a form text field opens the list of placeholders this message kind knows at the
+ * caret. Typing filters, arrow keys select, Enter/Tab inserts `{name}`, Esc closes, click works too.
+ * If the caret is already inside a `{…}`, that part is replaced. An "insert placeholder" button per
+ * field opens the same list (mouse, touch); so does Ctrl+Space. Unknown placeholders are flagged
+ * below the field while typing (the check on save remains, TemplateRenderer.problems).
  *
- * Verdrahtung über Data-Attribute am Formular, kein Inline-Skript:
- *   [data-placeholders]          JSON-Liste [{name, description, sample}] aus TemplateKind.placeholders
- *                                (DiscordTemplateController) — dieselbe Quelle wie die Prüfung
- *   data-ph-insert               Beschriftung des Knopfs
- *   data-ph-list                 Name der Liste für Screenreader
- *   data-ph-sample               Wort vor dem Beispielwert
- *   data-ph-empty                Text, wenn kein Platzhalter passt
- *   data-ph-unknown              Satz vor den unbekannten Platzhaltern
- *   data-ph-count                Ansage der Trefferzahl, `#` = Zahl
- * Felder: jedes input[type=text|url|search] ohne type und jede textarea mit [data-preview-field].
+ * Wired via data attributes on the form, no inline script:
+ *   [data-placeholders]          JSON list [{name, description, sample}] from TemplateKind.placeholders
+ *                                (DiscordTemplateController), the same source as the server check
+ *   data-ph-insert               button label
+ *   data-ph-list                 list name for screen readers
+ *   data-ph-sample               word before the sample value
+ *   data-ph-empty                text when no placeholder matches
+ *   data-ph-unknown              sentence before the unknown placeholders
+ *   data-ph-count                hit count announcement, `#` = number
+ * Fields: every input[type=text|url|search] and every textarea with [data-preview-field].
  *
- * Barrierefreiheit: input bekommt role="combobox" (aria-expanded, aria-controls,
- * aria-activedescendant); textarea darf laut HTML-ARIA keine andere Rolle tragen und behält
- * „textbox“ mit aria-autocomplete/aria-activedescendant; die Trefferzahl sagt eine Live-Region an.
+ * Accessibility: input gets role="combobox" (aria-expanded, aria-controls, aria-activedescendant);
+ * HTML-ARIA forbids another role on textarea, so it keeps "textbox" with
+ * aria-autocomplete/aria-activedescendant; a live region announces the hit count.
  *
- * Die reine Logik (tokenAt, filter, unknownIn, apply) ist ohne DOM testbar:
- * src/test/js/placeholder-picker.test.js (node --test, läuft in der CI).
+ * The pure logic (tokenAt, filter, unknownIn, apply) is testable without DOM:
+ * src/test/js/placeholder-picker.test.js (node --test).
  */
 (function (root) {
     'use strict';
 
-    // Wie TOKEN in TemplateRenderer.kt.
+    // Same as TOKEN in TemplateRenderer.kt.
     var TOKEN = /\{([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*)\}/g;
     var NAME_CHAR = /[A-Za-z0-9_.]/;
 
     /**
-     * Der Platzhalter, in dem die Marke steht: `{` vor der Marke, dazwischen nur Namenszeichen.
-     * Liefert {start, end, query}; end schließt den Rest des Namens und ein `}` dahinter ein.
+     * The placeholder containing the caret: `{` before the caret with only name characters between.
+     * Returns {start, end, query}; end includes the rest of the name and a following `}`.
      */
     function tokenAt(text, caret) {
         var i = caret;
@@ -48,7 +47,7 @@
         return { start: start, end: end, query: text.slice(i, caret) };
     }
 
-    /** Treffer für [query]: erst Namen, die so beginnen, dann Namen, die es enthalten, dann Beschreibungen. */
+    /** Matches for [query]: name prefix first, then name substring, then description. */
     function filter(list, query) {
         var q = (query || '').toLowerCase();
         if (!q) return list.slice();
@@ -62,7 +61,7 @@
         return starts.concat(contains, described);
     }
 
-    /** Platzhalter in [text], die nicht in [allowed] stehen, je einmal in der Reihenfolge des Auftretens. */
+    /** Placeholders in [text] not in [allowed], once each, in order of appearance. */
     function unknownIn(text, allowed) {
         var seen = Object.create(null);
         var out = [];
@@ -78,7 +77,7 @@
         return out;
     }
 
-    /** Setzt `{name}` an [range] (start/end) in [text]; liefert neuen Text und die Marke dahinter. */
+    /** Puts `{name}` at [range] (start/end) in [text]; returns the new text and the caret after it. */
     function apply(text, range, name) {
         var token = '{' + name + '}';
         return { text: text.slice(0, range.start) + token + text.slice(range.end), caret: range.start + token.length };
@@ -88,11 +87,11 @@
     if (typeof module === 'object' && module.exports) module.exports = logic;
     if (typeof document === 'undefined') return;
 
-    // ── Oberfläche ──────────────────────────────────────────────────────────────────────────
+    // ── UI ──────────────────────────────────────────────────────────────────────────────────
 
     var uid = 0;
 
-    /** Pixel-Lage der Marke im Feld über ein unsichtbares Spiegel-Element mit denselben Maßen. */
+    /** Caret pixel position, measured with a hidden mirror element of the same metrics. */
     var MIRROR_PROPS = ['boxSizing', 'width', 'height', 'overflowX', 'overflowY', 'borderTopWidth', 'borderRightWidth',
         'borderBottomWidth', 'borderLeftWidth', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
         'fontStyle', 'fontVariant', 'fontWeight', 'fontStretch', 'fontSize', 'lineHeight', 'fontFamily',
@@ -249,7 +248,7 @@
             popup.style.left = (left + window.scrollX) + 'px';
             popup.style.top = (top + window.scrollY) + 'px';
             popup.classList.remove('ph-popup--above');
-            // Kein Platz nach unten: über dem Feld öffnen.
+            // No room below: open above the field.
             var height = popup.offsetHeight;
             if (top + height > window.innerHeight - 8 && rect.top - height - 4 > 8) {
                 popup.style.top = (rect.top - height - 4 + window.scrollY) + 'px';
@@ -257,7 +256,7 @@
             }
         }
 
-        /** Öffnet bzw. aktualisiert die Liste für [field]; [range] ersetzt den Text, [query] filtert. */
+        /** Opens or updates the list for [field]; [range] is replaced on choice, [query] filters. */
         function show(field, range, query) {
             if (state.field && state.field !== field) close();
             state.field = field;
@@ -270,7 +269,7 @@
             position(field, range.start);
         }
 
-        /** Nach einer Eingabe: Liste anpassen, solange die Marke in einem `{…}` steht. */
+        /** After input: update the list while the caret is inside a `{…}`. */
         function follow(field, opening) {
             var token = tokenAt(field.value, field.selectionStart);
             if (!token || field.selectionStart !== field.selectionEnd) {
@@ -296,7 +295,7 @@
             field.value = result.text;
             field.focus();
             field.setSelectionRange(result.caret, result.caret);
-            // Vorschau (discord-preview.js) und Hinweis hören auf `input`.
+            // The preview (discord-preview.js) and the hint listen to `input`.
             field.dispatchEvent(new Event('input', { bubbles: true }));
         }
 
@@ -398,7 +397,7 @@
                     default:
                 }
             });
-            // Pfeil links/rechts oder Klick verschieben die Marke ohne `input`.
+            // Arrow keys or a click move the caret without an `input` event.
             field.addEventListener('keyup', function (event) {
                 if (state.field === field && (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'Home' || event.key === 'End')) follow(field, false);
             });
@@ -407,7 +406,7 @@
             checkUnknown(field);
         });
 
-        // Klick in die Liste: Fokus bleibt im Feld (mousedown), Auswahl beim click (auch Touch).
+        // Focus stays in the field (mousedown); selection happens on click (also touch).
         popup.addEventListener('mousedown', function (event) { event.preventDefault(); });
         listbox.addEventListener('click', function (event) {
             var li = event.target.closest('.ph-option');

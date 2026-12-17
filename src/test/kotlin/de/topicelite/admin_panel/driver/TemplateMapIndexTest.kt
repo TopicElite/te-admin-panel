@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 /**
  * In SpEL, `map[key]` with a bare word in the brackets looks up the literal string "key", not the
  * variable `key`. On a `Map` that silently gives `null` (empty cells, IDs instead of names) or, with an
- * enum key, breaks the page while rendering (import preview, found 02.12.2026). Templates use
+ * enum key, breaks the page while rendering. Templates use
  * `map.get(key)` or a method on the model instead. Lists are not affected; their index is evaluated.
  */
 class TemplateMapIndexTest {

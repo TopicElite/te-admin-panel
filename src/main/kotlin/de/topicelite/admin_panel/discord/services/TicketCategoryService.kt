@@ -25,8 +25,8 @@ class TicketCategoryService(
     fun delete(id: Long) = ticketCategoryRepository.deleteById(id)
 
     /**
-     * Legt ein Formularfeld an. [input] muss bereits [TicketModalForm.normalize]-t und
-     * [TicketModalForm.validate]-t sein (macht der Controller, damit die Meldung im Panel landet).
+     * Creates a form field. [input] must already be [TicketModalForm.normalize]d and
+     * [TicketModalForm.validate]d (the controller does that so the message lands in the panel).
      */
     @Transactional
     fun addModalField(categoryId: Long, input: TicketModalFieldInput) {
@@ -52,7 +52,7 @@ class TicketCategoryService(
         return categoryId
     }
 
-    /** Wie [addModalField]: [input] ist schon normalisiert und geprüft. Liefert die Kategorie-ID. */
+    /** Like [addModalField]: [input] is already normalized and validated. Returns the category ID. */
     @Transactional
     fun updateModalField(fieldId: Long, input: TicketModalFieldInput): Long {
         val field = ticketModalFieldRepository.findById(fieldId)

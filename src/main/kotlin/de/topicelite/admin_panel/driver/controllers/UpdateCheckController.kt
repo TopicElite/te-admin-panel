@@ -2,6 +2,7 @@ package de.topicelite.admin_panel.driver.controllers
 
 import de.topicelite.admin_panel.i18n.PanelMessages
 import de.topicelite.admin_panel.services.login.DiscordOAuth2Service
+import de.topicelite.admin_panel.services.update.ResourceUpdateNotices
 import de.topicelite.admin_panel.services.update.UpdateCheckService
 import de.topicelite.admin_panel.settings.SettingCategory
 import org.springframework.security.core.Authentication
@@ -13,7 +14,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes
 import de.topicelite.admin_panel.settings.AuditActor
 
 /**
- * Actions of the update notice: hide it for one version (dashboard) and check now (tab "Betrieb").
+ * Actions of the update notice: hide it for one panel version and/or the shown resource updates (dashboard),
+ * check now (tab "Betrieb").
  * Owners and admins only, like the settings. Docs: `docs/configuration.md`.
  */
 @Controller
@@ -21,13 +23,20 @@ import de.topicelite.admin_panel.settings.AuditActor
 class UpdateCheckController(
     private val discordOAuth2Service: DiscordOAuth2Service,
     private val updateCheck: UpdateCheckService,
+    private val resourceUpdates: ResourceUpdateNotices,
     private val messages: PanelMessages,
 ) {
     @PostMapping("/dismiss")
-    fun dismiss(@RequestParam version: String, authentication: Authentication): String {
+    fun dismiss(
+        @RequestParam(required = false) version: String?,
+        @RequestParam(required = false) resources: String?,
+        authentication: Authentication,
+    ): String {
         val webUser = discordOAuth2Service.getWebUser(authentication)
         if (!webUser.administrator) return NO_PERMISSION
-        updateCheck.dismiss(version, AuditActor.of(webUser))
+        val actor = AuditActor.of(webUser)
+        if (!version.isNullOrBlank()) updateCheck.dismiss(version, actor)
+        if (!resources.isNullOrBlank()) resourceUpdates.dismiss(resources, actor)
         return "redirect:/dashboard"
     }
 

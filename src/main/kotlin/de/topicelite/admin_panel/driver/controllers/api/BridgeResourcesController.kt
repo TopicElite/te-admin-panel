@@ -2,6 +2,7 @@ package de.topicelite.admin_panel.driver.controllers.api
 
 import de.topicelite.admin_panel.gameserver.GameServerService
 import de.topicelite.admin_panel.gameserver.PrimaryServer
+import de.topicelite.admin_panel.gameserver.ResourceUpdates
 import de.topicelite.admin_panel.gameserver.RunningResources
 import de.topicelite.admin_panel.gameserver.serverKey
 import de.topicelite.admin_panel.models.ApiResponse
@@ -32,7 +33,12 @@ class BridgeResourcesController(
         val server = primary.main()
             ?: return ResponseEntity.ok(ApiResponse(success = false, message = "Kein Hauptserver eingerichtet"))
         val time = events.eventTime((body["occurredAt"] as? Number)?.toLong())
-        events.once(body["eventId"]?.toString(), "SERVER_RESOURCES", time) { servers.recordResources(server.serverKey, list) }
+        events.once(body["eventId"]?.toString(), "SERVER_RESOURCES", time) {
+            servers.recordResources(server.serverKey, list)
+            // Only when sent: this event may come from a bridge that reports updates in the health answer alone
+            val updates = ResourceUpdates.fromHealth(body["updates"])
+            if (updates != null) servers.recordResourceUpdates(server.serverKey, updates)
+        }
             ?: return ResponseEntity.ok(ApiResponse(success = true, message = "Ereignis bereits verarbeitet"))
         return ResponseEntity.ok(ApiResponse(success = true, message = "${list.size} Resources"))
     }

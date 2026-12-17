@@ -7,10 +7,9 @@ import java.nio.charset.StandardCharsets
 import java.util.Base64
 
 /**
- * Resource-Liste aus txAdmins Legacy-Seite `/legacy/resources`. txAdmin 8.1.1 hat dafür **keine**
- * JSON-Route; das Ergebnis von `txaReportResources` steckt als Base64-JSON in der Seite
- * (`JSON.parse(atob(`…`))`). Ändert sich die Seite mit einem txAdmin-Update, schlägt das hier mit einer
- * klaren Meldung fehl, statt still eine leere Liste zu zeigen.
+ * Resource list from txAdmin's legacy page `/legacy/resources`. txAdmin 8.1.1 has **no** JSON route for it;
+ * the result of `txaReportResources` is embedded in the page as Base64 JSON (`JSON.parse(atob(`…`))`). If the
+ * page changes with a txAdmin update, this fails with a clear message instead of silently showing an empty list.
  */
 internal object LegacyResourcePage {
     private val RESOURCES_EMBED = Regex("atob\\(`([A-Za-z0-9+/=]+)`\\)")

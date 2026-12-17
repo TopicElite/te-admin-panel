@@ -31,7 +31,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes
 import de.topicelite.admin_panel.settings.AuditActor
 
 /**
- * `/settings/login/providers`: further login providers (OIDC, OAuth2) below the tab "Anmeldung".
+ * `/settings/login/providers`: further login providers (OIDC, OAuth2) below the tab "Login".
  * Admins see them, only owners change them — they decide who gets in, like the Discord login.
  * Docs: `docs/login-providers.md`.
  */

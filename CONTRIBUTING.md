@@ -86,7 +86,11 @@ Kotlin (paste Java into a `.kt` file), and reviewers help with the idiomatic det
 - Kotlin: the official Kotlin coding conventions, four spaces, no wildcard imports.
 - Compiler warnings fail the build (`allWarningsAsErrors`). Fix the cause; only where no alternative exists,
   use `@Suppress("…")` on the smallest element with a one-line reason.
-- Clear names over comments; comments explain *why*, not *what*.
+- Clear names over comments.
+- **Comments in English only, and only where they explain why.** A comment states a pitfall, a reason or a
+  contract; it does not retell the code or the history of a change (that is what commit messages are for).
+  Language files (`messages_de.properties`, `locales/de.lua` …) are the only place for German. The CI checks it
+  (`node scripts/ci/check-comment-language.mjs`); German test data goes in `scripts/ci/check-comment-language.allow`.
 - No new dependency without a reason in the pull request.
 - FiveM resources (Lua): listen, do not poll. State comes from events or state bags into a cache, a timer only
   backs up a missed event, no export call in a loop that runs every frame, and the framework core object is
@@ -129,6 +133,28 @@ uses the panel, not for developers. No other headings.
   A pre-release (`vX.Y.Z-rc.1`) uses the note of `X.Y.Z` when it exists.
 - After an update the panel adds the note of every new version to its changelog (**Changelog** in the
   panel) in the system language, falling back to English, and shows it once to every team member.
+
+The panel, te_bridge, te_staff, te_jobs and te_world share one version, and the committed version is the
+released one: the workflow never changes a file. Between two releases `master` carries the next version with
+`-SNAPSHOT` (`1.2.0-SNAPSHOT`), so a build from the sources never claims to be a release (it imports no release
+notes). Versions are ordered after Semantic Versioning, `1.2.0-SNAPSHOT` before `1.2.0`: the update notices offer the
+release of its number. Against a `te_bridge_min` a te_bridge `1.2.0-SNAPSHOT` counts as `1.2.0`, so the resources of
+the same state do not warn. Releasing `vX.Y.Z`:
+
+1. Set `X.Y.Z` (for a pre-release the full `X.Y.Z-rc.1`) as the fallback version in `build.gradle.kts` and in the
+   `version` line of the four `fxmanifest.lua` files, and commit. The release workflow stops when any of them
+   differs from the tag. Leave `te_bridge_min` alone: it names the oldest te_bridge whose exports a resource needs,
+   not the current one; it must not be newer than the version being released.
+2. Commit the release note, then publish the GitHub release with the tag `vX.Y.Z`.
+3. The release workflow builds and tests that version and attaches the JAR, SBOM, the four ZIPs with checksums
+   and build attestations and `versions.json` (newest version of each resource and its `te_bridge_min`, read by
+   te_bridge for its update notice), and pushes the signed and attested image
+   ([verifying a release](docs/installation.md#verifying-a-release)).
+4. Set the next version with `-SNAPSHOT` in the same five places and commit.
+
+Every resource that uses te_bridge (a `te_bridge` dependency, a file loaded from `@te_bridge/`, or a call through
+`exports.te_bridge`) carries `te_bridge_min 'X.Y.Z'` in its manifest. `scripts/ci/check-bridge-min.sh` checks it
+on every push and in the release workflow; a missing or malformed entry fails both.
 
 ## Reporting bugs well
 

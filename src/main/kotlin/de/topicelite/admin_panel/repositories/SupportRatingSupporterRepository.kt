@@ -7,14 +7,14 @@ import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import java.time.LocalDateTime
 
-/** Ø und Anzahl der Bewertungen eines Teamlers. */
+/** Average and count of a team member's ratings. */
 interface SupporterRatingAggregate {
     val discordId: Long
     val average: Double
     val total: Long
 }
 
-/** Wie oft ein Teamler eine bestimmte Sternezahl bekommen hat. */
+/** How often a team member got a given number of stars. */
 interface SupporterStarCount {
     val stars: Int
     val total: Long
@@ -26,7 +26,7 @@ interface SupportRatingSupporterRepository : JpaRepository<SupportRatingSupporte
 
     fun findByRatingIn(ratings: Collection<SupportRating>): List<SupportRatingSupporter>
 
-    /** EINE Sammel-Query für den ganzen Team-Bestand, Zeitraum `[from, to)` nach Support-Zeitpunkt. */
+    /** ONE query for the whole team, period `[from, to)` by support time. */
     @Query(
         """
         select s.supporterDiscordIdLong as discordId, avg(r.stars) as average, count(r) as total
@@ -41,7 +41,7 @@ interface SupportRatingSupporterRepository : JpaRepository<SupportRatingSupporte
         @Param("to") to: LocalDateTime,
     ): List<SupporterRatingAggregate>
 
-    /** Verteilung 1–5 über alle Bewertungen eines Teamlers. */
+    /** Distribution 1–5 over all ratings of a team member. */
     @Query(
         """
         select r.stars as stars, count(r) as total

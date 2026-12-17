@@ -7,16 +7,15 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Der Sendetakt vor CheaterStats.
+ * The send rate towards CheaterStats.
  *
- * Beide Fehlrichtungen kosten etwas: bremst die Drossel zu wenig, laufen die Connects einer
- * Neustart-Welle weiter in ein 429 — und weil ein Ratelimit `allowsFallback = false` ist, kommen
- * die Spieler dann **ungeprueft** herein. Bremst sie zu viel, stehen sie unnoetig lange im
- * Verbindungsbildschirm oder werden ganz ausgelassen.
+ * Both kinds of error cost something: a throttle that brakes too little lets the connects of a
+ * restart wave run into a 429, and since a rate limit has `allowsFallback = false`, the players
+ * then come in **unchecked**. One that brakes too much keeps them on the connecting screen for too
+ * long or skips them entirely.
  *
- * Festgenagelt sind deshalb die drei Eigenschaften, an denen das haengt: der Abstand waechst mit
- * jedem Reservierer, eine abgelehnte Reservierung verbraucht **keinen** Platz, und die Strafe aus
- * `retry_after_seconds` gilt fuer alle.
+ * So the three properties this depends on are pinned: the gap grows with every reservation, a
+ * refused reservation uses **no** slot, and the penalty from `retry_after_seconds` applies to all.
  */
 class CheaterStatsThrottleTest {
 
@@ -37,7 +36,7 @@ class CheaterStatsThrottleTest {
 
         assertNotNull(second)
         assertNotNull(third)
-        // Nicht auf exakte Werte pruefen: zwischen den Reservierungen vergeht echte Zeit.
+        // No exact values: real time passes between the reservations.
         assertTrue(second in 300L..400L, "zweiter Platz liegt rund 400 ms spaeter, war $second")
         assertTrue(third in 700L..800L, "dritter Platz liegt rund 800 ms spaeter, war $third")
     }
@@ -47,10 +46,10 @@ class CheaterStatsThrottleTest {
         val throttle = CheaterStatsThrottle()
         throttle.reserve(minIntervalMs = 1_000, maxWaitMs = 5_000)
 
-        // Wartezeit waere ~1000 ms, erlaubt sind 100 -> abgelehnt.
+        // Wait would be ~1000 ms, 100 are allowed -> refused.
         assertNull(throttle.reserve(minIntervalMs = 1_000, maxWaitMs = 100))
 
-        // Haette die Ablehnung den Takt weitergeschoben, laege der naechste Platz bei ~2000 ms.
+        // Had the refusal moved the schedule, the next slot would be at ~2000 ms.
         val next = throttle.reserve(minIntervalMs = 1_000, maxWaitMs = 5_000)
         assertNotNull(next)
         assertTrue(

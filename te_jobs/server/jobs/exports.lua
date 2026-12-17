@@ -121,6 +121,8 @@ local function buildJob(def, previous)
         managed = true,
         type = jobType,
         bossGrades = TeJobsGrades.cleanBossGrades(bossGrades, grades),
+        -- the entry of the app "Dienste" is saved with the settings (SaveJobSettings) and stays here
+        services = previous and previous.services or nil,
         grades = grades,
     }, map
 end
@@ -164,7 +166,9 @@ local function SaveJob(def, actor)
     return true
 end
 
---- Settings of a job: { type, bossGrades, whitelisted? }. The job becomes managed by te_jobs.
+--- Settings of a job: { type, bossGrades, whitelisted?, services? }. The job becomes managed by te_jobs.
+--- services: table = own entry of the app "Dienste" (TeJobsDirectory.clean), false = drop it (back to
+--- Config.services.directory), missing = unchanged (te_staff tab "Jobs" sends none).
 local function SaveJobSettings(name, data, actor)
     TeJobs.AwaitReady()
     local previous = type(name) == 'string' and Jobs[name]
@@ -178,6 +182,8 @@ local function SaveJobSettings(name, data, actor)
     job.managed = true
     if data.whitelisted ~= nil then job.whitelisted = data.whitelisted == true end
     if type(data.bossGrades) == 'table' then job.bossGrades = TeJobsGrades.cleanBossGrades(data.bossGrades, job.grades) end
+    if data.services == false then job.services = nil
+    elseif type(data.services) == 'table' then job.services = TeJobsDirectory.clean(data.services) end
 
     local ok, reason = store(job, actor)
     if not ok then return nil, reason end

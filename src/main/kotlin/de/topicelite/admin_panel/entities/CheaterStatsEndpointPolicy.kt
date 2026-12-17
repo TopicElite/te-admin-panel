@@ -10,21 +10,12 @@ import org.hibernate.type.SqlTypes
 import org.hibernate.Length
 
 /**
- * Was mit **einem** CheaterStats-Endpunkt passieren soll: ob er läuft, wann, und was ein Treffer
- * auslöst. Eine Zeile je Endpunkt.
+ * What happens with **one** CheaterStats endpoint: whether it runs and when. One row per endpoint; the
+ * consequences of a hit live per [CheaterStatsActionStage] in [thresholds].
  *
- * ## Warum eigene Tabelle statt Spalten auf `config_cheater_stats`
- * Flach wären das ~35 zusätzliche Spalten auf einer bestehenden Tabelle und ebenso viele
- * `@RequestParam` in der Speichern-Route — ausgerechnet in der Methode, in der schon einmal ein
- * Parameter still verschwunden ist und die Ignorierliste geleert hat. So kommt ein neuer
- * Endpunkt mit **einem** Enum-Wert aus: die Zeile wird beim Lesen geseedet, das Template rendert
- * sie per `th:each` automatisch mit.
- *
- * ## Die Folgen hängen seit v1.56.0 an [thresholds], nicht mehr an dieser Zeile
- * Vorher gab es **einen** Schwellensatz und zwei Häkchen darauf (`blocksConnect`,
- * `autoBanEnabled`). „Ab einem Eintrag abweisen, ab zweien bannen" ließ sich damit nicht sagen.
- * Jetzt trägt jede [CheaterStatsActionStage] ihre eigenen Zahlen; hier bleibt nur, **ob und wann**
- * der Endpunkt überhaupt abgerufen wird.
+ * A separate table instead of columns on `config_cheater_stats`: a new endpoint needs only one enum value
+ * (the row is seeded on read and the template renders it via `th:each`) instead of dozens of columns and
+ * `@RequestParam`s in the save route.
  */
 @Entity
 @Table(
@@ -42,26 +33,23 @@ class CheaterStatsEndpointPolicy(
     var mode: CheaterStatsCheckMode = CheaterStatsCheckMode.DISABLED,
 
     /**
-     * Die drei Folgen mit ihren Schwellen — [CheaterStatsActionStage.WARN],
+     * The three stages with their thresholds: [CheaterStatsActionStage.WARN],
      * [CheaterStatsActionStage.BLOCK_CONNECT], [CheaterStatsActionStage.BAN].
      *
-     * `EAGER`, weil die Policies im Connect-Pfad gelesen und **außerhalb** der Session an den
-     * zustandslosen Auswerter gereicht werden; ein Lazy-Zugriff scheiterte dort. Es sind drei
-     * Zeilen je Endpunkt, also gut zwei Dutzend insgesamt.
+     * `EAGER` because the policies are read in the connect path and passed to the stateless evaluator
+     * **outside** the session, where lazy access fails.
      *
-     * `Set` statt `List` ist Pflicht: Zusammen mit den drei `@ElementCollection`-Feldern unten
-     * hätte Hibernate sonst mehrere EAGER-Bags zu laden und wirft `MultipleBagFetchException`.
+     * `Set` instead of `List` is required: with the three `@ElementCollection` fields below Hibernate
+     * would otherwise load several EAGER bags and throw `MultipleBagFetchException`.
      */
     @OneToMany(mappedBy = "policy", cascade = [CascadeType.ALL], orphanRemoval = true, fetch = FetchType.EAGER)
     var thresholds: MutableSet<CheaterStatsThreshold> = mutableSetOf(),
 
     /**
-     * Rollen, die einen `checkUser`-Eintrag zu einem **belastenden** machen — Teiltreffer,
-     * Groß-/Kleinschreibung egal.
+     * Roles that make a `checkUser` entry **incriminating** (substring match, case-insensitive).
      *
-     * Ist die Liste gepflegt, wirkt sie als **Positivliste**: nur Einträge mit einer solchen
-     * Rolle zählen für `minFlaggedServerCount`. Ist sie leer, entscheidet [neutralRoleKeywords];
-     * sind beide leer, zählt jeder Eintrag — das ist das Verhalten von vor v1.56.0.
+     * When set, it is an **allow list**: only entries with such a role count for `minFlaggedServerCount`.
+     * When empty, [neutralRoleKeywords] decides; when both are empty, every entry counts.
      */
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(
@@ -72,12 +60,10 @@ class CheaterStatsEndpointPolicy(
     var flaggedRoleKeywords: MutableSet<String> = mutableSetOf(),
 
     /**
-     * Rollen ohne Aussagewert (`member`, `verified`, `no roles`).
+     * Roles without meaning (`member`, `verified`, `no roles`).
      *
-     * Wirkt nur, solange [flaggedRoleKeywords] leer ist, und dann als **Negativliste**: ein
-     * Eintrag, dessen Rollen alle hier stehen, gilt als unbelastet. Ein Spieler ohne jede Rolle
-     * auf dem Server trägt in den Daten die Rolle „No Roles" — die ist damit ganz normal
-     * erfassbar.
+     * Only effective while [flaggedRoleKeywords] is empty, then as a **deny list**: an entry whose roles
+     * are all listed here counts as clean. A player without any role carries the role "No Roles" in the data.
      */
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(
@@ -88,9 +74,9 @@ class CheaterStatsEndpointPolicy(
     var neutralRoleKeywords: MutableSet<String> = mutableSetOf(),
 
     /**
-     * Stichwörter für `checkMessages`. Bewusst **global** konfiguriert und nicht je Prüfung frei
-     * wählbar — sonst könnte jeder mit Prüfrecht die Regel aushebeln, indem er nach etwas
-     * Harmlosem sucht (dieselbe Begründung wie bei `TwitchNotifyConfig.titleWhitelist`).
+     * Keywords for `checkMessages`. Deliberately **global** and not chosen per check, otherwise anyone
+     * with check rights could bypass the rule by searching for something harmless (same reasoning as
+     * `TwitchNotifyConfig.titleWhitelist`).
      */
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(
@@ -104,13 +90,11 @@ class CheaterStatsEndpointPolicy(
     var notes: String? = null,
 
     // ────────────────────────────────────────────────────────────────────────
-    // Altbestand aus der Zeit vor den Stufen. NUR NOCH FÜR DIE ÜBERNAHME.
+    // Legacy fields from before the stages, ONLY FOR MIGRATION.
     //
-    // `CheaterStatsPolicyService.ensureStages()` liest diese Felder einmalig und legt daraus die
-    // drei Stufen-Zeilen an; danach wertet sie niemand mehr aus. Sie bleiben stehen, bis die
-    // Übernahme auf Produktiv nachweislich gelaufen ist — die Spalten sind `NOT NULL` ohne
-    // Default, ein Entfernen aus dem Entity ohne begleitendes `ALTER TABLE` würde jedes künftige
-    // INSERT einer neuen Policy-Zeile scheitern lassen (NOT-NULL-Fallstrick, `datenmodell.md`).
+    // `CheaterStatsPolicyService.ensureStages()` reads them once to create the three stage rows; nothing
+    // evaluates them afterwards. The columns are `NOT NULL` without default: removing them from the entity
+    // without an accompanying `ALTER TABLE` would make every INSERT of a new policy row fail.
     // ────────────────────────────────────────────────────────────────────────
 
     @Column(name = "blocks_connect", nullable = false)
@@ -147,15 +131,15 @@ class CheaterStatsEndpointPolicy(
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long? = null,
 ) {
-    /** Die Schwellen einer Stufe, oder `null` wenn die Zeile (noch) nicht existiert. */
+    /** The thresholds of a stage, or `null` if the row does not exist (yet). */
     fun threshold(stage: CheaterStatsActionStage): CheaterStatsThreshold? =
         thresholds.firstOrNull { it.stage == stage }
 
-    /** Stufen, die scharf sind **und** eine Schwelle tragen — härteste zuerst. */
+    /** Stages that are armed **and** have a threshold, most severe first. */
     val armedStages: List<CheaterStatsActionStage>
         get() = CheaterStatsActionStage.bySeverityDesc.filter { threshold(it)?.isArmed == true }
 
-    /** Löst dieser Endpunkt derzeit überhaupt irgendetwas aus? Nur für die Anzeige. */
+    /** Whether this endpoint can trigger anything at the moment. Display only. */
     val hasAnyArmedStage: Boolean get() = armedStages.isNotEmpty()
 
     override fun equals(other: Any?): Boolean {

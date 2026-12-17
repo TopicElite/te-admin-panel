@@ -6,7 +6,7 @@ import de.topicelite.admin_panel.i18n.UiMessage
 import java.net.URI
 
 /**
- * Where item images come from (tab "Item-Bilder"). The panel shows, uploads and hands te_staff the images
+ * Where item images come from (tab "Item images"). The panel shows, uploads and hands te_staff the images
  * of exactly one source; `inventory/images/ItemImages` reads these settings. Public docs: `docs/items.md`.
  * Labels and help texts are `setting.item-images.*` in the message files.
  */

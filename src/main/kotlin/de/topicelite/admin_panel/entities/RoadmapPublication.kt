@@ -11,7 +11,7 @@ import java.time.LocalDateTime
 import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
-/** Ein Stand der Roadmap, so wie er per „Roadmap aktualisieren“ in Discord und auf die Website ging. */
+/** A roadmap state as it went to Discord and the website via "update roadmap". */
 @Entity
 data class RoadmapPublication(
     var publishedAt: LocalDateTime = utcNow(),

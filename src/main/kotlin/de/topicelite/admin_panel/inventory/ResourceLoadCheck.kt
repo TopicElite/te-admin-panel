@@ -4,7 +4,7 @@ import de.topicelite.admin_panel.i18n.UiMessage
 
 /**
  * Before the panel writes a generated file into a resource (file route): does the resource exist, and does it
- * load the file? A wrong path used to write into nowhere and report success (incident 09.08.2026, plan 2.15).
+ * load the file? A wrong path would write into nowhere and still report success.
  *
  * A file counts as loaded when an entry of `fxmanifest.lua` (or `__resource.lua`) of its resource matches it
  * (a glob with one or two stars, or the exact path). In `ox_inventory/data/` that is not enough: ox only loads its

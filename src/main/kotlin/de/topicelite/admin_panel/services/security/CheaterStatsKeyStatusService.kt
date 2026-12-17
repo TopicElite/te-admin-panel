@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.time.LocalDateTime
 
-/** Hält den Kontingent-Stand aus `apikeystats` fest; der Endpunkt kostet 0 Tokens und darf häufig laufen. */
+/** Stores the quota status from `apikeystats`; the endpoint costs 0 tokens and may run often. */
 @Service
 class CheaterStatsKeyStatusService(
     private val repository: CheaterStatsKeyStatusRepository,
@@ -27,7 +27,7 @@ class CheaterStatsKeyStatusService(
     @Transactional(readOnly = true)
     fun get(): CheaterStatsKeyStatus? = repository.findFirst()
 
-    /** @return `true` bei Erfolg; Fehlschläge landen in [CheaterStatsKeyStatus.lastError], damit die Karte alte Zahlen als alt zeigt. */
+    /** @return `true` on success; failures go into [CheaterStatsKeyStatus.lastError] so the card marks old numbers as stale. */
     @Transactional
     fun refresh(source: String = "scheduler"): Boolean {
         val config = policyService.getConfig()
@@ -76,7 +76,7 @@ class CheaterStatsKeyStatusService(
             is CheaterStatsCallResult.Unreachable -> {
                 status.lastError = result.cause.take(300)
                 repository.save(status)
-                // Keine Discord-Meldung: einen echten Ausfall meldet schon der Connect-Pfad.
+                // No Discord alert: the connect path already reports a real outage.
                 logger.warn("apikeystats not reachable: ${result.cause}")
                 false
             }
@@ -85,7 +85,7 @@ class CheaterStatsKeyStatusService(
         }
     }
 
-    /** ISO-8601 mit `Z` → lokale Zeit. Unlesbare Werte werden zu `null` statt zu einer Exception. */
+    /** Unreadable values become `null` instead of an exception. */
     private fun parseIso(value: String?): LocalDateTime? {
         if (value.isNullOrBlank()) return null
         return try {

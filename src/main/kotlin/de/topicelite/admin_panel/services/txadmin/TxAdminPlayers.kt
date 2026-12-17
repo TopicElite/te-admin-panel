@@ -15,9 +15,9 @@ import java.net.http.HttpClient
 import java.time.Duration
 
 /**
- * Spieler auf einem Server für den Bestätigungs-Dialog und die Liste unter „Steuerung“. Für den
- * eigenen Server aus der Online-Liste des Panels, sonst aus `players.json` des FXServers. Kein Bean,
- * der [TxAdminService] baut ihn.
+ * Players on a server for the confirmation dialog and the list under "Control". For the own server from
+ * the panel's online list, otherwise from the FXServer's `players.json`. Not a bean; [TxAdminService]
+ * builds it.
  */
 internal class TxAdminPlayers(
     private val fiveMUserRepository: FiveMUserRepository,
@@ -34,7 +34,7 @@ internal class TxAdminPlayers(
 
     private val logger = LoggerFactory.getLogger(TxAdminService::class.java)
 
-    /** Nur für `players.json` — kurze Timeouts, die Liste ist eine Entscheidungshilfe im Dialog. */
+    /** Only for `players.json`: short timeouts, the list is only a decision aid in the dialog. */
     private val restClient = RestClient.builder()
         .requestFactory(
             JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build())
@@ -43,11 +43,10 @@ internal class TxAdminPlayers(
         .build()
 
     /**
-     * ⚠️ `players.json` ist **anonymisiert**: Die Anzahl stimmt, aber jeder Eintrag heißt
-     * `{"id": 0, "name": "Player"}`. Dann gibt es nur die Anzahl.
+     * `players.json` is **anonymised**: the count is right, but every entry reads
+     * `{"id": 0, "name": "Player"}`. Then only the count is available.
      *
-     * Fehler werden geschluckt: Die Liste ist eine Entscheidungshilfe im Bestätigungs-Dialog,
-     * kein Grund, den ganzen Dialog scheitern zu lassen.
+     * Errors are swallowed: the list is a decision aid in the confirmation dialog, no reason to fail it.
      */
     fun onlinePlayers(server: GameServer): PlayerList {
         if (server.primaryServer) {
@@ -62,9 +61,9 @@ internal class TxAdminPlayers(
     }
 
     /**
-     * Online-Spieler des **eigenen** Servers mit gespieltem Charakter — nur für ihn hat das Panel die
-     * Daten (`fivem_users.active_*`, gepflegt von te_staff). Die Charakternamen kommen in **einer**
-     * Abfrage aus der Game-DB (Schema-Zuordnung); ist die nicht erreichbar, bleibt nur der Identifier.
+     * Online players of the **own** server with their active character; only for it does the panel have the
+     * data (`fivem_users.active_*`, kept by te_staff). Character names come from the game database in **one**
+     * query (schema mapping); if it is unreachable, only the identifier remains.
      */
     fun onlinePlayerRows(): List<OnlinePlayerRow> {
         val online = fiveMUserRepository.findByActiveIdIsNotNull()

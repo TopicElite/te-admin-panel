@@ -6,6 +6,6 @@ import org.springframework.stereotype.Repository
 
 @Repository
 interface CharBundleGrantRepository : JpaRepository<CharBundleGrant, Long> {
-    /** „Vergebene Bundles" auf der Charakter-Detailseite — neueste zuerst. */
+    /** Granted bundles on the character page, newest first. */
     fun findTop50ByIdentifierOrderByCreatedAtDesc(identifier: String): List<CharBundleGrant>
 }

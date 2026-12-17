@@ -5,7 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** The log names members, groups and rights instead of showing Discord IDs and keys (NAM-021). */
+/** The log names members, groups and rights instead of showing Discord IDs and keys. */
 class AuditLogLabelsTest {
 
     private val names = AuditNames(members = mapOf(200L to "Mod"), toolGroups = mapOf(5L to "Support"), icGroups = mapOf(7L to "Medic"))
@@ -45,7 +45,7 @@ class AuditLogLabelsTest {
         assertEquals(listOf("team.right.canBan", "team.right.canWarn"), AuditLogLabels.rights("member:200:rights", "canBan, canWarn")!!.map { it.key })
         assertEquals(listOf("team.right.canWarn"), AuditLogLabels.rights("tool-group:5:rights", "canWarn")!!.map { it.key })
         assertEquals(listOf("team.ic.right.canRevive"), AuditLogLabels.rights("member:200:char:char1:abc:ic-rights", "canRevive")!!.map { it.key })
-        // Same label for test and live servers: the group tells them apart (R-NAM-004)
+        // Same label for test and live servers: the group tells them apart
         val txAdmin = AuditLogLabels.rights("tool-group:5:rights", "canControlTxAdminLive, canControlTxAdminTest")!!
         assertEquals(listOf("settings.log.rights.in-group", "settings.log.rights.in-group"), txAdmin.map { it.key })
         assertEquals(listOf("team.right.group.live-server", "team.right.group.testserver"), txAdmin.map { (it.args[1] as UiMessage).key })

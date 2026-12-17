@@ -17,18 +17,18 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Zentrale Pflegestelle für ein Item. Aus dieser Entity werden generiert:
- *  - ox_inventory/data/items.lua  (Item-Definition + optionaler rawLua-Anteil)
- *  - esx_basicneeds/config.lua    (Konsum-Effekt, nur wenn consumable)
- *  - devcore_needs/configs        (nur wenn devcoreEnabled)
- *  - devcore_smoke/configs        (nur wenn smokeCategory gesetzt)
+ * Single source for an item. Generated from this entity:
+ *  - ox_inventory/data/items.lua  (item definition + optional rawLua part)
+ *  - esx_basicneeds/config.lua    (consume effect, only if consumable)
+ *  - devcore_needs/configs        (only if devcoreEnabled)
+ *  - devcore_smoke/configs        (only if smokeCategory is set)
  *
- * Der `name` ist der gemeinsame Schlüssel in allen Dateien und muss eindeutig sein.
+ * `name` is the shared key in all files and must be unique.
  */
 @Entity
 @Table(name = "item_definitions")
 data class ItemDefinition(
-    // ── Kern (→ items.lua) ───────────────────────────────────────────
+    // ── Core (→ items.lua) ───────────────────────────────────────────
     @Column(nullable = false, unique = true)
     var name: String = "",
     @Column(nullable = false)
@@ -41,32 +41,31 @@ data class ItemDefinition(
     var degradeMinutes: Int? = null,
     var image: String? = null,
 
-    // ── Raw-Lua (→ items.lua, Recht canEditItemRawLua) ───────────────
-    /** Wird roh in die Item-Definition eingefügt (buttons/export/client.usingItem/…). */
+    // ── Raw Lua (→ items.lua, right canEditItemRawLua) ───────────────
+    /** Inserted raw into the item definition (buttons/export/client.usingItem/…). */
     @Column(length = Length.LONG32)
     var rawLua: String? = null,
 
     /**
-     * Wenn true: der Item-Body wird ausschließlich aus `rawLua` erzeugt
-     * (`['name'] = { <rawLua> }`), ohne die Standard-Spalten einzumischen.
-     * Für Items mit eingebettetem Lua-Code (buttons/action-Funktionen), die sich nicht
-     * als Spalten abbilden lassen und deren Body 1:1 erhalten bleiben muss.
+     * If true, the item body is built from `rawLua` only (`['name'] = { <rawLua> }`) without the standard
+     * columns. For items with embedded Lua code (buttons/action functions) that cannot be mapped to
+     * columns and whose body must stay 1:1.
      */
     var rawOnly: Boolean = false,
 
-    // ── Konsum (→ esx_basicneeds/config.lua) ─────────────────────────
+    // ── Consume (→ esx_basicneeds/config.lua) ────────────────────────
     var consumable: Boolean = false,
     @JdbcTypeCode(SqlTypes.VARCHAR)
     var consumeType: ConsumeType? = null,
-    /** Wiederherstellungs-Wert (hunger/thirst), esx_basicneeds `status`. */
+    /** Restore value (hunger/thirst), esx_basicneeds `status`. */
     var consumeStatus: Int? = null,
     var consumeProp: String? = null,
     var consumeRemove: Boolean = true,
-    /** Raw-Override für Anim/pos/rot; leer = Standard-Ess/Trink-Default (~90 % identisch). */
+    /** Raw override for anim/pos/rot; empty = standard eat/drink default. */
     @Column(length = Length.LONG32)
     var consumeAnimOverride: String? = null,
 
-    // ── devcore_needs (Alkohol/Essen/Trinken, → devcore_needs/configs) ─
+    // ── devcore_needs (alcohol/food/drink, → devcore_needs/configs) ─
     var devcoreEnabled: Boolean = false,
     /** FOOD | DRINK | GLASS */
     var devcoreType: String? = null,
@@ -76,56 +75,56 @@ data class ItemDefinition(
     var devcoreStress: Int? = null,
     var devcoreBiteMin: Int? = null,
     var devcoreBiteMax: Int? = null,
-    /** Prop + Anim (+ AllowedItems etc.) als Lua-Source — der komplexe/visuelle Teil. */
+    /** Prop + anim (+ AllowedItems etc.) as Lua source, the complex visual part. */
     @Column(length = Length.LONG32)
     var devcorePropAnimLua: String? = null,
 
-    // ── devcore_smoke (Rauchen, → devcore_smoke/configs) ──────────────
-    // Leere Felder ersetzt der Generator durch SmokeDefaults — außer Status, Husten und Listen.
-    /** Tabelle in devcore_smoke; null = nicht rauchbar. */
+    // ── devcore_smoke (smoking, → devcore_smoke/configs) ──────────────
+    // The generator fills empty fields from SmokeDefaults, except status, cough and lists.
+    /** Table in devcore_smoke; null = not smokable. */
     @JdbcTypeCode(SqlTypes.VARCHAR)
     var smokeCategory: SmokeCategory? = null,
-    /** Nur SMOKING_ITEM: NEED_LIGHTER | BONG | VAPE | VAPE-PUFF (Bindestrich ⇒ String statt Enum). */
+    /** SMOKING_ITEM only: NEED_LIGHTER | BONG | VAPE | VAPE-PUFF (hyphen ⇒ String instead of enum). */
     var smokeType: String? = null,
-    /** Prop.Default (Blättchen: Prop.Paper). */
+    /** Prop.Default (rolling papers: Prop.Paper). */
     var smokeProp: String? = null,
-    /** Prop.Light (angezündet, nur NEED_LIGHTER) bzw. Prop.Weed (Blättchen). */
+    /** Prop.Light (lit, NEED_LIGHTER only) or Prop.Weed (rolling papers). */
     var smokePropAlt: String? = null,
-    /** Setting.Size — Länge, Füllmenge bzw. Züge, je nach Art. */
+    /** Setting.Size: length, fill amount or puffs, depending on the kind. */
     var smokeSize: Double? = null,
-    /** Setting.Remove / Setting.Time — Abbrand je Intervall (nur NEED_LIGHTER). */
+    /** Setting.Remove / Setting.Time: burn per interval (NEED_LIGHTER only). */
     var smokeBurnAmount: Double? = null,
     var smokeBurnSeconds: Int? = null,
-    /** AfterExhale.ExhaleTime min/max (Sekunden). */
+    /** AfterExhale.ExhaleTime min/max (seconds). */
     var smokeExhaleMin: Int? = null,
     var smokeExhaleMax: Int? = null,
-    /** AfterExhale.RemoveAfterExhale — Verbrauch je Zug. */
+    /** AfterExhale.RemoveAfterExhale: consumption per puff. */
     var smokeExhaleAmount: Double? = null,
     /** AfterExhale.ExhaleEffect: enable / intensity / effect (Animpostfx, null = false). */
     var smokeScreenEffect: Boolean = false,
     var smokeScreenIntensity: Int? = null,
     var smokeScreenFx: String? = null,
     var smokeShakeCam: Boolean = false,
-    /** AfterExhale.CoughChance — 1 zu N; null = nie (false). */
+    /** AfterExhale.CoughChance: 1 in N; null = never (false). */
     var smokeCoughChance: Int? = null,
-    /** AfterExhale.Status — null = keine Wirkung. */
+    /** AfterExhale.Status; null = no effect. */
     var smokeStress: Int? = null,
     var smokeArmor: Int? = null,
     var smokeHigh: Int? = null,
-    /** AllowedItems (BONG/VAPE): Zeilen `item|anzeigename`. */
+    /** AllowedItems (BONG/VAPE): lines `item|display name`. */
     @Column(length = Length.LONG32)
     var smokeAllowedItems: String? = null,
-    /** Quantity — Zigaretten je Schachtel bzw. Blättchen je Packung. */
+    /** Quantity: cigarettes per pack or papers per packet. */
     var smokeQuantity: Int? = null,
     /** CigarettePack.ItemInPack. */
     var smokeItemInPack: String? = null,
-    /** Lighters.Remove_Durability min/max (nur ox_inventory). */
+    /** Lighters.Remove_Durability min/max (ox_inventory only). */
     var smokeDurabilityMin: Int? = null,
     var smokeDurabilityMax: Int? = null,
-    /** RollingPapers.RollingItems: Zeilen `knospe|joint`. */
+    /** RollingPapers.RollingItems: lines `bud|joint`. */
     @Column(length = Length.LONG32)
     var smokeRollingItems: String? = null,
-    /** Positions / Particles / Anims als Lua — leer = Vorlage aus SmokeDefaults. */
+    /** Positions / Particles / Anims as Lua; empty = template from SmokeDefaults. */
     @Column(length = Length.LONG32)
     var smokeLua: String? = null,
 

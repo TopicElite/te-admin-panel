@@ -8,25 +8,17 @@ import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
 
 /**
- * Die Schwellen **einer** Folge ([stage]) für **einen** Endpunkt. Drei Zeilen je Policy.
+ * The thresholds of **one** stage ([stage]) for **one** endpoint. Three rows per policy.
  *
- * ## Warum eine Zeile je Stufe statt zweier Spaltensätze auf der Policy
- * Flach wären das die 15 Schwellen mal drei Stufen — 45 Spalten auf einer Tabelle, und jede
- * weitere Folge (etwa „nur Ticket öffnen") wäre wieder eine Schemaänderung. So kostet eine neue
- * Stufe **einen** Enum-Wert, und der Auswerter bleibt symmetrisch: er bekommt eine Schwellenzeile
- * und sagt Ja oder Nein, ohne zu wissen, welche Folge daran hängt.
+ * One row per stage instead of column sets on the policy: a new stage costs one enum value instead of
+ * a schema change, and the evaluator stays symmetric (it gets one row and answers yes or no).
  *
- * ## Grundregel, unverändert: eine nicht gesetzte Schwelle löst NIE aus
- * Alle Felder sind nullable, und `null` heißt „zählt nicht mit" — nicht „egal welcher Wert".
- * Eine Zeile ohne jede Schwelle kann selbst mit [enabled] `true` niemanden treffen. Die
- * umgekehrte Voreinstellung wäre gefährlich: Wer eine Stufe scharf schaltet, ohne Schwellen zu
- * setzen, würde sonst auf **jedes** Ergebnis reagieren — auch auf das saubere.
+ * An unset threshold NEVER fires: `null` means "not counted", not "any value". A row without any
+ * threshold cannot hit anyone even when [enabled]; the opposite default would react to every result.
  *
- * ## Mehrere gesetzte Schwellen sind ODER-verknüpft
- * Es reicht **eine** gerissene Schwelle. Das ist Absicht: die Kennzahlen eines Endpunkts sind
- * verschiedene Blickwinkel auf denselben Spieler (Risk-Score, Ban-Zahl, VAC), nicht Bedingungen,
- * die zusammen erfüllt sein müssen. Wer ein UND braucht, verteilt es auf zwei Endpunkte und
- * nutzt [de.topicelite.admin_panel.enums.CheaterStatsBanTriggerMode].
+ * Several set thresholds are OR-ed: one crossed threshold is enough, because the metrics are different
+ * views of the same player. For an AND, split it over two endpoints and use
+ * [de.topicelite.admin_panel.enums.CheaterStatsBanTriggerMode].
  */
 @Entity
 @Table(
@@ -46,26 +38,22 @@ class CheaterStatsThreshold(
     var stage: CheaterStatsActionStage = CheaterStatsActionStage.WARN,
 
     /**
-     * Ist diese Folge scharf?
-     *
-     * Getrennt von „hat Schwellen", damit man eine eingestellte Fahrweise abschalten kann, ohne
-     * die mühsam ermittelten Zahlen zu verlieren — und beim Wiedereinschalten steht alles noch da.
+     * Whether this stage is armed. Separate from "has thresholds" so a setup can be switched off
+     * without losing the tuned values.
      */
     @Column(nullable = false)
     var enabled: Boolean = false,
 
     // ── checkUser ────────────────────────────────────────────────────────────
-    /** Ab wie vielen Server-Einträgen (nach Abzug der ignorierten Server). */
+    /** Minimum number of server entries (after removing ignored servers). */
     @Column(name = "min_server_count")
     var minServerCount: Int? = null,
 
     /**
-     * Ab wie vielen Servern, auf denen der Spieler eine **belastende Rolle** trägt.
+     * Minimum number of servers where the player holds an **incriminating role**.
      *
-     * Die schärfere Zählung: In der Praxis überwiegen Einträge ohne Aussage — auf Prod stehen
-     * 317 Rollen „No Roles", 189 „Member" und 115 „Verified" gegenüber 39 „customer" und 5
-     * „Reseller". Wer irgendwann in einem Shop-Discord war, hat einen Eintrag; wer dort **Kunde**
-     * ist, hat eine Rolle dafür. Welche Rolle als belastend gilt, steht in
+     * Stricter than [minServerCount]: most entries carry no meaning ("No Roles", "Member"), while a
+     * customer role shows an actual purchase. Which roles count is set in
      * [CheaterStatsEndpointPolicy.flaggedRoleKeywords].
      */
     @Column(name = "min_flagged_server_count")
@@ -76,8 +64,8 @@ class CheaterStatsThreshold(
     var minThreatScore: Int? = null,
 
     /**
-     * **Höchst**wert, nicht Mindestwert: Trust ist umgekehrt gepolt, ein niedriger Wert ist der
-     * schlechte. Trifft, wenn der gemessene Trust-Score **kleiner oder gleich** diesem Wert ist.
+     * A **maximum**, not a minimum: trust is inverted, a low value is the bad one. Matches when the
+     * measured trust score is **less than or equal** to this value.
      */
     @Column(name = "max_trust_score")
     var maxTrustScore: Int? = null,
@@ -91,10 +79,8 @@ class CheaterStatsThreshold(
     var minRiskScore: Double? = null,
 
     /**
-     * `summary.customerGuilds` — in wie vielen Cheat-Shops der Spieler als **Kunde** geführt wird.
-     *
-     * Die aussagekräftigste Einzelzahl der ganzen API und bis hierher ungenutzt: sie unterscheidet
-     * „war mal in dem Discord" von „hat dort gekauft", ohne dass man Rollennamen pflegen muss.
+     * `summary.customerGuilds`: in how many cheat shops the player is listed as a **customer**.
+     * Distinguishes "was in that Discord" from "bought there" without maintaining role names.
      */
     @Column(name = "min_customer_guilds")
     var minCustomerGuilds: Int? = null,
@@ -105,35 +91,28 @@ class CheaterStatsThreshold(
     @Column(name = "min_active_ban_count")
     var minActiveBanCount: Int? = null,
 
-    /** `summary.gameBans` — Spielsperren bei Steam (nicht VAC). */
+    /** `summary.gameBans`: Steam game bans (not VAC). */
     @Column(name = "min_game_bans")
     var minGameBans: Int? = null,
 
     /**
-     * `summary.hwidCount` — Zahl bekannter Hardware-Kennungen.
-     *
-     * Viele HWIDs an einer Identität heißen in der Regel: gewechselte Hardware-Spoofer.
+     * `summary.hwidCount`: number of known hardware IDs. Many HWIDs on one identity usually mean
+     * hardware spoofers.
      */
     @Column(name = "min_hwid_count")
     var minHwidCount: Int? = null,
 
-    /** `acbans.steam.banInfo.VACBanned` allein als Grund. */
+    /** `acbans.steam.banInfo.VACBanned` as a reason on its own. */
     @Column(name = "on_vac_ban", nullable = false)
     var onVacBan: Boolean = false,
 
     // ── ws ───────────────────────────────────────────────────────────────────
-    /** `ws.player.distinctServers` — auf wie vielen **verschiedenen** Servern gebannt. */
+    /** `ws.player.distinctServers`: banned on how many **different** servers. */
     @Column(name = "min_distinct_servers")
     var minDistinctServers: Int? = null,
 
     // ── ocean ────────────────────────────────────────────────────────────────
-    /**
-     * `ocean.relatedAccounts` — Zahl verknüpfter Zweitkonten.
-     *
-     * Bis v1.55.0 galt `OCEAN` als „Schema unbekannt, schlägt nie an". Die Prod-Antworten zeigen
-     * `{"found": …, "relatedAccounts": [ … ], "message": …}` — damit ist die Zahl belegt und
-     * keine Vermutung mehr.
-     */
+    /** `ocean.relatedAccounts`: number of linked alt accounts. */
     @Column(name = "min_related_accounts")
     var minRelatedAccounts: Int? = null,
 
@@ -144,10 +123,7 @@ class CheaterStatsThreshold(
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long? = null,
 ) {
-    /**
-     * Kann diese Stufe überhaupt etwas auslösen? Nur für die Anzeige — die eigentliche Prüfung
-     * macht `CheaterStatsSignalEvaluator`.
-     */
+    /** Whether this stage can trigger anything at all. Display only; `CheaterStatsSignalEvaluator` does the real check. */
     val hasAnyThreshold: Boolean
         get() = minServerCount != null || minFlaggedServerCount != null || minThreatScore != null ||
             maxTrustScore != null || minRiskLevel != null || minRiskScore != null ||
@@ -155,15 +131,14 @@ class CheaterStatsThreshold(
             minGameBans != null || minHwidCount != null || onVacBan ||
             minDistinctServers != null || minRelatedAccounts != null || minMessageHits != null
 
-    /** Scharf **und** mit mindestens einer Schwelle — nur dann passiert wirklich etwas. */
+    /** Armed **and** has at least one threshold: only then does anything happen. */
     val isArmed: Boolean get() = enabled && hasAnyThreshold
 
-    // ── Brücke zur Oberfläche ────────────────────────────────────────────────
-    // Die Konfigurationsseite rendert die Felder aus `CheaterStatsEndpoint.metrics` und kennt
-    // die Kotlin-Namen nicht. Statt in Template und Controller je eine Liste von `th:if`-Zweigen
-    // zu pflegen, übersetzt das Entity zwischen Kennzahl und Feld — an genau einer Stelle.
+    // ── Bridge to the UI ─────────────────────────────────────────────────────
+    // The config page renders fields from `CheaterStatsEndpoint.metrics` and does not know the Kotlin
+    // names; the entity maps metric to field in exactly one place.
 
-    /** Der eingestellte Zahlenwert einer Kennzahl, oder `null` wenn nicht gesetzt. */
+    /** The configured number for a metric, or `null` if unset. */
     fun numberFor(metric: CheaterStatsMetric): Number? = when (metric) {
         CheaterStatsMetric.SERVER_COUNT -> minServerCount
         CheaterStatsMetric.FLAGGED_SERVER_COUNT -> minFlaggedServerCount
@@ -181,21 +156,19 @@ class CheaterStatsThreshold(
         CheaterStatsMetric.RISK_LEVEL, CheaterStatsMetric.VAC_BAN -> null
     }
 
-    /** Die eingestellte Risiko-Stufe — nur für [CheaterStatsMetric.RISK_LEVEL]. */
+    /** The configured risk level; only for [CheaterStatsMetric.RISK_LEVEL]. */
     fun levelFor(metric: CheaterStatsMetric): CheaterStatsRiskLevel? =
         if (metric == CheaterStatsMetric.RISK_LEVEL) minRiskLevel else null
 
-    /** Der Zustand eines Häkchens — nur für [CheaterStatsMetric.VAC_BAN]. */
+    /** The checkbox state; only for [CheaterStatsMetric.VAC_BAN]. */
     fun flagFor(metric: CheaterStatsMetric): Boolean =
         if (metric == CheaterStatsMetric.VAC_BAN) onVacBan else false
 
     /**
-     * Übernimmt einen Wert aus dem Formular.
+     * Takes a value from the form.
      *
-     * [raw] `null` oder leer heißt **Schwelle löschen** — das ist gewollt und der einzige Weg,
-     * eine Schwelle wieder loszuwerden. Ein unlesbarer Wert wird ebenfalls zu `null`; die
-     * Oberfläche lässt über `type="number"` nichts anderes zu, und ein stehengebliebener alter
-     * Wert wäre schlechter als eine sichtbar leere Schwelle.
+     * [raw] `null` or blank **clears** the threshold; that is the only way to remove one. An unreadable
+     * value also becomes `null`: a stale old value would be worse than a visibly empty threshold.
      */
     fun apply(metric: CheaterStatsMetric, raw: String?) {
         val text = raw?.trim().orEmpty()

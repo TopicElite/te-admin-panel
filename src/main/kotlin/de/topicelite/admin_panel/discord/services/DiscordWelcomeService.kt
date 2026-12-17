@@ -21,9 +21,9 @@ import java.util.EnumSet
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Begrüßung, Willkommens-DM, Abschied und Auto-Rollen. Läuft auf dem JDA-Event-Thread: nur
- * `queue()`, gelesen wird nur die Konfigurationszeile. Jede öffentliche Methode prüft „sendet an
- * Discord“ selbst — eine zweite Instanz mit demselben Bot würde sonst doppelt begrüßen.
+ * Welcome, welcome DM, farewell and auto-roles. Runs on the JDA event thread: `queue()` only,
+ * and only the config row is read. Every public method checks "sends to Discord" itself,
+ * otherwise a second instance with the same bot would welcome twice.
  */
 @Service
 class DiscordWelcomeService(
@@ -41,15 +41,15 @@ class DiscordWelcomeService(
 
     private val support = CommunityInteractionSupport(roleCheckService, discordLogService, bot)
 
-    /** Zeitstempel der letzten Begrüßungen (gleitendes Fenster für den Flut-Schutz). */
+    /** Timestamps of the latest welcomes (sliding window for flood protection). */
     private val welcomeTimes = ArrayDeque<Long>()
 
     @Volatile
     private var lastFloodLog = 0L
 
     /**
-     * Wegen Kontoalter gesperrte Neuzugänge (User-ID → Zeitpunkt). Der folgende Bann löst einen
-     * Austritt aus — ohne diese Liste bekäme jemand eine Abschiedsnachricht, der nie begrüßt wurde.
+     * New members blocked for account age (user ID → time). The following ban triggers a leave;
+     * without this list someone who was never welcomed would get a farewell message.
      */
     private val recentlyBlocked = ConcurrentHashMap<DiscordId, Long>()
 
@@ -63,7 +63,7 @@ class DiscordWelcomeService(
         val config = welcomeConfigService.get()
         if (config.ignoreBots && member.user.isBot) return
 
-        // AFTER_SCREENING fällt auf „sofort" zurück, wenn der Server keine Regel-Bestätigung hat.
+        // AFTER_SCREENING falls back to "immediately" if the server has no rules screening.
         if (config.welcomeEnabled && (config.welcomeTrigger == DiscordJoinTrigger.ON_JOIN || !member.isPending)) {
             sendWelcome(config, member)
         }
@@ -75,7 +75,7 @@ class DiscordWelcomeService(
         }
     }
 
-    /** Mitglied hat die Server-Regeln bestätigt (pending → false). */
+    /** Member accepted the server rules (pending → false). */
     fun onMemberScreeningPassed(member: Member) {
         if (!discordGateway.sendsToDiscord()) return
         if (member.guild.idLong != guild.idLong) return
@@ -139,7 +139,7 @@ class DiscordWelcomeService(
                 .useComponentsV2()
                 .setComponents(components)
             if (config.pingUser) {
-                // Nur das neue Mitglied darf gepingt werden — keine Rollen, kein @everyone.
+                // Only the new member may be pinged: no roles, no @everyone.
                 builder.setAllowedMentions(EnumSet.noneOf(Message.MentionType::class.java))
                 builder.mentionUsers(member.id)
             } else {
@@ -149,7 +149,7 @@ class DiscordWelcomeService(
                 logError(bot.get("bot.community.welcome.log.welcome-failed"), listOf(discordErrorText(bot, error)), member.discordId, channel.idLong)
             }
         } catch (e: Exception) {
-            // Synchron geworfen: fehlende Rechte oder ungültige Bausteine (Emoji/URL)
+            // Thrown synchronously: missing permissions or invalid components (emoji/URL)
             logError(bot.get("bot.community.welcome.log.welcome-failed"), listOf(discordErrorText(bot, e)), member.discordId, channel.idLong)
         }
     }
@@ -165,7 +165,7 @@ class DiscordWelcomeService(
                 logError(bot.get("bot.community.welcome.log.auto-roles-failed"), listOf(discordErrorText(bot, error)), member.discordId)
             }
         } catch (e: Exception) {
-            // HierarchyException / InsufficientPermissionException kommen synchron
+            // HierarchyException / InsufficientPermissionException are thrown synchronously
             logError(bot.get("bot.community.welcome.log.auto-roles-failed"), listOf(discordErrorText(bot, e)), member.discordId)
         }
     }
@@ -177,7 +177,7 @@ class DiscordWelcomeService(
             member.user.openPrivateChannel()
                 .flatMap { it.sendMessage(text).setAllowedMentions(emptyList()) }
                 .queue(null) { error ->
-                    // DMs vom Server deaktiviert — normal, kein Fehler
+                    // DMs from the server disabled: normal, not an error
                     if ((error as? ErrorResponseException)?.errorResponse != ErrorResponse.CANNOT_SEND_TO_USER) {
                         logger.warn("Welcome DM to {} failed: {}", member.idLong, error.message)
                     }
@@ -187,7 +187,7 @@ class DiscordWelcomeService(
         }
     }
 
-    /** Höchstens [FLOOD_MAX] Begrüßungen je [FLOOD_WINDOW_MS]; Auto-Rollen laufen unabhängig weiter. */
+    /** At most [FLOOD_MAX] welcomes per [FLOOD_WINDOW_MS]; auto-roles keep running regardless. */
     private fun floodGuardAllows(): Boolean {
         val now = System.currentTimeMillis()
         val allowed = synchronized(welcomeTimes) {

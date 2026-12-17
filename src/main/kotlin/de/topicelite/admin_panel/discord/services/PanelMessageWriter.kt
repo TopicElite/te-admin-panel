@@ -13,9 +13,9 @@ import org.slf4j.Logger
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Senden, Bearbeiten und Löschen der Panel-Nachrichten für den [DiscordCommunityPublisher] — mit
- * `complete()`, also nur auf HTTP-Threads. Merkt sich die IDs aller gesendeten Panel-Nachrichten,
- * damit der Lösch-Listener ohne DB-Zugriff filtern kann.
+ * Sends, edits and deletes the panel messages for [DiscordCommunityPublisher], with `complete()`, so
+ * only on HTTP threads. Remembers the IDs of all sent panel messages so the delete listener can filter
+ * without DB access.
  */
 internal class PanelMessageWriter(
     private val guild: () -> Guild,
@@ -40,9 +40,8 @@ internal class PanelMessageWriter(
         if (channelId == 0L) null else guild().getChannelById(GuildMessageChannel::class.java, channelId)
 
     /**
-     * Bearbeitet die bestehende Nachricht an Ort und Stelle oder sendet neu. Neu gesendet wird bei
-     * [forceNew], Kanalwechsel oder wenn Discord die Nachricht nicht mehr kennt; eine alte Nachricht
-     * wird vorher nach Möglichkeit gelöscht.
+     * Edits the existing message in place or sends a new one. Sends anew on [forceNew], a channel change,
+     * or when Discord no longer knows the message; the old message is deleted first if possible.
      */
     fun publish(
         components: List<MessageTopLevelComponent>,
@@ -74,7 +73,7 @@ internal class PanelMessageWriter(
         }
     }
 
-    /** `null` = Nachricht in Discord gelöscht, also neu senden. */
+    /** `null` = message deleted in Discord, so send anew. */
     private fun editInPlace(
         channel: GuildMessageChannel,
         channelId: Long,
@@ -111,7 +110,7 @@ internal class PanelMessageWriter(
         try {
             saveRef(channelId, message.idLong)
         } catch (e: Exception) {
-            // Ohne gespeicherte ID wäre die Nachricht verwaist — lieber wieder entfernen.
+            // Without a stored ID the message would be orphaned, so remove it again.
             logger.error("Message ID {} could not be saved: {}", message.idLong, e.message, e)
             message.delete().queue(null) { }
             return PanelPublishResult.Failed(UiMessage("discord-admin.publish.id-not-saved"))
@@ -120,7 +119,7 @@ internal class PanelMessageWriter(
         return PanelPublishResult.Posted(message.idLong, message.jumpUrl)
     }
 
-    /** `true` = weg, auch wenn sie schon fehlte. */
+    /** `true` = gone, even if it was already missing. */
     fun deleteMessage(channelId: Long, messageId: Long): Boolean {
         panelMessageIds.remove(messageId)
         val channel = findChannel(channelId) ?: return true
@@ -137,7 +136,7 @@ internal class PanelMessageWriter(
         }
     }
 
-    /** Liest live aus Discord, ob die gespeicherte Nachricht noch existiert. */
+    /** Reads live from Discord whether the stored message still exists. */
     fun messageStatus(channelId: Long, messageId: Long): PanelMessageStatus {
         val channel = findChannel(channelId) ?: return PanelMessageStatus.CHANNEL_MISSING
         return try {
@@ -156,7 +155,7 @@ internal class PanelMessageWriter(
     }
 
     companion object {
-        /** Kanal der gesendeten Nachricht; ältere Einträge ohne eigenen Wert fallen auf den Ziel-Kanal zurück. */
+        /** Channel of the sent message; older entries without their own value fall back to the target channel. */
         fun effectiveChannel(messageChannelId: Long, channelId: Long): Long =
             if (messageChannelId != 0L) messageChannelId else channelId
     }

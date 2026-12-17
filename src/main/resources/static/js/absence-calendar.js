@@ -1,16 +1,15 @@
 /* =============================================
-   TE Admin Panel - Abwesenheits-Kalender
-   Seite: profile/absence.html
-   Voraussetzungen: FullCalendar (vendor), utils.js (tePost), modal.js (openModal/closeModal)
+   Absence calendar (profile/absence.html)
+   Requires: FullCalendar (vendor), utils.js (tePost), modal.js (openModal/closeModal)
    ============================================= */
 
 const AbsenceCal = (function () {
     let calendar = null;
     let currentUserId = null;
-    let editId = null; // null = Neuanlage, sonst id des bearbeiteten Eintrags
+    let editId = null; // null = new entry, otherwise the id of the edited entry
 
-    // datetime-local liefert "YYYY-MM-DDTHH:mm" (16 Zeichen) → Sekunden ergänzen.
-    // date liefert "YYYY-MM-DD" (10 Zeichen) → auf Tagesanfang setzen (Backend normalisiert ganztägig).
+    // datetime-local yields "YYYY-MM-DDTHH:mm" (16 chars) → append seconds.
+    // date yields "YYYY-MM-DD" (10 chars) → start of day (the backend normalizes all-day).
     function toIso(value) {
         if (!value) return '';
         if (value.length === 10) return value + 'T00:00:00';
@@ -18,7 +17,7 @@ const AbsenceCal = (function () {
         return value;
     }
 
-    // ISO-DateTime → Wert fürs Eingabefeld (mit/ohne Uhrzeit je nach Ganztägig).
+    // ISO date-time → input value (with or without time, depending on all-day).
     function toInputValue(iso, allDay) {
         return allDay ? iso.substring(0, 10) : iso.substring(0, 16);
     }
@@ -33,7 +32,7 @@ const AbsenceCal = (function () {
         const allDay = document.getElementById('absAllDay').checked;
         const start = document.getElementById('absStart');
         const end = document.getElementById('absEnd');
-        // Datumsteil erhalten, Feldtyp umschalten.
+        // Keep the date part, switch the field type.
         const keep = (inp) => (inp.value ? inp.value.substring(0, 10) : '');
         const sKeep = keep(start), eKeep = keep(end);
         start.type = allDay ? 'date' : 'datetime-local';
@@ -78,7 +77,7 @@ const AbsenceCal = (function () {
         openModal('absModal');
     }
 
-    // Date-Objekt → lokaler ISO-String ohne Zeitzone ("YYYY-MM-DDTHH:mm:ss").
+    // Date → local ISO string without time zone ("YYYY-MM-DDTHH:mm:ss").
     function isoLocal(d) {
         const p = (n) => String(n).padStart(2, '0');
         return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
@@ -109,9 +108,9 @@ const AbsenceCal = (function () {
         const url = editId ? '/profile/absence/update' : '/profile/absence/create';
         if (editId) body.id = editId;
 
-        // Der Knopf sperrt sich fuer die Dauer des Requests. Ohne das legt ein
-        // Doppelklick ZWEI Eintraege an — und weil `create` eine neue id vergibt,
-        // ist der zweite danach nur von Hand wieder loszuwerden.
+        // The button stays disabled during the request. Otherwise a double click
+        // creates TWO entries, and since `create` assigns a new id the second
+        // one can only be removed by hand.
         const btn = document.getElementById('absSaveBtn');
         if (btn) { btn.disabled = true; }
 
@@ -129,9 +128,9 @@ const AbsenceCal = (function () {
             .finally(() => { if (btn) { btn.disabled = false; } });
     }
 
-    // Stufe 1: keine Rueckfrage. Ein Abwesenheitseintrag ist in Sekunden neu getippt, und der
-    // Toast bietet das Wiederherstellen an — eine Rueckfrage vor jedem Loeschen waere hier nur
-    // eine Klickbremse, die man sich abgewoehnt und dann auch beim Ernstfall wegklickt.
+    // Level 1: no confirmation. An absence is retyped in seconds and the toast
+    // offers restore — a confirmation before every delete would only train
+    // people to click it away, including when it matters.
     function remove() {
         if (!editId) return;
         tePost('/profile/absence/delete', { id: editId })
@@ -148,8 +147,8 @@ const AbsenceCal = (function () {
             .catch(() => showError(TEI18n.t('js.absence.delete-failed')));
     }
 
-    // Der Eintrag ist wirklich weg (kein Soft-Delete), das Wiederherstellen legt ihn deshalb
-    // mit denselben Werten neu an — die id aendert sich dabei.
+    // The entry is really gone (no soft delete), so restore creates it again
+    // with the same values — the id changes.
     function restore(deleted) {
         tePost('/profile/absence/create', deleted)
             .then(r => r.json())
@@ -202,8 +201,8 @@ const AbsenceCal = (function () {
 
     document.addEventListener('DOMContentLoaded', init);
 
-    // Knöpfe und Ganztägig-Haken tragen data-action-* (CSP: keine Inline-Handler). Bewusst ohne
-    // Argumente weitergereicht: openCreate() würde das Element sonst als Datum vorbelegen.
+    // Buttons and the all-day checkbox carry data-action-* (CSP: no inline handlers). No arguments
+    // are passed on purpose: openCreate() would otherwise take the element as the start date.
     TEActions.register({
         absenceOpenCreate() { openCreate(); },
         absenceAllDayToggle() { onAllDayToggle(); },

@@ -27,10 +27,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * Der Hintergrund-Lauf einer Massen-Entbannung auf **einem** eigenen Thread (`ban-mass-revoke`):
- * erst alle Panel-Sperren, dann WaveShield je ID genau einmal, gedrosselt. Kein Bean, der
- * [BanMassRevokeService] baut ihn. Transaktionen per [TransactionTemplate], weil alles außerhalb
- * eines Requests läuft.
+ * Background run of a mass unban on **one** dedicated thread (`ban-mass-revoke`): first all panel
+ * bans, then WaveShield exactly once per ID, throttled. Not a bean; [BanMassRevokeService] builds it.
+ * Transactions via [TransactionTemplate] because everything runs outside a request.
  */
 internal class MassRevokeRun(
     private val tx: TransactionTemplate,
@@ -45,7 +44,7 @@ internal class MassRevokeRun(
 ) {
     private val logger = LoggerFactory.getLogger(BanMassRevokeService::class.java)
     private val worker = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "ban-mass-revoke").apply { isDaemon = true } }
-    /** Runden je Aktion, nur im Speicher: nach einem Neustart beginnt die Zählung neu. */
+    /** Rounds per action, in memory only: the count restarts after a panel restart. */
     private val rounds = ConcurrentHashMap<Long, Int>()
 
     private data class Head(val status: BanMassRevokeStatus, val by: User?, val reason: String)
@@ -63,14 +62,14 @@ internal class MassRevokeRun(
         }, delay.toMillis(), TimeUnit.MILLISECONDS)
     }
 
-    /** Neuer Lauf mit frischem Rundenzähler (erneut senden, Nachzügler). */
+    /** New run with a fresh round counter (resend, stragglers). */
     fun restart(actionId: Long) {
         rounds.remove(actionId)
         submit(actionId)
     }
 
     private fun process(actionId: Long) {
-        // Modul aus: Der Lauf ruht mit seinem Status, resumeOpen setzt ihn beim Einschalten fort.
+        // Module off: the run rests with its status; resumeOpen continues it once the module is on.
         if (!modules.isEnabled(PanelModules.MASS_UNBAN)) return
         val head = loadHead(actionId) ?: return
         if (head.status == BanMassRevokeStatus.UNDONE || head.status == BanMassRevokeStatus.DONE) return
@@ -87,7 +86,7 @@ internal class MassRevokeRun(
         actionRepository.findById(actionId).orElse(null)?.let { Head(it.status, it.createdBy, it.reason) }
     }
 
-    /** Jede Sperre in ihrer eigenen Transaktion, damit ein Fehler nicht alles zurückrollt. */
+    /** Each ban in its own transaction so one failure does not roll back everything. */
     private fun revokePanelBans(actionId: Long, revoker: User, revokeReason: String) {
         val itemIds = tx.execute { _ ->
             itemRepository.findByActionIdFetched(actionId).filter { !it.panelDone && !it.undone && !it.skipped }.mapNotNull { it.id }
@@ -96,7 +95,7 @@ internal class MassRevokeRun(
             tx.executeWithoutResult { _ ->
                 val item = itemRepository.findById(itemId).orElse(null) ?: return@executeWithoutResult
                 val ban = item.ban ?: return@executeWithoutResult
-                // Inzwischen von Hand aufgehoben? Dann nicht überschreiben, WaveShield aber trotzdem senden.
+                // Revoked by hand meanwhile: do not overwrite, but still send to WaveShield.
                 if (!ban.revoked) userBanService.revokePanelOnly(ban, revoker, revokeReason)
                 item.panelDone = true
                 itemRepository.save(item)
@@ -157,8 +156,8 @@ internal class MassRevokeRun(
     }
 
     /**
-     * Sammel-Post einmal je Aktion, Spieler-Nachricht je Spieler einmal, sobald er auch bei WaveShield
-     * frei ist (also auch nach einer erfolgreichen Wiederholung oder für Nachzügler).
+     * Summary post once per action; player message once per player as soon as they are also unbanned
+     * in WaveShield (so also after a successful retry or for stragglers).
      */
     private fun announce(actionId: Long) {
         val info = collectAnnouncement(actionId) ?: return
@@ -184,7 +183,7 @@ internal class MassRevokeRun(
         )
     }
 
-    /** Wer bei WaveShield noch gebannt ist, bekommt (noch) keine „du bist frei“-Nachricht. */
+    /** Players still banned in WaveShield get no "you are unbanned" message (yet). */
     private fun markNotified(items: List<BanMassRevokeItem>, failedUsers: Set<Long>): List<BanMassRevokeItem> {
         val toNotify = items.filter { !it.notified && it.ban?.affectedUser?.id !in failedUsers }
         toNotify.forEach { it.notified = true; itemRepository.save(it) }

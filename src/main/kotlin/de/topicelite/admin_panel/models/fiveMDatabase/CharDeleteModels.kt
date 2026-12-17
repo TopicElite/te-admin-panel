@@ -1,6 +1,6 @@
 package de.topicelite.admin_panel.models.fiveMDatabase
 
-/** Fahrzeug mit Platzhalter-Owner `stash:<licenseHash>` (bei Charakter-Löschung aufbewahrt). */
+/** Vehicle with the placeholder owner `stash:<licenseHash>` (kept when a character is deleted). */
 data class StashedVehicle(
     val plate: String,
     val spawnname: String?,
@@ -8,7 +8,7 @@ data class StashedVehicle(
     val modelHash: Long? = null,
 )
 
-/** Ergebnis einer Charakter-Löschung; [message] übersetzt der Controller. */
+/** Result of a character deletion; the controller translates [message]. */
 data class CharDeleteResult(
     val success: Boolean,
     val message: de.topicelite.admin_panel.i18n.UiMessage,

@@ -52,11 +52,18 @@ class GameServerValidatorTest {
 
     @Test
     fun `folders must be absolute, deep enough and no system folders`() {
-        listOf("resources", "/", "/home", "/home/../etc", "/etc/fivem", "/proc/1", "C:/x/y", "/a/b\u0000").forEach { path ->
+        listOf("resources", "/", "/home", "/home/../etc", "/etc/fivem", "/proc/1", "C:/", "C:/Windows/x", "/c:/program files/x", "/a/b\u0000").forEach { path ->
             assertTrue(problems(ssh { resourcesPath = path }).isNotEmpty(), path)
             assertTrue(problems(ssh { dataPath = path }).isNotEmpty(), path)
         }
         assertTrue(problems(GameServer(name = "x", fileAccess = FileAccessType.LOCAL, resourcesPath = "C:/")).isNotEmpty())
+    }
+
+    @Test
+    fun `Windows folders are fine over SFTP, written with or without a leading slash`() {
+        listOf("C:/fivem/resources", "/D:/fivem/txData").forEach { path ->
+            assertEquals(emptyList(), problems(ssh { resourcesPath = path }), path)
+        }
     }
 
     @Test

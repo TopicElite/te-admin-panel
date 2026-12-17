@@ -20,18 +20,17 @@ import org.springframework.web.util.UriUtils
 import java.nio.charset.StandardCharsets
 
 /**
- * Datenquelle der Kommando-Palette (`static/js/command-palette.js`, `Ctrl`/`Cmd`+`K`).
+ * Data source of the command palette (`static/js/command-palette.js`, `Ctrl`/`Cmd`+`K`).
  *
- * Sucht über vier Bestände auf einmal: WebUser, FiveM-Charaktere, Kennzeichen, Telefonnummern; Skript-Module
- * hängen weitere Gruppen an ([SearchSource], nur aktive Module, nur mit Recht).
- * Die **Seitensprünge** der Palette stehen bewusst nicht hier — die liest das Skript zur Laufzeit
- * aus der gerenderten Sidebar (`#sidebarNav`). So gibt es für die Navigation keine zweite
- * Rechtequelle, die mit `layout.html` auseinanderlaufen könnte.
+ * Searches four sets at once: web users, FiveM characters, plates, phone numbers; script modules
+ * add more groups ([SearchSource], active modules only, only with the right).
+ * The palette's **page jumps** are deliberately not here — the script reads them at runtime from
+ * the rendered sidebar (`#sidebarNav`), so navigation has no second rights source that could drift
+ * from `layout.html`.
  *
- * Für die **Suche** geht das nicht, also prüft dieser Endpunkt jede Gruppe einzeln gegen genau das
- * Recht, das auch die Zielseite verlangt (`UserController`, `FiveMDataController`, `FiveMVehicleController`): fehlt es,
- * fehlt die Gruppe in der Antwort — ein `403` wäre falsch, denn die übrigen Gruppen darf der
- * Aufrufer ja sehen.
+ * That does not work for **search**, so this endpoint checks each group against exactly the right the
+ * target page requires (`UserController`, `FiveMDataController`, `FiveMVehicleController`): if it is
+ * missing, the group is left out — a `403` would be wrong, since the caller may see the other groups.
  */
 @RestController
 @RequestMapping("/api/search")
@@ -46,10 +45,10 @@ class SearchController(
     private val messages: PanelMessages,
 ) {
     companion object {
-        /** Unter zwei Zeichen trifft eine LIKE-Suche halbe Tabellen — das Skript hält sich daran ebenfalls. */
+        /** Below two characters a LIKE search hits half the tables — the script respects this too. */
         private const val MIN_QUERY_LENGTH = 2
 
-        /** Die Palette zeigt je Gruppe nur den Kopf der Liste; wer mehr will, geht auf die Listenseite. */
+        /** The palette shows only the head of each group; the list page has the rest. */
         private const val LIMIT_PER_GROUP = 6
     }
 
@@ -77,7 +76,7 @@ class SearchController(
         return SearchResponse(groups)
     }
 
-    /** [label] ist schon in der Sprache der Anfrage. Leere Gruppen gar nicht erst ausliefern — die Palette müsste sie sonst selbst wegfiltern. */
+    /** [label] is already in the request's language. Empty groups are not sent, so the palette need not filter them. */
     private fun MutableList<SearchGroup>.addGroup(label: String, items: List<SearchItem>) {
         if (items.isNotEmpty()) add(SearchGroup(label, items))
     }
@@ -93,8 +92,8 @@ class SearchController(
         }
 
     /**
-     * Nutzt die Autocomplete-Abfrage der Fraktionsverwaltung — sie sucht bereits über
-     * `firstname + lastname` **und** den Identifier, also genau das, was hier gebraucht wird.
+     * Reuses the faction management autocomplete query — it already searches
+     * `firstname + lastname` **and** the identifier, exactly what is needed here.
      */
     private fun searchCharacters(term: String): List<SearchItem> =
         fiveMFactionQueryService.searchCharactersForLink(term).take(LIMIT_PER_GROUP).mapNotNull { member ->
@@ -113,13 +112,13 @@ class SearchController(
                 kind = "plate",
                 label = vehicle.plate,
                 hint = vehicle.ownerName ?: vehicle.fleetJob ?: vehicle.spawnname,
-                // Kennzeichen dürfen Leerzeichen enthalten — ungekodiert bricht der Pfad.
+                // Plates may contain spaces — unencoded, the path breaks.
                 url = "/fivem/vehicle/${UriUtils.encodePathSegment(vehicle.plate, StandardCharsets.UTF_8)}/view",
             )
         }
     }
 
-    /** Eine Telefonnummer hat keine eigene Seite — der Treffer führt auf ihren Besitzer. */
+    /** A phone number has no page of its own — the hit leads to its owner. */
     private fun searchPhoneNumbers(term: String): List<SearchItem> =
         fiveMPhoneNumberService.searchByNumber(term, LIMIT_PER_GROUP).mapNotNull { hit ->
             SearchItem(
@@ -134,7 +133,7 @@ class SearchController(
 
     data class SearchGroup(val label: String, val items: List<SearchItem>)
 
-    /** @param kind Typmarke für Icon/Styling in der Palette (`user`, `character`, `plate`, `phone`). */
+    /** @param kind type marker for icon/styling in the palette (`user`, `character`, `plate`, `phone`). */
     data class SearchItem(
         val kind: String,
         val label: String,

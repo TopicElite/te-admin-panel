@@ -4,13 +4,13 @@ import de.topicelite.admin_panel.entities.IcPermissions
 import kotlin.reflect.KMutableProperty1
 
 /**
- * Die Schalter von [IcPermissions] als Listen, damit Gruppe, globale und Charakter-Rechte an einer
- * Stelle per Oder zusammenkommen. Die Altfelder (`canDutyexempt`, `canStaffcenter`, `canVehiclepage`)
- * fehlen absichtlich.
+ * The flags of [IcPermissions] as lists, so group, global and character rights are OR-ed in one
+ * place. The legacy fields (`canDutyexempt`, `canStaffcenter`, `canVehiclepage`) are omitted on
+ * purpose.
  */
 internal object IcPermissionFlags {
 
-    /** Alle Rechte, die das IC-Menü kennt — ohne die Ausnahme `dutyExempt`. */
+    /** All rights the IC menu knows, without the `dutyExempt` exemption. */
     val RIGHTS: List<KMutableProperty1<IcPermissions, Boolean>> = listOf(
         IcPermissions::canRevive, IcPermissions::canHeal, IcPermissions::canFreeze, IcPermissions::canGoto,
         IcPermissions::canBring, IcPermissions::canSpectate, IcPermissions::canKill, IcPermissions::canTeleport,
@@ -33,13 +33,13 @@ internal object IcPermissionFlags {
     )
 
     /**
-     * [RIGHTS] plus `dutyExempt` — was beim Zusammenführen zählt: Gruppe und individuelle Rechte eines
-     * Teammitglieds bzw. eines Charakters, ebenso globale und Charakter-Rechte. Jedes individuell vergebene
-     * Recht wirkt, auch `canArmor`/`canGastank` und am Charakter die Team-Chats.
+     * [RIGHTS] plus `dutyExempt`: what counts when merging group and individual rights of a team member
+     * or character, and global with character rights. Every individually granted right applies,
+     * including `canArmor`/`canGastank` and the team chats on a character.
      */
     val ALL: List<KMutableProperty1<IcPermissions, Boolean>> = RIGHTS + IcPermissions::dutyExempt
 
-    /** Setzt in [target] jeden Schalter aus [flags], der in [source] an ist. */
+    /** Sets in [target] every flag of [flags] that is on in [source]. */
     fun orInto(target: IcPermissions, source: IcPermissions, flags: List<KMutableProperty1<IcPermissions, Boolean>>) {
         flags.forEach { flag -> flag.set(target, flag.get(target) || flag.get(source)) }
     }
@@ -47,8 +47,8 @@ internal object IcPermissionFlags {
     fun hasAnyRight(permissions: IcPermissions): Boolean = RIGHTS.any { it.get(permissions) }
 
     /**
-     * Die Rechte unter den Namen, die te_staff erwartet (`/api/internal/admin/char-config`). Die Reihenfolge
-     * ist die der JSON-Antwort.
+     * The rights under the names te_staff expects (`/api/internal/admin/char-config`), in the order of the
+     * JSON response.
      */
     fun apiMap(ic: IcPermissions): Map<String, Boolean> = linkedMapOf(
         "kick" to ic.canKick,

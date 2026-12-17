@@ -13,24 +13,24 @@ import net.dv8tion.jda.api.exceptions.ErrorResponseException
 import net.dv8tion.jda.api.requests.ErrorResponse
 import org.springframework.stereotype.Service
 
-/** Ergebnis von Senden/Aktualisieren einer Panel-Nachricht. */
+/** Result of sending/updating a panel message. */
 sealed interface PanelPublishResult {
     data class Posted(val messageId: Long, val url: String) : PanelPublishResult
     data class Updated(val messageId: Long, val url: String) : PanelPublishResult
-    /** [reason] ist der Text fürs Panel (Sprache der Anfrage). */
+    /** [reason] is the text for the panel (language of the request). */
     data class Failed(val reason: UiMessage) : PanelPublishResult
 }
 
-/** Zustand einer gespeicherten Panel-Nachricht, live aus Discord gelesen. */
+/** State of a stored panel message, read live from Discord. */
 enum class PanelMessageStatus { NOT_POSTED, OK, MISSING, CHANNEL_MISSING, UNKNOWN }
 
 /**
- * Sendet und aktualisiert die Panel-Nachrichten (Verifizierung, Rollen-Panels) — nur von der
- * sendenden Instanz, weil Klicks immer an den Bot gehen, der die Nachricht gesendet hat.
+ * Sends and updates the panel messages (verification, role panels), only from the sending
+ * instance, because clicks always go to the bot that sent the message.
  *
- * `complete()` nur, weil die Controller auf HTTP-Threads aufrufen; [verifyPostedMessages] und
- * [markMessageDeleted] laufen beim Start bzw. aus dem Event-Thread und nutzen nur `queue()`.
- * Ohne `@Transactional` auf Klassenebene: eine JDA-Exception durch den Proxy machte die Transaktion
+ * `complete()` only because the controllers call on HTTP threads; [verifyPostedMessages] and
+ * [markMessageDeleted] run at startup or on the event thread and use only `queue()`.
+ * No class-level `@Transactional`: a JDA exception passing the proxy would mark the transaction
  * rollback-only.
  */
 @Service
@@ -101,7 +101,7 @@ class DiscordCommunityPublisher(
         }
     }
 
-    /** Löscht die Verifizierungs-Nachricht. `true` = Nachricht ist danach weg (auch: war schon weg). */
+    /** Deletes the verification message. `true` = the message is gone afterwards (also if it already was). */
     fun deleteVerificationMessage(): Boolean {
         if (!discordGateway.sendsToDiscord()) return false
         return try {
@@ -116,7 +116,7 @@ class DiscordCommunityPublisher(
         }
     }
 
-    /** Löscht die Nachricht eines Rollen-Panels. `true` = Nachricht ist danach weg (auch: war schon weg). */
+    /** Deletes a role panel's message. `true` = the message is gone afterwards (also if it already was). */
     fun deleteRolePanelMessage(panelId: Long): Boolean {
         if (!discordGateway.sendsToDiscord()) return false
         return try {
@@ -131,7 +131,7 @@ class DiscordCommunityPublisher(
         }
     }
 
-    /** Liest live aus Discord, ob die gespeicherte Nachricht noch existiert. Nur HTTP-Threads. */
+    /** Reads live from Discord whether the stored message still exists. HTTP threads only. */
     fun messageStatus(channelId: Long, messageId: Long): PanelMessageStatus {
         if (messageId == 0L) return PanelMessageStatus.NOT_POSTED
         if (!discordGateway.sendsToDiscord()) return PanelMessageStatus.UNKNOWN
@@ -143,9 +143,9 @@ class DiscordCommunityPublisher(
     fun isPanelMessage(messageId: Long): Boolean = writer.isPanelMessage(messageId)
 
     /**
-     * Eine Panel-Nachricht wurde in Discord gelöscht: Referenz auf 0 setzen und COMMUNITY_ERROR
-     * loggen. Bewusst **kein** automatisches Neu-Senden — das würde ein gewolltes Löschen
-     * rückgängig machen; gesendet wird beim nächsten „Senden" im Panel.
+     * A panel message was deleted in Discord: reset the reference to 0 and log COMMUNITY_ERROR.
+     * Deliberately **no** automatic resend, which would undo an intended deletion; it is sent again
+     * on the next "Send" in the panel.
      */
     fun markMessageDeleted(messageId: Long) {
         if (!discordGateway.sendsToDiscord()) return
@@ -170,8 +170,8 @@ class DiscordCommunityPublisher(
     }
 
     /**
-     * Startprüfung (aus `onJdaReady`): merkt alle Panel-Nachrichten und prüft jede gespeicherte
-     * Nachricht asynchron. Fehlt sie (oder ihr Kanal), wird sie als gelöscht vermerkt.
+     * Startup check (from `onJdaReady`): checks every stored panel message asynchronously and
+     * marks it deleted if it (or its channel) is missing.
      */
     fun verifyPostedMessages() {
         if (!discordGateway.sendsToDiscord()) return
@@ -201,7 +201,7 @@ class DiscordCommunityPublisher(
         logger.info("Community panels: checking {} sent message(s)", refs.size)
     }
 
-    /** Alle gespeicherten Panel-Nachrichten als (Kanal, Nachricht). */
+    /** All stored panel messages as (channel, message). */
     private fun postedMessageRefs(): List<Pair<Long, Long>> = buildList {
         val verification = verificationConfigService.get()
         if (verification.messageId != 0L) {
@@ -213,8 +213,8 @@ class DiscordCommunityPublisher(
     }
 
     /**
-     * Rollenprobleme, die das Senden verhindern: BLOCKED immer, ERROR nur bei Rollen, die der
-     * Bot vergeben muss. Warnungen (z. B. Whitelist-Rolle) stehen nur auf der Seite.
+     * Role problems that prevent sending: BLOCKED always, ERROR only for roles the bot has to
+     * assign. Warnings (e.g. whitelist role) are only shown on the page.
      */
     private fun roleProblems(roleIds: Collection<Long>, purpose: RolePurpose, assignable: Boolean): List<UiMessage> {
         if (roleIds.isEmpty()) return emptyList()
@@ -249,8 +249,8 @@ class DiscordCommunityPublisher(
 
     companion object {
         /**
-         * Buttons der Verifizierungs-Nachricht: immer `te_cm_verify`; bei eingeschaltetem
-         * Regel-Fenster mit Ausweichweg zusätzlich `te_cm_verifyalt`.
+         * Buttons of the verification message: always `te_cm_verify`; with the rules modal on, also the
+         * fallback `te_cm_verifyalt`.
          */
         fun verificationButtons(bot: BotTexts, config: DiscordVerificationConfig): List<CommunityButtonSpec> = buildList {
             add(CommunityButtonSpec(DiscordCommunityIds.VERIFY, config.buttonLabel, config.buttonEmoji, config.buttonStyle))
@@ -259,13 +259,13 @@ class DiscordCommunityPublisher(
             }
         }
 
-        /** Buttons in der eingestellten Reihenfolge, bei gleicher Position nach Anlage. */
+        /** Buttons in the configured order, ties broken by creation order. */
         fun orderedButtons(panel: DiscordRolePanel): List<DiscordRolePanelButton> =
             panel.buttons.sortedWith(compareBy({ it.sortOrder }, { it.id ?: 0L }))
 
         /**
-         * Buttons eines Rollen-Panels: je Rolle `te_cm_role-{buttonId}`, im Dialog-Modus stattdessen
-         * `te_cm_pick-{panelId}` (+ `te_cm_list-{panelId}` als Ausweichweg).
+         * Buttons of a role panel: `te_cm_role-{buttonId}` per role, in dialog mode instead
+         * `te_cm_pick-{panelId}` (plus `te_cm_list-{panelId}` as fallback).
          */
         fun rolePanelButtons(bot: BotTexts, panel: DiscordRolePanel): List<CommunityButtonSpec> {
             val panelId = panel.id ?: return emptyList()

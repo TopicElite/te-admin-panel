@@ -24,7 +24,7 @@ servers on one host, or servers on other hosts over SSH. They are set up under *
 | Game database time zone | The time zone the game database writes its times in, usually that of the game server (`Europe/Berlin`). Empty = the [system time zone](configuration.md#time-zone) of the panel. The panel converts every time it reads or writes there, so pages show them in the system time zone |
 | Bridge | URL (`http://<host>:30120/te_bridge`) and key of the [te_bridge](bridge.md) resource. Every server gets its own key; it is set as `te_bridge_key` on the game server and never sent, both sides sign each request with it; **Generate key** makes one and shows it once. The panel sends to the bridge of the main server and accepts reports only from the main server's bridge, from its host or a **further allowed sender** (addresses or networks, for a panel in Docker, behind NAT or a proxy: [te_bridge](bridge.md#panel-in-docker-behind-nat-or-a-proxy)) |
 | Framework | Reported by te_bridge (ESX, QBCore, Qbox) when you press **Test connection**; read-only. Picks the framework profile of the [game database mapping](game-database.md) unless you choose one there |
-| Detected in game | Reported by te_bridge with the same test: per [integration area](bridge-api.md#integrations) (framework, inventory, fuel, keys …) the setting, the script in use with its version, and whether the built-in fallback answers and why. Read-only; it is changed on the game server in `te_bridge/config/config.lua` |
+| Detected in game | Reported by te_bridge with the same test: per [integration area](bridge-api.md#integrations) (framework, inventory, fuel, keys …) the setting, the script in use with its version, and whether the built-in fallback answers and why. Read-only; it is changed on the game server in `te_bridge/config/config.lua`. Below it, from a te_bridge that checks them: resources that need a newer te_bridge, and newer releases of the running resources ([update check](configuration.md#update-check)) |
 
 Passwords and keys are encrypted with `panel.secret-key` ([configuration](configuration.md#secret-key)).
 They never go back to the browser: the form only shows whether a value is set, an empty field keeps it.
@@ -121,18 +121,28 @@ from its folder, a new config file from `server.cfg`. Passing on the owner needs
 files belong to the panel user, so run FXServer as the same user or share a group.
 
 Not allowed as a folder: whole drives and top-level folders, `/etc`, `/proc`, `/sys`, `/dev`, `/boot`,
-and (local) anything that overlaps the panel's own data folder.
+on Windows `Windows`, `Program Files` and `ProgramData`, and (local) anything that overlaps the panel's own
+data folder.
 
 ## SSH
 
-Requirements on the server: an SSH user with access to the folders, `bash`, GNU coreutils and
-findutils (`realpath`, `stat`, `find -printf`, `sha256sum`), plus `rsync` for deploy requests. The panel
-host needs `ssh`, `ssh-keyscan` and `rsync` (included in the Docker image). A game server on Windows does
-not meet these requirements; what works without file access is listed under [Windows](windows.md#game-servers-on-windows).
+Requirements on the server: an SSH user with access to the folders and the SFTP subsystem of the SSH
+server (on by default in OpenSSH). The panel reads and writes files over SFTP and runs no command on the
+server for that, so neither a particular shell nor any tool is needed. `rsync` on the server is optional:
+deploy requests use it when it is there and copy file by file over SFTP otherwise, see
+[deploy requests](#deploy-requests). The panel host needs `ssh-keyscan` for **Query host key**, and `ssh` and
+`rsync` only for the faster rsync way (all included in the Docker image).
+
+On a game server running Windows with the OpenSSH server, enter the folders as `C:/FXServer/resources` (or
+`/C:/FXServer/resources`, the form SFTP uses). Windows has no POSIX owners and modes: new files take the
+permissions of their folder. This is new in 1.1.0 and tested on Windows 11, not yet on Windows Server, see
+[Windows](windows.md#game-servers-on-windows).
 
 1. Create a key pair without passphrase for the panel and put the private key where the panel can read
    it (Docker: the folder mounted at `/ssh`, readable for `PUID`).
-2. Add the public key to `~/.ssh/authorized_keys` of the SSH user.
+2. Add the public key to `~/.ssh/authorized_keys` of the SSH user (Windows, account in the Administrators
+   group: `C:\ProgramData\ssh\administrators_authorized_keys`, see
+   [Windows](windows.md#set-up-the-openssh-server)).
 3. Save the server in the panel with file access **SSH**.
 4. **Query host key** shows the fingerprints the server presents. Compare at least one of them **on the
    server itself**. This lists the fingerprints of all host keys, wherever the server keeps them. The port is
@@ -147,6 +157,14 @@ not meet these requirements; what works without file access is listed under [Win
    Or from the key files: `sudo sshd -T | grep -i '^hostkey'` names them (usually
    `/etc/ssh/ssh_host_*_key`, on some systems elsewhere), then `ssh-keygen -lf <file>.pub` for each.
    The panel shows SHA-256 fingerprints, as current OpenSSH does by default.
+
+   On a **Windows server** with OpenSSH there is no `sudo` and no `sshd -T`. The `ssh-keyscan` command above
+   works in PowerShell as well; the key files are in `C:\ProgramData\ssh` and only readable for
+   administrators, so in PowerShell as administrator:
+
+   ```powershell
+   ssh-keygen -lf C:\ProgramData\ssh\ssh_host_ed25519_key.pub
+   ```
 
 5. **Confirm** them. Without confirmed host keys the panel does not connect.
 
@@ -212,6 +230,16 @@ their `resources/` folder, local or over SSH, test or live in any direction. "De
 | local | local | one `rsync` on the panel host |
 | local | SSH, or SSH → local | one `rsync` over SSH |
 | SSH | SSH | through the panel: everything is pulled into `<panel.data-dir>/transfer` first, then pushed; the two servers need not reach each other. Needs free disk space for the largest path |
+
+`rsync` is used when the panel host has it (never when the panel runs directly on Windows) and every
+server reached over SSH offers it: the panel asks such a server once (`rsync --version` over SSH, the answer is
+kept for ten minutes), a game server on Windows never counts. Otherwise the panel copies the path itself, file
+by file over SFTP or its local file access, the same ways as in the table: the result is the same (files only
+the target has stay, symlinks stay symlinks), only every file is written anew instead of skipping unchanged
+ones, so large paths take longer. Files of any size are streamed, never held in memory as a whole. Creating
+symlinks on Windows, on the panel host or on a game server, needs Developer Mode or the right to create
+symbolic links. Backup, restore and rollback
+take the same way as the transfer.
 
 A request whose source and target are the same folder or lie inside each other is refused when it is
 created or edited, and the deploy list offers no transfer for such a request. Before anything changes, the

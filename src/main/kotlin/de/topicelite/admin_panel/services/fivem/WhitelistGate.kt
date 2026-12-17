@@ -23,9 +23,8 @@ enum class WhitelistState(val problem: UiMessage? = null) {
 }
 
 /**
- * Decides from "Whitelist erforderlich" ([DiscordSettings.WHITELIST_REQUIRED]), the role binding and
- * the bot whether players need the whitelist role. Fail-closed: a required whitelist that cannot be
- * checked lets nobody in.
+ * Decides from "Whitelist required" ([DiscordSettings.WHITELIST_REQUIRED]), the role binding and the bot whether
+ * players need the whitelist role. Fail-closed: a required whitelist that cannot be checked lets nobody in.
  */
 @Component
 class WhitelistGate(

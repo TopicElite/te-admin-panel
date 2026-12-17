@@ -25,7 +25,7 @@ Die Führung verdeckt nie eine andere Seite.
 
 | Schritt | Was du einstellst | Erledigt, wenn | Problem, wenn |
 |---|---|---|---|
-| Erscheinungsbild | Systemsprache und Zeitzone (beide auch in `/setup` gewählt), Name des Panels, Kurzname und Name der Community; Farben, Links, Logo und Bilder im Reiter Erscheinungsbild | eine Einstellung des Reiters von ihrem Standard abweicht oder ein Bild hochgeladen ist | — |
+| Erscheinungsbild | Systemsprache und Zeitzone (beide auch in `/setup` gewählt), Name des Panels, Kurzname und Name der Community; Farben, Links, Logo und Bilder im Reiter Erscheinungsbild | die Systemzeitzone gewählt ist (gespeichert, auch als `UTC`, im Formular, in `/setup` oder über `PANEL_SETTING_GENERAL_TIME_ZONE`); der bloße Standard UTC zählt nicht, der Schritt bleibt dann offen und sagt das. Wer UTC ohne Speichern behalten will, überspringt ihn | — |
 | Module wählen | Welche Module (Funktionen) das Panel anbietet; Integrationen, die du nutzen willst, hier einschalten, sonst erscheint der Schritt *Integrationen* nicht | irgendein Modul einmal geschaltet wurde | — |
 | Discord-Bot | Bot-Token, Server-ID und „Diese Instanz sendet an Discord“ (aus bei einer zweiten Instanz mit demselben Bot); der Schritt erklärt das Developer Portal und die nötigen Intents und bietet einen Einladungslink mit den nötigen Berechtigungen an | der Bot verbunden ist | die Verbindung fehlgeschlagen ist (Grund wird angezeigt) |
 | Rollen | Welche Discord-Rollen als Team, Whitelist usw. zählen | eine Team-Rolle gewählt ist | „Whitelist erforderlich“ an ist, sich aber nicht prüfen lässt |

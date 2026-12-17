@@ -46,7 +46,7 @@ import org.springframework.web.multipart.MultipartFile
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 import de.topicelite.admin_panel.settings.AuditActor
 
-/** Items of the inventory panel `/fivem/items`: editor, image upload, generate on dev, publish (`inventar-panel.md`). */
+/** Items of the inventory panel `/fivem/items`: editor, image upload, generate on dev, publish. */
 @Controller
 class ItemManagementController(
     private val discordOAuth2Service: DiscordOAuth2Service,
@@ -83,12 +83,12 @@ class ItemManagementController(
         model.addAttribute("testingRemovals", itemDefinitionService.testingRemovals())
         model.addAttribute("canEditRawLua", canEditRawLua(webUser))
         model.addAttribute("itemImageUploadProblem", itemImages.uploadProblem()?.let(messages::get))
-        // Vorbelegung Essen/Trinken — dieselben Werte, die der Generator als Default nutzt
+        // Food/drink presets — the same values the generator uses as defaults
         model.addAttribute("consumeDefaults", ConsumeDefaults)
-        // devcore_smoke: Vorlagen je Art/Kategorie (Vorbelegung + Platzhalter), Generator nutzt dieselben
+        // devcore_smoke: templates per kind/category (preset + placeholder), the generator uses the same
         model.addAttribute("smokeDefaultsJson", SmokeDefaults.json)
         model.addAttribute("smokeCategories", SmokeCategory.entries)
-        // Erweiterungen je Server: nur Abschnitte, die am Arbeits- oder Zielserver an sind (docs/items.md)
+        // Extensions per server: only sections enabled on the working or target server (docs/items.md)
         val servers = editorServers()
         val sections = extensionSettings.editorSections(servers)
         model.addAttribute("editorSections", sections.map { it.name }.toSet())
@@ -131,8 +131,8 @@ class ItemManagementController(
             val saved = itemDefinitionService.update(id, parseForm(form, editorSections()), webUser, canEditRawLua(webUser))
             redirectAttributes.addFlashAttribute("success", messages.get("inventory.items.msg.saved", workshopName()))
             withheldCodeWarning(saved.name, saved.rawLua)?.let { redirectAttributes.addFlashAttribute("warning", it) }
-            // item-editor.js verwirft daran den Browser-Entwurf dieses Items. Nicht am success-Banner
-            // erkennen: den setzt auch der Bild-Upload, und dort ist der Formular-Entwurf nicht gespeichert.
+            // item-editor.js discards the browser draft of this item on this flag. Not detected via the success
+            // banner: the image upload sets it too, and there the form draft is not saved.
             redirectAttributes.addFlashAttribute("savedItemId", id)
             itemPage(id)
         } catch (e: IllegalArgumentException) {
@@ -179,10 +179,10 @@ class ItemManagementController(
         val fileName = name ?: return itemPage(id)
 
         return try {
-            // Ziel ist die eingestellte Quelle (Einstellungen → Item-Bilder); ohne Schreibweg kommt deren Hinweis.
+            // Target is the configured source (Settings → Item images); without a write path its hint is shown.
             itemImages.store(fileName, bytes.value)
             itemDefinitionService.setImage(id, fileName)
-            // Neue Bild-Adresse (?v=), sonst zeigt jeder Browser seine alte Kopie weiter.
+            // New image address (?v=), otherwise every browser keeps showing its old copy.
             itemImageVersionService.bump()
             redirectAttributes.addFlashAttribute("success", messages.get("inventory.items.image.msg.uploaded", fileName, UiMessage(itemImages.source().labelKey)))
             itemPage(id)
@@ -246,7 +246,7 @@ class ItemManagementController(
             return "redirect:/fivem/items"
         }
         // Deploy request (governance), shown in /deploy for approval. If the target takes its items over the database
-        // route, the item file is not part of it: the items go through „Items in die Game-DB“ (/fivem/items/database),
+        // route, the item file is not part of it: the items go through "Items into the game DB" (/fivem/items/database),
         // which has its own approval right, revisions and rollback. Without any other file (extensions switched on at
         // the target) no request is created and nothing moves to REVIEW: an empty request could never be carried out.
         val viaDatabase = publishPaths.itemsViaDatabase(route)
@@ -259,7 +259,7 @@ class ItemManagementController(
             redirectAttributes.addFlashAttribute("error", messages.get(publishPaths.missingNote(InventoryFile.ITEMS, route)))
             return "redirect:/fivem/items"
         }
-        // Nur Items im Status TESTING (wirklich auf Dev) werden gezogen → REVIEW.
+        // Only items in status TESTING (actually on dev) move → REVIEW.
         val changeType = itemDefinitionService.testingChangeType()
         val count = itemDefinitionService.publishTesting()
         deployRequestService.createRequest(
@@ -283,7 +283,7 @@ class ItemManagementController(
     /**
      * Why an upload is refused, or `null`. The content is checked, not the extension: the file is always called
      * `<name>.png` and depending on the source can be fetched without login. The item name becomes the file name,
-     * a `../` in it once wrote anywhere as root; [fileName] is `null` for such names (capital letters stay allowed
+     * a `../` in it would write anywhere as root; [fileName] is `null` for such names (capital letters stay allowed
      * for old names like `petrolCan`, new names are checked more strictly by ItemDefinitionService).
      */
     private fun imageProblem(image: MultipartFile, bytes: Lazy<ByteArray>, fileName: String?, itemName: String): String? = when {
@@ -296,13 +296,13 @@ class ItemManagementController(
 
     private fun itemPage(id: Long): String = "redirect:/fivem/items?selectedId=$id"
 
-    /** Raw-Lua: eigenes Recht. Wird beim Speichern erneut geprüft — das Ausblenden im Template schützt nichts. */
+    /** Raw Lua: own right. Checked again on save — hiding it in the template protects nothing. */
     private fun canEditRawLua(webUser: WebUser): Boolean =
         webUser.permissions.canEditItemRawLua || webUser.administrator
 
     private fun workshopName(): Any = InventoryControllerBase.workshopName(roles)
 
-    /** Arbeitsserver und Ziel der Veröffentlichung: deren Erweiterungen bestimmen die Abschnitte des Editors. */
+    /** Working server and publish target: their extensions decide the editor's sections. */
     private fun editorServers(): List<GameServer> = listOfNotNull(
         roles.server(ServerRole.WORKSHOP),
         runCatching { deployRoutes.publishing().target }.getOrNull(),
@@ -310,7 +310,7 @@ class ItemManagementController(
 
     private fun editorSections(): Set<ItemEditorSection> = extensionSettings.editorSections(editorServers())
 
-    /** Hinweis, wenn Raw-Lua Funktionen enthält, die ein Server (Code aus) nicht bekommt; der Datenteil geht trotzdem. */
+    /** Hint when raw Lua contains functions a server (code off) does not receive; the data part still goes. */
     private fun withheldCodeWarning(name: String, rawLua: String?): String? {
         val raw = runCatching { ItemRawLua.split(rawLua) }.getOrNull()?.takeIf { it.hasCode } ?: return null
         val off = editorServers().filterNot { extensionSettings.codeAllowed(it) }.takeIf { it.isNotEmpty() } ?: return null
@@ -321,7 +321,7 @@ class ItemManagementController(
         fun str(key: String): String? = form[key]?.trim()?.takeIf { it.isNotBlank() }
         fun int(key: String): Int? = str(key)?.toIntOrNull()
         fun bool(key: String): Boolean = form[key] == "true" || form[key] == "on"
-        // Komma als Dezimaltrenner zulassen — deutsche Eingabe „0,3“
+        // Accept a comma as decimal separator — input like "0,3"
         fun dbl(key: String): Double? = str(key)?.replace(',', '.')?.toDoubleOrNull()
 
         val consumeType = str("consumeType")?.let {

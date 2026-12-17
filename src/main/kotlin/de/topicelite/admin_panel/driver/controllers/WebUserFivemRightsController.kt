@@ -18,8 +18,8 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
 
 /**
- * FiveM-Rechte eines Teammitglieds (`/webuser/{id}/fivem/…`, Reiter `#fivem-perms`). Eigene Rechte
- * ändert nur ein Admin, auch beim Entfernen; dieselbe Regel gilt in [UserFivemRightsController].
+ * FiveM rights of a team member (`/webuser/{id}/fivem/…`, tab `#fivem-perms`). Only an admin changes
+ * their own rights, removal included; the same rule applies in [UserFivemRightsController].
  */
 @Controller
 class WebUserFivemRightsController(
@@ -161,7 +161,7 @@ class WebUserFivemRightsController(
     private fun fivemPerms(id: Long, query: String? = null) =
         "redirect:/webuser/$id/view" + (query?.let { "?$it" } ?: "") + "#fivem-perms"
 
-    /** Ohne Recht oder an sich selbst (Nicht-Admin): wohin stattdessen; `null` = erlaubt. */
+    /** Without the right or on oneself (non-admin): where to go instead; `null` = allowed. */
     private fun refusal(webUser: WebUser, id: Long): String? = when {
         !webUser.permissions.canManageFivemRights -> fivemPerms(id, "NoPermission")
         !webUser.administrator && id == webUser.id -> fivemPerms(id, "noPermissionForPermissionChange")
@@ -170,7 +170,7 @@ class WebUserFivemRightsController(
 
     private fun userOrNull(id: Long): User? = runCatching { webUserService.getById(id).user }.getOrNull()
 
-    /** Lädt den User des Teammitglieds und führt [change] aus; ein Fehler landet als `?<errorParam>=<Text>` am Redirect. */
+    /** Loads the team member's user and runs [change]; an error ends up as `?<errorParam>=<text>` on the redirect. */
     private fun attempt(id: Long, errorParam: String, change: (User) -> Unit): String {
         return try {
             change(webUserService.getById(id).user)

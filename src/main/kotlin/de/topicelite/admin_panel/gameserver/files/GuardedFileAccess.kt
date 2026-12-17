@@ -1,6 +1,8 @@
 package de.topicelite.admin_panel.gameserver.files
 
 import de.topicelite.admin_panel.i18n.UiMessage
+import java.io.ByteArrayInputStream
+import java.io.InputStream
 
 /**
  * The one place that decides whether a path may be touched. Implementations only report what is on
@@ -28,6 +30,27 @@ abstract class GuardedFileAccess(
     protected abstract fun createFoldersAt(absolute: String)
     protected abstract fun adoptPermissionsAt(absolute: String, ownerLike: String)
 
+    /** Without streams: the whole file through [readAt], at most [FileAccess.STREAM_FALLBACK_MAX_BYTES]. */
+    protected open fun openReadAt(absolute: String): InputStream =
+        ByteArrayInputStream(readAt(absolute, FileAccess.STREAM_FALLBACK_MAX_BYTES))
+
+    /** Without streams: the whole content through [writeAt], at most [FileAccess.STREAM_FALLBACK_MAX_BYTES]. */
+    protected open fun writeFromAt(absolute: String, content: InputStream, mode: WriteMode) {
+        val bytes = content.readNBytes(FileAccess.STREAM_FALLBACK_MAX_BYTES + 1)
+        if (bytes.size > FileAccess.STREAM_FALLBACK_MAX_BYTES) {
+            val maxKb = (FileAccess.STREAM_FALLBACK_MAX_BYTES / 1024).toString()
+            throw FileAccessException("File too large (max. $maxKb KB): $absolute", UiMessage("files.error.too-large", absolute, maxKb))
+        }
+        writeAt(absolute, bytes, mode, null)
+    }
+
+    protected open fun readSymlinkAt(absolute: String): String = throw symlinksUnsupported(absolute)
+
+    protected open fun createSymlinkAt(absolute: String, linkTarget: String): Unit = throw symlinksUnsupported(absolute)
+
+    private fun symlinksUnsupported(absolute: String) =
+        FileAccessException("Symlinks are not supported by this file access: $absolute", UiMessage("files.error.symlink-unsupported", absolute))
+
     final override fun list(path: String): List<FileInfo> = listAt(existing(path))
 
     final override fun read(path: String, maxBytes: Int): ByteArray = readAt(existing(path), maxBytes)
@@ -36,6 +59,18 @@ abstract class GuardedFileAccess(
         val location = resolve(notRoot(path))
         val reference = permissionsLike?.let { resolve(RelativePath.parse(it)) }?.takeIf { it.exists }?.absolute
         writeAt(location.absolute, content, mode, reference)
+    }
+
+    final override fun openRead(path: String): InputStream = openReadAt(existing(path))
+
+    final override fun writeFrom(path: String, content: InputStream, mode: WriteMode) =
+        writeFromAt(resolve(notRoot(path)).absolute, content, mode)
+
+    final override fun readSymlink(path: String): String = readSymlinkAt(locate(path))
+
+    final override fun createSymlink(path: String, linkTarget: String) {
+        if (symlinks == SymlinkPolicy.FORBIDDEN) throw UnsafePathException("Symlinks are not allowed below this root: $path")
+        createSymlinkAt(locate(path), linkTarget)
     }
 
     final override fun exists(path: String): Boolean = resolve(RelativePath.parse(path)).exists

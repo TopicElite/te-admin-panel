@@ -3,10 +3,10 @@ package de.topicelite.admin_panel.discord.services
 import de.topicelite.admin_panel.discord.texts.BotTexts
 import net.dv8tion.jda.api.Permission
 
-/** Bezeichnungen für den [DiscordLogFormatter]: Audit-Log-Schlüssel und Rechte, in der Systemsprache. */
+/** Labels for [DiscordLogFormatter]: audit log keys and permissions, in the system language. */
 internal object DiscordLogLabels {
 
-    /** Audit-Log-Schlüssel mit eigener Bezeichnung ([keyLabel]); die Reihenfolge ist zugleich die Anzeige-Reihenfolge. */
+    /** Audit log keys with their own label ([keyLabel]); the order is also the display order. */
     val KEY_ORDER: List<String> = listOf(
         "name",
         "nick",
@@ -86,7 +86,7 @@ internal object DiscordLogLabels {
         "permission_overwrites",
     )
 
-    /** Bezeichnung eines Audit-Log-Schlüssels; `null` für unbekannte Schlüssel (erscheinen roh). */
+    /** Label of an audit log key; `null` for unknown keys (they appear raw). */
     fun keyLabel(bot: BotTexts, key: String): String? = when (key) {
         "name" -> bot.get("bot.logs.audit-key.name")
         "nick" -> bot.get("bot.logs.audit-key.nick")
@@ -175,12 +175,12 @@ internal object DiscordLogLabels {
     val PERMISSION_KEYS = setOf("permissions", "allow", "deny")
     val ROLE_LIST_KEYS = setOf("\$add", "\$remove", "exempt_roles")
 
-    /** Name eines Rechts; `null` = keiner hinterlegt, dann gilt `Permission.getName()` (englisch). */
+    /** Name of a permission; `null` = none defined, then `Permission.getName()` (English) applies. */
     fun permissionName(bot: BotTexts, permission: Permission): String? = when (permission) {
         Permission.ADMINISTRATOR -> bot.get("bot.logs.permission.administrator")
         Permission.MANAGE_SERVER -> bot.get("bot.logs.permission.manage-server")
         Permission.MANAGE_CHANNEL -> bot.get("bot.logs.permission.manage-channel")
-        // Gleiches Bit (28): auf Server-Ebene „Rollen", auf Kanal-Ebene „Berechtigungen" — ein Name, sonst doppelt.
+        // Same bit (28): "Roles" on server level, "Permissions" on channel level; one name, otherwise duplicated.
         Permission.MANAGE_ROLES, Permission.MANAGE_PERMISSIONS -> bot.get("bot.logs.permission.manage-roles")
         Permission.MANAGE_WEBHOOKS -> bot.get("bot.logs.permission.manage-webhooks")
         Permission.MANAGE_GUILD_EXPRESSIONS -> bot.get("bot.logs.permission.manage-guild-expressions")

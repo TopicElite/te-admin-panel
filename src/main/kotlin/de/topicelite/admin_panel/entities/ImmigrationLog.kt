@@ -18,7 +18,7 @@ data class ImmigrationLog(
     var targetUser: User? = null,
     var charIdentifier: String = "",   // "char1:hash"
     @Column(length = Length.LONG32)
-    var charName: String = "",         // "Vorname Nachname" aus FiveM-DB
+    var charName: String = "",         // "First Last" from the FiveM DB
     @Column(length = Length.LONG32)
     var note: String = "",
     var source: String = "panel",      // "panel" | "ingame"

@@ -14,17 +14,17 @@ interface TicketRepository : JpaRepository<Ticket, Long> {
     fun findAllByOpenedBy(user: User): List<Ticket>
     fun findAllByStatus(status: TicketStatus): List<Ticket>
     fun findAllByOrderByOpenedAtDesc(): List<Ticket>
-    /** Ticket über die Nummer aus dem Kanalnamen (`/tickets/<nummer>`). */
+    /** Ticket by the number from the channel name (`/tickets/<number>`). */
     fun findFirstByNumber(number: Long): Ticket?
     fun findAllByIdIn(ids: Collection<Long>): List<Ticket>
 
-    /** Aktueller Stand der Spalte — das übergebene Ticket kann veraltet sein (`TicketService.openInternThread`). */
+    /** Current value of the column; the passed ticket may be stale (`TicketService.openInternThread`). */
     @Query("SELECT t.internalThreadId FROM Ticket t WHERE t.id = :id")
     fun findInternalThreadId(@Param("id") id: Long): Long?
 
     /**
-     * Setzt nur `internalThreadId`. Kein `save(ticket)`: das Ticket kommt oft aus einem anderen
-     * Thread und ist veraltet, ein Merge würde z. B. einen inzwischen geänderten Status zurückschreiben.
+     * Sets only `internalThreadId`. No `save(ticket)`: the ticket often comes from another thread and is stale, a
+     * merge would write back e.g. a status changed in the meantime.
      */
     @Modifying
     @Transactional

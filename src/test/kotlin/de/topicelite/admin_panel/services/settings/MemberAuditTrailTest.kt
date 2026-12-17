@@ -15,7 +15,7 @@ import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Blocking and the team join date reach the log like rights do (P-002). */
+/** Blocking and the team join date reach the log like rights do. */
 class MemberAuditTrailTest {
 
     private val repository: PanelAuditEntryRepository = mock(PanelAuditEntryRepository::class.java)

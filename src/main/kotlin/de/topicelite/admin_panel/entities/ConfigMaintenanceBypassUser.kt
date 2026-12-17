@@ -8,9 +8,7 @@ import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
 import jakarta.persistence.GenerationType
 
-/**
- * Einzelner User, der den Wartungsmodus umgehen darf — unabhängig von seinen Discord-Rollen.
- */
+/** A single user allowed to bypass the maintenance mode, regardless of their Discord roles. */
 @Entity
 @Table(name = "config_maintenance_bypass_users")
 class ConfigMaintenanceBypassUser(

@@ -15,8 +15,8 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Feld im Ticket-Formular einer Kategorie. Welche Spalten für welchen [style] gelten, steht an
- * [ModalFieldStyle]; Discord-Umsetzung und Grenzen in `TicketModalForm`.
+ * Field in the ticket form of a category. Which columns apply to which [style] is documented on [ModalFieldStyle];
+ * Discord rendering and limits are in `TicketModalForm`.
  */
 @Entity
 data class TicketModalField(
@@ -29,25 +29,28 @@ data class TicketModalField(
     @JdbcTypeCode(SqlTypes.VARCHAR)
     var style: ModalFieldStyle = ModalFieldStyle.SHORT,
     var sortOrder: Int = 0,
-    /** Beschreibung unter dem Label (≤ 100 Zeichen) — beim Infotext dessen Inhalt (≤ 1000). */
+    /** Description below the label (≤ 100 characters); for an info text its content (≤ 1000). */
     @Column(length = 1000, nullable = false)
     var description: String = "",
-    /** Antwortmöglichkeiten, eine je Zeile: `Text` oder `Text|Beschreibung`. */
+    /** Options, one per line: `Text` or `Text|Description`. */
     @Column(length = Length.LONG32, nullable = false)
     var options: String = "",
-    /** Mindestanzahl (Auswahl/Dateien) — gilt nur bei Pflichtfeldern, sonst ist 0 erlaubt. */
+    /** Minimum count (selection, files); applies only to required fields, otherwise 0 is allowed. */
     @Column(nullable = false)
     var minValues: Int = 1,
     @Column(nullable = false)
     var maxValues: Int = 1,
-    /** Erlaubte Dateitypen beim Upload, kommagetrennt (`image`, `video`, `audio` oder Endungen wie `pdf`); leer = alle. */
+    /**
+     * Allowed file types for uploads, comma-separated (`image`, `video`, `audio` or extensions such as `pdf`);
+     * empty = all.
+     */
     @Column(nullable = false)
     var fileTypes: String = "",
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long? = null
 ) {
-    /** Zahl der Antwortmöglichkeiten (für die Tabelle im Panel); keine Spalte. */
+    /** Number of options (for the table in the panel); not a column. */
     @get:Transient
     val optionCount: Int
         get() = options.lines().count { it.isNotBlank() }

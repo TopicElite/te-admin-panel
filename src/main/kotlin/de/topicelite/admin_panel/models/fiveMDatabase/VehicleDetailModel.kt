@@ -4,14 +4,10 @@ import de.topicelite.admin_panel.gameschema.CharacterLinks
 import java.time.LocalDateTime
 
 /**
- * Fahrzeug-Detailseite (`/fivem/vehicle/{plate}/view`).
+ * Vehicle detail page (`/fivem/vehicle/{plate}/view`).
  *
- * Seit dem Umbau auf te_garage ist **`owned_vehicles.stored`** die Wahrheit (0/1/2); die jg-Spalten
- * `in_garage`/`impound` werden nicht mehr gelesen. Die Impound-Angaben stammen aus der Tabelle
- * `impound_records`, nicht mehr aus `owned_vehicles.reason`.
- *
- * Das frühere Feld `isInAdvancedParking` ist entfallen: te_garage kennt nur die drei
- * `stored`-Zustaende, ein „steht per Advanced Parking am Strassenrand" gibt es darin nicht.
+ * **`owned_vehicles.stored`** is the source of truth (0/1/2); the jg columns `in_garage`/`impound` drift
+ * and are not read. Impound details come from the table `impound_records`, not `owned_vehicles.reason`.
  */
 data class VehicleDetailModel(
     val plate: String,
@@ -19,19 +15,19 @@ data class VehicleDetailModel(
     val ownerIdentifier: String?,
     val ownerName: String?,
     val ownerLicenseHash: String?,
-    /** `garage_id` aus der DB — der **Key**, nicht der Anzeigename. */
+    /** `garage_id` from the DB: the **key**, not the display name. */
     val garageKey: String?,
-    /** Aufgeloester Anzeigename; `null`, wenn der Key zu keiner Panel-Garage passt. */
+    /** Resolved display name; `null` if the key matches no panel garage. */
     val garageLabel: String?,
-    /** `car` / `boat` / `air`, ESX-Default `vehicle`. */
+    /** `car` / `boat` / `air`, ESX default `vehicle`. */
     val vehicleType: String,
     val stored: Boolean,
     val isImpounded: Boolean,
     val impoundReason: String?,
-    /** Frei ab; `null` bei dauerhafter Beschlagnahmung. */
+    /** Released at; `null` for a permanent impound. */
     val impoundReleaseAt: LocalDateTime?,
     val impoundPermanent: Boolean,
-    /** Vom Beamten gesetzte Gebuehr; `null` = Standardsatz aus `Config.ImpoundFee`. */
+    /** Fee set by the officer; `null` = default rate from `Config.ImpoundFee`. */
     val impoundFee: Int?,
     val bodyHealth: Double?,
     val engineHealth: Double?,
@@ -41,11 +37,11 @@ data class VehicleDetailModel(
     /** Stored model hash without a known name (ESX without a vehicle list); the page shows „Hash …“. */
     val modelHash: Long? = null,
 ) {
-    /** Flottenfahrzeug der Fraktion (`owner = 'job:<name>'`), sonst Privatfahrzeug. */
+    /** Faction fleet vehicle (`owner = 'job:<name>'`), otherwise a private vehicle. */
     val fleetJob: String?
         get() = ownerIdentifier?.takeIf { it.startsWith("job:") }?.removePrefix("job:")?.takeIf { it.isNotBlank() }
 
-    /** Akte des Besitzers; `null` bei Flottenfahrzeugen und wenn der Besitzer kein Charakter ist. */
+    /** The owner's file; `null` for fleet vehicles and when the owner is not a character. */
     val ownerPath: String?
         get() = if (fleetJob != null || ownerName == null) null else CharacterLinks.view(ownerIdentifier)
 
@@ -67,6 +63,6 @@ data class VehicleDetailModel(
     val statusCode: String
         get() = if (isImpounded) "impounded" else if (stored) "stored" else "out"
 
-    /** Verlegen geht nur bei eingeparkten Fahrzeugen (siehe `Garage.GarageAcceptsVehicle`). */
+    /** Only stored vehicles can be moved (see `Garage.GarageAcceptsVehicle`). */
     val transferable: Boolean get() = stored && !isImpounded
 }

@@ -20,10 +20,10 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * Nachrichten-Zwischenspeicher für Bearbeiten-/Löschen-Logs (`docs/handbook/discord.md#discord-logs`).
- * [onMessage] legt auf dem JDA-Event-Thread nur in einen Puffer — **kein DB-Zugriff**; Schreiben,
- * [lookup]/[lookupAll] und [onEdit] laufen auf dem Thread `discord-log-cache` in Reihenfolge (FIFO),
- * ein Lookup vor einem Edit sieht also garantiert noch den alten Inhalt.
+ * Message cache for edit/delete logs (`docs/handbook/discord.md#discord-logs`).
+ * [onMessage] only buffers on the JDA event thread, **no DB access**; writing, [lookup]/[lookupAll]
+ * and [onEdit] run in order (FIFO) on the thread `discord-log-cache`, so a lookup before an edit
+ * is guaranteed to still see the old content.
  */
 @Service
 class DiscordMessageCacheService(
@@ -36,7 +36,7 @@ class DiscordMessageCacheService(
 
     private val logger = logger()
 
-    /** Noch nicht geschriebene Nachrichten, nach Message-ID. */
+    /** Messages not yet written, by message ID. */
     private val pending = ConcurrentHashMap<Long, DiscordCachedMessage>()
 
     private val executor = Executors.newSingleThreadScheduledExecutor { r ->
@@ -48,7 +48,7 @@ class DiscordMessageCacheService(
 
     companion object {
         const val MAX_CONTENT = 4000
-        /** Spaltenlänge `author_name`. */
+        /** Column length of `author_name`. */
         private const val MAX_AUTHOR_NAME = 100
         private const val MAX_PENDING = 5000
         private const val FLUSH_SECONDS = 2L
@@ -66,7 +66,7 @@ class DiscordMessageCacheService(
 
     @PreDestroy
     fun shutdown() {
-        // Letzten Puffer noch wegschreiben, dann Thread beenden.
+        // Flush the last buffer, then stop the thread.
         try {
             executor.submit(Runnable { flushSafely() }).get(5, TimeUnit.SECONDS)
         } catch (e: Exception) {
@@ -75,7 +75,7 @@ class DiscordMessageCacheService(
         executor.shutdownNow()
     }
 
-    /** Nimmt eine neue Nachricht in den Puffer, sofern sie gecacht werden darf ([cacheable]). */
+    /** Buffers a new message if it may be cached ([cacheable]). */
     fun onMessage(message: Message) {
         if (!discordGateway.sendsToDiscord()) return
         try {
@@ -102,8 +102,8 @@ class DiscordMessageCacheService(
     }
 
     /**
-     * Logs und Cache an, mindestens ein Nachrichten-Log aktiv, unser Server, kein Webhook, kein
-     * System- oder (bei `ignoreBots`) Bot-Autor, kein Log-/ausgenommener Kanal, keine ausgenommene Rolle.
+     * Logs and cache on, at least one message log enabled, our server, no webhook, no system or
+     * (with `ignoreBots`) bot author, no log/exempt channel, no exempt role.
      */
     private fun cacheable(message: Message, snap: DiscordLogSnapshot): Boolean {
         if (!snap.enabled || !snap.messageCacheEnabled) return false
@@ -116,7 +116,7 @@ class DiscordMessageCacheService(
         return !(snap.ignoredRoleIds.isNotEmpty() && message.member?.roles?.any { it.idLong in snap.ignoredRoleIds } == true)
     }
 
-    /** Losgelöste Kopie der gecachten Nachricht oder `null`. Fehler ergeben `null`. */
+    /** Detached copy of the cached message or `null`. Errors yield `null`. */
     fun lookup(messageId: Long): CompletableFuture<DiscordCachedMessage?> =
         CompletableFuture.supplyAsync({
             try {
@@ -127,7 +127,7 @@ class DiscordMessageCacheService(
             }
         }, executor)
 
-    /** Alle gefundenen Nachrichten zu [ids] (fehlende fallen weg). */
+    /** All messages found for [ids] (missing ones are left out). */
     fun lookupAll(ids: List<Long>): CompletableFuture<List<DiscordCachedMessage>> =
         CompletableFuture.supplyAsync({
             try {
@@ -141,7 +141,7 @@ class DiscordMessageCacheService(
             }
         }, executor)
 
-    /** Übernimmt den neuen Inhalt einer bearbeiteten Nachricht — nur, wenn sie schon im Cache ist. */
+    /** Applies the new content of an edited message, only if it is already cached. */
     fun onEdit(messageId: Long, newContent: String) {
         if (!discordGateway.sendsToDiscord()) return
         executor.execute {
@@ -165,7 +165,7 @@ class DiscordMessageCacheService(
         }
     }
 
-    /** Aufbewahrungsfrist — 03:20 Systemzeit, abseits der belegten 04:00–04:45-Slots. */
+    /** Retention cleanup at 03:20 system time, away from the busy 04:00–04:45 slots. */
     @BelongsToModule("discord-logs", runsWhenOff = true)
     @Scheduled(cron = "0 20 3 * * *")
     fun cleanup() {
@@ -189,7 +189,7 @@ class DiscordMessageCacheService(
         try {
             flush()
         } catch (t: Throwable) {
-            // Nie bis in den Executor durchreichen — eine Ausnahme beendet sonst den Zeitplan.
+            // Never let it reach the executor: an exception would cancel the schedule.
             logger.warn("Discord message cache write failed: {}", t.message)
         }
     }
@@ -201,7 +201,7 @@ class DiscordMessageCacheService(
         try {
             repository.saveAll(batch)
         } catch (e: Exception) {
-            // Bewusst nicht erneut einreihen: Ein dauerhafter DB-Fehler soll den Puffer nicht volllaufen lassen.
+            // Deliberately not requeued: a persistent DB error must not let the buffer fill up.
             logger.warn("Discord message cache: {} messages not saved: {}", batch.size, e.message)
         }
     }

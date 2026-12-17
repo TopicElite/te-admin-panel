@@ -78,6 +78,7 @@ databaseChangeLog:
   - include: { file: changes/661-quick-link-handbook.yaml, relativeToChangelogFile: true }
   - include: { file: changes/680-team-action.yaml, relativeToChangelogFile: true }
   - include: { file: changes/690-changelog-release-import.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/700-game-server-resource-updates.yaml, relativeToChangelogFile: true }
   # Liquibase of the script modules (script-modules/<module>/src/main/resources/db/changelog/modules/<module>.yaml).
   # Runs after the core; a module added later to an existing installation runs its changesets once.
   # Without any module folder (public export) the folder is missing, which is fine.

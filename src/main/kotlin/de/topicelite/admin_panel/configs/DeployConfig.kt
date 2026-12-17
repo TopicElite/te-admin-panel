@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component
 
 /**
  * Backups of deploy transfers, always on the panel host below the data folder. Source and target name the
- * deploy request itself. The retention is a setting (tab "Betrieb").
+ * deploy request itself. The retention is a setting (tab "Operations").
  */
 @Component
 class DeployConfig(

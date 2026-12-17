@@ -755,7 +755,7 @@
                 logEl.scrollTop = logEl.scrollHeight;
             });
 
-            // Format vom Server: "prozent|geschwindigkeit|pfad/anzahl", z.B. "42|12.34MB/s|2/3"
+            // Server format: "percent|speed|path/count", e.g. "42|12.34MB/s|2/3"
             es.addEventListener('percent', (e) => {
                 if (!barEl) return;
                 const [pct, speed, step] = e.data.split('|');

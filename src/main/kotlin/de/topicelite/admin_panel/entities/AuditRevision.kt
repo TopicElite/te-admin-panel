@@ -22,9 +22,9 @@ class AuditRevision {
     var timestamp: Long = 0
 
     /**
-     * Zeitpunkt der Revision als Datum, gesetzt von [AuditRevisionListener]. Dieselbe Angabe wie
-     * [timestamp], aber ohne Umrechnung lesbar — `SanctionRepository` braucht sie in portablem SQL
-     * (`FROM_UNIXTIME` gibt es nur in MySQL/MariaDB).
+     * Time of the revision as a date, set by [AuditRevisionListener]. Same value as [timestamp] but readable
+     * without conversion: `SanctionRepository` needs it in portable SQL (`FROM_UNIXTIME` only exists in
+     * MySQL/MariaDB).
      */
     var revisionAt: LocalDateTime? = null
 

@@ -9,6 +9,6 @@ interface CharIcPermissionRepository : JpaRepository<CharIcPermission, Long> {
     fun findByUserAndCharId(user: User, charId: Int): CharIcPermission?
     fun findByCharIdentifier(charIdentifier: String): CharIcPermission?
 
-    /** Alle Charaktere, die an dieser IC-Gruppe hängen — für den Live-Refresh nach Gruppenänderungen. */
+    /** All characters attached to this IC group, for the live refresh after group changes. */
     fun findByIcPermissionGroupId(groupId: Long): List<CharIcPermission>
 }

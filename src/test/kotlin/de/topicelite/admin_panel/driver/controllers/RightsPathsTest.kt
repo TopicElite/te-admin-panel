@@ -49,7 +49,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Rights paths the crawler run of 14.12.2026 found answering wrongly (CR-001 to CR-007): a page without the right
+ * Rights paths that must answer correctly: a page without the right
  * of its data redirects like every other page, the deploy progress stream refuses with 403 before it opens, the
  * file browser without a server answers 400.
  */
@@ -62,7 +62,7 @@ class RightsPathsTest {
 
     private val nobody = WebUser(user = User(username = "Nobody"))
 
-    /** Like the crawler's "partial rights" level: player pages and deploy requests, but not managing them. */
+    /** A "partial rights" user: player pages and deploy requests, but not managing them. */
     private val partial = WebUser(
         user = User(username = "Partial"),
         permissions = WebUserPermissions(canViewUser = true, canCreateDeployRequest = true),
@@ -75,6 +75,7 @@ class RightsPathsTest {
     private val mvc: MockMvc = MockMvcBuilders.standaloneSetup(
         DashboardController(
             login, mock(QuickLinkService::class.java), mock(SetupGuide::class.java), mock(UpdateCheckService::class.java),
+            mock(de.topicelite.admin_panel.services.update.ResourceUpdateNotices::class.java),
             de.topicelite.admin_panel.services.fivem.BridgeRefusals(), mock(de.topicelite.admin_panel.gameserver.GameServerService::class.java),
             mock(de.topicelite.admin_panel.modules.ModuleService::class.java),
         ),

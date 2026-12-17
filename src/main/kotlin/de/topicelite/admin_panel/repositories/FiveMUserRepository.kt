@@ -159,8 +159,8 @@ interface FiveMUserRepository: JpaRepository<FiveMUser, Long> {
     fun findUsersByHardwareId(hardwareId: String): List<FiveMUser>
 
     /**
-     * Zählt die Anzahl der IDs pro Typ für einen FiveMUser (als DB-Query)
-     * Gibt Array zurück: [fiveMUserId, license1Count, license2Count, steamCount, liveCount, xblCount, fivemCount]
+     * Number of IDs per type for one FiveM user.
+     * Returns: [fiveMUserId, license1Count, license2Count, steamCount, liveCount, xblCount, fivemCount]
      */
     @Query("""
         SELECT f.id,
@@ -175,7 +175,7 @@ interface FiveMUserRepository: JpaRepository<FiveMUser, Long> {
     """)
     fun countIdsByFiveMUserId(fiveMUserId: Long): Array<Any>?
 
-    // === COUNT Queries für Dashboard (mit Timeout) ===
+    // === COUNT queries for the dashboard (with timeout) ===
 
     @Query("""
         SELECT COUNT(f) FROM FiveMUser f
@@ -213,7 +213,7 @@ interface FiveMUserRepository: JpaRepository<FiveMUser, Long> {
     @QueryHints(QueryHint(name = "org.hibernate.timeout", value = "30"))
     fun countUsersWithAnySharedIds(): Long
 
-    // === Paginated ID Queries für Dashboard Detail-Seiten ===
+    // === Paginated ID queries for the dashboard detail pages ===
 
     @Query(
         value = """

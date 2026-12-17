@@ -5,7 +5,7 @@ lua54 'yes'
 name 'te_bridge'
 description 'te_bridge - connection to the TE Admin Panel and framework-neutral API (ESX, QBCore, Qbox)'
 author 'TopicElite'
-version '0.1.0'
+version '1.1.0-SNAPSHOT'
 
 -- Not server_only: the clients need the generated item file, the settings and the integrations.
 -- They never get the server scripts; secrets are convars, never settings.
@@ -18,6 +18,7 @@ files {
 
 -- Integrations load on both sides, so the server knows every area; a provider only runs on its side.
 shared_scripts {
+    'shared/version.lua',
     'shared/framework_object.lua',
     'shared/config.lua',
     'shared/secrets.lua',
@@ -66,6 +67,7 @@ server_scripts {
     'server/status/integrations.lua',
     'server/status/running.lua',
     'server/status/dependents.lua',
+    'server/status/updates.lua',
     'server/panel/request.lua',
     'server/panel/teamlog.lua',
     'server/panel/players.lua',

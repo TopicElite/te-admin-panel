@@ -15,14 +15,13 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * ox_inventory Kauf-Shop (data/shops.lua, `return { Key = {...} }`).
- * Vollständig strukturiert: alle Felder statt Lua. `rawLua` nur noch Notausgang für
- * exotische Zusatz-Keys (i. d. R. leer).
- * Delimited-TEXT-Felder (vom Zeilen-Editor gepflegt):
- *  - groupsText:    Zeilen `job|grade`
- *  - locationsText: Zeilen `x|y|z`
- *  - targetsText:   Zeilen `x|y|z|length|width|heading|minZ|maxZ|distance`
- *  - modelText:     Zeilen `propname`
+ * ox_inventory buy shop (data/shops.lua, `return { Key = {...} }`), fully structured. `rawLua` is only an
+ * escape hatch for exotic extra keys (usually empty).
+ * Delimited TEXT fields (maintained by the row editor):
+ *  - groupsText:    lines `job|grade`
+ *  - locationsText: lines `x|y|z`
+ *  - targetsText:   lines `x|y|z|length|width|heading|minZ|maxZ|distance`
+ *  - modelText:     lines `propname`
  */
 @Entity
 @Table(name = "shop_definitions")
@@ -42,7 +41,7 @@ data class ShopDefinition(
     var targetsText: String? = null,
     @Column(length = Length.LONG32)
     var modelText: String? = null,
-    /** Notausgang für exotische Zusatz-Keys, i. d. R. leer. */
+    /** Escape hatch for exotic extra keys, usually empty. */
     @Column(length = Length.LONG32)
     var rawLua: String? = null,
     @JdbcTypeCode(SqlTypes.VARCHAR)
@@ -55,13 +54,12 @@ data class ShopDefinition(
 )
 
 /**
- * Eine Zeile im `inventory = { … }` eines Shops.
+ * One row in a shop's `inventory = { … }`.
  *
- * `grade` und `metadata` sind eigene Felder statt Roh-Lua, weil beides in den Original-Configs
- * flächendeckend vorkommt (Waffenschränke: Rang-Staffelung, Waffen: `registered`/`serial`).
- * [metadataText] hält die freien Zusatzfelder als `key=value`, mit `;` getrennt
- * (`registered=true; serial=PD`) — die Werte-Typen (bool/Zahl/String) leitet der Generator ab.
- * ⚠️ `|` darf in keinem Feld stehen: das Textarea des Zeilen-Editors trennt damit die Spalten.
+ * `grade` and `metadata` are own fields instead of raw Lua because both are common in real configs
+ * (weapon lockers: rank tiers, weapons: `registered`/`serial`). [metadataText] holds free extra fields as
+ * `key=value` separated by `;` (`registered=true; serial=PD`); the generator infers the value types.
+ * ⚠️ `|` must not appear in any field: the row editor's textarea uses it as column separator.
  */
 @Entity
 @Table(name = "shop_items")
@@ -70,12 +68,12 @@ data class ShopItem(
     var shop: ShopDefinition = ShopDefinition(),
     var itemName: String = "",
     var price: Int = 0,
-    /** ox `grade` — Mindest-Jobrang für diese Zeile. NULL = für alle sichtbar. */
+    /** ox `grade`: minimum job rank for this row. NULL = visible to everyone. */
     var grade: Int? = null,
-    /** ox `metadata` — freie Zusatzfelder, `key=value` mit `;` getrennt. */
+    /** ox `metadata`: free extra fields, `key=value` separated by `;`. */
     @Column(length = Length.LONG32)
     var metadataText: String? = null,
-    /** Notausgang für exotische Zusatz-Keys je Zeile (Roh-Lua), i. d. R. leer. */
+    /** Escape hatch for exotic extra keys per row (raw Lua), usually empty. */
     @Column(length = Length.LONG32)
     var extraLua: String? = null,
     var sortOrder: Int = 0,

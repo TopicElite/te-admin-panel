@@ -7,20 +7,20 @@ import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent
 import org.springframework.stereotype.Service
 
 /**
- * Klicks und Fenster der Community-Panels: Verifizieren ([VerificationInteractions]) und
- * Rollenvergabe ([RolePanelInteractions]).
+ * Clicks and modals of the community panels: verification ([VerificationInteractions]) and
+ * role assignment ([RolePanelInteractions]).
  *
- * Läuft auf dem JDA-Event-Thread. Zwei Muster, beide Pflicht:
- * - **Antwort ohne Fenster:** Cooldown → `deferReply(true)` **vor** jedem DB-Zugriff → eine kleine
- *   DB-Lesung → Rollen per `modifyMemberRoles` (ein PATCH auf den Zielstand). Antworten über
+ * Runs on the JDA event thread. Two patterns, both mandatory:
+ * - **Reply without modal:** cooldown → `deferReply(true)` **before** any DB access → one small
+ *   DB read → roles via `modifyMemberRoles` (one PATCH to the target state). Replies via
  *   `hook.editOriginal`.
- * - **Fenster öffnen:** `replyModal` ist die erste Antwort; davor nur Speicher-Stände
- *   (`DiscordVerificationConfigService.snapshot`, `DiscordRolePanelService.snapshot`) und der
- *   Member-Cache. Beim Absenden sofort `deferReply(true)`, dann frisch aus der DB lesen und alles
- *   erneut prüfen (das Fenster kann lange offen gewesen sein).
+ * - **Open a modal:** `replyModal` is the first reply; before it only in-memory snapshots
+ *   (`DiscordVerificationConfigService.snapshot`, `DiscordRolePanelService.snapshot`) and the
+ *   member cache. On submit `deferReply(true)` at once, then read fresh from the DB and check
+ *   everything again (the modal may have been open for a long time).
  *
- * Discord-Aufrufe nur mit `queue()`. Sende-Einstellung doppelt geprüft: im
- * `DiscordCommunityInteractionListener` und hier — sendet die Instanz nicht an Discord, bleibt der Klick unbeantwortet.
+ * Discord calls only with `queue()`. The send setting is checked twice: in
+ * `DiscordCommunityInteractionListener` and here; if this instance does not send to Discord, the click stays unanswered.
  */
 @Service
 class DiscordCommunityInteractionService(
@@ -37,15 +37,14 @@ class DiscordCommunityInteractionService(
     private val verification = VerificationInteractions(verificationConfigService, placeholderService, messageBuilder, support, bot)
     private val rolePanels = RolePanelInteractions(rolePanelService, messageBuilder, support, bot)
 
-    /** Klick auf „Verifizieren“. */
     fun handleVerify(event: ButtonInteractionEvent) = whenSending { verification.handleVerify(event) }
 
     fun handleRulesSubmit(event: ModalInteractionEvent) = whenSending { verification.handleRulesSubmit(event) }
 
-    /** „Formular lädt nicht?“ — Regeln als Nachricht mit Antwort-Buttons. */
+    /** "Form not loading?": rules as a message with answer buttons. */
     fun handleVerifyAlt(event: ButtonInteractionEvent) = whenSending { verification.handleVerifyAlt(event) }
 
-    /** Antwort-Button der Ausweich-Nachricht (`te_cm_vans-{token}`). */
+    /** Answer button of the fallback message (`te_cm_vans-{token}`). */
     fun handleVerifyAnswer(event: ButtonInteractionEvent, token: String) =
         whenSending { verification.handleVerifyAnswer(event, token) }
 

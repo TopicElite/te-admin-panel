@@ -54,8 +54,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes
 import java.time.LocalDate
 
 /**
- * Teammitglieder (`/webusers`, `/webuser/{id}/view`): Liste, Profilseite, Sperre, Admin-Recht,
- * Teambeitritt und Support-Bemerkung. Rechte: [WebUserPermissionController], FiveM-Rechte:
+ * Team members (`/webusers`, `/webuser/{id}/view`): list, profile page, block, admin right,
+ * team join date and support remark. Rights: [WebUserPermissionController], FiveM rights:
  * [WebUserFivemRightsController].
  */
 @Controller
@@ -96,11 +96,11 @@ class WebUserController(
     )
 
     companion object {
-        /** Weiterleitung auf [RightGrantRules.isCharOfLicenses]; Tests rufen sie hier. */
+        /** Delegates to [RightGrantRules.isCharOfLicenses]; tests call it here. */
         fun isCharOfLicenses(licenses: Set<String>, charIdentifier: String): Boolean =
             RightGrantRules.isCharOfLicenses(licenses, charIdentifier)
 
-        /** So viele Bewertungen zeigt der Reiter „Bewertungen“; den Rest findet `/activity/ratings`. */
+        /** Number of ratings the "Ratings" tab shows; `/activity/ratings` has the rest. */
         private const val LATEST_RATINGS = 20
     }
 
@@ -191,7 +191,7 @@ class WebUserController(
         }
     }
 
-    /** Was das Teammitglied vergeben hat (Sanktionen, Notizen, Einreisen), auch als gemeinsamer Verlauf. */
+    /** What the team member issued (sanctions, notes, immigrations), also as a combined history. */
     private fun addSanctionsAndActivities(model: Model, webUser: WebUser, selectedWebUser: WebUser) {
         val user = selectedWebUser.user
         val userWarns = userWarnService.getAllByFromUser(user)
@@ -208,7 +208,7 @@ class WebUserController(
 
         val immigrationLogs = immigrationLogRepository.findByPerformedByOrderByTimestampDesc(selectedWebUser)
 
-        // Avatare der Betroffenen rendert das Template nach dem Ende der Transaktion.
+        // The template renders the affected users' avatars after the transaction ends.
         (userWarns.mapNotNull { it.affectedUser } +
             userTempBans.mapNotNull { it.affectedUser } +
             userBans.mapNotNull { it.affectedUser } +
@@ -229,7 +229,7 @@ class WebUserController(
         model.addAttribute("activities", activities)
     }
 
-    /** Reiter „Bewertungen“: Gesamtbild über alle Zeit und die jüngsten Einträge. */
+    /** "Ratings" tab: all-time overview and the latest entries. */
     private fun addRatings(model: Model, selectedWebUser: WebUser) {
         val supporterDiscordId = selectedWebUser.user.discordIdLong
         model.addAttribute("ratingSummary", supportRatingService.getSupporterSummary(DiscordId(supporterDiscordId)))
@@ -241,7 +241,7 @@ class WebUserController(
         )
     }
 
-    /** IC- und Tool-Gruppe, FiveM-Rechte (global) und Rechte je Charakter (FiveM + IC-Menü). */
+    /** IC and tool group, FiveM rights (global) and rights per character (FiveM + IC menu). */
     private fun addPermissionTabs(model: Model, webUser: WebUser, selectedWebUser: WebUser) {
         val user = selectedWebUser.user
         model.addAttribute("allIcGroups", icPermissionGroupService.getAll())
@@ -271,7 +271,7 @@ class WebUserController(
         model.addAttribute("charIcPermissionsByIdentifier", charPermissionService.getIcPermissionsForUser(user).associateBy { it.charIdentifier })
     }
 
-    /** Link aufs IC-Aktionen-Dashboard und — für Grafana-Verwalter — der Reiter „Grafana“. */
+    /** Link to the IC actions dashboard and — for Grafana managers — the "Grafana" tab. */
     private fun addGrafana(model: Model, webUser: WebUser, selectedWebUser: WebUser) {
         val grafanaIcDashboardUrl = grafanaAccessService.icActionsDashboardUrl()
         val grafanaIcUrl = if (grafanaIcDashboardUrl.isNotBlank())
@@ -302,8 +302,8 @@ class WebUserController(
         try {
             val selectedWebUser = webUserService.getById(id)
             if (block && AdminGrantService.isProtected(selectedWebUser)) { return "$redirectUrl?ownerFromProperties" }
-            // Niemand sperrt sich selbst aus, und Admins blockiert nur ein Admin. Entsperren bleibt offen
-            // (Rettungsweg nach dem Auto-Block in WebUserService.updateUserRoles).
+            // Nobody locks themselves out, and only an admin blocks admins. Unblocking stays open
+            // (escape route after the auto-block in WebUserService.updateUserRoles).
             if (block && (selectedWebUser.id == webUser.id || (selectedWebUser.administrator && !webUser.administrator))) {
                 return "$redirectUrl?noPermissionForBlock"
             }
@@ -319,7 +319,7 @@ class WebUserController(
         }
     }
 
-    /** Eine Sperre widerruft persönliche API-Tokens endgültig — Entsperren holt sie nicht zurück. */
+    /** Blocking revokes personal API tokens for good — unblocking does not restore them. */
     private fun revokeAccessOfBlocked(selectedWebUser: WebUser, blockedBy: WebUser) {
         selectedWebUser.id?.let {
             apiTokenService.revokeAllForOwner(it, "Konto gesperrt von ${blockedBy.user.username}")
@@ -329,7 +329,7 @@ class WebUserController(
         }
     }
 
-    /** Admin-Recht setzen oder entziehen — nur Owner (`AdminGrantService`, docs/owner-and-permissions.md). */
+    /** Grants or revokes the admin right — owners only (`AdminGrantService`, docs/owner-and-permissions.md). */
     @PostMapping("/webuser/{id}/edit/administrator")
     fun webUserAdministratorEdit(
         @PathVariable id: Long,
@@ -361,7 +361,7 @@ class WebUserController(
         val redirectUrl = "redirect:/webuser/${id}/view?week=${recordId}"
         if (!webUser.permissions.canEditSupportActivity) { return "$redirectUrl&noPermissionForSupportRemark" }
 
-        // Die Woche muss zum WebUser im Pfad gehören — sonst schreibt die Route in fremde Wochen.
+        // The week must belong to the web user in the path — otherwise the route writes into foreign weeks.
         val record = runCatching { supportActivityService.getRecordById(recordId) }.getOrNull()
         if (record?.webUser?.id != id) return "redirect:/webuser/${id}/view"
 

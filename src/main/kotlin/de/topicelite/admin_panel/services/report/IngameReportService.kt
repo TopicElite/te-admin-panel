@@ -41,11 +41,11 @@ import java.time.LocalDateTime
 import java.util.Base64
 
 /**
- * `/report` aus dem Spiel: Schnappschuss prüfen und speichern, Ticket mit internem Thread eröffnen
- * (nur die sendende Instanz), Screenshots annehmen. Tiefe: `docs/handbook/discord.md#reports`.
+ * In-game `/report`: validates and stores the snapshot, opens a ticket with an internal thread (sending
+ * instance only), accepts screenshots. Details: `docs/handbook/discord.md#reports`.
  *
- * Bewusst **kein** `@Transactional` auf Klassenebene: Discord-Aufrufe dauern, und die Bild-Posts
- * laufen auf dem eigenen Thread von [IngameReportImagePoster].
+ * Deliberately **no** class-level `@Transactional`: Discord calls take time, and the image posts run on
+ * the dedicated thread of [IngameReportImagePoster].
  */
 @Service
 class IngameReportService(
@@ -75,7 +75,7 @@ class IngameReportService(
     @PreDestroy
     fun shutdown() { imagePoster.shutdown() }
 
-    /** Ablageort der Bilder: im Datenordner, `report-images/<reportId>/<serverId>.<ext>`. */
+    /** Image location in the data folder: `report-images/<reportId>/<serverId>.<ext>`. */
     val imageRoot: Path get() = dataDir.reportImages
 
     fun fiveMConfig(): IngameReportFiveMConfig {
@@ -90,10 +90,10 @@ class IngameReportService(
         )
     }
 
-    /** Grund fürs Protokoll und Meldung an den Melder. */
+    /** Reason for the log and message to the reporter. */
     private data class Refusal(val reason: String, val message: String)
 
-    /** Wie `TicketCommandService.createTicket` in einer Transaktion (Lazy-Felder von `User` in `openTicket`). */
+    /** Like `TicketCommandService.createTicket`, in one transaction (lazy fields of `User` in `openTicket`). */
     @Transactional
     fun create(req: IngameReportCreateRequest): IngameReportCreateResult {
         val result = createReport(req)
@@ -125,7 +125,7 @@ class IngameReportService(
 
         val report = snapshot(req, reporter, topic, now)
         if (report.players.none { it.reporter }) {
-            // te_staff schickt den Melder immer mit; fehlt er, ist der Schnappschuss kaputt
+            // te_staff always includes the reporter; if missing, the snapshot is broken
             return refuse(Refusal("Melder fehlt im Schnappschuss", "Der Report ließ sich nicht erstellen. Versuch es bitte erneut."))
         }
         reportRepository.save(report)
@@ -139,7 +139,7 @@ class IngameReportService(
         return openTicket(report, categoryId, reporter, member?.user?.name ?: user.username, user)
     }
 
-    /** Prüfungen nach der Discord-ID, in fester Reihenfolge: Report-Verbot, Abklingzeit, Stundengrenze. */
+    /** Checks by Discord ID, in fixed order: report ban, cooldown, hourly limit. */
     private fun reporterRefusal(reporter: DiscordId, cfg: TicketSystemConfig, now: LocalDateTime): Refusal? {
         if (blockRepository.findByDiscordId(reporter.value) != null)
             return Refusal("Report-Verbot", "Du kannst aktuell keine Reports erstellen. Melde dich bitte über ein Discord-Ticket.")
@@ -157,7 +157,7 @@ class IngameReportService(
         return null
     }
 
-    /** Auch ein abgelehnter Report wird gespeichert (`REJECTED`, mit Grund). */
+    /** A rejected report is stored too (`REJECTED`, with reason). */
     private fun reject(req: IngameReportCreateRequest, reporterId: DiscordId?, topic: String, now: LocalDateTime, refusal: Refusal): IngameReportCreateResult {
         reportRepository.save(IngameReport(
             reporterDiscordId = reporterId?.value ?: NO_REPORTER, reporterServerId = req.reporterServerId, topic = topic,
@@ -237,7 +237,7 @@ class IngameReportService(
         screenshotStatus = if (p.screenshot == "pending") IngameReportShot.PENDING else IngameReportShot.SKIPPED,
     )
 
-    /** Öffentlicher Teil ohne Namen und Anzahl — die stehen nur im internen Thread. Die Felder werden nie gespeichert. */
+    /** Public part without names and count, which only appear in the internal thread. The fields are never stored. */
     private fun openingAnswers(report: IngameReport, category: TicketCategory): List<TicketFormAnswer> {
         fun field(label: String, order: Int) = TicketModalField(category = category, label = label, style = ModalFieldStyle.PARAGRAPH, sortOrder = order)
         return listOf(
@@ -247,7 +247,7 @@ class IngameReportService(
         )
     }
 
-    /** Ergebnis für den Controller: HTTP-Status + Meldung (geht nur ins FiveM-Log). */
+    /** Result for the controller: HTTP status + message (only goes to the FiveM log). */
     data class ShotResult(val status: Int, val message: String)
 
     fun receiveScreenshot(reportId: Long, req: IngameReportScreenshotRequest): ShotResult {
@@ -288,7 +288,7 @@ class IngameReportService(
     }
 
     companion object {
-        /** Obergrenze aus der Panel-Konfiguration (Prüfung 1–25), hier als harte Sicherung. */
+        /** Upper bound from the panel configuration (validated 1–25), repeated here as a hard safeguard. */
         const val MAX_PLAYERS = 25
         const val MAX_IMAGE_BYTES = 2 * 1024 * 1024
         const val UPLOAD_BUDGET_BYTES = 25L * 1024 * 1024
@@ -299,7 +299,7 @@ class IngameReportService(
         private const val DEFAULT_COOLDOWN_MINUTES = 10
         private const val SECONDS_PER_MINUTE = 60
 
-        /** Spalte `reporter_discord_id` eines abgelehnten Reports ohne gültige Discord-ID. */
+        /** `reporter_discord_id` of a rejected report without a valid Discord ID. */
         private const val NO_REPORTER = 0L
         private const val TICKET_NUMBER_DIGITS = 4
         private const val REJECT_REASON_MAX = 255

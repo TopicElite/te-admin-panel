@@ -17,8 +17,8 @@ import org.springframework.web.bind.annotation.ResponseBody
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
 /**
- * Schreib-Routen des Wartungsmodus. Die Ansicht ist ein Reiter der txAdmin-Seite
- * (`/fivem/txadmin?tab=maintenance`, `TxAdminController`); `/admin/maintenance` leitet dorthin weiter.
+ * Write routes of maintenance mode. The view is a tab of the txAdmin page
+ * (`/fivem/txadmin?tab=maintenance`, `TxAdminController`); `/admin/maintenance` redirects there.
  */
 @Controller
 class MaintenanceController(
@@ -115,7 +115,6 @@ class MaintenanceController(
         redirectAttributes.addFlashAttribute("success", messages.get("txadmin.maintenance.user-removed"))
     }
 
-    /** Typeahead für den Benutzer-Picker. */
     @GetMapping("/admin/maintenance/api/users")
     @ResponseBody
     fun searchUsers(@RequestParam(defaultValue = "") q: String, authentication: Authentication): List<UserOption> {
@@ -136,7 +135,7 @@ class MaintenanceController(
 
     private fun canManage(webUser: WebUser) = webUser.administrator || webUser.permissions.canManageMaintenance
 
-    /** Recht prüfen, [action] ausführen, zurück auf den Reiter; ohne Recht aufs Dashboard. */
+    /** Checks the right, runs [action], back to the tab; without the right to the dashboard. */
     private inline fun managed(authentication: Authentication, action: (WebUser) -> Unit): String {
         val webUser = discordOAuth2Service.getWebUser(authentication)
         if (!canManage(webUser)) return NO_PERMISSION
@@ -144,7 +143,7 @@ class MaintenanceController(
         return backToPage()
     }
 
-    /** Der Wartungsmodus gilt für den Server dieses Panels — dessen Reiter auf der txAdmin-Seite. */
+    /** Maintenance mode applies to this panel's server — its tab on the txAdmin page. */
     private fun backToPage(): String =
         "redirect:/fivem/txadmin?server=${servers.primary()?.key.orEmpty()}&tab=maintenance"
 }

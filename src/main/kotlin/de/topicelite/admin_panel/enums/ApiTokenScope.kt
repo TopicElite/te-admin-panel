@@ -6,20 +6,20 @@ import de.topicelite.admin_panel.i18n.Translatable
 import de.topicelite.admin_panel.services.txadmin.TxAdminRights
 
 /**
- * Was ein persönlicher API-Token (`/api/v1/…`) darf. Jeder Scope hängt an genau dem Panel-Recht, das man
- * für dieselbe Aktion im Browser bräuchte, und der Besitzer muss es **bei jeder Anfrage** noch haben
- * ([allowedFor]) — ein Token kann nie mehr als sein Besitzer.
+ * What a personal API token (`/api/v1/…`) may do. Each scope is tied to exactly the panel right the same
+ * action needs in the browser, and the owner must still hold it **on every request** ([allowedFor]):
+ * a token can never do more than its owner.
  *
- * [key] steht in den Authorities (`SCOPE_<key>`) und in `SecurityConfig.apiSecurityFilterChain`.
- * [serverAction] = führt etwas auf einem Server aus (Konsole, Resources, Neustart) — nur noch Kennzeichnung im
- * Formular. Eine IP-Bindung braucht seit 16.11.2026 **jeder** Token (`ApiTokenService.create`/`authenticate`).
+ * [key] appears in the authorities (`SCOPE_<key>`) and in `SecurityConfig.apiSecurityFilterChain`.
+ * [serverAction] = runs something on a server (console, resources, restart); only a marker in the form.
+ * **Every** token needs an IP binding (`ApiTokenService.create`/`authenticate`).
  *
- * Bewusst **ohne** Scope (Entscheidung des Users, 16.11.2026): Freigabe, Transfer, Abhaken, Rollback,
- * Changelog nach Discord senden, alles auf dem Live-Server. Derzeit ist deshalb kein Scope mit [live] markiert.
- * Gespeichert wird der Enum-Name (`api_token_scope.scope`, VARCHAR(32)), umbenennen also nur mit Datenmigration.
+ * Deliberately **without** a scope: approval, transfer, checking off, rollback, sending the changelog to
+ * Discord, anything on the live server. Hence no scope is currently marked [live].
+ * The enum name is stored (`api_token_scope.scope`, VARCHAR(32)), so renaming needs a data migration.
  *
- * Texte: `api-token.scope.<name>` (Name, [labelKey]) und `….description` ([descriptionKey]); das Recht im Browser
- * steht als Schlüssel `api-token.right.*` in [requiredRightKey] (mehrere Scopes teilen sich eins).
+ * Texts: `api-token.scope.<name>` ([labelKey]) and `….description` ([descriptionKey]); the browser right is
+ * the key `api-token.right.*` in [requiredRightKey] (several scopes share one).
  */
 enum class ApiTokenScope(
     val key: String,
@@ -27,7 +27,7 @@ enum class ApiTokenScope(
     /** Message key of the browser right it mirrors, shown on the profile page and in the guide for AI tools. */
     val requiredRightKey: String,
     val serverAction: Boolean = false,
-    /** Wirkt auf dem **Live-Server** (rotes Schild im Formular und in der Admin-Übersicht). */
+    /** Acts on the **live server** (red badge in the form and the admin overview). */
     val live: Boolean = false,
     /** Module the scope belongs to; `null` = the module of its [group]. Off = scope not selectable. */
     private val module: String? = null,
@@ -132,6 +132,6 @@ enum class ApiTokenScope(
 
     val authority: String get() = "SCOPE_$key"
 
-    /** [permissions] = **effektive** Rechte (`WebUser.effectivePermissions()`), [administrator] = `WebUser.administrator`. */
+    /** [permissions] = **effective** rights (`WebUser.effectivePermissions()`), [administrator] = `WebUser.administrator`. */
     fun allowedFor(permissions: WebUserPermissions, administrator: Boolean): Boolean = requires(permissions, administrator)
 }

@@ -7,7 +7,7 @@ import org.springframework.mock.web.MockHttpServletResponse
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The error log names the method the client sent (blackbox run 15.12.2026, P-004: a failed POST was logged as GET). */
+/** The error log names the method the client sent (a failed POST must not be logged as GET). */
 class OriginalMethodFilterTest {
 
     @Test

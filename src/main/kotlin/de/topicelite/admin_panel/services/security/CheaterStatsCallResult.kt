@@ -3,23 +3,22 @@ package de.topicelite.admin_panel.services.security
 import de.topicelite.admin_panel.enums.CheaterStatsErrorType
 
 /**
- * Ergebnis eines CheaterStats-API-Aufrufs. „Hat nicht geklappt“ ist hier mehr als ein Zustand,
- * weil der Cache-Fallback neue Spieler abweist: richtig bei einem Ausfall, falsch bei einem
- * abgelaufenen Token. Welcher Fall den Fallback erlaubt, entscheidet
- * [CheaterStatsErrorType.allowsFallback], nicht der Aufrufer.
+ * Result of a CheaterStats API call. "Did not work" has several states here because the cache
+ * fallback rejects new players: right on an outage, wrong on an expired token.
+ * [CheaterStatsErrorType.allowsFallback] decides which case allows the fallback, not the caller.
  */
 sealed interface CheaterStatsCallResult {
 
-    /** HTTP 2xx. [rawBody] ist die ungeparste Antwort und wandert so in den Snapshot. */
+    /** HTTP 2xx. [rawBody] is the unparsed response and goes into the snapshot as is. */
     data class Success(val rawBody: String, val httpStatus: Int) : CheaterStatsCallResult
 
     /**
-     * Die API war erreichbar und hat mit 4xx geantwortet — also ein Problem auf **unserer** Seite
-     * (Token, Kontingent, Ratelimit, fehlerhafte Anfrage). Kein Ausfall, kein Cache-Fallback.
+     * The API was reachable and answered 4xx, i.e. a problem on **our** side (token, quota, rate
+     * limit, bad request). No outage, no cache fallback.
      *
-     * @param retryAfterSeconds Wartezeit, die CheaterStats bei einem Ratelimit selbst nennt
-     *   (Header `Retry-After` oder `retry_after_seconds` im Body). `null`, wenn nichts dabeistand
-     *   oder es gar kein Ratelimit war. `CheaterStatsApiClient` schiebt damit die Drossel nach.
+     * @param retryAfterSeconds wait time CheaterStats states for a rate limit (`Retry-After`
+     *   header or `retry_after_seconds` in the body). `null` if absent or not a rate limit.
+     *   `CheaterStatsApiClient` uses it to delay the throttle.
      */
     data class Rejected(
         val httpStatus: Int,
@@ -29,10 +28,10 @@ sealed interface CheaterStatsCallResult {
     ) : CheaterStatsCallResult
 
     /**
-     * Die API war nicht erreichbar (Timeout, Connection refused, 5xx) oder ihre Antwort war nicht
-     * lesbar. Nur hier darf der Cache-Fallback greifen — und auch das nur, wenn
-     * [CheaterStatsErrorType.allowsFallback] gilt (bei [CheaterStatsErrorType.PARSE_ERROR] nicht:
-     * die API läuft, wir verstehen sie nur nicht mehr).
+     * The API was unreachable (timeout, connection refused, 5xx) or its response was unreadable.
+     * Only here may the cache fallback apply, and only if [CheaterStatsErrorType.allowsFallback]
+     * holds (not for [CheaterStatsErrorType.PARSE_ERROR]: the API works, we just no longer
+     * understand it).
      */
     data class Unreachable(
         val cause: String,
@@ -40,8 +39,8 @@ sealed interface CheaterStatsCallResult {
     ) : CheaterStatsCallResult
 
     /**
-     * Gar nicht erst aufgerufen — Endpunkt deaktiviert, Kosten über dem Budget oder Kontingent
-     * erschöpft. Verbraucht keine Tokens und ist **kein** Fehler; wird nicht als solcher gemeldet.
+     * Not called at all: endpoint disabled, cost over budget or quota exhausted. Consumes no
+     * tokens and is **not** an error; not reported as one.
      */
     data class Skipped(val reason: String) : CheaterStatsCallResult
 }

@@ -40,13 +40,15 @@ return {
 
     -- App "Dienste" of te_apps (company directory, own jobs, boss menu); in te_apps set Services.resource = "te_jobs".
     services = {
-        -- jobs listed in the directory, job name -> entry, e.g.
+        -- Default entries of the directory, job name -> entry. The card "Services app" of a job in the panel's
+        -- job creator overrides show, call, message, place and blips per job, and label, logo, top, shop, menu and
+        -- autoDuty where it sets them (field by field); a job without it uses this entry. E.g.
         --   police = { place = "Mission Row", call = true, message = true, top = true,
         --              blips = { { x = 428.0, y = -981.0, title = "Mission Row" } } },
         --   burgershot = { shop = true, menu = true },
         -- label (default: label of the job), place (text), call/message (default true), top = listed first,
         -- shop = opened and closed by hand (otherwise open while somebody is on duty), menu = menu card in the
-        -- boss menu, autoDuty = always on duty in this job, logo = picture link until a boss sets one, blips.
+        -- boss menu, autoDuty = always on duty in this job, logo = https picture link until a boss sets one, blips.
         directory = {},
         -- days of faction ban when a character leaves a job whose type faction bans cover (0 = none)
         leaveBanDays = 0,

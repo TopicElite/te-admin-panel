@@ -10,7 +10,7 @@ import org.springframework.stereotype.Repository
 @Repository
 interface FactionAuditEntryRepository : JpaRepository<FactionAuditEntry, Long> {
 
-    /** Neueste zuerst — der Verlauf wird von oben gelesen. */
+    /** Newest first: the history is read from the top. */
     @Query(
         """
         SELECT a FROM FactionAuditEntry a

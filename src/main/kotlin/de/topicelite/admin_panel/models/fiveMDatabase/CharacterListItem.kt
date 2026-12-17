@@ -6,7 +6,7 @@ import java.time.LocalDateTime
 
 data class CharacterListItem(
     val identifier: String,
-    /** Slot des ESX-Schlüssels `char<n>:…`, sonst `null` (QBCore `citizenid`). */
+    /** Slot of the ESX key `char<n>:…`, otherwise `null` (QBCore `citizenid`). */
     val charNum: Int?,
     val firstName: String,
     val lastName: String,
@@ -14,14 +14,14 @@ data class CharacterListItem(
     val jobLabel: String,
     val gang: String?,
     val lastSeen: LocalDateTime?,
-    /** Am Boden laut `ina_bl_ambulance` (offener Eintrag in `ems_deaths`), siehe [EmsDeathStage]. */
+    /** Downed according to the ambulance script (open row in `ems_deaths`), see [EmsDeathStage]. */
     val isDead: Boolean,
-    /** Stufe am Boden, `null` = steht. */
+    /** Downed stage, `null` = standing. */
     val deathStage: String? = null,
 ) {
     val deathLabel: String? get() = EmsDeathStage.label(deathStage)
     /** Message key of the stage (`fivem.death.*`), `null` while standing. */
     val deathLabelKey: String? get() = EmsDeathStage.labelKey(deathStage)
-    /** `/fivem/character/<kennung>`, die Seiten hängen `/view` usw. an. */
+    /** `/fivem/character/<id>`; pages append `/view` etc. */
     val path: String get() = CharacterLinks.path(CharacterId(identifier))
 }

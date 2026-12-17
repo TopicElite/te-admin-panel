@@ -2,6 +2,8 @@ package de.topicelite.admin_panel.gameserver.files
 
 import de.topicelite.admin_panel.i18n.UiMessage
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
@@ -15,6 +17,8 @@ import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.PosixFileAttributeView
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
+import java.security.DigestOutputStream
+import java.security.MessageDigest
 
 class LocalFileAccess(
     root: String,
@@ -70,13 +74,26 @@ class LocalFileAccess(
         return Files.readAllBytes(file)
     }
 
-    override fun writeAt(absolute: String, content: ByteArray, mode: WriteMode, permissionsLike: String?) {
+    override fun openReadAt(absolute: String): InputStream {
+        val file = Path.of(absolute)
+        if (!Files.isRegularFile(file)) throw FileMissingException(absolute)
+        return Files.newInputStream(file)
+    }
+
+    override fun writeAt(absolute: String, content: ByteArray, mode: WriteMode, permissionsLike: String?) =
+        store(absolute, mode, permissionsLike) { it.write(content) }
+
+    override fun writeFromAt(absolute: String, content: InputStream, mode: WriteMode) =
+        store(absolute, mode, null) { content.copyTo(it) }
+
+    /** [fill] writes the content into a temporary file; the target is compared with it by SHA-256 afterwards. */
+    private fun store(absolute: String, mode: WriteMode, permissionsLike: String?, fill: (OutputStream) -> Unit) {
         val target = Path.of(absolute)
         val exists = Files.exists(target, NOFOLLOW_LINKS)
         requireWritable(absolute, target, exists, mode)
         createFolders(target.parent)
-        writeThroughTemporary(target, exists, content, permissionsLike?.let { Path.of(it) })
-        if (!Files.readAllBytes(target).contentEquals(content)) {
+        val written = writeThroughTemporary(target, exists, fill, permissionsLike?.let { Path.of(it) })
+        if (!sha256(target).contentEquals(written)) {
             throw FileAccessException("Checksum after writing does not match: $absolute", UiMessage("files.error.checksum", absolute))
         }
     }
@@ -87,30 +104,69 @@ class LocalFileAccess(
         if (!exists && mode == WriteMode.REPLACE) throw FileMissingException(absolute)
     }
 
-    /** An existing file is overwritten in place to keep its owner, mode and inode ([FileAccess.write]); a new one is moved there. */
-    private fun writeThroughTemporary(target: Path, exists: Boolean, content: ByteArray, permissionsLike: Path?) {
+    /**
+     * An existing file is overwritten in place to keep its owner, mode and inode ([FileAccess.write]); a new one is
+     * moved there. Returns the SHA-256 of what [fill] wrote.
+     */
+    private fun writeThroughTemporary(target: Path, exists: Boolean, fill: (OutputStream) -> Unit, permissionsLike: Path?): ByteArray {
         val temporary = target.resolveSibling(".${target.fileName}.panel-tmp")
         try {
-            writeTemporary(temporary, content)
+            val written = writeTemporary(temporary, fill)
             if (exists) {
-                Files.newOutputStream(target, WRITE, TRUNCATE_EXISTING, NOFOLLOW_LINKS).use { it.write(content) }
+                Files.newOutputStream(target, WRITE, TRUNCATE_EXISTING, NOFOLLOW_LINKS).use { Files.copy(temporary, it) }
             } else {
                 takeOverPermissions(temporary, permissionsLike)
                 Files.move(temporary, target)
             }
+            return written
         } finally {
             Files.deleteIfExists(temporary)
         }
     }
 
-    private fun writeTemporary(temporary: Path, content: ByteArray) {
+    private fun writeTemporary(temporary: Path, fill: (OutputStream) -> Unit): ByteArray {
         Files.deleteIfExists(temporary)
-        if (supportsPosix(temporary.parent)) {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val stream = if (supportsPosix(temporary.parent)) {
             val ownerOnly = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))
             Files.createFile(temporary, ownerOnly)
-            Files.write(temporary, content, WRITE, NOFOLLOW_LINKS)
+            Files.newOutputStream(temporary, WRITE, NOFOLLOW_LINKS)
         } else {
-            Files.write(temporary, content, CREATE_NEW, WRITE)
+            Files.newOutputStream(temporary, CREATE_NEW, WRITE)
+        }
+        DigestOutputStream(stream, digest).use(fill)
+        return digest.digest()
+    }
+
+    private fun sha256(file: Path): ByteArray {
+        val digest = MessageDigest.getInstance("SHA-256")
+        Files.newInputStream(file, NOFOLLOW_LINKS).use { input ->
+            val buffer = ByteArray(BUFFER_SIZE)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest()
+    }
+
+    override fun readSymlinkAt(absolute: String): String {
+        val link = Path.of(absolute)
+        if (!Files.isSymbolicLink(link)) throw FileAccessException("$absolute is not a symlink.", UiMessage("files.error.not-a-symlink", absolute))
+        return portable(Files.readSymbolicLink(link))
+    }
+
+    /** Windows allows symlinks only with Developer Mode or the right to create them; the failure says so. */
+    override fun createSymlinkAt(absolute: String, linkTarget: String) {
+        val link = Path.of(absolute)
+        if (Files.exists(link, NOFOLLOW_LINKS)) throw FileExistsException(absolute)
+        createFolders(link.parent)
+        try {
+            Files.createSymbolicLink(link, Path.of(linkTarget))
+        } catch (e: Exception) {
+            if (e !is IOException && e !is UnsupportedOperationException && e !is InvalidPathException) throw e
+            throw FileAccessException("Cannot create symlink $absolute: ${e.message}", UiMessage("files.error.symlink-failed", absolute, e.message.orEmpty()))
         }
     }
 
@@ -195,6 +251,7 @@ class LocalFileAccess(
     private fun portable(path: Path): String = path.toString().replace('\\', '/')
 
     private companion object {
+        const val BUFFER_SIZE = 64 * 1024
         val EXECUTE: Set<PosixFilePermission> = PosixFilePermissions.fromString("--x--x--x")
         val FOLDER_MODE: Set<PosixFilePermission> = PosixFilePermissions.fromString("rwxr-xr-x")
         val FILE_MODE: Set<PosixFilePermission> = PosixFilePermissions.fromString("rw-r--r--")

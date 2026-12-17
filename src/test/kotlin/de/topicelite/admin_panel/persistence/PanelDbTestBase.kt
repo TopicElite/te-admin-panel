@@ -94,9 +94,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
 /**
- * Panel-DB gegen eine echte Datenbank: Liquibase legt das Schema an, Hibernate prüft es
- * (`ddl-auto=validate`), dazu die Abfragen mit eigenem SQL. Je unterstützter DB eine Unterklasse
- * (MariaDB, MySQL, PostgreSQL); ohne Docker werden die Tests übersprungen.
+ * Panel database against a real database: Liquibase creates the schema, Hibernate validates it
+ * (`ddl-auto=validate`), plus the queries with hand-written SQL. One subclass per supported database
+ * (MariaDB, MySQL, PostgreSQL); without Docker the tests are skipped.
  */
 @DataJpaTest(
     properties = [
@@ -144,7 +144,7 @@ abstract class PanelDbTestBase {
 
     @Test
     fun `Liquibase schema passes Hibernate validation`() {
-        // Der Kontext startet nur, wenn Liquibase durchläuft und validate nichts findet.
+        // The context starts only if Liquibase runs through and validate finds nothing.
         assertEquals(0, fiveMUserRepository.count())
     }
 
@@ -191,7 +191,7 @@ abstract class PanelDbTestBase {
         val newer = report(reporter = 2, minutesAgo = 5)
         val own = report(reporter = 7, minutesAgo = 1)
         player(older, discordId = 7, serverId = 10)
-        player(older, discordId = 7, serverId = 11) // zweimal im selben Report erfasst: trotzdem eine Zeile
+        player(older, discordId = 7, serverId = 11) // captured twice in the same report: still one row
         player(newer, discordId = 7, serverId = 12)
         player(own, discordId = 7, serverId = 13, reporter = true)
         entityManager.flush()
@@ -276,13 +276,13 @@ abstract class PanelDbTestBase {
     @Test
     fun `seed data is present`() {
         assertEquals(listOf("/docs"), quickLinkRepository.findAll().map { it.url })
-        // Start data of script modules (e.g. ACE templates of the tablet) comes from their own changelogs.
+        // Start data of script modules comes from their own changelogs.
         assertTrue(aceTemplateRepository.findAll().none { it.ace.isBlank() })
     }
 
     @Test
     fun `Spring Session stores and loads a session`() {
-        // JdbcSession ist package-private, daher über das Interface.
+        // JdbcSession is package-private, hence through the interface.
         @Suppress("UNCHECKED_CAST")
         val repository = JdbcIndexedSessionRepository(JdbcTemplate(dataSource), TransactionTemplate(transactionManager))
             as SessionRepository<Session>
@@ -302,7 +302,7 @@ abstract class PanelDbTestBase {
 
         val sanctions = SanctionRepository(JdbcTemplate(dataSource))
         val all = sanctions.findAllPaged(0, 50)
-        assertEquals(3, all.size) // Verwarnung, Widerruf, Notiz
+        assertEquals(3, all.size) // warning, revocation, note
         assertEquals("123456789012345678", all.first { it.type == "WARN" }.affectedUserDiscordId)
         assertEquals(3, sanctions.countAll())
         assertEquals(2, sanctions.findWarnsPaged(0, 10).size)
@@ -836,7 +836,7 @@ abstract class PanelDbTestBase {
         assertEquals(setOf(newer.id, newest.id), repository.findAll().map { it.id }.toSet())
     }
 
-    // ── Login providers (phase 1b) ───────────────────────────────────────
+    // ── Login providers ──────────────────────────────────────────────
 
     private fun loginProviderService() = de.topicelite.admin_panel.sso.LoginProviderService(
         loginProviderRepository, loginProviderGroupRepository, loginIdentityRepository, toolGroupRepository, auditRepository,
@@ -904,7 +904,7 @@ abstract class PanelDbTestBase {
         assertEquals(setOf(777L), de.topicelite.admin_panel.sso.SsoTeamMembers(loginProviderRepository, loginIdentityRepository).discordIds())
     }
 
-    // ── Import-Bereich (dataimport/): schreiben, Doppelte, Rückgängig ─────────────────────────
+    // ── Import (dataimport/): write, duplicates, undo ─────────────────────────────────────────
     @Autowired lateinit var importBatchRepository: de.topicelite.admin_panel.dataimport.ImportBatchRepository
     @Autowired lateinit var importEntryRepository: de.topicelite.admin_panel.dataimport.ImportEntryRepository
     @Autowired lateinit var txAdminAdminRepository: de.topicelite.admin_panel.dataimport.TxAdminAdminRepository

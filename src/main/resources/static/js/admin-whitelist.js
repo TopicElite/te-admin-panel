@@ -1,6 +1,6 @@
 /* =============================================
    Admin Security Whitelist
 
-   Die Rueckfrage vor dem Entfernen haengt als data-te-confirm am Knopf und
-   laeuft ueber te-dialog.js — hier bleibt bewusst nichts uebrig.
+   The confirmation before removing is data-te-confirm on the button and
+   runs through te-dialog.js — nothing is left here on purpose.
    ============================================= */

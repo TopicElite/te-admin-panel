@@ -77,8 +77,8 @@ class TemplateController(
         if (!webUser.permissions.canDeleteTemplates) { return "redirect:/templates/sanctions?NoPermissionDeleteTemplates" }
 
         return try {
-            // Der Titel muss getippt werden. Die Sperre im Browser ist Bequemlichkeit,
-            // diese Zeile ist die Sicherung.
+            // The title must be typed. The lock in the browser is convenience,
+            // this line is the safeguard.
             val template = templateService.getById(id)
             if (!ConfirmName.matches(confirmName, template.title)) {
                 return "redirect:/templates/sanctions?errorConfirmNameMismatch"

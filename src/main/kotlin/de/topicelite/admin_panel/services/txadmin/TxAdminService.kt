@@ -36,12 +36,12 @@ import java.time.temporal.ChronoUnit
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Steuert die eingerichteten FXServer über ihr txAdmin (nicht über `systemctl`, das txAdmin selbst mit
- * neu startete): Server, Restart-Plan, Resources, Live-Konsole und Logs. Jede auslösende Aktion landet
- * in `tx_admin_action_log`.
+ * Controls the configured FXServers through their txAdmin (not through `systemctl`, which would restart
+ * txAdmin too): server, restart schedule, resources, live console and logs. Every triggering action is
+ * written to `tx_admin_action_log`.
  *
- * **Rechte prüft der Controller** — mit einer Ausnahme: Resources lassen sich auf Live-Servern **gar
- * nicht** steuern ([resourceCommand]), nur über die Konsole.
+ * **The controller checks the rights**, with one exception: resources cannot be controlled on live
+ * servers **at all** ([resourceCommand]), only through the console.
  */
 @BelongsToModule("txadmin")
 @Service
@@ -57,7 +57,7 @@ class TxAdminService(
 
     private class Session(val client: TxAdminClient, val hub: TxAdminLiveHub)
 
-    /** Eine Sitzung je Server ([GameServer.id]), ersetzt, sobald sich sein Zugang ändert. */
+    /** One session per server ([GameServer.id]), replaced as soon as its credentials change. */
     private val sessions = ConcurrentHashMap<Long, Session>()
 
     @Volatile private var watchdogTicks = 0
@@ -74,7 +74,7 @@ class TxAdminService(
         val description: String,
     )
 
-    /** Resource-Aktionen, wie txAdmin sie unter `/fxserver/commands` erwartet. */
+    /** Resource actions as txAdmin expects them under `/fxserver/commands`. */
     enum class ResourceAction(val txAction: String, val logType: TxAdminActionType) {
         START("start_res", TxAdminActionType.RESOURCE_START),
         STOP("stop_res", TxAdminActionType.RESOURCE_STOP),
@@ -84,8 +84,8 @@ class TxAdminService(
     }
 
     /**
-     * Spielerliste für den Bestätigungs-Dialog. [namesHidden] = der FXServer liefert nur Platzhalter
-     * (dann ist nur [count] verlässlich); [source] `panel` oder `fxserver`.
+     * Player list for the confirmation dialog. [namesHidden] = the FXServer only returns placeholders (then
+     * only [count] is reliable); [source] is `panel` or `fxserver`.
      */
     data class PlayerList(
         val players: List<OnlinePlayer>,
@@ -94,7 +94,7 @@ class TxAdminService(
         val source: String,
     )
 
-    /** Eine Zeile der Spielerliste unter „Steuerung". [charIdentifier] = `char{n}:{hash}` oder `null`. */
+    /** A row of the player list under "Control". [charIdentifier] = `char{n}:{hash}` or `null`. */
     data class OnlinePlayerRow(
         val id: Int,
         val playerName: String,
@@ -103,11 +103,11 @@ class TxAdminService(
         val charIdentifier: String?,
         val charName: String?,
     ) {
-        /** Akte des Charakters (`CharacterLinks`), `null` ohne Kennung. */
+        /** Character file (`CharacterLinks`), `null` without an identifier. */
         val charPath: String? get() = CharacterLinks.view(charIdentifier)
     }
 
-    /** Ältere Server-Log-Einträge; [boundary] = true heißt, davor gibt es nichts mehr. */
+    /** Older server log entries; [boundary] = true means there is nothing before them. */
     data class ServerLogPage(val boundary: Boolean, val log: List<TxAdminLiveHub.ServerLogEntry>)
 
     fun isConfigured(server: GameServer): Boolean = connections.txAdmin(server).isConfigured
@@ -131,14 +131,14 @@ class TxAdminService(
         sessions.remove(event.serverId)?.hub?.shutdown()
     }
 
-    /** Modul aus: alle Live-Verbindungen schließen; die erste Seite nach dem Einschalten öffnet sie neu. */
+    /** Module off: close all live connections; the first page after switching on opens them again. */
     @EventListener
     fun onModuleToggled(event: ModuleToggledEvent) {
         if (event.key != PanelModules.TXADMIN.key || event.enabled) return
         sessions.keys.toList().forEach { sessions.remove(it)?.hub?.shutdown() }
     }
 
-    /** Wirft mit dem Grund, wenn der Login scheitert; für den Verbindungstest der Einstellungsseite. */
+    /** Throws with the reason when the login fails; for the connection test of the settings page. */
     fun testLogin(server: GameServer) {
         TxAdminClient(connections.txAdmin(server)).sessionCookie()
     }
@@ -175,7 +175,7 @@ class TxAdminService(
         return record(server, type, null, result, by)
     }
 
-    /** Nächsten geplanten Restart überspringen ([skip] = true) bzw. wieder aktivieren. */
+    /** Skips the next scheduled restart ([skip] = true) or enables it again. */
     fun setNextSkip(server: GameServer, skip: Boolean, by: User?): ActionResult {
         val result = client(server)
             .postAction("/fxserver/schedule", mapOf("action" to "setNextSkip", "parameter" to skip))
@@ -184,10 +184,10 @@ class TxAdminService(
     }
 
     /**
-     * Einmaliger Restart um [time] in der **Systemzeitzone** (`time/SystemTime`).
+     * One-off restart at [time] in the **system time zone** (`time/SystemTime`).
      *
-     * ⚠️ txAdmin rechnet `"HH:MM"` in der Ortszeit des Servers — und die ist UTC. Deshalb geht hier
-     * immer die relative Form `"+Minuten"` raus, die zeitzonenfrei ist.
+     * txAdmin reads `"HH:MM"` in the server's local time, which is UTC, so the time-zone-free relative
+     * form `"+minutes"` is always sent.
      */
     fun scheduleOnce(server: GameServer, time: LocalTime, by: User?): ActionResult {
         val minutes = minutesUntil(time, ZonedDateTime.now(SystemTime.zone()))
@@ -202,7 +202,7 @@ class TxAdminService(
         return record(server, TxAdminActionType.SCHEDULE_ONCE, label, translateScheduleConflict(raw, label), by)
     }
 
-    /** txAdmin nennt den regulären Restart in Server-Zeit (UTC) — für uns unbrauchbar, daher übersetzen. */
+    /** txAdmin gives the regular restart in server time (UTC), useless here, so it is converted. */
     private fun translateScheduleConflict(raw: ActionResult, label: String): ActionResult =
         if (!raw.success && raw.message.startsWith("You already have one restart scheduled")) {
             ActionResult(false, "Vor $label Uhr steht schon ein regulärer Restart an. Ein einmaliger Restart lässt sich nur davor setzen.",
@@ -213,8 +213,8 @@ class TxAdminService(
         LegacyResourcePage.parse(client(server).getLegacyPage("/legacy/resources"), mapper)
 
     /**
-     * Resource-Befehl. **Nur Testserver** — auf Live-Servern werden Resources ausschließlich über die
-     * Konsole gesteuert. [resource] muss in der aktuellen Liste stehen: nie freien Text an txAdmin durchreichen.
+     * Resource command. **Test servers only**: on live servers resources are controlled only through the
+     * console. [resource] must be in the current list: never pass free text on to txAdmin.
      */
     fun resourceCommand(server: GameServer, action: ResourceAction, resource: String?, by: User?): ActionResult {
         val target = if (action == ResourceAction.REFRESH) null else resource?.trim()
@@ -225,7 +225,7 @@ class TxAdminService(
         return record(server, action.logType, target, result, by)
     }
 
-    /** Warum der Befehl nicht rausgeht, oder `null`. */
+    /** Why the command does not go out, or `null`. */
     private fun resourceRejection(server: GameServer, action: ResourceAction, target: String?): ActionResult? {
         if (server.isLive) {
             return ActionResult(false, "Resources auf einem Live-Server lassen sich nur über die Konsole steuern.",
@@ -244,9 +244,9 @@ class TxAdminService(
     }
 
     /**
-     * Konsolenbefehl über Socket.io (`consoleCommand`, braucht txAdmin-Recht `console.write`).
-     * Beliebige Codeausführung auf dem Server — darum wird **vor** dem Absenden protokolliert.
-     * txAdmin quittiert den Befehl nicht; was er bewirkt, steht danach in der Konsole.
+     * Console command via Socket.io (`consoleCommand`, needs the txAdmin right `console.write`). Arbitrary
+     * code execution on the server, so it is logged **before** sending. txAdmin does not acknowledge the
+     * command; its effect shows up in the console afterwards.
      */
     fun consoleCommand(server: GameServer, command: String, by: User?): ActionResult {
         val cmd = command.replace(LINE_BREAKS, " ").trim()
@@ -290,19 +290,19 @@ class TxAdminService(
         "Das txAdmin-Konto des Panels darf auf ${server.name} keine Befehle senden (txAdmin-Recht „Console: Write“ fehlt).",
         UiMessage("txadmin.console.no-permission", server.name))
 
-    /** System-Log (`console`) oder Aktions-Log (`action`) von txAdmin selbst — braucht `txadmin.log.view`. */
+    /** txAdmin's own system log (`console`) or action log (`action`); needs `txadmin.log.view`. */
     fun systemLog(server: GameServer, scope: String): String {
         if (scope != "console" && scope != "action") throw TxAdminException(UiMessage("txadmin.log.unknown"), "Unbekanntes Log.")
         val json = requireNoError(client(server).getApi("/systemLog/$scope"))
-        // ANSI-Farben bleiben drin — die färbt der Browser ein.
+        // ANSI colours stay in; the browser renders them.
         return json.path("data").asText("")
     }
 
-    /** Ältere Server-Log-Einträge vor dem Zeitstempel [ref] (13-stellige Epoch-ms). */
+    /** Older server log entries before the timestamp [ref] (13-digit epoch ms). */
     fun serverLogOlder(server: GameServer, ref: Long): ServerLogPage {
         val json = requireNoError(client(server)
             .getApi("/serverLog/partial?dir=older&ref=" + URLEncoder.encode(ref.toString(), StandardCharsets.UTF_8)))
-        // txAdmin schreibt das Feld tatsächlich "boundry".
+        // txAdmin really spells the field "boundry".
         return ServerLogPage(json.path("boundry").asBoolean(true), json.path("log").map { TxAdminLiveHub.ServerLogEntry.of(it) })
     }
 
@@ -329,7 +329,7 @@ class TxAdminService(
         return result
     }
 
-    /** Hält die Live-Verbindungen am Leben bzw. schließt ungenutzte; Keepalive an die Browser jeden vierten Lauf. */
+    /** Keeps the live connections alive or closes unused ones; keepalive to the browsers every fourth run. */
     @Scheduled(fixedDelay = WATCHDOG_INTERVAL_MS)
     fun watchdog() {
         val keepalive = (++watchdogTicks % KEEPALIVE_EVERY_TICKS) == 0
@@ -345,17 +345,17 @@ class TxAdminService(
 
     companion object {
         private const val WATCHDOG_INTERVAL_MS = 5_000L
-        /** 4 × 5 s = Keepalive alle 20 s. */
+        /** 4 × 5 s = keepalive every 20 s. */
         private const val KEEPALIVE_EVERY_TICKS = 4
-        /** Ein Tag minus eine Minute: weiter voraus geht ein einmaliger Restart nicht. */
+        /** One day minus one minute: a one-off restart cannot be scheduled further ahead. */
         private const val MAX_SCHEDULE_MINUTES = 24 * 60L - 1
         private val LINE_BREAKS = Regex("[\\r\\n]+")
         /** txAdmin right for console commands. */
         const val CONSOLE_WRITE = "console.write"
 
         /**
-         * Minuten von [now] bis zur nächsten [time] (auf Minuten gekürzt). Liegt die Uhrzeit heute schon
-         * hinter uns, ist morgen gemeint (wie bei txAdmin selbst).
+         * Minutes from [now] to the next [time] (truncated to minutes). If the time has already passed today,
+         * tomorrow is meant (as in txAdmin itself).
          */
         internal fun minutesUntil(time: LocalTime, now: ZonedDateTime): Long {
             val start = now.truncatedTo(ChronoUnit.MINUTES)

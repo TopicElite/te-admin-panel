@@ -3,25 +3,24 @@ package de.topicelite.admin_panel.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Phase einer Fraktion. **Nur über die Aktions-Buttons änderbar**, nicht als freies Feld —
- * die erlaubten Übergänge sind fachlich vorgegeben:
+ * Phase of a faction. **Changed only via the action buttons**, never as a free field; the allowed
+ * transitions are fixed:
  *
  * ```
- * DRAFT      ──[Testphase starten]──────────▶ TEST_PHASE
- * TEST_PHASE  ──[Testphase vorzeitig beenden]▶ ACTIVE
- * ACTIVE      ──[Pausieren]─────────────────▶ PAUSED
- *            ──[Auflösen]──────────────────▶ DISSOLVED
- * PAUSED   ──[Wieder aktiv]──────────────▶ ACTIVE
- *            ──[Auflösen]──────────────────▶ DISSOLVED
- * DISSOLVED ──[Reaktivieren]──────────────▶ ACTIVE
+ * DRAFT      ──[start test phase]───────▶ TEST_PHASE
+ * TEST_PHASE ──[end test phase early]───▶ ACTIVE
+ * ACTIVE     ──[pause]──────────────────▶ PAUSED
+ *            ──[dissolve]───────────────▶ DISSOLVED
+ * PAUSED     ──[reactivate]─────────────▶ ACTIVE
+ *            ──[dissolve]───────────────▶ DISSOLVED
+ * DISSOLVED  ──[reactivate]─────────────▶ ACTIVE
  * ```
  *
- * Der Status wird **explizit gespeichert und nie automatisch weitergedreht**: eine abgelaufene
- * Testphase ist eine Entscheidungsvorlage fürs Team, kein Automatismus. Die UI zeigt dann nur
- * einen Hinweis.
+ * The status is **stored explicitly and never advanced automatically**: an expired test phase is a
+ * decision for the team, not an automatism. The UI only shows a hint.
  *
- * Name im Panel über [labelKey]; [displayName] bleibt deutsch, weil er so ins Fraktions-Protokoll
- * (`FactionAuditEntry`) geschrieben wird — gespeicherte Werte werden nicht übersetzt.
+ * [displayName] stays German because it is written to the faction log (`FactionAuditEntry`);
+ * stored values are not translated.
  */
 enum class FactionStatus(val displayName: String, val color: String) : Translatable {
     DRAFT("Entwurf", "#94a3b8"),
@@ -34,7 +33,7 @@ enum class FactionStatus(val displayName: String, val color: String) : Translata
     override val labelKey: String get() = "faction.status.${name.lowercase().replace('_', '-')}"
 
     /**
-     * Übergänge, die von hier aus erlaubt sind — Grundlage der Buttons und der Server-Prüfung. Without the test phase
+     * Transitions allowed from here; drives the buttons and the server-side check. Without the test phase
      * (setting `factions.trial` off) a draft goes straight to [ACTIVE] instead.
      */
     fun allows(target: FactionStatus, trial: Boolean = true): Boolean = when (this) {

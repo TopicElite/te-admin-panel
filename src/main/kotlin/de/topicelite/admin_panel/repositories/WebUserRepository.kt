@@ -23,12 +23,11 @@ interface WebUserRepository: CrudRepository<WebUser, Long> {
     fun findByUserIn(users: List<User>): List<WebUser>
 
     /**
-     * Ist dieser Discord-User ein aktiver Supporter? Ein Bool statt einer Liste, weil die
-     * Voice-Listener das bei **jedem** Join/Leave brauchen — vorher wurde dafuer die komplette
-     * web_user-Tabelle geladen und in Kotlin gefiltert.
+     * Is this Discord user an active supporter? A boolean instead of a list because the voice listeners
+     * need it on **every** join/leave.
      *
-     * Praedikat: nicht blockiert und (aktiv oder icOnly). Anders als `WebUserService.getAllActive()`
-     * zaehlen Owner und Admins ohne Team-Rolle hier nicht: Supporter ist, wer die Team-Rolle hat.
+     * Predicate: not blocked and (active or icOnly). Unlike `WebUserService.getAllActive()`, owners and admins
+     * without the team role do not count here: a supporter is whoever has the team role.
      */
     @Query("""
         SELECT COUNT(w) > 0 FROM WebUser w
@@ -54,9 +53,9 @@ interface WebUserRepository: CrudRepository<WebUser, Long> {
     fun countByToolPermissionGroupId(groupId: Long): Long
 
     /**
-     * Design-Einstellungen isoliert per UPDATE — NIEMALS über `save(webUser)` auf einer Instanz
-     * aus `getWebUser()`: deren `permissions` sind im Speicher aufgeblasen (grantAll/applyTo) und
-     * würden per CascadeType.ALL dauerhaft in die DB geschrieben.
+     * Design settings as an isolated UPDATE. NEVER through `save(webUser)` on an instance from
+     * `getWebUser()`: its `permissions` are inflated in memory (grantAll/applyTo) and would be written to the
+     * database for good through CascadeType.ALL.
      */
     @Modifying
     @Transactional
@@ -70,8 +69,8 @@ interface WebUserRepository: CrudRepository<WebUser, Long> {
     )
 
     /**
-     * Setzt den „Changelog gesehen bis"-Zeiger isoliert per UPDATE — NIEMALS über `save(webUser)`
-     * auf einer `getWebUser()`-Instanz (aufgeblasene permissions → Cascade-Falle, siehe updateDesign).
+     * Sets the "changelog seen up to" pointer as an isolated UPDATE. NEVER through `save(webUser)` on a
+     * `getWebUser()` instance (inflated permissions → cascade trap, see updateDesign).
      */
     @Modifying
     @Transactional
@@ -88,7 +87,7 @@ interface WebUserRepository: CrudRepository<WebUser, Long> {
     @Query("SELECT w.language FROM WebUser w WHERE w.user.discordIdLong = :discordIdLong")
     fun findLanguageByDiscordIdLong(@Param("discordIdLong") discordIdLong: Long): String?
 
-    /** Setzt webUserActive direkt per SQL — eigene Transaktion, unabhängig von discordRoles-Updates. */
+    /** Sets webUserActive directly in SQL, own transaction, independent of discordRoles updates. */
     @Modifying
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @Query("UPDATE WebUser w SET w.webUserActive = :active WHERE w.user.discordIdLong = :discordIdLong")
@@ -97,7 +96,7 @@ interface WebUserRepository: CrudRepository<WebUser, Long> {
         @Param("active") active: Boolean
     )
 
-    /** Setzt blocked direkt per SQL — eigene Transaktion, zweite Sicherheitsebene bei Rollen-Entzug. */
+    /** Sets blocked directly in SQL, own transaction; second safety layer when roles are taken away. */
     @Modifying
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @Query("UPDATE WebUser w SET w.blocked = :blocked WHERE w.user.discordIdLong = :discordIdLong")

@@ -13,8 +13,8 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Crafting-Kategorie (`Config.Categories = { ['key'] = { Label, Jobs } }`).
- * Jobs sind aktuell immer leer → Generator gibt `Jobs = {}` aus.
+ * Crafting category (`Config.Categories = { ['key'] = { Label, Jobs } }`). Jobs are always empty, so the
+ * generator writes `Jobs = {}`.
  */
 @Entity
 @Table(name = "craft_categories")
@@ -31,8 +31,8 @@ data class CraftCategory(
 )
 
 /**
- * Crafting-Rezept (`Config.Recipes = { {...} }`). Vollständig strukturiert:
- * Amount/AmountRange(min,max)/Time/SuccessRate als Felder, Zutaten als Kind-Zeilen.
+ * Crafting recipe (`Config.Recipes = { {...} }`), fully structured: Amount/AmountRange(min,max)/Time/
+ * SuccessRate as fields, ingredients as child rows.
  */
 @Entity
 @Table(name = "craft_recipes")
@@ -55,8 +55,8 @@ data class CraftRecipe(
 )
 
 /**
- * Crafting-Werkbank/Standort (`Config.Workbenches = { {...} }`).
- * Standort (coords) + welche Kategorien (categoriesText) + erlaubte Jobs (jobsText, leer = alle).
+ * Crafting workbench/location (`Config.Workbenches = { {...} }`): location (coords), categories
+ * (categoriesText) and allowed jobs (jobsText, empty = all).
  */
 @Entity
 @Table(name = "craft_workbenches")
@@ -64,10 +64,10 @@ data class CraftWorkbench(
     var label: String = "",
     /** `x|y|z`. */
     var coordsText: String? = null,
-    /** Ein Job je Zeile (leer = alle Jobs erlaubt). */
+    /** One job per line (empty = all jobs allowed). */
     @Column(length = Length.LONG32)
     var jobsText: String? = null,
-    /** Ein Kategorie-Key je Zeile. */
+    /** One category key per line. */
     @Column(length = Length.LONG32)
     var categoriesText: String? = null,
     var noCrime: Boolean = false,

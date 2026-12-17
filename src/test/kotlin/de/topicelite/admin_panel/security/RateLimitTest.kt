@@ -21,7 +21,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** S10: the sliding window, the limits per address and the bridge counting only failures (`docs/security.md`). */
+/** Rate limits: the sliding window, the limits per address and the bridge counting only failures (`docs/security.md`). */
 class RateLimitTest {
 
     private var now = Instant.parse("2026-12-02T12:00:00Z")

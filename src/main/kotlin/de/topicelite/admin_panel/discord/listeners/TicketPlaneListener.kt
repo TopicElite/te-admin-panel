@@ -48,11 +48,11 @@ import de.topicelite.admin_panel.discord.texts.BotTexts
 import de.topicelite.admin_panel.discord.texts.CommandTexts
 
 /**
- * Discord-Seite von „An Plane übergeben“ ([TicketPlaneService], `plane.md` → „Support-Tickets“):
- * Knopf an der Eröffnungsnachricht und `/ticket plane` → Modal, Knöpfe am Antwortvorschlag,
- * Nachrichten-Kontextmenü „An Plane anhängen“. Recht überall: Kategorie-Recht wie beim Claim.
- * Vor `replyModal` nur DB-Lesen und der Suchindex im Speicher (3-Sekunden-Regel), Plane-Aufrufe
- * laufen nach `deferReply` im eigenen Thread.
+ * Discord side of "Hand over to Plane" ([TicketPlaneService]): button on the opening message and
+ * `/ticket plane` → modal, buttons on the reply suggestion, message context menu "Attach to Plane".
+ * Permission everywhere: the category permission, as for claiming. Before `replyModal` only DB reads
+ * and the in-memory search index (3-second rule); Plane calls run on their own thread after
+ * `deferReply`.
  */
 @BelongsToModule("plane")
 @SpringComponent
@@ -89,16 +89,16 @@ class TicketPlaneListener(
         private const val NOT_TRANSFERRED_TEXT_MAX = 1200
         private const val ID_PREFIX = "ticket_plane_"
 
-        /** Registriert in `OnReadyListener`. Zählt gegen Discords 5 Nachrichten-Kontextmenüs. */
+        /** Registered by `OnReadyListener`. Counts against Discord's 5 message context menus. */
         fun commandData(): List<CommandData> = listOf(CommandTexts.menu(Command.Type.MESSAGE, TicketPlaneIds.ATTACH_MENU, "bot.command.menu.attach-plane"))
 
-        /** Zusammenfassung aus den Formularantworten: „**Feld:** Antwort“, gekappt auf [SUMMARY_MAX]. */
+        /** Summary from the form answers: "**Field:** answer", capped at [SUMMARY_MAX]. */
         fun summaryFrom(answers: List<Pair<String, String>>): String =
             answers.filter { it.second.isNotBlank() }
                 .joinToString("\n") { (label, value) -> if (label.trimEnd().lastOrNull()?.let { it in "?:!" } == true) "$label $value" else "$label: $value" }
                 .take(SUMMARY_MAX)
 
-        /** Titel aus der ersten Antwort, eine Zeile, höchstens 200 Zeichen. */
+        /** Title from the first answer, one line, at most 200 characters. */
         fun titleFrom(answers: List<Pair<String, String>>, fallback: String): String {
             val first = answers.firstOrNull { it.second.isNotBlank() }?.second?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()
             val raw = first?.takeIf { it.length >= TITLE_MIN } ?: fallback
@@ -123,7 +123,7 @@ class TicketPlaneListener(
         TicketPlaneIds.suffixId(id, TicketPlaneIds.OPEN_PREFIX)?.let { return openHandover(event, it) }
     }
 
-    /** Im internen Thread gehört das Ticket zum Elternkanal. */
+    /** In the internal thread the ticket belongs to the parent channel. */
     private fun ticketChannelId(channel: MessageChannel): Long =
         (channel as? ThreadChannel)?.parentChannel?.idLong ?: channel.idLong
 
@@ -140,7 +140,7 @@ class TicketPlaneListener(
         val answers = ticketModalResponseRepository.findByTicketOrderBySortOrderAsc(ticket).map { it.fieldLabel to it.value }
         val title = titleFrom(answers, "${ticket.category.label}: Ticket #${ticket.number}")
         val summary = summaryFrom(answers)
-        // Nur der Index im Speicher — ist er kalt, gibt es diesmal keine Vorschläge
+        // In-memory index only; if it is cold there are no suggestions this time
         val suggestions = runCatching { planeIssueSearchService.suggestCached("$title $summary") }.getOrDefault(emptyList())
         val preselected = ticket.category.planeProjectKey.takeIf { it in projects } ?: projects.keys.singleOrNull()
 
@@ -201,9 +201,9 @@ class TicketPlaneListener(
             .build()
 
     /**
-     * ⚠️ Erst prüfen, ob diese Instanz sendet, und sonst still bleiben: Eine zweite Instanz hört auf
-     * denselben Bot. Antwortet sie, ist die Interaktion verbraucht und `deferReply` der sendenden
-     * scheitert (10062).
+     * ⚠️ Check first whether this instance sends, otherwise stay silent: a second instance listens to
+     * the same bot. If it answers, the interaction is used up and the sending instance's `deferReply`
+     * fails (10062).
      */
     override fun onModalInteraction(event: ModalInteractionEvent) {
         val id = event.modalId
@@ -214,7 +214,7 @@ class TicketPlaneListener(
         TicketPlaneIds.suffixId(id, TicketPlaneIds.EDIT_PREFIX)?.let { return submitEdit(event, it) }
     }
 
-    /** Das Modal kann lange offen gewesen sein — Recht erneut prüfen. */
+    /** The modal may have been open for a long time, so check the permission again. */
     private fun submitHandover(event: ModalInteractionEvent, channelId: Long) {
         val ticket = ticketRepository.findByTextChannelId(channelId) ?: return event.replyEphemeral(bot.get("bot.plane.ticket.no-ticket"))
         val member = event.member ?: return
@@ -243,7 +243,7 @@ class TicketPlaneListener(
         }
     }
 
-    /** Bei einem Fehler steht die Eingabe in der Antwort, damit sie nicht verloren geht. */
+    /** On failure the input is in the reply so it is not lost. */
     private fun handoverText(result: TicketHandoverResult, title: String, summary: String): String = when (result) {
         is TicketHandoverResult.Linked -> buildString {
             append(
@@ -302,7 +302,7 @@ class TicketPlaneListener(
 
     private data class ReplyContext(val reply: PlaneTicketReply, val ticket: Ticket, val member: Member)
 
-    /** Vorschlag → Verknüpfung → Ticket, dazu das Kategorie-Recht; antwortet bei `null` selbst. */
+    /** Suggestion → link → ticket, plus the category permission; replies itself on `null`. */
     private fun replyContext(event: IReplyCallback, replyId: Long): ReplyContext? {
         val reply = replyRepository.findById(replyId).orElse(null) ?: return refuse(event, bot.get("bot.plane.reply.not-found"))
         val link = linkRepository.findById(reply.linkId).orElse(null) ?: return refuse(event, bot.get("bot.plane.reply.link-not-found"))

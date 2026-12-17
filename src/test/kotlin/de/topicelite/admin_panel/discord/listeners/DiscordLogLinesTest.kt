@@ -10,7 +10,7 @@ import java.time.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Die reinen Zeilen- und Titel-Funktionen der Discord-Logs aus Gateway und Audit-Log. */
+/** The pure line and title functions of the Discord logs from gateway and audit log. */
 class DiscordLogLinesTest {
 
     private val bot = BotTexts.fixed(PanelLanguage.GERMAN)

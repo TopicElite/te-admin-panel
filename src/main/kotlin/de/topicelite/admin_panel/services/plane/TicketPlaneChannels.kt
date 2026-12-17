@@ -15,7 +15,7 @@ import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel
 import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel
 import org.slf4j.Logger
 
-/** Discord-Ausgaben der Ticket-Übergabe: interner Thread und Nachrichten im Ticketkanal. */
+/** Discord output of the ticket handover: internal thread and messages in the ticket channel. */
 internal class TicketPlaneChannels(
     private val discordGateway: DiscordGateway,
     private val ticketService: TicketService,
@@ -27,8 +27,8 @@ internal class TicketPlaneChannels(
     val guild: Guild get() = discordGateway.requireGuild()
 
     /**
-     * Interner Thread über [TicketService.openInternThread] (legt ihn an oder öffnet ihn wieder).
-     * Übergebende und Bearbeiter kommen dazu, der Ersteller des Tickets nie.
+     * Internal thread via [TicketService.openInternThread] (creates or reopens it). The person handing
+     * over and the assignees are added, the ticket's creator never.
      */
     fun ensureInternalThread(ticket: Ticket, actor: Member?): ThreadChannel? {
         val thread = runCatching { ticketService.openInternThread(ticket, actor) }
@@ -39,10 +39,10 @@ internal class TicketPlaneChannels(
         return thread
     }
 
-    /** Vorhandener interner Thread, ohne einen anzulegen. */
+    /** Existing internal thread, without creating one. */
     fun existingInternalThread(ticket: Ticket): ThreadChannel? = ticketService.existingInternThread(ticket)
 
-    /** Eine Zeile in den internen Thread, wenn es den Kanal noch gibt. */
+    /** One line into the internal thread, if the channel still exists. */
     fun line(link: PlaneTicketLink, text: String) {
         val ticket = ticketRepository.findById(link.ticketId).orElse(null) ?: return
         if (ticket.status == TicketStatus.DELETED) return

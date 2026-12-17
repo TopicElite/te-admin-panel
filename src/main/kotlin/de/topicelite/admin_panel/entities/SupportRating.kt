@@ -17,57 +17,53 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Bewertungsanfrage an einen Spieler nach einem Voice-Support — und, sobald [stars] gesetzt ist,
- * die Bewertung selbst.
+ * Rating request to a player after a voice support or ticket, and once [stars] is set, the rating itself.
  *
- * Eine Zeile je (Kanal, Spieler). Beim Voice-Support ist [channelIdLong] der Temp-Kanal (eine
- * eigene Sitzungs-Entity gibt es nicht), beim Ticket der Ticket-Kanal. Die Teamler, denen die
- * Bewertung angerechnet wird, stehen in [SupportRatingSupporter] — bei einer Team-Bewertung
- * ([teamRating]) bewusst niemand.
+ * One row per (channel, player). For voice support [channelIdLong] is the temp channel (there is no
+ * session entity), for tickets the ticket channel. The staff credited with the rating are in
+ * [SupportRatingSupporter]; for a team rating ([teamRating]) deliberately nobody.
  *
- * Löschen im Panel setzt [deleted]; die Zeile bleibt, zählt aber nirgends mehr.
+ * Deleting in the panel sets [deleted]; the row stays but no longer counts anywhere.
  */
 @Entity
 @Table(name = "support_rating")
 data class SupportRating(
     var channelIdLong: Long = 0,
-    /** SQL-Defaults an den vier Ticket-Feldern: die Spalten kamen nachträglich auf die Tabelle. */
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(length = 16)
     var source: SupportRatingSource = SupportRatingSource.VOICE,
     var ticketId: Long? = null,
     var ticketNumber: Long? = null,
-    /** Label der Ticket-Kategorie zum Zeitpunkt des Schließens. */
+    /** Label of the ticket category at closing time. */
     var ticketCategory: String? = null,
-    /** Ticket einer Team-Kategorie: zählt für die Kategorie, nicht für eine Person. */
+    /** Ticket of a team category: counts for the category, not for a person. */
     var teamRating: Boolean = false,
     var playerDiscordIdLong: Long = 0,
-    /** Anzeigename zum Zeitpunkt der Anfrage — der Spieler kann den Server später verlassen. */
+    /** Display name at request time; the player may leave the server later. */
     var playerName: String = "",
-    /** `null`, solange der Thread noch nicht erstellt ist (oder nie erstellt werden konnte). */
+    /** `null` while the thread is not created yet (or could never be created). */
     var threadIdLong: Long? = null,
     var messageIdLong: Long? = null,
     @JdbcTypeCode(SqlTypes.VARCHAR)
     var status: SupportRatingStatus = SupportRatingStatus.OPEN,
     var stars: Int? = null,
-    // Eigener Spaltenname: COMMENT ist in MariaDB ein Schlüsselwort.
+    // Own column name: COMMENT is a keyword in MariaDB.
     @Column(name = "comment_text", length = Length.LONG32)
     var comment: String? = null,
     /**
-     * „Problem gelöst?" aus dem Bewertungs-Formular. `null` = Formular nie abgeschickt (nur Sterne
-     * per Button, alter Client oder Bestand vor dem Formular).
+     * "Problem solved?" from the rating form. `null` = form never submitted (stars via button only).
      */
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(length = 16)
     var resolution: SupportRatingResolution? = null,
-    /** Stichworte aus dem Formular: Enum-Namen von `SupportRatingTag`, kommagetrennt; leer = keine. */
+    /** Tags from the form: enum names of `SupportRatingTag`, comma-separated; empty = none. */
     var tags: String = "",
-    /** Support-Ende. Basis für die Frist und für die Zuordnung zu Woche/Monat. */
+    /** End of support. Basis for the deadline and for assignment to week/month. */
     var createdAt: LocalDateTime = utcNow(),
     var ratedAt: LocalDateTime? = null,
-    /** 0–3: wie viele der Erinnerungen (24 h, 48 h, 60 h) schon raus sind. */
+    /** 0–3: how many of the reminders (24 h, 48 h, 60 h) are already out. */
     var remindersSent: Int = 0,
-    /** `null` = der Thread existiert noch und der Scheduler muss ihn im Blick behalten. */
+    /** `null` = the thread still exists and the scheduler must keep watching it. */
     var threadClosedAt: LocalDateTime? = null,
     var deleted: Boolean = false,
     @ManyToOne

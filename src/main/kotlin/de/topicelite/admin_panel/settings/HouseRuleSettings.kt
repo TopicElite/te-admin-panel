@@ -6,10 +6,8 @@ import de.topicelite.admin_panel.services.livemap.MapLocations
 import java.util.regex.PatternSyntaxException
 
 /**
- * Rules of one community that used to be fixed in the code (tab "Betrieb"). The defaults are neutral:
+ * Rules that differ per community (tab "Operations"). The defaults are neutral:
  * nothing preselected, no slot limit, no named places. Public docs: `docs/configuration.md`.
- *
- * Hausregeln einer Community, die früher fest im Code standen. Standard jeweils neutral.
  */
 object HouseRuleSettings {
     private val CATEGORY = SettingCategory.OPERATIONS

@@ -1,4 +1,4 @@
-/* Roadmap-Seite (roadmap/list.html): Filter, Bearbeiten-Dialog, Selbst-Aktualisieren. */
+/* Roadmap page (roadmap/list.html): filters, edit dialog, self-refresh. */
 (function () {
     const areaSel = document.getElementById('rmArea');
     const search = document.getElementById('rmSearch');
@@ -31,7 +31,7 @@
         });
     });
 
-    // Delegiert, weil das Selbst-Aktualisieren die Tabellen austauscht
+    // Delegated, because the self-refresh replaces the tables
     document.addEventListener('click', ev => {
         const btn = ev.target.closest('.rm-edit');
         if (!btn) return;
@@ -61,10 +61,10 @@
     });
 
     /*
-     * Selbst-Aktualisieren: alle 5 s den Fingerabdruck holen (`/roadmap/snapshot`). Ändert er sich
-     * (Plane-Webhook, Abgleich, jemand anderes hat etwas freigeschaltet), die Seite im Hintergrund
-     * laden und nur die Bereiche mit `data-rm-live` austauschen. Filter, Suche und Scrollstand
-     * bleiben. Ist gerade ein Dialog offen, wird bis zum Schließen gewartet.
+     * Self-refresh: fetch the fingerprint every 5 s (`/roadmap/snapshot`). When it changes
+     * (Plane webhook, sync, someone else unlocked something), load the page in the background
+     * and replace only the areas with `data-rm-live`. Filters, search and scroll position
+     * stay. While a dialog is open, wait until it closes.
      */
     let baseline = null;
     let pending = false;
@@ -92,7 +92,7 @@
             if (s.stamp === baseline && !pending) return;
             if (busy()) { pending = true; return; }
             if (await swap()) { baseline = s.stamp; pending = false; }
-        } catch (e) { /* Netz kurz weg: nächster Durchlauf */ }
+        } catch (e) { /* network briefly gone: next run */ }
     }
     if (document.querySelector('[data-rm-live]')) {
         check();

@@ -9,30 +9,26 @@ import jakarta.persistence.Id
 import jakarta.persistence.Table
 import jakarta.persistence.GenerationType
 
-/**
- * Grundkonfiguration des Twitch-Notify-Features — genau eine Zeile (Muster wie
- * `TicketSystemConfig`). Nur mit `canManageTwitchConfig` änderbar.
- */
+/** Twitch notification config, exactly one row. Editable only with `canManageTwitchConfig`. */
 @Entity
 @Table(name = "config_twitch_notify")
 class TwitchNotifyConfig(
-    /** Discord-Channel für die Live-Posts. */
     var notifyChannelIdLong: Long = 0L,
-    /** Ping-Ziel; 0 = kein Ping. */
+    /** Ping target; 0 = no ping. */
     var pingRoleIdLong: Long = 0L,
 
     @Column(length = 1024)
     var messageTemplate: String = "🔴 **{displayName}** ist live!",
 
     /**
-     * OR-verknüpft, case-insensitive: **ein** Treffer reicht. Bewusst global und nicht pro
-     * Streamer — sonst könnte jeder mit Streamer-Pflege-Recht die Regel aushebeln.
+     * Any entry matches (case-insensitive). Global rather than per streamer, otherwise anyone allowed
+     * to manage streamers could bypass the rule.
      */
     @ElementCollection(fetch = FetchType.EAGER)
     var titleWhitelist: MutableSet<String> = mutableSetOf(),
     var titleWhitelistEnabled: Boolean = true,
 
-    /** Master-Schalter der Fachlogik (unabhängig vom Modul `twitch`, ohne das es keinen Client gibt). */
+    /** Master switch of the feature (separate from the `twitch` module, without which there is no client). */
     var enabled: Boolean = false,
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)

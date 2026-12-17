@@ -14,12 +14,12 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 
 /**
- * Die einzige Stelle, die Discord-Nachrichten für Twitch erzeugt, ändert oder löscht.
- * Alle vier Anforderungen (Live-Post, Titel-Überwachung, periodisches Update, Offline-Löschung)
- * fallen aus [reconcile] — jeder Aufrufer liefert nur „Streamer X ist gerade so live" bzw. `null`.
+ * The only place that creates, edits or deletes Twitch messages in Discord. Live post, title check,
+ * periodic update and offline cleanup all come from [reconcile]; callers only pass the current
+ * snapshot or `null`.
  *
- * Bewusst **nicht** `@Transactional`: die Discord-Calls laufen asynchron über `queue`, geschrieben
- * wird erst im Callback über [TwitchStateService].
+ * Not `@Transactional`: Discord calls run asynchronously via `queue`, and state is written in the
+ * callback through [TwitchStateService].
  */
 @Service
 class TwitchNotifyService(
@@ -34,7 +34,7 @@ class TwitchNotifyService(
     private val logger = LoggerFactory.getLogger(TwitchNotifyService::class.java)
 
     fun reconcile(streamer: TwitchStreamer, snapshot: TwitchStreamSnapshot?) {
-        // Live-Posts nur von Prod — Dev nutzt denselben Bot im echten Server
+        // Only the sending instance posts; a second instance may share the same bot
         if (!discordGateway.sendsToDiscord()) return
         val config = configService.getConfig()
         if (!config.enabled) return
@@ -44,20 +44,20 @@ class TwitchNotifyService(
         val titleFits = snapshot != null && configService.titleMatches(snapshot.title, config)
 
         when {
-            // Offline: alles aufräumen, was noch steht.
+            // Offline: clean up whatever is left.
             snapshot == null -> {
                 if (state.status == TwitchStreamStatus.OFFLINE && state.messageIdLong == null) return
                 deleteMessage(state)
                 stateService.applyOffline(stateId)
             }
 
-            // Live, aber Titel passt nicht: Nachricht verschwindet stillschweigend.
+            // Live but title does not match: the message silently goes away.
             !titleFits -> {
                 if (state.messageIdLong != null) deleteMessage(state)
                 stateService.applySuppressed(stateId, snapshot)
             }
 
-            // Live und Titel passt: Nachricht existiert → editieren, sonst posten.
+            // Live and title matches: edit the existing message, otherwise post.
             state.messageIdLong != null -> {
                 if (hasNoVisibleChange(state, snapshot)) return
                 editMessage(streamer, state, snapshot, config)
@@ -68,8 +68,8 @@ class TwitchNotifyService(
     }
 
     /**
-     * Ein Edit mit identischem Inhalt kostet Rate-Limit ohne Nutzen. Der Zuschauerzähler ändert
-     * sich fast immer, deshalb reicht dieser Vergleich, um Leerläufe zu unterdrücken.
+     * An edit with identical content costs rate limit for nothing. The viewer count changes almost
+     * every time, so this comparison is enough to skip no-op edits.
      */
     private fun hasNoVisibleChange(state: TwitchStreamState, snapshot: TwitchStreamSnapshot): Boolean =
         state.currentTitle == snapshot.title &&
@@ -88,8 +88,8 @@ class TwitchNotifyService(
             return
         }
 
-        // Ping nur beim ersten Post pro Session. Beim Repost nach einer Titel-Korrektur bleibt die
-        // Rollen-Erwähnung im Text stehen, wird aber nicht mehr zugestellt (leere AllowedMentions).
+        // Ping only on the first post of a session. A repost after a title fix keeps the role mention
+        // in the text but does not deliver it (empty AllowedMentions).
         val firstPostOfSession = state.pingedAt == null
         val action = channel.sendMessage(buildContent(streamer, snapshot, config))
             .setEmbeds(embedService.buildEmbed(streamer, snapshot))
@@ -123,8 +123,8 @@ class TwitchNotifyService(
                 { stateService.applyEdited(stateId, snapshot) },
                 { e ->
                     if (e.isUnknownMessage()) {
-                        // Nachricht wurde manuell gelöscht: Bezug lösen und im selben Durchlauf
-                        // neu posten, statt bis zum nächsten Refresh blind zu bleiben.
+                        // Message was deleted manually: drop the reference and repost in the same run
+                        // instead of waiting for the next refresh.
                         logger.info("Message for '{}' no longer exists — posting it again", streamer.loginName)
                         stateService.clearMessageReference(stateId)
                         state.messageIdLong = null
@@ -146,10 +146,7 @@ class TwitchNotifyService(
         )
     }
 
-    /**
-     * Immer der im State gespeicherte Channel: wird der Channel in der Config gewechselt, liegt
-     * die bestehende Nachricht noch im alten Kanal.
-     */
+    /** Always the channel stored in the state: after a config change the existing message is still in the old one. */
     private fun messageChannel(state: TwitchStreamState): GuildMessageChannel? {
         val channelId = state.channelIdLong ?: return null
         return guild.getTextChannelById(channelId)

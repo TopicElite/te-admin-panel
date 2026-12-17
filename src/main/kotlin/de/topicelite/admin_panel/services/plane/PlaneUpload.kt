@@ -3,19 +3,19 @@ package de.topicelite.admin_panel.services.plane
 import java.io.ByteArrayOutputStream
 import java.net.URI
 
-/** Reine Bausteine des presigned Uploads. */
+/** Pure building blocks of the presigned upload. */
 internal object PlaneUpload {
 
     /**
-     * Plane baut die Upload-Adresse aus dem eingehenden Request und setzt wegen `MINIO_ENDPOINT_SSL`
-     * `https://` davor, der Proxy spricht aber nur HTTP. Deshalb zählt nur der Pfad.
+     * Plane builds the upload address from the incoming request and prefixes `https://` because of
+     * `MINIO_ENDPOINT_SSL`, but the proxy only speaks HTTP. So only the path counts.
      */
     fun url(baseUrl: String, presignedUrl: String): String = baseUrl.trimEnd('/') + URI(presignedUrl).path
 
-    /** Von Hand gebaut: mit einer `MultiValueMap` sah MinIO einen leeren Rumpf. */
+    /** Built by hand: with a `MultiValueMap` MinIO saw an empty body. */
     fun body(boundary: String, fields: Map<String, String>, fileName: String, mimeType: String, bytes: ByteArray): ByteArray =
         ByteArrayOutputStream().apply {
-            // S3 erwartet die Policy-Felder vor der Datei.
+            // S3 expects the policy fields before the file.
             fields.forEach { (key, value) ->
                 write("--$boundary\r\nContent-Disposition: form-data; name=\"$key\"\r\n\r\n$value\r\n".toByteArray())
             }

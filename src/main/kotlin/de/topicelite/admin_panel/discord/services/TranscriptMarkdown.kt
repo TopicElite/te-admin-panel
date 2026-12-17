@@ -1,19 +1,19 @@
 package de.topicelite.admin_panel.discord.services
 
 /**
- * Discord-Markdown → HTML für das Ticket-Transcript. Alles Fremde läuft durch [escapeHtml];
- * Erwähnungen werden über [memberName] und [channelName] zu Namen aufgelöst.
+ * Discord Markdown to HTML for the ticket transcript. Everything foreign goes through [escapeHtml];
+ * mentions are resolved to names via [memberName] and [channelName].
  */
 internal class TranscriptMarkdown(
     private val memberName: (Long) -> String?,
     private val channelName: (Long) -> String?,
 ) {
-    /** Text einer normalen Nachricht (mit Spoilern). */
+    /** Text of a normal message (with spoilers). */
     fun message(raw: String): String = render(raw) { text ->
         SPOILER.replace(text) { "<span class=\"spoiler\">${it.groupValues[1]}</span>" }
     }
 
-    /** Text eines Components-V2-`TextDisplay` (mit Überschriften und Subtext). */
+    /** Text of a Components V2 `TextDisplay` (with headings and subtext). */
     fun container(text: String): String = render(text) { escaped ->
         val headed = HEADING.replace(escaped) {
             "<strong style=\"font-size: 17px; display: block; margin-bottom: 2px;\">${it.groupValues[1]}</strong>"
@@ -21,7 +21,7 @@ internal class TranscriptMarkdown(
         SUBTEXT.replace(headed) { "<span class=\"subtext\">${it.groupValues[1]}</span>" }
     }
 
-    /** Code wird vorab durch Platzhalter ersetzt, damit Escaping und Formatierung ihn nicht anfassen. */
+    /** Code is replaced by placeholders first so escaping and formatting do not touch it. */
     private fun render(text: String, blockFormat: (String) -> String): String {
         val codeBlocks = mutableListOf<String>()
         val inlineCode = mutableListOf<String>()

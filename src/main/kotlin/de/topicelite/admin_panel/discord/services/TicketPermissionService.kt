@@ -19,7 +19,7 @@ class TicketPermissionService(
     fun hasCategoryPermission(member: Member, category: TicketCategory): Boolean =
         member.hasPermission(Permission.ADMINISTRATOR) || member.isOwner || hasCategoryRole(member, category)
 
-    /** Ticket-Seite `/tickets/<nummer>`: eigenes Recht `canViewTickets` plus Rolle der Kategorie (wie beim Transcript). */
+    /** Ticket page `/tickets/<number>`: own permission `canViewTickets` plus the category role (as for the transcript). */
     fun canViewTicketPage(webUser: WebUser, ticket: Ticket): Boolean =
         webUser.administrator || (webUser.permissions.canViewTickets && memberHasCategoryRole(webUser, ticket))
 

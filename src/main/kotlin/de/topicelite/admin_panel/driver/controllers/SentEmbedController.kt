@@ -22,12 +22,12 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseBody
 
 /**
- * „Gesendete Embeds": Liste, Bearbeiten, Neu senden und Import alter Bot-Posts.
- * Teilt sich das Präfix `/embed` mit dem [EmbedBuilderController]; der Builder-Preload
- * (`/embed?sentId=`) liegt dort.
+ * "Sent embeds": list, edit, resend and import of older bot posts.
+ * Shares the `/embed` prefix with [EmbedBuilderController]; the builder preload
+ * (`/embed?sentId=`) lives there.
  *
- * Seitenzugriff wie der Builder; was jemand sieht und ändern darf, entscheidet der
- * [SentEmbedService] je Kanal.
+ * Page access like the builder; [SentEmbedService] decides per channel what someone may see
+ * and change.
  */
 @Controller
 @RequestMapping("/embed")
@@ -76,7 +76,7 @@ class SentEmbedController(
         }
     }
 
-    /** Nur aus der Liste entfernen — die Nachricht in Discord bleibt. */
+    /** Only removes from the list — the message in Discord stays. */
     @DeleteMapping("/api/sent/{id}")
     @ResponseBody
     fun removeSent(
@@ -91,7 +91,7 @@ class SentEmbedController(
         }
     }
 
-    /** Nach 410: neu senden. Body optional — ohne `payloadJson` wird der gespeicherte Stand gesendet. */
+    /** After 410: send anew. Body optional — without `payloadJson` the stored state is sent. */
     @PostMapping("/api/sent/{id}/repost")
     @ResponseBody
     fun repostSent(
@@ -170,7 +170,7 @@ class SentEmbedController(
     @JsonIgnoreProperties(ignoreUnknown = true)
     data class PreviewLinkRequest(val link: String = "")
 
-    // IDs als String — Discord-IDs überschreiten Number.MAX_SAFE_INTEGER
+    // IDs as String — Discord IDs exceed Number.MAX_SAFE_INTEGER
     @JsonIgnoreProperties(ignoreUnknown = true)
     data class ImportRequest(val channelId: String = "0", val messageIds: List<String> = emptyList())
 }

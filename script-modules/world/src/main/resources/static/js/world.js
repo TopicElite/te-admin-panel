@@ -1,12 +1,12 @@
 /**
- * Welt (/fivem/world) — te_world: Blips, NPCs, Fahrstühle, Bevölkerung (zweiter Block unten).
- * - Dialoge zum Anlegen/Bearbeiten, Vorbelegung aus data-* der Knöpfe
- * - Positionen als X/Y/Z-Felder; ein vector3/vector4 im X-Feld (data-coord-paste) wird verteilt
- * - Blip: Symbol- und Farbauswahl (blip-sprites.js, wie jobs.js)
- * - NPC: Ped-Auswahl mit Bildern (ped-models.js = Liste aus te_staff), Modell bleibt frei tippbar
- * - Fahrstuhl: Etagen als Zeilen, sortierbar per Griff ⠿ (wie die Job-Ränge) oder ↑/↓;
- *   beim Absenden als JSON nach floorsJson
- * Voraussetzung: modal.js (openModal), blip-sprites.js, ped-models.js.
+ * World (/fivem/world), te_world: blips, NPCs, elevators, population (second block below).
+ * - Create/edit dialogs, prefilled from the data-* of the buttons
+ * - Positions as X/Y/Z fields; a vector3/vector4 in the X field (data-coord-paste) is spread out
+ * - Blip: sprite and colour picker (blip-sprites.js, like jobs.js)
+ * - NPC: ped picker with images (ped-models.js = list from te_staff), the model stays free to type
+ * - Elevator: floors as rows, sortable by the handle ⠿ (like the job grades) or ↑/↓;
+ *   sent as JSON in floorsJson on submit
+ * Requires: modal.js (openModal), blip-sprites.js, ped-models.js.
  */
 (function () {
     'use strict';
@@ -31,16 +31,16 @@
         icon.classList.toggle('is-unknown', !Sprites.has(id));
     }
 
-    // Symbole in der Blip-Tabelle
+    // Sprites in the blip table
     document.querySelectorAll('.world-sprite').forEach(function (el) {
         paintIcon(el.querySelector('.blip-icon'), el.dataset.sprite, el.dataset.hex);
         var name = Sprites && Sprites.name(el.dataset.sprite);
         if (name) el.title = TEI18n.t('js.world.sprite-title', name, el.dataset.sprite);
     });
 
-    // ── vector3/vector4 einfügen → auf X/Y/Z(/Richtung) verteilen ──────
-    // Greift an jedem Feld mit data-coord-paste (X-Feld der Dialoge, X-Feld je Etage). Die
-    // Geschwister findet es über den Namen bzw. data-c im selben Formular/derselben Zeile.
+    // ── Paste vector3/vector4 → spread over X/Y/Z(/heading) ────────────
+    // Works on every field with data-coord-paste (X field of the dialogs, X field per floor). The
+    // sibling fields are found by name or data-c in the same form/row.
     document.addEventListener('paste', function (e) {
         var x = e.target.closest && e.target.closest('[data-coord-paste]');
         if (!x) return;
@@ -60,7 +60,7 @@
         }
     });
 
-    // ── Dialog füllen ─────────────────────────────────────────────────
+    // ── Fill dialog ───────────────────────────────────────────────────
     function field(form, name) { return form.querySelector('[name="' + name + '"]'); }
     function set(form, name, value) { var f = field(form, name); if (f) f.value = value == null ? '' : value; }
     function check(form, name, on) { var f = field(form, name); if (f) f.checked = !!on; }
@@ -115,7 +115,7 @@
         if (eb) open(eb.dataset.worldEdit, eb.dataset);
     });
 
-    // ── Blip-Dialog: Symbol + Farbe ───────────────────────────────────
+    // ── Blip dialog: sprite + colour ──────────────────────────────────
     var blipForm = document.querySelector('#blipModal form');
     var spriteBtn, colourBtn, spriteBox, colourBox, spriteGrid, spriteSearch;
     if (blipForm) {
@@ -200,7 +200,7 @@
         });
     }
 
-    // ── NPC-Dialog: Ped-Auswahl ───────────────────────────────────────
+    // ── NPC dialog: ped picker ────────────────────────────────────────
     var npcForm = document.querySelector('#npcModal form');
     var pedBtn, pedBox, pedGrid, pedSearch, pedImg;
     if (npcForm) {
@@ -224,7 +224,7 @@
         pedBox.hidden = true;
         pedBtn.setAttribute('aria-expanded', 'false');
     }
-    var PED_LIMIT = 120;   // Bilder kommen aus dem Netz: nicht 860 auf einmal laden
+    var PED_LIMIT = 120;   // Images come from the web: do not load 860 at once
     function renderPeds() {
         var q = pedSearch.value.trim().toLowerCase();
         var cur = field(npcForm, 'model').value.trim();
@@ -240,7 +240,7 @@
         }).join('') + (more > 0 ? '<p class="text-hint world-ped-more">' + esc(TEI18n.t('js.world.peds.more', more)) + '</p>' : '') +
             (list.length === 0 ? '<p class="text-hint world-ped-more">' + esc(TEI18n.t('js.world.peds.none')) + '</p>' : '');
     }
-    // Fehlende Ped-Bilder ausblenden: ein Listener in der Capture-Phase statt onerror= je Bild (CSP)
+    // Hide missing ped images: one capture-phase listener instead of onerror= per image (CSP)
     if (pedGrid) {
         pedGrid.addEventListener('error', function (e) {
             if (e.target.tagName === 'IMG') e.target.style.visibility = 'hidden';
@@ -268,9 +268,9 @@
         });
     }
 
-    // ── Fahrstuhl-Dialog: Etagen-Zeilen ───────────────────────────────
-    // Je Etage eine Zeile (Griff, Bezeichnung, X/Y/Z, Knöpfe). Beschreibung, Jobsperre und
-    // „Nur Ankunft" liegen hinter „Optionen" und klappen nur auf, wenn etwas gesetzt ist.
+    // ── Elevator dialog: floor rows ───────────────────────────────────
+    // One row per floor (handle, label, X/Y/Z, buttons). Description, job restriction and
+    // "Arrival only" sit behind "Options" and only expand when something is set.
     var elevForm = document.querySelector('[data-world-elevator-form]');
     var floorBody = elevForm && elevForm.querySelector('[data-world-floors]');
 
@@ -362,8 +362,8 @@
             if (e.target.closest('[data-floor-extra]')) syncOpts(e.target.closest('.world-floor'));
         });
 
-        // Ziehen wie bei den Job-Rängen: nur der Griff macht die Zeile ziehbar,
-        // sonst nähme jeder Klick ins Feld die ganze Zeile mit.
+        // Dragging as with the job grades: only the handle makes the row draggable,
+        // otherwise every click into a field would drag the whole row.
         var dragging = null;
         floorBody.addEventListener('mousedown', function (e) {
             var h = e.target.closest('[data-floor-handle]');
@@ -396,7 +396,7 @@
             dragging = null;
         });
 
-        // Absenden: Zeilen → JSON. Ganz leere Zeilen fallen weg; halbe meldet der Server mit Etagennummer.
+        // Submit: rows → JSON. Fully empty rows are dropped; the server reports partial ones with their floor number.
         elevForm.addEventListener('submit', function () {
             var floors = [];
             floorBody.querySelectorAll('.world-floor').forEach(function (row) {
@@ -412,9 +412,9 @@
 })();
 
 /**
- * Bevölkerung (Reiter „Bevölkerung“): Regler und Zahlenfeld je Wert halten sich gegenseitig,
- * Stufen-Knöpfe setzen einen Wert, darunter steht in Worten, was er ungefähr bewirkt.
- * Die Texte sind Erfahrungswerte für die Stadt; auf dem Land ist bei gleichem Wert weniger los.
+ * Population (tab "Population"): slider and number field of each value stay in sync,
+ * step buttons set a value, and a line below says roughly what it does.
+ * The texts are rules of thumb for the city; the countryside is quieter at the same value.
  */
 (function () {
     'use strict';

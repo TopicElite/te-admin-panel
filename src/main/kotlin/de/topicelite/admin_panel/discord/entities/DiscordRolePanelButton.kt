@@ -14,12 +14,11 @@ import org.hibernate.type.SqlTypes
 import jakarta.persistence.GenerationType
 
 /**
- * Ein Button eines [DiscordRolePanel]. Die Custom-ID enthält die **Zeilen-ID** dieses Buttons
- * (`te_cm_role-{id}`), nicht die Rolle — Änderungen greifen so ohne Neu-Senden, und ein gelöschter
- * Button antwortet „nicht mehr aktiv".
+ * A button of a [DiscordRolePanel]. The custom id holds this button's **row id** (`te_cm_role-{id}`), not the role,
+ * so changes apply without resending and a deleted button answers "no longer active".
  *
- * [panel] ist LAZY und `open-in-view` ist aus: außerhalb einer Transaktion nur über
- * `DiscordRolePanelButtonRepository.findWithPanel` laden.
+ * [panel] is LAZY and `open-in-view` is off: outside a transaction load it only through
+ * `DiscordRolePanelButtonRepository.findWithPanel`.
  */
 @Entity
 @Table(name = "discord_role_panel_button")
@@ -33,7 +32,7 @@ class DiscordRolePanelButton(
     @Column(length = 80)
     var label: String = "",
 
-    /** Unicode-Emoji oder `<:name:id>` / `<a:name:id>`; leer = ohne Emoji. */
+    /** Unicode emoji or `<:name:id>` / `<a:name:id>`; empty = no emoji. */
     @Column(length = 100)
     var emoji: String = "",
 

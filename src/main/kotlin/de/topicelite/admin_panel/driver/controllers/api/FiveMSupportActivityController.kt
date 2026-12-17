@@ -68,7 +68,7 @@ class FiveMSupportActivityController(
         return ResponseEntity.ok(ApiResponse(success = true))
     }
 
-    /** Without a time, for te_bridge before the event queue; remove once no server sends it (`fivem-services.md`). */
+    /** Without a time, for te_bridge before the event queue; remove once no server sends it. */
     @GetMapping("/staff/duty")
     fun staffDuty(
         @RequestParam discordId: Long,

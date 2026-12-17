@@ -1,15 +1,15 @@
-// Item-Bilder: Adresse der in den Einstellungen gewählten Quelle (ItemImages, endet auf /), vom Template
-// als window.ITEM_IMAGE_BASE gesetzt; ohne Vorspann die eigene Route des Panels (ItemImageController).
+// Item image source chosen in the settings (ItemImages, ends with /), set by the template as
+// window.ITEM_IMAGE_BASE; otherwise the panel's own route (ItemImageController).
 const ITEM_BASE_URL = window.ITEM_IMAGE_BASE || '/item-images/';
-// `?v=` aus ItemImageVersionService: Bilder werden unter gleichem Namen ersetzt, eine neue
-// Adresse umgeht die alte Browser-Kopie. Fehlt der Wert (Seite ohne Vorspann), bleibt es beim Namen.
+// `?v=` from ItemImageVersionService: images are replaced under the same name, so a new URL
+// bypasses the browser cache.
 const ITEM_IMAGE_QUERY = window.ITEM_IMAGE_VERSION ? '?v=' + window.ITEM_IMAGE_VERSION : '';
 const STORAGE_MIN_SLOTS = 10;
 
 /*
- * Wie in fivem-char-shared.js: der Bildserver ist case-sensitiv und kennt Waffen nur in
- * GROSSschreibung (`WEAPON_PISTOL.png`), normale Items nur klein. Der Name wird deshalb
- * unverändert angefragt, mit einmaligem Rückfall auf Kleinschreibung.
+ * As in fivem-char-shared.js: the image server is case-sensitive and has weapons only in
+ * UPPERCASE (`WEAPON_PISTOL.png`), regular items only in lowercase. So the name is requested
+ * as is, with one fallback to lowercase.
  */
 function makeItemImage(name) {
     const img = document.createElement('img');
@@ -129,10 +129,9 @@ function openVehItemRemoveModal(slot, name, label, count, type) {
     openModal('removeVehItemModal');
 }
 
-// ─── Kennzeichen ändern ──────────────────────────────────────────────────────
-// Die Live-Prüfung ist Komfort: verbindlich prüft der Server beim Absenden noch einmal
-// (Format, Vergabe, „Fahrzeug muss eingeparkt sein"). Ein deaktivierter Knopf hält niemanden
-// auf, der direkt postet — die Sperre sitzt in FiveMVehiclePlateService.
+// ─── Change plate ────────────────────────────────────────────────────────────
+// The live check is a convenience; FiveMVehiclePlateService checks again on submit (format,
+// uniqueness, vehicle must be stored).
 const PLATE_CHECK_DEBOUNCE_MS = 250;
 
 let plateCheckTimer = null;
@@ -155,7 +154,7 @@ function openPlateModal() {
     if (input) input.focus();
 }
 
-/** `ok = null` = neutraler Hinweis, sonst grün/rot; der Submit-Knopf folgt dem Zustand. */
+/** `ok = null` = neutral hint, otherwise green/red; the submit button follows the state. */
 function setPlateCheckState(ok, message) {
     const msg = document.getElementById('plateCheckMsg');
     const submit = document.getElementById('plateSubmit');
@@ -180,7 +179,7 @@ function initPlateCheck() {
             fetch(base + '/check?candidate=' + encodeURIComponent(value), { headers: { 'Accept': 'application/json' } })
                 .then(r => r.ok ? r.json() : Promise.reject(r.status))
                 .then(data => {
-                    // Antwort verwerfen, wenn inzwischen weitergetippt wurde
+                    // Stale response: the user kept typing.
                     if (input.value.trim() !== value) return;
                     setPlateCheckState(data.ok === true, data.message || '');
                 })
@@ -189,7 +188,7 @@ function initPlateCheck() {
     });
 }
 
-/** Fundstellen des aktuellen Kennzeichens — einmal je Seitenaufruf, beim ersten Öffnen. */
+/** Occurrences of the current plate, loaded once per page on first open. */
 function loadPlateScan() {
     const box = document.getElementById('plateScanBox');
     const base = plateBaseUrl();
@@ -202,7 +201,7 @@ function loadPlateScan() {
             if (!data.reachable) {
                 box.textContent = data.error || TEI18n.t('js.fivem.db-unreachable');
                 box.style.color = 'var(--danger)';
-                plateScanLoaded = false; // beim nächsten Öffnen erneut versuchen
+                plateScanLoaded = false; // retry on next open
                 return;
             }
             const head = document.createElement('div');
@@ -229,11 +228,10 @@ function loadPlateScan() {
         });
 }
 
-// ─── Fahrzeug löschen ────────────────────────────────────────────────────────
-// Die Vorschau zeigt jede Fundstelle des Kennzeichens; abwählbare (eigene Kennzeichen-Spalte in
-// einer anderen Tabelle) tragen eine Checkbox. Abgewählt ⇒ hidden `keep`-Feld, die Zeile bleibt
-// stehen. Verbindlich scannt und teilt der Server beim Absenden erneut ein
-// (FiveMVehicleDeleteService) — ein `keep` für eine Pflicht-Fundstelle ignoriert er.
+// ─── Delete vehicle ──────────────────────────────────────────────────────────
+// The preview lists every occurrence of the plate; optional ones (own plate column in another
+// table) get a checkbox. Unticked ⇒ hidden `keep` field, the row stays. The server rescans and
+// reclassifies on submit (FiveMVehicleDeleteService) and ignores `keep` for mandatory ones.
 let deleteScanLoaded = false;
 
 function openDeleteModal() {
@@ -269,7 +267,7 @@ function loadDeleteScan() {
             if (!data.reachable) {
                 box.textContent = data.error || TEI18n.t('js.fivem.db-unreachable');
                 box.style.color = 'var(--danger)';
-                deleteScanLoaded = false; // beim nächsten Öffnen erneut versuchen
+                deleteScanLoaded = false; // retry on next open
                 return;
             }
             const groups = [
@@ -316,7 +314,6 @@ function loadDeleteScan() {
         });
 }
 
-// Knöpfe „Ändern" (Kennzeichen) und „Fahrzeug löschen" (data-action, actions.js)
 TEActions.register({
     openPlateModal() { openPlateModal(); },
     openDeleteModal() { openDeleteModal(); },

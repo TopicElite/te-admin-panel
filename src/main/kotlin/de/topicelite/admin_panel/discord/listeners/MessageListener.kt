@@ -53,14 +53,14 @@ class MessageListener(
         }
     }
 
-    /** Nur die sendende Instanz — eine zweite mit demselben Bot würde sonst mit-claimen. */
+    /** Sending instance only; a second one with the same bot would claim too. */
     private fun registerTeamReply(event: MessageReceivedEvent, ticket: Ticket) {
         val member = event.member ?: return
         if (!discordGateway.sendsToDiscord() || !discordBindingService.isTeam(member)) return
         userService.getUserByDiscordIdLong(member.discordId)?.let { ticketService.registerTeamReply(ticket, member, it) }
     }
 
-    /** Zählt Nachrichten aktiver Teammitglieder in offenen Tickets und den zusätzlichen Ticket-Kategorien. */
+    /** Counts messages of active team members in open tickets and the extra ticket categories. */
     private fun countSupportMessage(event: MessageReceivedEvent, ticket: Ticket?) {
         val countsAsTicket = ticket?.let { it.status != TicketStatus.CLOSED }
             ?: isExtraTicketCategory(event.channel.asTextChannel().parentCategoryIdLong)

@@ -3,7 +3,7 @@ package de.topicelite.admin_panel.scriptmodules.world
 import de.topicelite.admin_panel.i18n.UiMessage
 import de.topicelite.admin_panel.models.fiveMDatabase.JobVec3
 
-/** Welt aus `te_world` (Tabellen `te_world_blips`, `te_world_npcs`, `te_world_elevators`) — `docs/jobs-world.md`. */
+/** World of `te_world` (tables `te_world_blips`, `te_world_npcs`, `te_world_elevators`), see `docs/jobs-world.md`. */
 
 data class WorldBlip(
     val id: Long,
@@ -29,8 +29,8 @@ data class WorldNpc(
 )
 
 /**
- * Eine Etage. [jobs] = Jobsperre (Jobname → Mindest-Rang), leer = jeder darf.
- * [arrivalOnly] = nur Ankunftsort, dort kann man nicht einsteigen.
+ * A floor. [jobs] = job restriction (job name → minimum grade), empty = everyone.
+ * [arrivalOnly] = arrival point only, boarding is not possible there.
  */
 data class WorldFloor(
     val label: String,
@@ -40,11 +40,11 @@ data class WorldFloor(
     val jobs: Map<String, Int> = emptyMap(),
     val arrivalOnly: Boolean = false,
 ) {
-    /** Jobsperre als Text fürs Formular: `ambulance:0, police:2`. */
+    /** Job restriction as form text: `ambulance:0, police:2`. */
     val jobsText: String get() = jobs.entries.sortedBy { it.key }.joinToString(", ") { "${it.key}:${it.value}" }
 }
 
-/** [direct] = Durchgang: genau zwei Punkte, die Option springt ohne Menü zum anderen. */
+/** [direct] = passage: exactly two points, the option jumps to the other one without a menu. */
 data class WorldElevator(
     val id: Long,
     val name: String,
@@ -53,7 +53,7 @@ data class WorldElevator(
     val enabled: Boolean,
     val updatedBy: String?,
 ) {
-    /** Für den Bearbeiten-Dialog (data-floors): `[{label,x,y,z,heading,description,jobs,arrivalOnly}]`, jobs als Text. */
+    /** For the edit dialog (data-floors): `[{label,x,y,z,heading,description,jobs,arrivalOnly}]`, jobs as text. */
     val floorsJson: String get() = com.fasterxml.jackson.module.kotlin.jacksonObjectMapper().writeValueAsString(
         floors.map {
             mapOf("label" to it.label, "x" to it.coords.x, "y" to it.coords.y, "z" to it.coords.z, "heading" to it.heading,
@@ -63,8 +63,8 @@ data class WorldElevator(
 }
 
 /**
- * Bevölkerung aus `te_world_population` (eine Zeile). Prozent von GTA im Story-Modus (100 = normal),
- * 0–150. [onesyncPopulation] meldet `te_world` beim Start: `false` = Convar aus, nichts spawnt.
+ * Population from `te_world_population` (one row). Percent of GTA story mode (100 = normal),
+ * 0–150. [onesyncPopulation] is reported by `te_world` at start: `false` = convar off, nothing spawns.
  */
 data class WorldPopulation(
     val peds: Int,

@@ -9,40 +9,39 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Reine Text-Logik für `/report` (kein Bean, unit-getestet): Thema prüfen, freien Text entschärfen,
- * Blöcke für den internen Thread.
+ * Pure text logic for `/report` (no bean, unit-tested): validate the topic, defuse free text, build the
+ * blocks for the internal thread.
  *
- * ⚠️ Im internen Thread darf **nie** `<@id>` eines erfassten Spielers stehen: Eine Erwähnung in einem
- * privaten Thread fügt die Person dem Thread hinzu — sie sähe dann alle Infos. Discord deshalb als
- * Klartext, und jeder freie Text (Thema, FiveM-/Charakternamen) läuft durch [defuse].
+ * ⚠️ The internal thread must **never** contain `<@id>` of a captured player: a mention in a private
+ * thread adds the person to it, and they would see everything. So Discord names are plain text, and all
+ * free text (topic, FiveM/character names) goes through [defuse].
  */
 object IngameReportTexts {
     const val TOPIC_MIN = 5
     const val TOPIC_MAX = 200
 
-    /** Je Spieler-Block höchstens so viele Zeichen (6 Blöcke + Kopf passen in Discords 4000). */
+    /** Maximum characters per player block (6 blocks + head fit into Discord's 4000). */
     const val PLAYER_BLOCK_MAX = 600
 
-    /** Spieler je Thread-Nachricht: je Block TextDisplay + ActionRow (2 Buttons) + Trenner = 5 Komponenten, Grenze 40. */
+    /** Players per thread message: per block TextDisplay + ActionRow (2 buttons) + separator = 5 components, limit 40. */
     const val PLAYERS_PER_MESSAGE = 6
 
     /** Time of a report outside Discord, in the system time zone (`SystemTime.format`). */
     const val TIME_PATTERN = "dd.MM.yyyy HH:mm:ss"
 
-    /** Zeilenumbrüche und Mehrfach-Leerzeichen zusammenfassen, entschärfen, auf [TOPIC_MAX] kürzen. */
+    /** Collapses line breaks and repeated spaces, defuses, truncates to [TOPIC_MAX]. */
     fun cleanTopic(raw: String): String =
         defuse(raw.replace(Regex("\\s+"), " ").trim()).take(TOPIC_MAX)
 
-    /** `null` = gültig, sonst die Meldung für den Spieler. */
+    /** `null` = valid, otherwise the message for the player. */
     fun validateTopic(topic: String): String? = when {
         topic.length < TOPIC_MIN -> "Bitte beschreib kurz, worum es geht (mindestens $TOPIC_MIN Zeichen)."
         else -> null
     }
 
     /**
-     * Macht Erwähnungen und Markdown-Links unwirksam: `@` bekommt ein unsichtbares Leerzeichen
-     * (`<@123>`, `@everyone`, `@here` pingen und erwähnen dann nicht mehr), Backticks werden zu
-     * Hochkommas (sonst bricht der Codeblock).
+     * Neutralizes mentions and Markdown links: `@` gets an invisible space (so `<@123>`, `@everyone`,
+     * `@here` no longer ping or mention), backticks become apostrophes (otherwise the code block breaks).
      */
     fun defuse(text: String): String = text
         .replace("@", "@​")
@@ -64,10 +63,10 @@ object IngameReportTexts {
         else -> "Sitz ${seat + 2}"
     }
 
-    /** Charakter-Kennung (ESX `char1:abc…`, QBCore `citizenid`) → Pfad zur Charakter-Seite, leer → `null`. */
+    /** Character identifier (ESX `char1:abc…`, QBCore `citizenid`) → path to the character page, blank → `null`. */
     fun charPath(identifier: String): String? = CharacterLinks.view(identifier)
 
-    /** Values of the template `REPORT_SNAPSHOT` (head in the internal thread); [reporterLabel] = Charakter (ID) · Discord-Name (ID). */
+    /** Values of the template `REPORT_SNAPSHOT` (head in the internal thread); [reporterLabel] = character (ID) · Discord name (ID). */
     fun headerValues(report: IngameReport, reporterLabel: String, playerCount: Int): Map<String, String> = mapOf(
         "report.id" to report.id.toString(),
         "reporter" to reporterLabel,
@@ -80,7 +79,7 @@ object IngameReportTexts {
         "position" to "x ${report.posX.roundToInt()} · y ${report.posY.roundToInt()} · z ${report.posZ.roundToInt()}",
     )
 
-    /** Ein Spieler-Block. [discordLabel] = Discord-Name aus der Panel-DB (Klartext, keine Erwähnung). */
+    /** One player block. [discordLabel] = Discord name from the panel DB (plain text, no mention). */
     fun playerBlock(p: IngameReportPlayer, discordLabel: String?): String {
         val text = buildString {
             append("**#").append(p.serverId).append(' ').append(p.charName.ifBlank { p.fivemName }).append("**")
@@ -118,13 +117,13 @@ object IngameReportTexts {
         else -> "❌ " + IngameReportShot.label(status)
     }
 
-    /** Dateiname im Thread: `<serverId>_<name>.jpg`, nur sichere Zeichen. */
+    /** File name in the thread: `<serverId>_<name>.jpg`, safe characters only. */
     fun fileName(p: IngameReportPlayer, ext: String): String {
         val name = p.charName.ifBlank { p.fivemName }.replace(Regex("[^A-Za-z0-9_-]+"), "_").trim('_').take(40)
         return "${p.serverId}_${name.ifBlank { "player" }}.$ext"
     }
 
-    /** Zeile „Ohne Bild: …“ für die letzte Bildnachricht, `null` wenn alle eins haben. */
+    /** "Without image: …" line for the last image message, `null` if everyone has one. */
     fun missingLine(players: List<IngameReportPlayer>): String? {
         val missing = players.filter { it.screenshotStatus != IngameReportShot.OK }
         if (missing.isEmpty()) return null
@@ -133,7 +132,7 @@ object IngameReportTexts {
         }
     }
 
-    /** Text im Spiel ohne Discord-Markdown. */
+    /** In-game text without Discord Markdown. */
     fun plain(text: String): String = text.replace("**", "").replace(Regex("<#\\d+>"), "").trim()
 
     fun formatMb(bytes: Long): String = String.format(Locale.GERMANY, "%.1f MB", bytes / 1_048_576.0)

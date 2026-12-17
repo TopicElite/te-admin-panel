@@ -12,17 +12,16 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * Gebündelter Abgleich aller überwachten Streamer: ein Helix-Call, danach je Streamer eine
- * Messung für die Historie und ein `reconcile` für Discord.
+ * Batched refresh of all watched streamers: one Helix call, then per streamer one history sample and
+ * one `reconcile` for Discord.
  *
- * Gleichzeitig das Sicherheitsnetz des Features — verpasst der ClientHelper ein Event (Neustart,
- * API-Hänger), korrigiert der nächste Durchlauf den Zustand von selbst. Die Event-Anbindung ist
- * damit nur eine Beschleunigung, keine harte Abhängigkeit.
+ * Also the safety net: if the ClientHelper misses an event (restart, API hang), the next run fixes the
+ * state, so events are only a speed-up.
  *
- * Seit v1.49.0 ist der Durchlauf zusätzlich die **einzige** Messquelle der Stream-Statistik
- * (`TwitchSessionService`) — deshalb der feste Takt und deshalb misst der Event-Pfad nicht mit.
+ * It is the only sample source of the stream statistics (`TwitchSessionService`), hence the fixed
+ * interval and no sampling on the event path.
  *
- * Der Takt kommt aus `twitch.refresh-interval-seconds` und wird vor jedem Durchlauf neu gelesen.
+ * The interval comes from `twitch.refresh-interval-seconds` and is re-read before every run.
  */
 @BelongsToModule("twitch")
 @Service
@@ -37,7 +36,7 @@ class TwitchRefreshScheduler(
 
     private val logger = LoggerFactory.getLogger(TwitchRefreshScheduler::class.java)
 
-    /** Fester Abstand statt Cron, eine Zeitzone spielt keine Rolle. Die erste Minute gibt JDA Zeit zum Hochlaufen. */
+    /** Fixed delay instead of cron, so no time zone is involved. The first minute gives JDA time to start. */
     override fun configureTasks(registrar: ScheduledTaskRegistrar) {
         registrar.addTriggerTask(::refreshActiveStreams, Trigger { context ->
             val last = context.lastCompletion() ?: return@Trigger Instant.now().plus(FIRST_RUN_DELAY)
@@ -46,7 +45,7 @@ class TwitchRefreshScheduler(
     }
 
     fun refreshActiveStreams() {
-        // Kein Client ohne aktives Modul `twitch` (TwitchHelixService) — der Trigger-Task läuft am Job-Wächter vorbei
+        // No client without the `twitch` module; this trigger task bypasses the job guard
         if (!helixService.available) return
 
         val streamers = streamerService.getEnabled()
@@ -59,9 +58,8 @@ class TwitchRefreshScheduler(
             try {
                 val snapshot = liveByLogin[streamer.loginName.lowercase()]
 
-                // ⚠️ Aufzeichnen IMMER — auch wenn die Discord-Benachrichtigungen aus sind.
-                // Hinge die Messung am selben Schalter, würde die Statistik still austrocknen,
-                // sobald jemand die Posts abschaltet, und niemand würde es bemerken.
+                // Always record, even with Discord notifications off: otherwise the statistics
+                // would silently stop as soon as someone disables the posts.
                 sessionService.record(
                     streamer,
                     snapshot,
@@ -70,7 +68,7 @@ class TwitchRefreshScheduler(
 
                 if (config.enabled) notifyService.reconcile(streamer, snapshot)
             } catch (e: Exception) {
-                // Ein kaputter Streamer darf den Rest des Durchlaufs nicht mitreissen.
+                // One broken streamer must not abort the rest of the run.
                 logger.warn("Refresh for '{}' failed: {}", streamer.loginName, e.message, e)
             }
         }

@@ -14,9 +14,9 @@ internal fun Ticket.isClosed(): Boolean = status == TicketStatus.CLOSED || statu
 internal fun Ticket.isOpenedBy(discordId: DiscordId): Boolean = openedBy.discordIdLong == discordId.value
 
 /**
- * Ticket einer Interaktion samt Rechte-Prüfung (Kategorie-Recht, wo erlaubt auch der Ersteller).
- * Jede Funktion antwortet bei `null` selbst ephemer. Modals prüfen erneut — zwischen Öffnen und
- * Absenden kann das Ticket gelöscht oder die Rolle entzogen worden sein.
+ * Ticket of an interaction including the permission check (category permission, where allowed also the
+ * creator). Every function replies ephemerally itself on `null`. Modals check again: between opening and
+ * submitting, the ticket may have been deleted or the role revoked.
  */
 internal class TicketGuard(
     private val ticketService: TicketService,
@@ -24,15 +24,15 @@ internal class TicketGuard(
     private val permissions: TicketPermissionService,
     private val bot: BotTexts,
 ) {
-    /** Befehl oder Modal im Ticket-Kanal. */
+    /** Command or modal in the ticket channel. */
     fun forCommand(event: IReplyCallback, channelId: Long, allowCreator: Boolean): Ticket? =
         check(event, ticketService.findByChannelId(channelId), allowCreator, bot.get("bot.tickets.no-ticket"), bot.get("bot.tickets.not-allowed.command"))
 
-    /** Knopf an einer Ticket-Nachricht (Kanal-ID in der Button-ID). */
+    /** Button on a ticket message (channel ID in the button ID). */
     fun forButton(event: IReplyCallback, channelId: Long, allowCreator: Boolean = false): Ticket? =
         check(event, ticketService.findByChannelId(channelId), allowCreator, bot.get("bot.tickets.not-found"), bot.get("bot.tickets.not-allowed.action"))
 
-    /** „Abbrechen“ an der Schließanfrage: das Team, solange die Anfrage läuft. */
+    /** "Cancel" on the close request: the team, while the request is pending. */
     fun forCloseRequestByTeam(event: IReplyCallback, ticketId: Long): Ticket? {
         val ticket = check(event, byId(ticketId), false, bot.get("bot.tickets.not-found"), bot.get("bot.tickets.not-allowed.action"))
             ?: return null
@@ -40,8 +40,8 @@ internal class TicketGuard(
     }
 
     /**
-     * Bestätigen oder Ablehnen der Schließanfrage: nur der Ersteller, nicht über das Kategorie-Recht.
-     * Die Knöpfe bleiben an der alten Anfrage stehen — nach Abbruch oder Ablehnung zählen sie nicht mehr.
+     * Confirming or rejecting the close request: only the creator, not via the category permission.
+     * The buttons stay on the old request; after cancel or rejection they no longer count.
      */
     fun forCloseRequestByCreator(event: IReplyCallback, ticket: Ticket?, missingText: String, refusal: String): Ticket? {
         if (ticket == null) return refuse(event, missingText)

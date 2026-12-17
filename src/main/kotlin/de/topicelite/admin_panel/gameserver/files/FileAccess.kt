@@ -2,6 +2,7 @@ package de.topicelite.admin_panel.gameserver.files
 
 import de.topicelite.admin_panel.gameserver.ssh.SshTarget
 import de.topicelite.admin_panel.i18n.UiMessage
+import java.io.InputStream
 import java.security.MessageDigest
 
 /**
@@ -56,10 +57,29 @@ interface FileAccess {
     fun read(path: String, maxBytes: Int = DEFAULT_MAX_BYTES): ByteArray
 
     /**
+     * Opens a file for reading, for copies of any size; the caller closes the stream. An implementation
+     * without streams falls back to [read] up to [STREAM_FALLBACK_MAX_BYTES].
+     */
+    fun openRead(path: String): InputStream
+
+    /**
      * Writes [content] completely or not at all: an existing file keeps its owner, mode and inode, a
      * new one takes both from [permissionsLike] or its folder. Missing folders are created.
      */
     fun write(path: String, content: ByteArray, mode: WriteMode = WriteMode.UPSERT, permissionsLike: String? = null)
+
+    /** [write] for content of any size, read from [content] until its end; the caller closes it. */
+    fun writeFrom(path: String, content: InputStream, mode: WriteMode = WriteMode.UPSERT)
+
+    /** Where the symlink [path] points, exactly as stored in the link (relative or absolute). */
+    fun readSymlink(path: String): String
+
+    /**
+     * Creates the symlink [path] pointing to [linkTarget], which is stored as given and not checked: a link
+     * that leaves the root stays unusable, every later access through it is refused. Missing folders are
+     * created; [path] must not exist. Refused below a root with [SymlinkPolicy.FORBIDDEN].
+     */
+    fun createSymlink(path: String, linkTarget: String)
 
     fun exists(path: String): Boolean
 
@@ -87,8 +107,18 @@ interface FileAccess {
     /** Checks many paths at once, over SSH in a single call. */
     fun check(paths: List<String>): PathCheck
 
+    /**
+     * Remote only: rsync on the panel host can reach this folder over SSH, because the host runs a shell
+     * with rsync. An access without that (SFTP only, Windows) answers `false`, transfers then copy through
+     * [openRead]/[writeFrom]. The panel host's own rsync is checked by the transfer itself.
+     */
+    val remoteRsync: Boolean get() = true
+
     companion object {
         const val DEFAULT_MAX_BYTES = 8 * 1024 * 1024
+
+        /** Largest file an implementation without streams copies (held in memory once). */
+        const val STREAM_FALLBACK_MAX_BYTES = 512 * 1024 * 1024
 
         fun sha256(bytes: ByteArray): String =
             MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }

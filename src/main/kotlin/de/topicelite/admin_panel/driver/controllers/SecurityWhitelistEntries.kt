@@ -10,15 +10,15 @@ import de.topicelite.admin_panel.services.fivem.FiveMApiService
 import de.topicelite.admin_panel.time.utcNow
 
 /**
- * Einen Spieler auf die Security-Whitelist setzen und den Spielserver informieren — gemeinsam für
- * die Whitelist-Seite, die CheaterStats-Übersicht und die Akte.
+ * Puts a player on the security whitelist and informs the game server — shared by the whitelist
+ * page, the CheaterStats overview and the player record.
  */
 class SecurityWhitelistEntries(
     private val repository: SecurityWhitelistRepository,
     private val fiveMApiService: FiveMApiService,
 ) {
 
-    /** `false`, wenn der Spieler schon auf der Whitelist steht (dann ändert sich nichts). */
+    /** `false` if the player is already whitelisted (then nothing changes). */
     fun add(user: User, by: WebUser, reason: String, bypassAccountAge: Boolean, bypassCheaterStats: Boolean): Boolean {
         if (repository.existsByUser(user)) return false
         repository.save(SecurityWhitelist(

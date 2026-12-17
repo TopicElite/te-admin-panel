@@ -88,6 +88,7 @@ Die ConVars liest te_bridge beim Start. Nach einer Änderung den Server neu star
 | `te_bridge_log_webhook` | leer | Discord-Webhook für Log-Einträge ohne eigenen Webhook ([Discord-Log](#discord-log-und-team-aktionen)) |
 | `te_bridge_log_webhook_<kategorie>` | leer | Discord-Webhook einer Kategorie, z. B. `te_bridge_log_webhook_menu`; bei jedem Eintrag gelesen, kein Neustart nötig |
 | `te_bridge_log_webhook_min_level` | `warn` | niedrigste Stufe der Einträge ohne Team-Aktion an `te_bridge_log_webhook`: `debug`, `info`, `warn`, `error` (Team-Aktionen gehen immer) |
+| `te_bridge_update_check` | `true` | sucht nach neueren Releases der te_-Resources ([Updates](#updates)); `false` = nie, gar keine Anfrage. Bei jeder Prüfung gelesen, kein Neustart nötig |
 
 ### Welche Adresse wohin { #welche-adresse-wohin }
 
@@ -209,10 +210,36 @@ Spieler es wartet, und nach Ablauf der Zeit die Spieler-IDs ohne Meldung; gestar
 Nach einer neuen Version mit geändertem `fxmanifest.lua` vor `restart te_bridge` einmal `refresh`; ein bloßer
 Neustart liest das alte Manifest.
 
+### Updates { #updates }
+
+te_bridge sagt in der Server-Konsole, wenn es für eine laufende te_-Resource (te_bridge, te_staff, te_jobs,
+te_world und die Resources aus te-scripts) ein neueres Release auf GitHub gibt:
+
+```text
+[te_bridge] update available: te_staff 1.0.1 -> 1.1.0  https://github.com/TopicElite/te-admin-panel/releases/tag/v1.1.0
+```
+
+Sie fragt 2 Minuten nach ihrem Start und danach alle 12 Stunden (plus bis zu 30 Minuten, damit nicht alle Server
+gleichzeitig fragen). Jedes Release enthält eine Datei `versions.json` mit der neuesten Version jeder Resource seines
+Repositorys; te_bridge lädt diese Datei aus dem neuesten Release von `TopicElite/te-admin-panel` und von
+`TopicElite/te-scripts` — zwei einfache Downloads, ohne Token und ohne Angaben über deinen Server (liefert der
+Download nichts Brauchbares, liest sie die Adresse einmal über die GitHub-API). Jede Version wird einmal je Laufzeit
+des Servers genannt; braucht sie eine neuere te_bridge als deine, hängt die Zeile `(needs te_bridge >= x.y.z)` an.
+Ohne Netz oder vor dem ersten Release mit dieser Datei bleibt sie still und behält den letzten Stand. Verglichen wird
+nach Semantic Versioning: Ein Entwicklungsstand oder Release-Kandidat ist älter als das Release seiner Nummer, also
+bekommen `1.2.0-SNAPSHOT` und `1.2.0-rc.1` das Release `1.2.0` angeboten, `1.3.0-SNAPSHOT` nicht. Eine Resource mit
+nicht lesbarer Version wird nie verglichen. Vorabversionen werden nie angeboten.
+
+`te_bridge updates` in der Server-Konsole zeigt den letzten Stand und prüft erneut (höchstens einmal je Minute). Das
+Panel zeigt dieselbe Liste für den Server (Health-Antwort), und te_staff sagt es Admins einmal beim Betreten
+([te_staff-Einstellungen](te-staff.de.md#settings)). `set te_bridge_update_check false` schaltet alles ab.
+
 ### Meldungen in der Konsole
 
 | Meldung | Bedeutung |
 |---|---|
+| `… needs te_bridge >= …, this is … — update te_bridge` | Eine Resource nennt in ihrem Manifest (`te_bridge_min`) eine neuere te_bridge als die laufende. Sie läuft weiter, ihr können aber Exports fehlen; te_bridge aktualisieren ([Versionen der Schnittstelle](bridge-api.de.md#versions)) |
+| `update available: …` | Ein neueres Release einer laufenden te_-Resource, siehe [Updates](#updates) |
 | `this server is not the main server in the panel …` | Information, einmal je Start. Das Panel nimmt Meldungen (Spieler, Banns, Logs) nur vom Hauptserver an; jeder andere Server schickt sie zwar, das Panel lehnt sie aber ab und te_bridge verwirft sie (sie stauen sich nicht). Anfragen des Panels an diesen Server funktionieren, und seine Spieldaten lassen sich über die [Server-Auswahl](servers.de.md#spieldaten-eines-anderen-servers) ansehen |
 | `the panel at … refuses the address this server sends from (403) …` | Das Panel lehnt den Absender ab, siehe oben. Meldungen warten und gehen raus, sobald die Adresse erlaubt ist |
 | `the panel at … refuses the signature (401) …` | `te_bridge_key` weicht vom Schlüssel im Panel ab, oder die Uhren liegen über zwei Minuten auseinander. Meldungen warten |

@@ -34,54 +34,24 @@ class SshClientTest {
     private fun client(processes: ProcessRunner = FakeProcesses(result(0))) = SshClient(KnownHostsStore(dataDir.toString()), processes)
 
     @Test
-    fun `the command checks the host key strictly against the own file and reads no other configuration`() {
-        val command = client().command(target, RemoteScript.READ)
+    fun `the rsync shell checks the host key strictly against the own file and reads no other configuration`() {
+        val command = client().rsyncShell(target).split(' ')
         val options = command.windowed(2).filter { it[0] == "-o" }.map { it[1] }
         assertContains(options, "StrictHostKeyChecking=yes")
         assertContains(options, "HostKeyAlias=game-server-test")
-        assertContains(options, "GlobalKnownHostsFile=/dev/null")
+        val userFile = options.single { it.startsWith("UserKnownHostsFile=") }.substringAfter('=')
+        assertEquals("GlobalKnownHostsFile=$userFile", options.single { it.startsWith("GlobalKnownHostsFile=") })
+        assertFalse(options.any { it.contains("/dev/null") }, "no /dev/null: Windows OpenSSH has none")
         assertContains(options, "UpdateHostKeys=no")
         assertContains(options, "BatchMode=yes")
         assertTrue(options.any { it.startsWith("UserKnownHostsFile=") && it.contains("ssh/test.known_hosts") })
         assertEquals("none", command[command.indexOf("-F") + 1])
-        assertEquals(listOf("-l", "deploy", "--", "192.0.2.5"), command.subList(command.indexOf("-l"), command.size - 1))
         assertFalse(command.any { it.contains("accept-new") || it.contains("StrictHostKeyChecking=no") })
     }
 
     @Test
-    fun `the remote command is the same for every value, values travel on stdin`() {
-        val processes = FakeProcesses(result(0))
-        val evil = "/srv/\$(reboot)'; rm -rf / #"
-        client(processes).run(target, RemoteScript.WRITE, listOf(evil, "sha", "UPSERT", ""), "content".toByteArray())
-        val first = processes.command
-        assertFalse(first.joinToString(" ").contains("reboot"))
-        assertEquals("$evil\u0000sha\u0000UPSERT\u0000\u0000content", processes.stdin.toString(Charsets.UTF_8))
-
-        client(processes).run(target, RemoteScript.WRITE, listOf("/other", "", "", ""))
-        assertEquals(first, processes.command)
-    }
-
-    @Test
-    fun `NUL in an argument is refused`() {
-        assertFailsWith<IllegalArgumentException> { client().run(target, RemoteScript.READ, listOf("a\u0000b", "1")) }
-    }
-
-    @Test
-    fun `scripts are plain LF without single quotes`() {
-        RemoteScript.entries.forEach { script ->
-            assertFalse(script.text.contains('\r'), script.name)
-            assertFalse(script.text.contains('\''), "${script.name}: single quotes would need escaping")
-        }
-    }
-
-    @Test
-    fun `a changed host key is told apart from other connection problems`() {
-        val changed = FakeProcesses(result(255, "@@@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @@@\nHost key verification failed."))
-        assertFailsWith<HostKeyMismatchException> { client(changed).run(target, RemoteScript.READ, listOf("/a", "1")) }
-        val refused = FakeProcesses(result(255, "ssh: connect to host 192.0.2.5 port 2222: Connection refused"))
-        val error = assertFailsWith<SshConnectionException> { client(refused).run(target, RemoteScript.READ, listOf("/a", "1")) }
-        assertContains(error.message!!, "Connection refused")
-        assertEquals(44, client(FakeProcesses(result(44))).run(target, RemoteScript.READ, listOf("/a", "1")).exitCode)
+    fun `without confirmed host keys there is no SFTP connection at all`() {
+        assertFailsWith<HostKeyNotConfirmedException> { client().sftp(target.copy(hostKeys = emptyList())) { } }
     }
 
     @Test

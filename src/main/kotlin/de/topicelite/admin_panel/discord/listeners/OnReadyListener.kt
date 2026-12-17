@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service
 
 /**
  * After every connection: registers the commands of the active modules ([SlashCommands]) and checks the
- * voice-support channels. Registers again when "Diese Instanz sendet an Discord" or a module with commands
+ * voice-support channels. Registers again when "This instance sends to Discord" or a module with commands
  * is switched.
  */
 @BelongsToModule("panel")
@@ -48,14 +48,14 @@ class OnReadyListener(
     }
 
     private fun syncCommands() {
-        // `updateCommands` ersetzt den ganzen Satz der Application. Teilen sich zwei Instanzen einen
-        // Bot, registriert nur die, die an Discord sendet (Einstellung „Diese Instanz sendet an Discord").
+        // `updateCommands` replaces the application's whole set. When two instances share a bot, only
+        // the one that sends to Discord registers.
         if (!discordGateway.sendsToDiscord()) {
             logger.info("Discord commands NOT registered: this instance does not send to Discord " +
                 "(Settings -> Discord) - the command set on the server stays unchanged")
             return
         }
-        // Immer der volle Satz der aktiven Module: ein Teil-Satz würde Befehle löschen.
+        // Always the full set of active modules: a partial set would delete commands.
         discordGateway.requireGuild().updateCommands()
             .addCommands(SlashCommands.forModules { modules.isEnabled(it) })
             .queue(

@@ -74,7 +74,18 @@ The technical name cannot be changed afterwards, only the display name.
 
 - **Type**: Legal, State or Illegal. Which types count as a faction is a [game rule](#rules) (by default State and
   Illegal): a [faction ban](characters.md#faction-ban) keeps a character out of such jobs.
-- Other modules add their cards here (for example the phone settings of a company).
+- **Services app**: how the job appears in the app "Dienste" of te_apps on phone and tablet.
+  **Default from the config.lua of te_jobs** keeps what the server's `config.lua` says for the job (nothing, if it is
+  not listed there). **Own entry for this job** overrides it: shown in the app or not, can be called, can be
+  messaged, the place under the name (empty = title of the first location) and up to 10 locations on the map, one per
+  line as `x, y, title` (e.g. `428.0, -981.0, Mission Row`). A wrong line saves nothing and names the line.
+  Also in the own entry: the **name in the app** and a **company picture** as a link (only `https://`; empty = the
+  value of the `config.lua`, a picture the boss sets in the app wins), and four selects — **listed first**, **opened
+  and closed by hand** (otherwise open while somebody is on duty), **menu card in the boss menu**, **always on
+  duty** — each with **Default from the config.lua**, **Yes** or **No**. The app picks changes up within a minute.
+  With the menu card on **No** its pages stay saved and are back with **Yes**. A picture link with `http://` is
+  refused with a notice when saving.
+- Other modules add their cards here.
 
 ### Locations { #points }
 

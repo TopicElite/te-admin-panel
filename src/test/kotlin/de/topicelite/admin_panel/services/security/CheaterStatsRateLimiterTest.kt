@@ -8,8 +8,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- * Der Limiter schuetzt bares Geld: jede manuelle Pruefung verbraucht Tokens aus dem gekauften
- * Kontingent (`checkUser` 3, `acbans`/`ws` je 25). Vor v1.49.6 war der Button ungebremst.
+ * The limiter protects real money: every manual check uses tokens of the bought quota
+ * (`checkUser` 3, `acbans`/`ws` 25 each).
  */
 class CheaterStatsRateLimiterTest {
 
@@ -23,7 +23,7 @@ class CheaterStatsRateLimiterTest {
         val ex = assertFailsWith<CheaterStatsRateLimitExceededException> {
             limiter.checkAndRecord(webUserId = 1L, targetDiscordId = DiscordId(100L), endpoint = endpoint)
         }
-        // Die Meldung landet als Fehlerbanner in der UI und muss die Kosten benennen.
+        // The message shows as an error banner in the UI and must name the cost.
         assertTrue(ex.userMessage.key == "user.cs.rate.target" && endpoint.tokenCost in ex.userMessage.args,
             "Meldung nennt die Token-Kosten nicht: ${ex.userMessage}")
     }
@@ -32,7 +32,7 @@ class CheaterStatsRateLimiterTest {
     fun `ein anderer Spieler ist vom Ziel-Cooldown nicht betroffen`() {
         val limiter = CheaterStatsRateLimiter()
         limiter.checkAndRecord(webUserId = 1L, targetDiscordId = DiscordId(100L), endpoint = endpoint)
-        // Muss durchgehen — sonst koennte man nach einer Pruefung 60 s lang niemanden mehr pruefen.
+        // Must pass; otherwise nobody could be checked for 60 s after one check.
         limiter.checkAndRecord(webUserId = 1L, targetDiscordId = DiscordId(200L), endpoint = endpoint)
     }
 
@@ -60,8 +60,8 @@ class CheaterStatsRateLimiterTest {
         val limiter = CheaterStatsRateLimiter()
         limiter.checkAndRecord(webUserId = 1L, targetDiscordId = DiscordId(100L), endpoint = CheaterStatsEndpoint.CHECK_USER)
 
-        // Ein anderer Endpunkt liefert andere Daten und muss direkt danach laufen duerfen —
-        // sonst koennte man einen Spieler nicht in einem Zug vollstaendig pruefen.
+        // Another endpoint delivers other data and may run right after; otherwise a player could
+        // not be checked fully in one go.
         limiter.checkAndRecord(webUserId = 1L, targetDiscordId = DiscordId(100L), endpoint = CheaterStatsEndpoint.ACBANS)
 
         assertFailsWith<CheaterStatsRateLimitExceededException> {

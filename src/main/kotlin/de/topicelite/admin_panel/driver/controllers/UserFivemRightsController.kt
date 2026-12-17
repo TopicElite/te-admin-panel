@@ -18,9 +18,9 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
 
 /**
- * FiveM-Rechte in der Akte eines Spielers (`/user/{discordIdLong}/fivem/…`, Reiter `#fivem-perms`).
- * Eigene Rechte ändert nur ein Admin, auch beim Entfernen — ein entfernter deny-ACE wirkt wie eine
- * Vergabe. Dieselbe Regel gilt in [WebUserFivemRightsController].
+ * FiveM rights in a player's record (`/user/{discordIdLong}/fivem/…`, tab `#fivem-perms`).
+ * Only an admin changes their own rights, removal included — a removed deny ACE acts like a grant.
+ * The same rule applies in [WebUserFivemRightsController].
  */
 @Controller
 class UserFivemRightsController(
@@ -164,7 +164,7 @@ class UserFivemRightsController(
     private fun fivemPerms(discordIdLong: Long, query: String? = null) =
         "redirect:/user/$discordIdLong/view" + (query?.let { "?$it" } ?: "") + "#fivem-perms"
 
-    /** Ohne Recht oder an der eigenen Akte (Nicht-Admin): wohin stattdessen; `null` = erlaubt. */
+    /** Without the right or on one's own record (non-admin): where to go instead; `null` = allowed. */
     private fun refusal(webUser: WebUser, discordIdLong: Long): String? = when {
         !webUser.permissions.canManageFivemRights -> fivemPerms(discordIdLong, "NoPermission")
         !webUser.administrator && discordIdLong == webUser.user.discordIdLong ->
@@ -175,7 +175,7 @@ class UserFivemRightsController(
     private fun userOrNull(discordIdLong: Long): User? =
         runCatching { userService.getByDiscordIdLong(accountOrNotFound(discordIdLong)) }.getOrNull()
 
-    /** Lädt den User und führt [change] aus; ein Fehler landet als `?<errorParam>=<Text>` am Redirect. */
+    /** Loads the user and runs [change]; an error ends up as `?<errorParam>=<text>` on the redirect. */
     private fun attempt(discordIdLong: Long, errorParam: String, change: (User) -> Unit): String {
         return try {
             change(userService.getByDiscordIdLong(accountOrNotFound(discordIdLong)))

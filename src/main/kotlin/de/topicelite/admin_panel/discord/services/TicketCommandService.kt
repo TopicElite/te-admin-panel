@@ -35,16 +35,16 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.concurrent.Executors
 
-/** Alle `/ticket`-Unterbefehle (registriert in `OnReadyListener`, alle ohne Optionen). */
+/** All `/ticket` subcommands (registered in `OnReadyListener`, none with options). */
 private val TICKET_SUBCOMMANDS = setOf(
     "add", "remove", "claim", "unclaim", "close", "reopen", "closerequest", "delete",
     "rename", "transfer", "internal", "autoclose", "cancelautoclose", "cancelcloserequest", "plane",
 )
 
 /**
- * Discord-Seite des Ticket-Systems: Formular und Einspruch eröffnen Tickets ([openTicket]),
- * `/ticket`-Befehle öffnen Modals ([TicketCommandModals], ausgewertet in [handleCommandModal]),
- * dazu die Knöpfe an den Ticket-Nachrichten. Die Fachlogik steht in [TicketService].
+ * Discord side of the ticket system: the form and appeals open tickets ([openTicket]), `/ticket`
+ * commands open modals ([TicketCommandModals], handled in [handleCommandModal]), plus the buttons on
+ * the ticket messages. The domain logic is in [TicketService].
  */
 @Service
 class TicketCommandService(
@@ -76,10 +76,10 @@ class TicketCommandService(
         { guild }, guard, ticketService, ticketCategoryService, ticketTranscriptService, userService, bot,
     )
 
-    /** Für `/ticket intern` — die Thread-Suche blockiert und darf nicht in den JDA-Event-Thread. */
+    /** For `/ticket intern`: the thread lookup blocks and must not run on the JDA event thread. */
     private val internWorker = Executors.newSingleThreadExecutor { r -> Thread(r, "ticket-intern").apply { isDaemon = true } }
 
-    /** Eine Konfiguration, die Discord ablehnen würde (Altbestand), endet ephemer statt in „Interaktion fehlgeschlagen“. */
+    /** A configuration Discord would reject (legacy data) ends ephemerally instead of in "interaction failed". */
     fun showCreateModal(event: ButtonInteractionEvent, categoryId: Long) {
         val category = categoryOrNull(categoryId) ?: return event.replyEphemeral(TicketReplies.categoryNotFound(bot, categoryId))
         if (category.modalFields.isEmpty()) {
@@ -108,9 +108,9 @@ class TicketCommandService(
     }
 
     /**
-     * Legt das Ticket an — für Formular, Einspruch und den Report aus dem Spiel (`IngameReportService`).
-     * [opener] ist der Ersteller; Fehler gehen als Text an [onError] (Interaktion: über den Hook,
-     * Spiel: zurück an den Spieler), dann kommt `null`.
+     * Creates the ticket for the form, appeals and the in-game report (`IngameReportService`).
+     * [opener] is the creator; errors go as text to [onError] (interaction: via the hook, game: back to the
+     * player), and the result is `null`.
      */
     fun openTicket(
         opener: TicketOpener,
@@ -121,9 +121,8 @@ class TicketCommandService(
     ): OpenedTicket? = opening.open(opener, category, user, answers, onError)
 
     /**
-     * Button „Einspruch“ (`ticket_appeal_<discordId>`, gesetzt von
-     * `NotificationService.sendSanctionInformationToUser`). Vor `replyModal` nur der Ein-Zeilen-Lookup
-     * der Ticket-Konfiguration.
+     * Appeal button (`ticket_appeal_<discordId>`, set by `NotificationService.sendSanctionInformationToUser`).
+     * Before `replyModal` only the one-row lookup of the ticket configuration.
      */
     fun showAppealModal(event: ButtonInteractionEvent, discordId: DiscordId) {
         if (event.user.discordId != discordId) return event.replyEphemeral(bot.get("bot.tickets.only-affected-appeals"))
@@ -132,9 +131,9 @@ class TicketCommandService(
     }
 
     /**
-     * Einspruch absenden → Ticket in der Einspruchs-Kategorie über [openTicket]: Sanktion,
-     * Begründung und Dateien stehen als Antworten in der Eröffnungsnachricht. Spieler, Einstellung
-     * und offene Einsprüche werden erneut geprüft — das Modal kann lange offen gewesen sein.
+     * Submits an appeal -> ticket in the appeal category via [openTicket]: sanction, reasoning and files
+     * appear as answers in the opening message. Player, setting and open appeals are checked again; the
+     * modal may have been open for long.
      */
     @Transactional
     fun createAppealTicket(event: ModalInteractionEvent, discordId: DiscordId) {
@@ -158,11 +157,11 @@ class TicketCommandService(
         event.hook.sendMessage(bot.get("bot.tickets.appeal.created", channel.asMention)).queue()
     }
 
-    /** Ein offener Einspruch reicht — weitere Punkte gehören in das bestehende Ticket. */
+    /** One open appeal is enough; further points belong in the existing ticket. */
     private fun openAppeal(user: User, category: TicketCategory): Ticket? =
         ticketRepository.findAllByOpenedBy(user).firstOrNull { it.category.id == category.id && !it.isClosed() }
 
-    /** Die Felder dienen nur der Anzeige und werden nie gespeichert (die Antworten schon, mit Label). */
+    /** The fields are for display only and never stored (the answers are, with their label). */
     private fun appealAnswers(category: TicketCategory, sanction: String?, text: String, files: List<Message.Attachment>) = buildList {
         fun field(label: String, sortOrder: Int, style: ModalFieldStyle = ModalFieldStyle.PARAGRAPH) =
             TicketModalField(category = category, label = label, style = style, sortOrder = sortOrder)
@@ -174,8 +173,8 @@ class TicketCommandService(
     }
 
     /**
-     * Sanktion aus der Info-Nachricht, an der der Button hing: erster `TextDisplay` ohne die erste
-     * Zeile (Erwähnung des Spielers) und ohne den Standard-Hinweis ab „Klicke auf Gelesen“.
+     * Sanction from the notice the button was attached to: the first `TextDisplay` without its first line
+     * (mention of the player) and without the standard hint starting at "Klicke auf Gelesen".
      */
     private fun sanctionSummary(message: Message?): String? {
         val content = message?.componentTree?.findAll(TextDisplay::class.java)?.firstOrNull()?.content ?: return null
@@ -187,9 +186,9 @@ class TicketCommandService(
     }
 
     /**
-     * `/ticket <unterbefehl>` — gilt immer für das Ticket des Kanals. Befehle mit Eingaben öffnen
-     * sofort ein Modal; vorher nur die Ticket-Zeile und die Rechte prüfen (3-Sekunden-Regel).
-     * `/ticket plane` beantwortet `TicketPlaneListener`.
+     * `/ticket <subcommand>` always applies to the ticket of the channel. Commands with inputs open a modal
+     * right away; before that only the ticket row and the permissions are checked (3-second rule).
+     * `/ticket plane` is answered by `TicketPlaneListener`.
      */
     fun handleSlashCommand(event: SlashCommandInteractionEvent) {
         val subcommand = event.subcommandName
@@ -222,10 +221,10 @@ class TicketCommandService(
         }
     }
 
-    /** Modal eines `/ticket`-Unterbefehls oder Knopfs absenden (`ticket_cmd_<unterbefehl>_<channelId>`). */
+    /** Submits the modal of a `/ticket` subcommand or button (`ticket_cmd_<subcommand>_<channelId>`). */
     fun handleCommandModal(event: ModalInteractionEvent) = submissions.handle(event)
 
-    /** Eine Konfiguration, die JDA ablehnt, endet ephemer statt in „Interaktion fehlgeschlagen“. */
+    /** A configuration JDA rejects ends ephemerally instead of in "interaction failed". */
     private fun <T> showModal(event: T, subcommand: String, build: () -> Modal) where T : IModalCallback, T : IReplyCallback {
         val modal = try {
             build()
@@ -247,9 +246,9 @@ class TicketCommandService(
     }
 
     /**
-     * User und Rollen, die im Ticket stehen — ohne `@everyone` und den Bot. Erst User, dann Rollen.
-     * User kommen aus dem Ticket (Ersteller + [Ticket.additionalUserIds]), **nicht** aus den
-     * Kanal-Rechten: `CacheFlag.MEMBER_OVERRIDES` ist aus, JDA kennt dort nur den Bot selbst.
+     * Users and roles in the ticket, without `@everyone` and the bot; users first, then roles. Users come
+     * from the ticket (creator + [Ticket.additionalUserIds]), **not** from the channel permissions:
+     * `CacheFlag.MEMBER_OVERRIDES` is off, so JDA only knows the bot itself there.
      */
     private fun currentParticipants(ticket: Ticket): List<TicketParticipant> {
         val channel = guild.getTextChannelById(ticket.textChannelId) ?: return emptyList()
@@ -297,8 +296,8 @@ class TicketCommandService(
     }
 
     /**
-     * Legt den internen Thread an oder trägt die Person in den vorhandenen ein. Der Ersteller des
-     * Tickets kommt nie hinein. Die Discord-Aufrufe blockieren, deshalb erst `deferReply`, dann [internWorker].
+     * Creates the internal thread or adds the person to the existing one. The ticket creator never gets in.
+     * The Discord calls block, hence `deferReply` first, then [internWorker].
      */
     private fun handleIntern(event: SlashCommandInteractionEvent, ticket: Ticket) {
         val member = event.member ?: return event.replyEphemeral(bot.get("bot.tickets.internal.server-only"))
@@ -335,7 +334,7 @@ class TicketCommandService(
         event.replyEphemeral(bot.get("bot.tickets.close-request-cancelled"))
     }
 
-    /** Öffnet das Schließen-Modal (Abschlussgrund) — ausgewertet in [handleCommandModal] (`close`). */
+    /** Opens the close modal (close reason), handled in [handleCommandModal] (`close`). */
     fun handleCloseButton(event: ButtonInteractionEvent, channelId: Long) {
         val ticket = guard.forButton(event, channelId, allowCreator = true) ?: return
         if (ticket.isClosed()) return event.replyEphemeral(bot.get("bot.tickets.already-closed"))
@@ -348,7 +347,7 @@ class TicketCommandService(
         event.replyEphemeral(TicketReplies.withRenameNotice(bot, bot.get("bot.tickets.claimed"), delaySec))
     }
 
-    /** Abschlussgrund „An Entwicklung übergeben“ gibt es nur mit aktiver Plane-Verknüpfung. */
+    /** The close reason "handed to development" exists only with an active Plane link. */
     private fun hasPlaneLink(ticket: Ticket): Boolean =
         ticket.id?.let { planeTicketLinkRepository.existsByTicketIdAndResolvedAtIsNull(it) } ?: false
 
@@ -366,7 +365,7 @@ class TicketCommandService(
         event.replyEphemeral(bot.get("bot.tickets.close-request-cancelled"))
     }
 
-    /** „Ablehnen“ an der Schließanfrage — Modal „Was ist noch offen?“ (`closereject`). */
+    /** "Reject" on the close request: modal "What is still open?" (`closereject`). */
     fun handleCloseRequestReject(event: ButtonInteractionEvent, ticketId: Long) {
         val ticket = guard.forCloseRequestByCreator(
             event, guard.byId(ticketId), bot.get("bot.tickets.not-found"), bot.get("bot.tickets.only-creator-rejects"),
@@ -380,7 +379,7 @@ class TicketCommandService(
         event.replyEphemeral(bot.get("bot.tickets.reopened"))
     }
 
-    /** Öffnet das Löschen-Modal (Pflicht-Bestätigung + Grund) — ausgewertet in [handleCommandModal] (`delete`). */
+    /** Opens the delete modal (required confirmation + reason), handled in [handleCommandModal] (`delete`). */
     fun handleDeleteButton(event: ButtonInteractionEvent, channelId: Long) {
         val ticket = guard.forButton(event, channelId) ?: return
         showModal(event, "delete") { TicketCommandModals.deleteModal(bot, ticket.textChannelId) }

@@ -141,6 +141,9 @@ class GameServer(
     /** Resources te_bridge reported as started (same health answer), JSON of [RunningResource]; `null` = no report yet. */
     @Column(length = Length.LONG32)
     var resources: String? = null,
+    /** Newer releases of running resources from the same health answer, JSON of [ResourceUpdate]; `null` = none reported. */
+    @Column(length = Length.LONG32)
+    var resourceUpdates: String? = null,
     /** Format of the character key te_bridge works with (`characterIdFormat` of its health answer, `auto` or a template). */
     @Column(length = 60)
     var characterIdFormat: String? = null,

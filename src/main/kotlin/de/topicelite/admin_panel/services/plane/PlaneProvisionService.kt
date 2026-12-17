@@ -11,9 +11,8 @@ import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
 
 /**
- * Legt über den Discord-Login-Zusatz für Plane Account und Workspace-Mitgliedschaft an, weil Planes
- * API das nicht kann (`docs/integrations.md` → "Account provisioning"). Nur mit
- * `plane.provisioning`.
+ * Creates the Plane account and workspace membership through the Discord login add-on, because Plane's
+ * API cannot (`docs/integrations.md` → "Account provisioning"). Only with `plane.provisioning`.
  */
 @Service
 class PlaneProvisionService(
@@ -30,10 +29,10 @@ class PlaneProvisionService(
     fun authorExpected(): Boolean = planeConfig.provisioningEnabled()
 
     /**
-     * Plane-UUID zur Discord-ID; legt Account und Mitgliedschaft an, falls sie fehlen. Idempotent und
-     * günstig genug für jede Meldung.
+     * Plane UUID for the Discord ID; creates account and membership if missing. Idempotent and cheap
+     * enough for every report.
      *
-     * @return Plane-UUID, oder null wenn die Provisionierung aus ist oder nicht klappte
+     * @return Plane UUID, or null if provisioning is off or failed
      */
     fun ensurePlaneUser(discordId: DiscordId, displayName: String, avatarUrl: String? = null): String? {
         if (!planeConfig.provisioningEnabled()) return null

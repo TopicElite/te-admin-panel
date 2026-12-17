@@ -1,6 +1,6 @@
 /* =============================================
-   Templates List — Filter, Dauer-Konvertierung, Formulare
-   Voraussetzung: utils.js, modal.js
+   Templates list — filters, duration conversion, forms
+   Requires: utils.js, modal.js
    ============================================= */
 
 function filterTable() {
@@ -15,9 +15,6 @@ function filterTable() {
     const noResults = document.getElementById('noResults');
     if (noResults) noResults.style.display = visibleCount === 0 ? 'block' : 'none';
 }
-
-// confirmDeleteTemplate() ist entfallen: die Rueckfrage haengt jetzt als
-// data-te-confirm/data-te-expect am Loeschen-Knopf und laeuft ueber te-dialog.js.
 
 function minutesToDHM(totalMinutes) {
     return {
@@ -39,18 +36,17 @@ function onTypeChange(selectEl, durationGroupId) {
     }
 }
 
-// Suchfeld und Typ-Auswahl tragen data-action-* (CSP: keine Inline-Handler).
+// Search field and type select carry data-action-* (CSP: no inline handlers).
 TEActions.register({
     filterTemplates() { filterTable(); },
     templateTypeChange(select) { onTypeChange(select, select.dataset.groupId); },
 });
 
 document.addEventListener('DOMContentLoaded', function() {
-    // Create-Form: Type-Change initialisieren
     const createTypeSelect = document.getElementById('create-type');
     if (createTypeSelect) onTypeChange(createTypeSelect, 'create-duration-group');
 
-    // Edit-Forms: Minuten in Tage/Stunden/Minuten aufteilen
+    // Edit forms: split minutes into days/hours/minutes
     document.querySelectorAll('.edit-tempban-hidden').forEach(function(hiddenInput) {
         const totalMins = parseInt(hiddenInput.value) || 0;
         if (totalMins > 0) {
@@ -62,7 +58,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    // Create-Form: Vor Submit Minuten zusammenrechnen
+    // Create form: sum up minutes before submit
     const createForm = document.querySelector('#createTemplateModal form');
     if (createForm) {
         createForm.addEventListener('submit', function() {
@@ -73,7 +69,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Edit-Forms: Vor Submit Minuten zusammenrechnen
+    // Edit forms: sum up minutes before submit
     document.querySelectorAll('.edit-tempban-form').forEach(function(form) {
         form.addEventListener('submit', function() {
             const prefix = form.dataset.prefix;

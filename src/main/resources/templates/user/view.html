@@ -418,7 +418,7 @@
                             </div>
                         </div>
                         <div class="page-actions">
-                            <!-- Beobachtung Button -->
+                            <!-- Observation button -->
                             <button th:if="${webUser != null and (webUser.permissions.canChangeObservation or webUser.permissions.canChangeObservationAnalyse)}"
                                     class="btn btn-warning btn-lg btn-observation"
                                     th:classappend="${user.observation or user.observationAnalyse} ? ' active' : ''"
@@ -430,17 +430,17 @@
                                 <span>&#128221;</span>
                                 <span th:text="#{user.view.action.note}">Notiz</span>
                             </button>
-                            <!-- Verwarnen Button -->
+                            <!-- Warn button -->
                             <button th:if="${webUser != null and webUser.permissions.canWarn}" class="btn btn-warning btn-lg" data-open-modal="warnModal">
                                 <span>&#9888;</span>
                                 <span th:text="#{user.view.action.warn}">Verwarnen</span>
                             </button>
-                            <!-- Temp. Bannen Button -->
+                            <!-- Temp ban button -->
                             <button th:if="${webUser != null and webUser.permissions.canTempBan}" class="btn btn-danger btn-lg" data-open-modal="tempBanModal">
                                 <span>&#128683;</span>
                                 <span th:text="#{user.view.action.temp-ban}">Temp. Bannen</span>
                             </button>
-                            <!-- Bannen Button -->
+                            <!-- Ban button -->
                             <button th:if="${webUser != null and webUser.permissions.canBan}" class="btn btn-danger btn-lg" data-open-modal="banModal">
                                 <span>&#128721;</span>
                                 <span th:text="#{user.view.action.ban}">Bannen</span>
@@ -460,7 +460,7 @@
                                     <span th:text="#{user.view.action.discord-ban}">Discord Bann</span>
                                 </button>
                             </th:block>
-                            <!-- Whitelist (Rolle „Whitelist vergeben“): erteilen / entziehen -->
+                            <!-- Whitelist (role "Grant whitelist"): grant / revoke -->
                             <form th:if="${webUser.permissions.canWhitelist and activeWhitelist == null}"
                                   th:action="@{'/user/' + ${user.discordIdLong} + '/whitelist/grant'}" method="post" style="display: contents;">
                                 <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
@@ -471,7 +471,7 @@
                                     th:data-revoke-id="${activeWhitelist.id}">
                                 <span>&#10006;</span> <span th:text="#{user.whitelist.revoke}">Whitelist</span>
                             </button>
-                            <!-- Team-Profil Button -->
+                            <!-- Team profile button -->
                             <a th:if="${linkedWebUser != null and webUser.permissions.canViewWebUser}"
                                th:href="@{'/webuser/' + ${linkedWebUser.id} + '/view'}"
                                class="btn btn-lg" th:text="#{user.view.team-profile}">
@@ -553,7 +553,7 @@
 
                         <!-- Tab: IDs -->
                         <div th:if="${user.fiveMUser != null}" id="fivem-tab-ids" class="fivem-tab-content" style="display: none;">
-                            <!-- FiveM Namen -->
+                            <!-- FiveM names -->
                             <div th:if="${user.fiveMUser.fivemUserNames != null and !#lists.isEmpty(user.fiveMUser.fivemUserNames)}" class="fivem-detail-block">
                                 <div class="label" th:text="#{user.view.fivem-names}">FiveM Namen</div>
                                 <div class="id-list">
@@ -561,7 +561,7 @@
                                 </div>
                             </div>
 
-                            <!-- IDs Listen -->
+                            <!-- ID lists -->
                             <div class="fivem-ids-grid">
                                 <div th:if="${user.fiveMUser.licenses1Ids != null and !#lists.isEmpty(user.fiveMUser.licenses1Ids)}" class="fivem-detail-block">
                                     <div class="label">License 1 IDs</div>
@@ -606,7 +606,7 @@
                                 </div>
                             </div>
 
-                            <!-- Hardware IDs - Volle Breite -->
+                            <!-- Hardware IDs - full width -->
                             <div th:if="${user.fiveMUser.hardwareIds != null and !#lists.isEmpty(user.fiveMUser.hardwareIds)}" class="fivem-detail-block hardware-ids-block">
                                 <div class="label">Hardware IDs</div>
                                 <div class="id-list hardware-ids-list">
@@ -805,7 +805,7 @@
                                 </div>
                             </div>
 
-                            <!-- View: Global (User-Ebene) -->
+                            <!-- View: global (user level) -->
                             <div id="char-rights-view-global" class="char-rights-panel">
                                 <div style="margin-bottom: 20px;">
                                     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
@@ -827,7 +827,7 @@
                                     <div th:if="${fivemGroups.empty}" class="text-hint" th:text="#{user.view.rights.no-groups}">Keine Gruppen zugewiesen</div>
                                 </div>
 
-                                <!-- Individuelle ACEs -->
+                                <!-- Individual ACEs -->
                                 <div>
                                     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
                                         <div class="label" th:text="#{user.view.rights.aces}">Individuelle ACEs</div>
@@ -934,7 +934,7 @@
                             </th:block>
                         </div>
 
-                        <!-- Tab: Charaktere -->
+                        <!-- Tab: characters -->
                         <div th:if="${fiveMChars != null and !#lists.isEmpty(fiveMChars)}"
                              id="fivem-tab-characters"
                              class="fivem-tab-content"
@@ -1447,7 +1447,7 @@
                                         Grund
                                     </div>
                                     <th:block th:replace="~{fragments/sanction-ids :: ids(${activity.txAdminId}, ${activity.antiCheatId})}"></th:block>
-                                    <!-- Einreise Details -->
+                                    <!-- Immigration details -->
                                     <div th:if="${activity.type.name() == 'IMMIGRATION'}">
                                         <div th:if="${activity.charName != null}" class="timeline-card-body" th:text="${activity.charName}"></div>
                                         <div class="t-meta t-muted" th:if="${activity.charIdentifier != null}" style="font-family: monospace; margin: 4px 0 0 0;" th:text="${activity.charIdentifier}"></div>
@@ -1459,7 +1459,7 @@
                                             <span class="status-badge count" th:if="${activity.immigrationSource == 'panel'}">Panel</span>
                                         </div>
                                     </div>
-                                    <!-- Ban-Evasion Hinweis -->
+                                    <!-- Ban evasion hint -->
                                     <div th:if="${activity.copiedFromUsername != null}" class="timeline-card-meta ban-evasion-info callout-warn">
                                         <span style="color: var(--accent-orange); font-weight: bold;" th:text="'&#9888; ' + #{user.view.ban-evasion}">&#9888; Ban-Evasion</span>
                                         <br>
@@ -1660,7 +1660,7 @@
                                     <div th:if="${ban.txAdminId != null and !#strings.isEmpty(ban.txAdminId)}" class="timeline-card-meta">
                                         <span th:text="#{user.view.label.txadmin-id}">txAdmin-ID: </span><span th:text="${ban.txAdminId}">ID</span>
                                     </div>
-                                    <!-- Ban-Evasion Hinweis -->
+                                    <!-- Ban evasion hint -->
                                     <div th:if="${ban.copiedFromBan != null}" class="timeline-card-meta ban-evasion-info callout-warn">
                                         <span style="color: var(--accent-orange); font-weight: bold;" th:text="'&#9888; ' + #{user.view.ban-evasion}">&#9888; Ban-Evasion</span>
                                         <br>
@@ -1749,7 +1749,7 @@
                                     <div th:if="${ban.txAdminId != null and !#strings.isEmpty(ban.txAdminId)}" class="timeline-card-meta">
                                         <span th:text="#{user.view.label.txadmin-id}">txAdmin-ID: </span><span th:text="${ban.txAdminId}">ID</span>
                                     </div>
-                                    <!-- Ban-Evasion Hinweis -->
+                                    <!-- Ban evasion hint -->
                                     <div th:if="${ban.copiedFromBan != null}" class="timeline-card-meta ban-evasion-info callout-warn">
                                         <span style="color: var(--accent-orange); font-weight: bold;" th:text="'&#9888; ' + #{user.view.ban-evasion}">&#9888; Ban-Evasion</span>
                                         <br>
@@ -2109,7 +2109,7 @@
         </div>
     </div>
 
-    <!-- Discord-Sanktionen (DiscordSanctionController) -->
+    <!-- Discord sanctions (DiscordSanctionController) -->
     <div th:if="${discordLive != null}" id="discordTimeoutModal" class="modal-overlay">
         <div class="modal">
             <div class="modal-header">
@@ -2473,7 +2473,7 @@
                         Beobachtungsstatus für <strong th:text="${user.username}">User</strong> ändern.
                     </p>
 
-                    <!-- Status Anzeige -->
+                    <!-- Status display -->
                     <div class="observation-status-info" style="margin-bottom: 20px; padding: 12px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--overlay-base) 5%, transparent);">
                         <div style="display: flex; gap: 16px; flex-wrap: wrap;">
                             <div>

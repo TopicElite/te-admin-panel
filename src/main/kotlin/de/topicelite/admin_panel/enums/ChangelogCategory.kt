@@ -3,11 +3,10 @@ package de.topicelite.admin_panel.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Kategorie eines Changelog-Eintrags — ordnet die Änderung dem Web-Panel, dem IC-Menü oder
- * einer übergreifenden Ankündigung zu.
+ * Category of a changelog entry: web panel, IC menu or a general announcement.
  *
- * [accentVar] ist die CSS-Variable für die Badge-Farbe auf der Changelog-Seite und im Popup;
- * theme-abhängig (dunkelt im Light-Mode automatisch ab).
+ * [accentVar] is the CSS variable for the badge colour on the changelog page and in the popup;
+ * it depends on the theme (darkens automatically in light mode).
  */
 enum class ChangelogCategory(val accentVar: String) : Translatable {
     PANEL("--accent-blue"),

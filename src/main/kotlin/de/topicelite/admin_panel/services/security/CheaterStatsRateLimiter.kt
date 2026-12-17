@@ -9,13 +9,13 @@ import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Bremst **manuelle** CheaterStats-Prüfungen aus dem Panel; jeder Klick kostet Tokens aus dem
- * gekauften Kontingent. Zwei unabhängige Grenzen, beide müssen passieren:
- * 1. **Je Person**: [PER_USER_LIMIT] Prüfungen in [PER_USER_WINDOW_SECONDS] s.
- * 2. **Je (Person, Spieler, Endpunkt)**: höchstens eine alle [PER_TARGET_COOLDOWN_SECONDS] s —
- *    dieselbe Prüfung liefert ohnehin dasselbe, kostet aber erneut.
+ * Throttles **manual** CheaterStats checks from the panel; every click costs tokens from the
+ * purchased quota. Two independent limits, both must pass:
+ * 1. **Per person**: [PER_USER_LIMIT] checks in [PER_USER_WINDOW_SECONDS] s.
+ * 2. **Per (person, player, endpoint)**: at most one every [PER_TARGET_COOLDOWN_SECONDS] s; the
+ *    same check returns the same result anyway but costs again.
  *
- * In-Memory, also je laufender Instanz; für einen Kostenschutz genügt das.
+ * In-memory, so per running instance; enough for cost protection.
  */
 @Component
 class CheaterStatsRateLimiter {
@@ -23,7 +23,7 @@ class CheaterStatsRateLimiter {
     private val perUser = ConcurrentHashMap<Long, ArrayDeque<Instant>>()
     private val perTarget = ConcurrentHashMap<String, Instant>()
 
-    /** Wirft [CheaterStatsRateLimitExceededException] mit einem Text, der direkt als Fehlerbanner taugt. */
+    /** Throws [CheaterStatsRateLimitExceededException] with a message usable directly as an error banner. */
     fun checkAndRecord(webUserId: Long, targetDiscordId: DiscordId, endpoint: CheaterStatsEndpoint) {
         val now = Instant.now()
 
@@ -48,8 +48,8 @@ class CheaterStatsRateLimiter {
             queue.addLast(now)
         }
 
-        // Erst nach der Personen-Grenze vermerken: sonst blockierte ein abgelehnter Aufruf den
-        // Ziel-Cooldown, ohne dass je eine Prüfung gelaufen wäre.
+        // Recorded only after the per-person limit: otherwise a rejected call would start the
+        // target cooldown without any check having run.
         perTarget[targetKey] = now
     }
 

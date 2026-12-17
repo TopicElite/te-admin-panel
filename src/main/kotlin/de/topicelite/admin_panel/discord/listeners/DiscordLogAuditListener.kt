@@ -19,16 +19,16 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * Discord-Logs aus dem **Audit-Log** — überall dort, wo ein Auslöser gebraucht wird: Bann/Kick/
- * Timeout/Prune, Rollen eines Mitglieds, Kanäle/Threads/Rechte, Rollen, Server, Emojis, Sticker,
- * Webhooks, Integrationen, Events, AutoMod-Regeln. Darstellung: [AuditLogEntryFormatter].
+ * Discord logs from the **audit log**, wherever an actor is needed: ban/kick/timeout/prune, member
+ * roles, channels/threads/permissions, roles, guild, emojis, stickers, webhooks, integrations,
+ * events, AutoMod rules. Rendering: [AuditLogEntryFormatter].
  *
- * Läuft **neben** dem `DiscordModerationListener`, der weiter `DISCORD_SANCTION` und die Panel-Akten
- * speist. Aktionen des eigenen Bots filtert `DiscordLogService.log` je Ereignis über `includeOwnBot`.
- * `MESSAGE_DELETE`/`MESSAGE_BULK_DELETE` werden nicht gepostet, sondern füttern nur den
+ * Runs **alongside** `DiscordModerationListener`, which feeds `DISCORD_SANCTION` and the panel
+ * records. `DiscordLogService.log` filters the bot's own actions per event via `includeOwnBot`.
+ * `MESSAGE_DELETE`/`MESSAGE_BULK_DELETE` are not posted, they only feed
  * [DiscordDeleteActorResolver].
  *
- * Auf dem Event-Thread wird nur formatiert (Cache-Zugriffe), kein REST, keine DB.
+ * The event thread only formats (cache access): no REST, no DB.
  */
 @BelongsToModule("discord-logs")
 @Component
@@ -42,7 +42,7 @@ class DiscordLogAuditListener(
 
     private val logger = logger()
 
-    /** Reine Positionsänderungen je Auslöser, gesammelt → ein Eintrag „Kanalreihenfolge geändert". */
+    /** Pure position changes per actor, collected into one "channel order changed" entry. */
     private val positionBatches = ConcurrentHashMap<Long, MutableSet<Long>>()
     private val coalescer = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "discord-log-audit").apply { isDaemon = true }

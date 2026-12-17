@@ -16,83 +16,73 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Eine Fraktion (legal wie illegal). Zentraler Datensatz der Fraktionsverwaltung.
+ * A faction (legal or illegal). Central record of faction management.
  *
- * **Mitglieder stehen NICHT hier.** Sie kommen aus zwei Quellen, die
- * `FactionMemberService.getMembers()` zusammenführt:
- *  - über [jobName] live aus der FiveM-Game-DB (`users.job`, exakter Match)
- *  - manuell verknüpft über [FactionMember] (für illegale Fraktionen ohne Job)
+ * **Members are NOT stored here.** They come from two sources merged by `FactionMemberService.getMembers()`:
+ *  - via [jobName] live from the FiveM game DB (`users.job`, exact match)
+ *  - linked manually via [FactionMember] (for illegal factions without a job)
  *
- * **Testphase und Aufbauschutz sind Felder, keine eigene Entity** — beides gehört zur Gründung
- * und ist keine wiederkehrende Historie. Gespeichert wird jeweils das *absolute Enddatum*
- * (Muster [UserTempBan.endTimeStamp]); ob es abgelaufen ist, wird beim DTO-Mapping berechnet.
- * Es gibt **keinen Scheduler**, der [status] automatisch weiterdreht.
+ * **Trial phase and build protection are fields, not an entity**: both belong to the founding and are
+ * no recurring history. Each stores the *absolute end date* (pattern of [UserTempBan.endTimeStamp]);
+ * expiry is computed during DTO mapping. **No scheduler** advances [status] automatically.
  */
 @Entity
 data class Faction(
     var name: String = "",
-    /** Kürzel für kompakte Anzeigen ("IVMC", "CSO"). */
+    /** Short name for compact displays ("IVMC", "CSO"). */
     var shortName: String? = null,
     @JdbcTypeCode(SqlTypes.VARCHAR)
     var type: FactionType = FactionType.LEGAL,
     @JdbcTypeCode(SqlTypes.VARCHAR)
     var status: FactionStatus = FactionStatus.DRAFT,
     /**
-     * FiveM `jobs.name` — **exakt**, nicht als Suchmuster. `null` = keine Job-Bindung
-     * (typisch für illegale Fraktionen).
+     * FiveM `jobs.name`, **exact**, not a search pattern. `null` = no job binding (typical for illegal
+     * factions).
      */
     var jobName: String? = null,
-    /** Farbpunkt in der Fraktionsliste. */
+    /** Color dot in the faction list. */
     var color: String = "#818cf8",
     @Column(length = Length.LONG32)
     var description: String? = null,
-    /** Führung / Ansprechpartner als Freitext — bewusst kein FK, das wechselt zu oft. */
+    /** Leadership / contact persons as free text; deliberately no FK, it changes too often. */
     @Column(length = Length.LONG32)
     var leadership: String? = null,
     /**
-     * Routen der Fraktion als Freitext (Geldwäsche, Drogen, …) — nur für [FactionType.ILLEGAL]
-     * relevant und nur dort in der UI sichtbar.
+     * Routes of the faction as free text (money laundering, drugs, …); only relevant and visible in the UI
+     * for [FactionType.ILLEGAL].
      *
-     * Beim Wechsel auf einen anderen Typ wird der Wert **nicht** gelöscht, nur ausgeblendet:
-     * Fraktionen wechseln den Typ selten, und stillschweigend Daten wegzuwerfen ist schlimmer
-     * als ein verstecktes Feld. Wird wieder auf ILLEGAL gestellt, steht der alte Stand da.
+     * Switching to another type does **not** delete the value, it is only hidden: silently discarding data
+     * is worse than a hidden field, and switching back to ILLEGAL restores it.
      */
     @Column(length = Length.LONG32)
     var routes: String? = null,
     /**
-     * Standort der Fraktion — in der Praxis die PLZ des Grundstücks („9288"), bewusst Freitext:
-     * ein paar Fraktionen haben (noch) keinen, andere beschreiben ihn statt ihn zu nummerieren.
+     * Location of the faction, usually the postal code of the property ("9288"); deliberately free text,
+     * since some factions have none and others describe it instead.
      *
-     * Gilt für **jeden** Fraktionstyp, anders als [routes] und [extraSlots].
+     * Applies to **every** faction type, unlike [routes] and [extraSlots].
      */
     var location: String? = null,
     /**
-     * Zugekaufte Mitgliederplätze **zusätzlich** zu den Grundplätzen
-     * (Einstellung `factions.base-slots`), maximal `factions.max-extra-slots`.
+     * Purchased member slots **on top of** the base slots (setting `factions.base-slots`), at most
+     * `factions.max-extra-slots`.
      *
-     * Nur bei [FactionType.ILLEGAL] fachlich sinnvoll — dort kaufen die Spieler Plätze dazu
-     * („Zusatzplatz: +2"). Wie [routes] wird der Wert beim Typwechsel **nicht** zurückgesetzt,
-     * nur ausgeblendet.
+     * Only meaningful for [FactionType.ILLEGAL]; like [routes] it is hidden, not reset, on a type change.
      *
-     * Gespeichert wird nur der **Zukauf**, nicht die Gesamtzahl: die Grundplätze sind eine
-     * serverweite Regel. Stünde die Summe in der Spalte, müsste eine Regeländerung jede Zeile
-     * anfassen — und Fraktionen, die nie etwas gekauft haben, sähen aus, als hätten sie 15
-     * individuell zugeteilte Plätze.
+     * Only the **purchase** is stored, not the total: base slots are a server-wide rule, and storing the sum
+     * would require touching every row when the rule changes.
      */
     @Column(nullable = false)
     var extraSlots: Int = 0,
-    /**
-     * **Verwaist seit v1.48.0.** War fachlich dasselbe wie [officialSince] und ist aus UI und
-     * Service entfernt; die Spalte bleibt stehen, weil `ddl-auto=update` nie löscht.
-     */
+    /** Orphaned: same meaning as [officialSince], removed from UI and service; the column stays. */
     @Deprecated("Fachlich identisch mit officialSince — nicht mehr verwenden.")
     var foundedAt: LocalDate? = null,
-    /** „X sind hiermit offiziell" — Datum der offiziellen Anerkennung. */
+    /** Date of official recognition. */
     var officialSince: LocalDate? = null,
     var trialStartAt: LocalDate? = null,
-    /** Absolutes Ende der Testphase. Ablauf wird on-the-fly geprüft, nie persistiert. */
+    /** Absolute end of the trial phase. Expiry is checked on the fly, never persisted. */
     var trialEndAt: LocalDate? = null,
-    /** Absolutes Ende des Aufbauschutzes („7 tägiger Aufbauschutz"). */
+    /** Absolute end of the build protection. */
     var buildProtectionEndAt: LocalDate? = null,
     var dissolvedAt: LocalDateTime? = null,
     @Column(length = Length.LONG32)
@@ -106,10 +96,10 @@ data class Faction(
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long? = null
 ) {
-    // Kotlins generiertes equals/hashCode liefe alle Properties ab — inklusive der @ManyToOne-
-    // Proxies (LazyInitializationException bei open-in-view=false) und mit instabilem Hash
-    // vor/nach dem Flush. Faction landet zudem im MutableSet der ManyToMany von FactionDocEntry,
-    // wo ein instabiler Hash den Eintrag unauffindbar macht. Daher nur auf id.
+    // Kotlin's generated equals/hashCode would touch all properties, including the @ManyToOne proxies
+    // (LazyInitializationException with open-in-view=false), and the hash would change around the flush.
+    // Faction also sits in the MutableSet of FactionDocEntry's ManyToMany, where an unstable hash makes the
+    // entry unfindable. Hence id only.
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is Faction) return false

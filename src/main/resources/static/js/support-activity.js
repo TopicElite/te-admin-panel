@@ -1,6 +1,6 @@
 ﻿/* =============================================
-   Support Activity Overview — Filter, Sortierung
-   Voraussetzung: utils.js, modal.js
+   Support activity overview — filters, sorting
+   Requires: utils.js, modal.js
    ============================================= */
 
 const FILTER_KEY = 'bl.supportActivityFilter';
@@ -48,9 +48,9 @@ function toggleFilterPanel() {
 
 const SORT_KEY_SUPPORT = 'bl.sort.supportActivity';
 
-// Spalten-Index (0-basiert, entspricht der <td>-Position) — aus dem Tabellenkopf gelesen statt
-// fest verdrahtet: "Ø Sterne" gibt es nur mit dem Bewertungs-Recht, "Abwesend (Tage)" nur im
-// Monatsmodus. Eine feste Tabelle laege fuer einen Teil der Betrachter um eins daneben.
+// Column index (0-based, matches the <td> position) — read from the table head instead of
+// hard-wired: "Ø stars" exists only with the rating right, "Absent (days)" only in month
+// mode. A fixed table would be off by one for some viewers.
 function sortColIndex(col) {
     const th = document.querySelector('#activityTable thead th[data-sort-col="' + col + '"]');
     return th ? Array.from(th.parentElement.children).indexOf(th) : -1;
@@ -105,7 +105,7 @@ function openRemarkModal(username, remark) {
     openModal('remarkModal');
 }
 
-// Filter-Knopf, Mitglieder-Haken und Bemerkung tragen data-action-* (CSP: keine Inline-Handler).
+// Filter button, member checkboxes and remark carry data-action-* (CSP: no inline handlers).
 TEActions.register({
     toggleFilterPanel,
     toggleActivityUser(cb) { toggleUser(cb.dataset.userId, cb.checked); },
@@ -115,11 +115,11 @@ TEActions.register({
 document.addEventListener('DOMContentLoaded', function() {
     applyFilter();
 
-    // Gespeicherte Sortierung aus localStorage wiederherstellen
+    // Restore the saved sorting from localStorage
     try {
         const saved = JSON.parse(localStorage.getItem(SORT_KEY_SUPPORT));
         if (saved?.col && sortColIndex(saved.col) >= 0) {
-            // sortState auf invertierte Richtung setzen, damit sortTable() korrekt togglet
+            // Set sortState to the inverted direction so sortTable() toggles correctly
             sortState = { col: saved.col, dir: saved.dir === 'asc' ? 'desc' : 'asc' };
             sortTable(saved.col);
         }

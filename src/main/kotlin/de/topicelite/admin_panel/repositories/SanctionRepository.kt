@@ -4,11 +4,11 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 
 /**
- * Sanktionsliste als eine UNION-Abfrage über alle Arten. Das SQL läuft auf MariaDB, MySQL und
- * PostgreSQL (`PanelDbTestBase`). Leere Spalten stehen als `CASE WHEN 1 = 0 THEN <spalte> END`
- * statt als nacktes `NULL`: PostgreSQL löst UNION-Ketten paarweise auf und machte aus zwei `NULL`
- * sonst `text`, das dann nicht mehr zu `timestamp` passt. `CAST(NULL AS …)` geht nicht portabel
- * (MySQL kennt kein `CAST … AS TIMESTAMP`, PostgreSQL kein `DATETIME`).
+ * Sanction list as one UNION query over all kinds. The SQL runs on MariaDB, MySQL and PostgreSQL
+ * (`PanelDbTestBase`). Empty columns are written as `CASE WHEN 1 = 0 THEN <column> END` instead of a bare
+ * `NULL`: PostgreSQL resolves UNION chains pairwise and would turn two `NULL`s into `text`, which then no
+ * longer matches `timestamp`. `CAST(NULL AS …)` is not portable (MySQL has no `CAST … AS TIMESTAMP`,
+ * PostgreSQL no `DATETIME`).
  */
 @Repository
 class SanctionRepository(
@@ -507,7 +507,7 @@ class SanctionRepository(
         return jdbcTemplate.query(sql, rowMapper, limit, offset)
     }
 
-    /** Discord-Timeouts und -Banns (`user_discord_sanction`), je Vergabe + Aufhebung eine Zeile. */
+    /** Discord timeouts and bans (`user_discord_sanction`), one row per grant and per lift. */
     fun findDiscordPaged(offset: Int, limit: Int): List<SanctionRow> {
         val sql = """
             WITH

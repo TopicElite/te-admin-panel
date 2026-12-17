@@ -20,13 +20,13 @@ import org.springframework.stereotype.Component
 import java.util.concurrent.TimeUnit
 
 /**
- * Neue Beiträge im Bug-Forum → Meldungen in Plane, spätere Nachrichten → Kommentare.
+ * New posts in the bug forum become Plane reports, later messages become comments.
  *
- * Bewusst `onMessageReceived` statt `onChannelCreate`: Bei einem Forenbeitrag feuert
- * `ChannelCreateEvent`, **bevor** der Text da ist. Die Startnachricht hat dieselbe ID wie der Thread.
+ * `onMessageReceived` instead of `onChannelCreate`: for a forum post `ChannelCreateEvent` fires
+ * **before** the text exists. The starter message has the same ID as the thread.
  *
- * Der Discord-Beitrag ist die dauerhafte Aufzeichnung: Geht in Plane etwas schief, bleibt er stehen
- * und der Bot schreibt den Grund in den Thread.
+ * The Discord post is the permanent record: if Plane fails, it stays and the bot posts the reason
+ * in the thread.
  */
 @BelongsToModule("plane")
 @Component
@@ -39,7 +39,7 @@ class BugForumListener(
 
     private val logger = LoggerFactory.getLogger(BugForumListener::class.java)
 
-    /** ⚠️ Der Bot-Check ist der Schleifenschutz: Plane-Kommentar → Nachricht im Thread → Kommentar in Plane → … */
+    /** ⚠️ The bot check prevents a loop: Plane comment → thread message → Plane comment → … */
     override fun onMessageReceived(event: MessageReceivedEvent) {
         if (!planeConfig.bugForumReady()) return
         if (event.author.isBot) return
@@ -60,7 +60,7 @@ class BugForumListener(
 
     private fun createReport(event: MessageReceivedEvent, thread: ThreadChannel, member: Member) {
         val attachments = collectAttachments(event)
-        // Hier Aussortiertes erreicht den Dienst nie und muss mitgezählt werden
+        // Attachments filtered out here never reach the service and must be counted too
         val filteredOut = event.message.attachments.size - attachments.size
         val result = bugReportService.createFromForumPost(
             tagNames = thread.appliedTags.map { it.name },
@@ -86,7 +86,7 @@ class BugForumListener(
         }
     }
 
-    /** Angepinnt, damit der Link oben im Beitrag bleibt. Nicht übernommene Dateien werden genannt. */
+    /** Pinned so the link stays at the top of the post. Attachments not transferred are listed. */
     private fun announceCreated(thread: ThreadChannel, result: BugReportResult.Created, filteredOut: Int) {
         val hint = buildString {
             if (!result.authorLinked) append("\n").append(bot.get("bot.plane.bug.author-not-linked"))
@@ -101,8 +101,8 @@ class BugForumListener(
     }
 
     /**
-     * Discord-Anhänge liegen hinter signierten CDN-Adressen, die ablaufen — deshalb herunterladen statt
-     * verlinken. Nur, was Plane annimmt (Bilder und Videos bis zur Größengrenze); der Rest bleibt im Beitrag.
+     * Discord attachments sit behind signed CDN URLs that expire, so they are downloaded instead of
+     * linked. Only what Plane accepts (images and videos up to the size limit); the rest stays in the post.
      */
     private fun collectAttachments(event: MessageReceivedEvent): List<BugAttachment> =
         event.message.attachments.mapNotNull { attachment ->
@@ -122,9 +122,9 @@ class BugForumListener(
         }
 
     /**
-     * Scheitert der Text, bleibt es still — eine Fehlermeldung auf jede Chat-Nachricht wäre schlimmer
-     * als ein verlorener Kommentar. Scheitert eine Datei, sagt der Bot es, sonst hält die Person ihren
-     * Screenshot für übertragen. Eine Nachricht nur mit Datei ist der Normalfall und wird übernommen.
+     * A failed text stays silent: an error reply to every chat message would be worse than a lost
+     * comment. A failed file is reported, otherwise the person thinks their screenshot arrived.
+     * A message with only a file is the normal case and is transferred.
      */
     private fun mirrorReplyAsComment(event: MessageReceivedEvent, thread: ThreadChannel) {
         val text = event.message.contentDisplay.trim()

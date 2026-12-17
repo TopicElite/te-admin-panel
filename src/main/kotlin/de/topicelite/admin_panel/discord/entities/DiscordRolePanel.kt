@@ -23,18 +23,17 @@ import java.time.LocalDateTime
 import jakarta.persistence.GenerationType
 
 /**
- * Rollenvergabe-Panel („Self-Roles"): eine Components-V2-Nachricht mit bis zu
- * `DiscordRolePanelService.MAX_BUTTONS` Buttons (`te_cm_role-{buttonId}`).
+ * Role panel ("self roles"): a Components V2 message with up to `DiscordRolePanelService.MAX_BUTTONS` buttons
+ * (`te_cm_role-{buttonId}`).
  *
- * [messageChannelId]/[messageId] setzt nur der Publisher (`updateMessageRef`); `save()` behält sie.
- * [buttons] ist die **einzige** Liste (Bag) der Entity — eine zweite EAGER-Liste würde eine
- * `MultipleBagFetchException` auslösen. Die Collections werden per eigenem SELECT geladen,
- * damit Buttons × Pflichtrollen kein kartesisches Produkt ergeben.
+ * Only the publisher sets [messageChannelId]/[messageId] (`updateMessageRef`); `save()` keeps them. [buttons] is
+ * the **only** list (bag) of the entity: a second EAGER list would throw `MultipleBagFetchException`. The
+ * collections load with separate SELECTs so that buttons × required roles form no Cartesian product.
  */
 @Entity
 @Table(name = "discord_role_panel")
 class DiscordRolePanel(
-    /** Interner Name — nur im Panel sichtbar. */
+    /** Internal name, only visible in the panel. */
     @Column(length = 100)
     var name: String = "",
 
@@ -55,7 +54,7 @@ class DiscordRolePanel(
     @Embedded
     var design: DiscordMessageDesign = DiscordMessageDesign(),
 
-    /** Wer klicken darf: mindestens eine dieser Rollen nötig. Leer = alle. */
+    /** Who may click: at least one of these roles is required. Empty = everyone. */
     @ElementCollection(fetch = FetchType.EAGER)
     @Fetch(FetchMode.SELECT)
     @CollectionTable(name = "discord_role_panel_required_role", joinColumns = [JoinColumn(name = "discord_role_panel_id")])
@@ -67,13 +66,13 @@ class DiscordRolePanel(
     @OrderBy("sortOrder ASC, id ASC")
     var buttons: MutableList<DiscordRolePanelButton> = mutableListOf(),
 
-    // Nur für die Dialog-Modi (`mode.dialog`)
+    // Dialog modes only (`mode.dialog`)
 
-    /** Beschriftung des einen Buttons, der das Auswahl-Fenster öffnet. */
+    /** Label of the single button that opens the selection dialog. */
     @Column(length = 80, nullable = false)
     var dialogButtonLabel: String = "Rollen anpassen",
 
-    /** Unicode-Emoji oder `<:name:id>` / `<a:name:id>`; leer = ohne Emoji. */
+    /** Unicode emoji or `<:name:id>` / `<a:name:id>`; empty = no emoji. */
     @Column(length = 100, nullable = false)
     var dialogButtonEmoji: String = "",
 
@@ -81,15 +80,15 @@ class DiscordRolePanel(
     @Column(length = 32, nullable = false)
     var dialogButtonStyle: DiscordButtonStyle = DiscordButtonStyle.PRIMARY,
 
-    /** Titel des Fensters (Discord: höchstens 45 Zeichen). */
+    /** Dialog title (Discord: at most 45 characters). */
     @Column(length = 45, nullable = false)
     var dialogTitle: String = "Rollen anpassen",
 
-    /** Hinweis unter der Feldbeschriftung (höchstens 100 Zeichen); leer = Standardtext. */
+    /** Hint below the field label (at most 100 characters); empty = default text. */
     @Column(length = 100, nullable = false)
     var dialogDescription: String = "",
 
-    /** Zweiter Button „Als Buttons anzeigen“ für Discord-Apps, die das Fenster nicht darstellen. */
+    /** Second button "Show as buttons" for Discord apps that cannot render the dialog. */
     @Column(nullable = false)
     var dialogFallback: Boolean = true,
 

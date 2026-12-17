@@ -6,8 +6,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Das Ergebnis landet per `th:utext` ungefiltert im DOM. Der wichtigste Test hier ist deshalb
- * nicht, dass Fett funktioniert, sondern dass **nichts** durchkommt, was nicht durchkommen soll.
+ * The result goes into the DOM unfiltered via `th:utext`. So the most important test here is not
+ * that bold works, but that **nothing** gets through that should not.
  */
 class ChangelogMarkdownTest {
 
@@ -22,7 +22,7 @@ class ChangelogMarkdownTest {
 
     @Test
     fun `Escaping laeuft VOR dem Einsetzen der Auszeichnungen`() {
-        // Sonst liesse sich ueber den Umweg "fett" beliebiges HTML einschleusen.
+        // Otherwise any HTML could be smuggled in by way of bold.
         val out = md.toHtml("**<img src=x onerror=alert(1)>**")
         assertTrue(out.startsWith("<strong>"))
         assertFalse(out.contains("<img"))
@@ -43,7 +43,7 @@ class ChangelogMarkdownTest {
 
     @Test
     fun `Inline-Code bleibt unangetastet`() {
-        // Der Inhalt darf NICHT als Markdown gelesen werden, sonst zerlegt es Konfig-Schnipsel.
+        // The content must NOT be read as Markdown, or it breaks config snippets apart.
         val out = md.toHtml("Setze `server.**test**.value` neu")
         assertTrue(out.contains("<code>server.**test**.value</code>"), out)
     }
@@ -55,7 +55,7 @@ class ChangelogMarkdownTest {
 
     @Test
     fun `Bindestrich mitten im Satz bleibt stehen`() {
-        // Nur am Zeilenanfang ist ein "-" eine Aufzaehlung.
+        // A "-" is a list item only at the start of a line.
         assertEquals("Dev - Prod", md.toHtml("Dev - Prod"))
     }
 

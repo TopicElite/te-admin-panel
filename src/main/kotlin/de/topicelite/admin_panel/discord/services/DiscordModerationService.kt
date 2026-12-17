@@ -31,13 +31,13 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * Absenden der Modals aus `/mod` und den Kontextmenüs „Discord-Sanktion“, „Sanktionieren“ und
- * „Notiz anlegen“ ([DiscordSanctionModals]). Ausgeführt wird über [DiscordSanctionService] bzw.
- * [UserNoteService] — dieselben Wege wie im Panel.
+ * Handles submitted modals from `/mod` and the context menus "Discord sanction", "Sanction" and
+ * "Add note" ([DiscordSanctionModals]). Executed via [DiscordSanctionService] or [UserNoteService],
+ * the same paths as in the panel.
  *
- * Ablauf beim Absenden: `deferReply(true)` auf dem Event-Thread, alles Weitere (DB, Discord-REST,
- * Datei-Downloads) auf dem eigenen Thread-Pool `discord-mod` — es gibt nur **einen** JDA-Event-Thread.
- * Rechte und Sende-Einstellung werden dort **erneut** geprüft, das Modal kann lange offen gewesen sein.
+ * On submit: `deferReply(true)` on the event thread, everything else (DB, Discord REST, file
+ * downloads) on the own thread pool `discord-mod`, since there is only **one** JDA event thread.
+ * Permissions and the send setting are checked **again** there; the modal may have been open for long.
  */
 @Service
 class DiscordModerationService(
@@ -54,14 +54,14 @@ class DiscordModerationService(
 
     private val logger = LoggerFactory.getLogger(DiscordModerationService::class.java)
 
-    /** Zwei Threads: Downloads bis [UPLOAD_MAX_TOTAL_BYTES] je Vorgang liegen im Speicher (Heap 512 MB). */
+    /** Two threads: downloads up to [UPLOAD_MAX_TOTAL_BYTES] per run are held in memory (heap 512 MB). */
     private val executor = Executors.newFixedThreadPool(2) { runnable ->
         Thread(runnable, "discord-mod").apply { isDaemon = true }
     }
 
     /**
-     * Gemeldete Nachrichten beim Öffnen von „Sanktionieren“ — wird die Nachricht gelöscht, solange
-     * das Modal offen ist, steht ihr Inhalt hier noch. Nur im Speicher, nach [SNAPSHOT_TTL] verworfen.
+     * Reported messages when "Sanction" is opened: if the message is deleted while the modal is
+     * open, its content is still here. Memory only, dropped after [SNAPSHOT_TTL].
      */
     private val messageSnapshots = ConcurrentHashMap<Long, MessageSnapshot>()
 
@@ -74,7 +74,7 @@ class DiscordModerationService(
         val createdAt: Instant = Instant.now(),
     )
 
-    /** Wer im Panel handeln darf: aktiver, nicht blockierter, nicht IC-only WebUser mit **effektiven** Rechten. */
+    /** Who may act in the panel: active, not blocked, not IC-only WebUser with **effective** permissions. */
     data class PanelActor(val user: User, val permissions: WebUserPermissions)
 
     @PreDestroy
@@ -83,9 +83,9 @@ class DiscordModerationService(
     }
 
     /**
-     * Effektive Panel-Rechte wie beim Login, aber über `WebUser.effectivePermissions()` auf einer
-     * **Kopie** — aufgeblasene Rechte am Entity würden per Cascade gespeichert (`datenmodell.md`).
-     * Zwei kurze DB-Abfragen; darf vor `replyModal` laufen.
+     * Effective panel permissions as on login, but via `WebUser.effectivePermissions()` on a **copy**:
+     * inflated permissions on the entity would be saved by cascade.
+     * Two short DB queries; may run before `replyModal`.
      */
     fun resolveActor(discordId: DiscordId): PanelActor? {
         val user = userService.getUserByDiscordIdLong(discordId) ?: return null
@@ -94,7 +94,7 @@ class DiscordModerationService(
         return PanelActor(user, webUser.effectivePermissions())
     }
 
-    /** Beim Öffnen von „Sanktionieren“: Inhalt merken (nur Speicher, keine DB). */
+    /** When "Sanction" is opened: remember the content (memory only, no DB). */
     fun rememberMessage(message: Message) {
         val now = Instant.now()
         messageSnapshots.entries.removeIf { it.value.createdAt.isBefore(now.minus(SNAPSHOT_TTL)) }
@@ -107,7 +107,7 @@ class DiscordModerationService(
         )
     }
 
-    /** Einstieg aus dem Listener für alle Modals mit Präfix `te_mod_`. */
+    /** Entry point from the listener for all modals with prefix `te_mod_`. */
     fun handleModal(event: ModalInteractionEvent) {
         if (!discordGateway.sendsToDiscord()) return
         val sanctionId = DiscordSanctionModals.parseSanctionModalId(event.modalId)
@@ -120,7 +120,7 @@ class DiscordModerationService(
                 val text = if (sanctionId != null) submitSanction(event, sanctionId) else submitNote(event, noteTarget!!)
                 event.hook.editOriginal(text).setAllowedMentions(emptyList()).queue()
             } catch (e: Exception) {
-                // u. a. SanctionRateLimitExceededException
+                // e.g. SanctionRateLimitExceededException
                 logger.warn("Moderation modal {} from {} failed: {}", event.modalId, event.user.id, e.message)
                 event.hook.editOriginal(bot.get("bot.mod.failed", e.message.orEmpty())).setAllowedMentions(emptyList()).queue()
             }
@@ -158,7 +158,7 @@ class DiscordModerationService(
         return resultText(result, id.target) + extra
     }
 
-    /** Timeout aufheben bzw. entbannen: nur der Pflicht-Grund. */
+    /** Remove timeout or unban: only the required reason. */
     private fun submitRevoke(event: ModalInteractionEvent, id: DiscordSanctionModals.SanctionModalId, actor: PanelActor): String {
         val unban = id.kind == Kind.UNBAN
         val allowed = if (unban) actor.permissions.canRevokeDiscordBan else actor.permissions.canRevokeDiscordTimeout
@@ -171,7 +171,7 @@ class DiscordModerationService(
         return resultText(result, id.target)
     }
 
-    /** `/mod timeout|bann` lesen ihr eigenes Feld, die Kontextmenüs Art + Dauer aus einer Radio-Gruppe. */
+    /** `/mod timeout|ban` read their own field, the context menus kind + duration from a radio group. */
     private fun chosenSanction(event: ModalInteractionEvent, kind: Kind): DiscordSanctionModals.SanctionChoice? = when (kind) {
         Kind.TIMEOUT -> DiscordSanctionModals.SanctionChoice(
             ban = false,
@@ -224,10 +224,10 @@ class DiscordModerationService(
     }
 
     /**
-     * Läuft im [DiscordSanctionService] nach den Vorprüfungen und vor der Discord-Aktion (Thread
-     * `discord-mod`). Hochgeladene Dateien bzw. die gemeldete Nachricht (Text + Anhänge) kommen als
-     * eigene Nachricht in den Sanktionschat; gespeichert werden deren Links, bei „Sanktionieren“
-     * zusätzlich der Link der Original-Nachricht.
+     * Runs in [DiscordSanctionService] after the pre-checks and before the Discord action (thread
+     * `discord-mod`). Uploaded files or the reported message (text + attachments) are posted as their
+     * own message in the sanction chat; their links are stored, for "Sanction" also the link of the
+     * original message.
      */
     private fun collectSanctionEvidence(
         id: DiscordSanctionModals.SanctionModalId,
@@ -266,7 +266,7 @@ class DiscordModerationService(
         return DiscordSanctionService.Evidence(links.distinct(), posted, note)
     }
 
-    /** Die gemeldete Nachricht als Kopie in den Sanktionschat, mit ihren Anhängen. */
+    /** Copies the reported message with its attachments into the sanction chat. */
     private fun copyReportedMessage(channel: TextChannel, snapshot: MessageSnapshot, originalUrl: String, header: String): UploadResult {
         val content = snapshot.content.replace("```", "'''").take(MESSAGE_COPY_MAX).ifBlank { bot.get("bot.mod.copy.no-text") }
         val text = bot.get("bot.mod.copy.header", snapshot.author.toString(), snapshot.channelIdLong.toString(), originalUrl) + "\n" +
@@ -288,11 +288,11 @@ class DiscordModerationService(
     private data class UploadResult(val posted: List<Message>, val missing: List<String>)
 
     /**
-     * Lädt Dateien herunter und in [channel] hoch (Muster `TicketFormUploads.reuploadAttachments`):
-     * Modal- und Nachrichten-Anhänge liegen unter ablaufenden CDN-Adressen, ein bloßer Link wäre bald
-     * tot. Je Nachricht ≤ 10 Dateien und ≤ Upload-Limit des Servers, je Vorgang höchstens
-     * [UPLOAD_MAX_TOTAL_BYTES] im Speicher; was nicht passt, wird nur beim Namen genannt.
-     * Blockiert — nur auf dem Thread `discord-mod` aufrufen.
+     * Downloads files and uploads them to [channel] (same pattern as `TicketFormUploads.reuploadAttachments`):
+     * modal and message attachments live under expiring CDN URLs, a plain link would soon be dead.
+     * Per message ≤ 10 files and ≤ the server's upload limit, per run at most
+     * [UPLOAD_MAX_TOTAL_BYTES] in memory; whatever does not fit is only mentioned by name.
+     * Blocks: call only on the thread `discord-mod`.
      */
     private fun uploadFiles(channel: TextChannel, header: String, attachments: List<Message.Attachment>): UploadResult {
         val maxBytes = guild.maxFileSize
@@ -338,7 +338,7 @@ class DiscordModerationService(
         return Download(loaded, missing)
     }
 
-    /** Betroffener User; Nicht-Mitglieder (Bann per ID) werden mit ihrem Discord-Namen angelegt. */
+    /** Affected user; non-members (ban by ID) are created with their Discord name. */
     private fun affectedUser(event: ModalInteractionEvent, target: DiscordId): User? {
         userService.getUserByDiscordIdLong(target)?.let { return it }
         val name = event.jda.getUserById(target.value)?.name
@@ -359,8 +359,8 @@ class DiscordModerationService(
 
 
         /**
-         * Verteilt Dateien der Reihe nach auf Nachrichten: je Nachricht höchstens [maxFiles] Dateien
-         * und [maxBytes] zusammen. Eine einzelne größere Datei bekommt eine eigene Nachricht.
+         * Distributes files over messages in order: at most [maxFiles] files and [maxBytes] in total per
+         * message. A single larger file gets a message of its own.
          */
         internal fun chunkFiles(files: List<Pair<String, ByteArray>>, maxFiles: Int, maxBytes: Long): List<List<Pair<String, ByteArray>>> {
             val chunks = mutableListOf<MutableList<Pair<String, ByteArray>>>()

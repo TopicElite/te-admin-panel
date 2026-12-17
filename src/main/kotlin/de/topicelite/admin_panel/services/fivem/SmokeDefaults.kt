@@ -4,29 +4,28 @@ import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import de.topicelite.admin_panel.enums.SmokeCategory
 
 /**
- * Standardwerte für devcore_smoke-Items — die EINE Stelle dafür (wie [ConsumeDefaults]).
+ * Defaults for devcore_smoke items, the single source for them (like [ConsumeDefaults]).
  *
- * Zwei Abnehmer, die nicht auseinanderlaufen dürfen:
- *  - `LuaGeneratorService.generateSmoke` setzt sie für leere Felder ein (Prop, Size, Ausatmen,
- *    Lua-Block …). So geht nie ein Item ohne Positions/Anims raus — das escrowed Script liest
- *    sie ungeprüft und würde beim Benutzen mit einem Lua-Fehler abbrechen.
- *  - `inventory/items.html` bekommt sie als JSON (`#smokeDefaults`) und belegt beim Wählen von
- *    Kategorie/Art die leeren Felder vor (`static/js/item-editor.js`).
+ * Two consumers that must not drift apart:
+ *  - `LuaGeneratorService.generateSmoke` fills them into empty fields (prop, size, exhale, Lua block …), so no
+ *    item goes out without positions/anims: the escrowed script reads them unchecked and would abort with a Lua
+ *    error on use.
+ *  - `inventory/items.html` gets them as JSON (`#smokeDefaults`) and prefills empty fields when category/kind is
+ *    chosen (`static/js/item-editor.js`).
  *
- * Jede Vorlage ist 1:1 ein Bestands-Item aus `devcore_smoke/configs/items.lua` (Stand 22.10.2026,
- * Dev = Prod), beim einmaligen Bestandsimport übernommen. Bewusst keine erfundenen
- * Werte: ein neues Item soll sich bewegen wie die bestehenden.
+ * Each template is an existing item from `devcore_smoke/configs/items.lua`, taken over 1:1. Deliberately no
+ * invented values: a new item should move like the existing ones.
  *
- * Nicht vorbelegt: Status-Werte im Generator (leer heißt dort „keine Wirkung"), Husten (leer =
- * nie) und die Item-Listen (Befüllbar mit, Knospe → Joint, Inhalt der Schachtel).
+ * Not prefilled: status values in the generator (empty means "no effect" there), cough (empty = never) and the
+ * item lists (fillable with, bud → joint, pack contents).
  */
 object SmokeDefaults {
 
     data class SmokePreset(
-        /** Art (`SmokingItems.Type`) bzw. Kategorie bei den übrigen drei Tabellen. */
+        /** Kind (`SmokingItems.Type`) or category for the other three tables. */
         val key: String,
         val label: String,
-        /** Bestands-Item, aus dem die Werte stammen. */
+        /** Existing item the values come from. */
         val source: String,
         val prop: String?,
         val propAlt: String?,
@@ -268,13 +267,13 @@ Anims = {
 
     private val byKey = presets.associateBy { it.key }
 
-    /** Vorlage zu Kategorie + Art; bei [SmokeCategory.SMOKING_ITEM] entscheidet die Art. */
+    /** Template for category + kind; for [SmokeCategory.SMOKING_ITEM] the kind decides. */
     fun of(category: SmokeCategory?, type: String?): SmokePreset? = when (category) {
         null -> null
         SmokeCategory.SMOKING_ITEM -> byKey[type] ?: byKey.getValue("NEED_LIGHTER")
         else -> byKey[category.name]
     }
 
-    /** Für `#smokeDefaults` (data-Attribut) — Schlüssel = Art bzw. Kategorie. */
+    /** For `#smokeDefaults` (data attribute); key = kind or category. */
     val json: String by lazy { jacksonObjectMapper().writeValueAsString(byKey) }
 }

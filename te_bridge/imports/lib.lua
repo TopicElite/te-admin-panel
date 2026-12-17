@@ -11,6 +11,8 @@
 --   TE.command(name, def, handler)                       command under its English name + the language name
 --   TE.commandName(name), TE.keybind(name, def)          typed name in the language; key-only commands (client)
 --   TE.setCommands(tbl)                                  the operator's command names (default: Config.Commands)
+--   TE.bridgeVersion(), TE.bridgeAtLeast('1.1.0')        version of the running te_bridge (since 1.1.0)
+--   TE.parseVersion(text), TE.compareVersions(a, b)      MAJOR.MINOR.PATCH, compare → -1/0/1 by SemVer (since 1.1.0)
 -- Server: TE.getPlayer(src), TE.getPlayerByIdentifier(id), TE.getPlayers(), TE.notify(src, text, kind)
 -- Client: TE.cache (ped, playerId, serverId, vehicle, seat, coords), TE.onCache(key, fn(new, old)),
 --         TE.requestModel(model), TE.requestAnimDict(dict), TE.notify(text, kind), TE.getJob(),
@@ -315,6 +317,109 @@ function TE.keybind(name, def)
         RegisterCommand(name, def.press, false)
     end
     RegisterKeyMapping(name, def.description or name, def.mapper or "keyboard", def.key or "")
+end
+
+-- ---- versions ----
+
+--- "1.2.3", "v1.2.3", "1.2.3-rc.1", "1.2.3+build" → { 1, 2, 3, pre = "rc.1" }; nil when it is no MAJOR.MINOR.PATCH.
+function TE.parseVersion(text)
+    if type(text) ~= "string" then return nil end
+    local major, minor, patch, rest = text:match("^%s*v?(%d+)%.(%d+)%.(%d+)(.-)%s*$")
+    if not major then return nil end
+    local pre, build = rest:match("^%-([%w%.%-]+)(.*)$")
+    if not pre then build = rest end
+    if build ~= "" and not build:match("^%+[%w%.%-]+$") then return nil end
+    if pre and (pre:find("..", 1, true) or pre:sub(1, 1) == "." or pre:sub(-1) == ".") then return nil end
+    return { tonumber(major), tonumber(minor), tonumber(patch), pre = pre }
+end
+
+-- One identifier of a pre-release: numbers below text, numbers by value, text by ASCII (SemVer 2.0 §11).
+local function compareIdentifier(a, b)
+    local na, nb = a:match("^%d+$") and tonumber(a), b:match("^%d+$") and tonumber(b)
+    if na and nb then return na == nb and 0 or (na < nb and -1 or 1) end
+    if na then return -1 end
+    if nb then return 1 end
+    return a == b and 0 or (a < b and -1 or 1)
+end
+
+-- No pre-release ranks above one; otherwise identifier by identifier, the shorter list below the longer.
+local function comparePre(a, b)
+    if a == b then return 0 end
+    if not a then return 1 end
+    if not b then return -1 end
+    local ia, ib = {}, {}
+    for part in a:gmatch("[^%.]+") do ia[#ia + 1] = part end
+    for part in b:gmatch("[^%.]+") do ib[#ib + 1] = part end
+    for i = 1, math.min(#ia, #ib) do
+        local c = compareIdentifier(ia[i], ib[i])
+        if c ~= 0 then return c end
+    end
+    return #ia == #ib and 0 or (#ia < #ib and -1 or 1)
+end
+
+--- -1, 0 or 1 after Semantic Versioning 2.0, as the panel orders versions: a pre-release is older than the release of
+--- its number (1.2.0-SNAPSHOT < 1.2.0-rc.1 < 1.2.0 < 1.2.1-SNAPSHOT), build metadata (+…) does not count; nil when one
+--- is unreadable.
+function TE.compareVersions(a, b)
+    local va, vb = TE.parseVersion(a), TE.parseVersion(b)
+    if not va or not vb then return nil end
+    for i = 1, 3 do
+        if va[i] ~= vb[i] then return va[i] < vb[i] and -1 or 1 end
+    end
+    return comparePre(va.pre, vb.pre)
+end
+
+--- A development state, no release: the working tree between two releases says the next version with -SNAPSHOT
+--- (1.2.0-SNAPSHOT), a release says what was tagged; an unreadable version is one as well. 0.x releases are releases
+--- (docs/bridge-api.md#versions).
+function TE.isDevelopmentVersion(text)
+    local v = TE.parseVersion(text)
+    if not v then return true end
+    for part in (v.pre or ""):gmatch("[^%.]+") do
+        if part:upper() == "SNAPSHOT" then return true end
+    end
+    return false
+end
+
+--- Does te_bridge `version` meet a manifest entry te_bridge_min `min`? true/false, nil when one is unreadable. A
+--- pre-release of te_bridge (1.2.0-SNAPSHOT, 1.2.0-rc.1) counts as its release number here: it already carries the
+--- exports of that version, and the resources of the same state name it as their minimum.
+function TE.bridgeMeets(version, min)
+    local vb, vm = TE.parseVersion(version), TE.parseVersion(min)
+    if not vb or not vm then return nil end
+    local cmp = TE.compareVersions(("%d.%d.%d"):format(vb[1], vb[2], vb[3]), min)
+    return cmp >= 0
+end
+
+--- The version of the running te_bridge ("1.1.0"), nil while it does not run.
+function TE.bridgeVersion()
+    local ok, version = pcall(function() return bridge:version() end)
+    if ok and type(version) == "string" then return version end
+    version = GetResourceMetadata("te_bridge", "version", 0)
+    return type(version) == "string" and version ~= "" and version or nil
+end
+
+--- True when the running te_bridge is at least `min` ("1.1.0", TE.bridgeMeets: 1.1.0-SNAPSHOT is); a te_bridge without
+--- a readable version (own build) always is, an unreadable `min` never.
+function TE.bridgeAtLeast(min)
+    local version = TE.bridgeVersion()
+    if not version then return false end
+    if not TE.parseVersion(version) then return TE.parseVersion(min) ~= nil end
+    return TE.bridgeMeets(version, min) == true
+end
+
+-- The manifest entry te_bridge_min of this resource against the running te_bridge. te_bridge checks every start itself
+-- (one error line); this line is for a te_bridge that cannot: it runs an older state than the folder this file came
+-- from (folder replaced, te_bridge not restarted), so it has no export version().
+if IS_SERVER and RESOURCE ~= "te_bridge" then
+    pcall(function()
+        local min = GetResourceMetadata(RESOURCE, "te_bridge_min", 0)
+        if type(min) ~= "string" or min == "" then return end
+        if pcall(function() return bridge:version() end) then return end
+        local running = GetResourceMetadata("te_bridge", "version", 0)
+        if TE.bridgeMeets(running, min) ~= false then return end   -- nil: not running or unreadable, no verdict
+        print(("^1[%s] needs te_bridge >= %s, this is %s — update te_bridge^0"):format(RESOURCE, min, tostring(running)))
+    end)
 end
 
 -- ---- server ----

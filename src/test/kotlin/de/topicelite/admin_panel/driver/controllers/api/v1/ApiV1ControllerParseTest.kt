@@ -18,7 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-/** Der Rumpf von `POST /api/v1/deploy-requests` wird streng geprüft — eine KI schickt gern Felder, die es nicht gibt. */
+/** The body of `POST /api/v1/deploy-requests` is checked strictly: an AI likes to send fields that do not exist. */
 class ApiV1ControllerParseTest {
 
     private val controller = ApiV1Controller(

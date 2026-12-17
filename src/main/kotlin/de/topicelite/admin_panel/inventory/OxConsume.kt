@@ -8,7 +8,7 @@ import de.topicelite.admin_panel.services.fivem.ConsumeDefaults
 import de.topicelite.admin_panel.services.fivem.LuaData
 
 /**
- * The extension „Konsum über ox_inventory“ (`OxConsumeExtension`): the consume fields of an item as the fields
+ * The extension "Consumption through ox_inventory" (`OxConsumeExtension`): the consume fields of an item as the fields
  * ox_inventory itself knows (`client.status`, `client.anim`, `client.prop`, `client.usetime`, `consume`). ox gives
  * the status to the framework (ESX: `esx_status`, Qbox: its own needs), no further script is needed.
  *

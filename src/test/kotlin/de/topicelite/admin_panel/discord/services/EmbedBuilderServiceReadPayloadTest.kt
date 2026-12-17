@@ -25,12 +25,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * `readPayload` ist die Rückübersetzung von `buildComponents`. Verliert sie still einen Block,
- * schreibt „Nachricht aktualisieren" die verstümmelte Fassung nach Discord — deshalb hier ein
- * Roundtrip je Blocktyp: `readContainer(build(x)) == x`.
+ * `readPayload` is the reverse of `buildComponents`. If it silently loses a block, "Update message"
+ * writes the mangled version to Discord, hence a round trip per block type here:
+ * `readContainer(build(x)) == x`.
  *
- * Und umgekehrt: Was der Builder nicht erzeugen kann (Custom-ID-Buttons wie im Ticket-Panel,
- * Section mit Button), muss `null` liefern statt halb übernommen zu werden.
+ * And the other way round: what the builder cannot create (custom-ID buttons as in the ticket
+ * panel, a section with a button) must return `null` instead of being taken over halfway.
  */
 class EmbedBuilderServiceReadPayloadTest {
 

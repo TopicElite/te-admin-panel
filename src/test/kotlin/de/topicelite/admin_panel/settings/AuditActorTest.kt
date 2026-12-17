@@ -5,7 +5,7 @@ import de.topicelite.admin_panel.entities.WebUser
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Every protocol line names its actor the same way (scenario find P-001). */
+/** Every protocol line names its actor the same way. */
 class AuditActorTest {
 
     @Test

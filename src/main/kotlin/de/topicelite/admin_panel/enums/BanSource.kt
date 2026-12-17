@@ -3,24 +3,23 @@ package de.topicelite.admin_panel.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Woher ein Panel-Ban stammt. **Wird nicht gespeichert**, sondern aus den vorhandenen Spalten
- * abgeleitet (`BanMassRevokeService.classify`): So gilt die Einteilung sofort auch für alle alten
- * Banns, ohne Backfill.
+ * Where a panel ban comes from. **Not stored** but derived from the existing columns
+ * (`BanMassRevokeService.classify`), so the classification applies to all old bans without a backfill.
  *
- * Nur [ANTICHEAT], [SECURITY] und [TXADMIN] sind in der Massen-Entbannung wählbar. [STAFF] ist
- * geschützt und taucht dort nur als „wird nicht angefasst“ auf.
+ * Only [ANTICHEAT], [SECURITY] and [TXADMIN] are selectable in the mass unban. [STAFF] is protected
+ * and only shows up there as "left untouched".
  */
 enum class BanSource(override val labelKey: String, val massRevocable: Boolean) : Translatable {
-    /** Von WaveShield selbst verhängt (Ersteller = Bot, Grund endet auf „Durchgeführt vom AntiCheat“). */
+    /** Issued by WaveShield itself (creator = bot, reason ends with `Durchgeführt vom AntiCheat`). */
     ANTICHEAT("mass-unban.source.anticheat", true),
-    /** Automatischer Sicherheitsbann (Account-Alter, CheaterStats). */
+    /** Automatic security ban (account age, CheaterStats). */
     SECURITY("mass-unban.source.security", true),
-    /** Aus txAdmin übernommen. */
+    /** Taken over from txAdmin. */
     TXADMIN("mass-unban.source.txadmin", true),
-    /** Historischer WaveShield-Import („WaveShield Import“). */
+    /** Historical WaveShield import ("WaveShield Import"). */
     IMPORT("mass-unban.source.import", false),
-    /** Ban-Evasion-Kopie — wird immer zusammen mit ihrem Original aufgehoben, nie einzeln gewählt. */
+    /** Ban evasion copy: always lifted together with its original, never selected on its own. */
     EVASION_COPY("mass-unban.source.evasion-copy", false),
-    /** Von einem Teammitglied im Panel verhängt. Nie Teil einer Massen-Entbannung. */
+    /** Issued by a team member in the panel. Never part of a mass unban. */
     STAFF("mass-unban.source.staff", false),
 }

@@ -18,9 +18,9 @@ import java.time.OffsetDateTime
 import java.util.concurrent.CompletableFuture
 
 /**
- * Spam-Falle: Wer in den Fallen-Channel schreibt, bekommt 7 Tage Timeout, seine Nachrichten der
- * letzten 24 h werden gelöscht; der Timeout wird im Panel protokolliert und im Sanktionschat
- * gemeldet. Echte Nutzer schreiben dort nicht — Spam-Bots posten in jeden Channel.
+ * Spam trap: whoever writes in the trap channel gets a 7-day timeout and their messages of the last
+ * 24 h are deleted; the timeout is logged in the panel and reported in the sanction chat. Real users
+ * do not write there; spam bots post in every channel.
  */
 @BelongsToModule("discord-sanctions")
 @Component
@@ -37,14 +37,14 @@ class SpamTrapListener(
         if (!discordGateway.sendsToDiscord()) return
         val trapChannelId = discordBindingService.channel(ChannelBindingEvent.SPAM_TRAP) ?: return
         if (event.channel.idLong != trapChannelId || !isTrappable(event)) return
-        // Bewusst keine Ausnahme für die Team-Rolle (gekaperte Team-Accounts, `discord-sanktionen.md`).
+        // Deliberately no exception for the team role (hijacked team accounts).
         val member = event.member ?: return
 
         val content = event.message.contentRaw
         event.message.delete().queue(null) { logger.warn("Spam trap: message from ${member.id} not deleted: ${it.message}") }
 
-        // Nach Bann/Kick eintreffende Nachrichten bringen einen Ersatz-Member mit, der nicht im Cache
-        // steht — einen Nicht-mehr-Member kann Discord nicht timeouten.
+        // Messages arriving after a ban/kick carry a stand-in member that is not cached; Discord cannot
+        // time out someone who is no longer a member.
         if (event.guild.getMemberById(member.idLong) == null) {
             logger.info("Spam trap: ${member.user.name} (${member.id}) is no longer a member - only the message was deleted")
             return
@@ -52,13 +52,13 @@ class SpamTrapListener(
         timeoutAndReport(member, event.channel.name, trapChannelId, event.messageIdLong, content)
     }
 
-    /** Der Bot selbst, andere Bots und Webhooks bleiben außen vor. */
+    /** The bot itself, other bots and webhooks are ignored. */
     private fun isTrappable(event: MessageReceivedEvent): Boolean =
         event.author.idLong != event.jda.selfUser.idLong && !event.author.isBot && !event.isWebhookMessage
 
     /**
-     * Erst nach erfolgreichem Timeout aufräumen und melden — sonst stünde im Sanktionschat eine Strafe,
-     * die nie griff. Admins und Rollen über dem Bot kann Discord nicht timeouten (nur `WARN`).
+     * Clean up and report only after a successful timeout, otherwise the sanction chat would show a
+     * penalty that never applied. Discord cannot time out admins and roles above the bot (only `WARN`).
      */
     private fun timeoutAndReport(member: Member, channelName: String, trapChannelId: Long, trapMessageIdLong: Long, content: String) {
         member.timeoutFor(TIMEOUT)
@@ -67,8 +67,8 @@ class SpamTrapListener(
                 {
                     logger.info("Spam trap: ${member.user.name} (${member.id}) timed out for ${TIMEOUT.toDays()} days")
                     val until = OffsetDateTime.now().plus(TIMEOUT)
-                    // `thenAcceptAsync`: Protokollieren legt ggf. den User an und ruft dabei Discord mit
-                    // `complete()` auf — das ist in JDA-Callback-Threads verboten.
+                    // `thenAcceptAsync`: logging may create the user and call Discord with `complete()`, which is
+                    // forbidden on JDA callback threads.
                     purgeRecentMessages(member, trapMessageIdLong).thenAcceptAsync { deleted ->
                         logger.info("Spam trap: $deleted more message(s) from ${member.id} deleted")
                         discordSanctionService.recordSpamTrapTimeout(member, trapChannelId, until, content, deleted)
@@ -79,11 +79,10 @@ class SpamTrapListener(
     }
 
     /**
-     * Löscht die Nachrichten des Members aus [PURGE_WINDOW] in allen Channels, die der Bot lesen und
-     * verwalten darf. Ein Timeout kann das anders als ein Bann nicht selbst — Discord bietet
-     * „Nachrichten löschen" nur beim Bann an. Je Channel werden die letzten [PURGE_SCAN_LIMIT]
-     * Nachrichten durchsucht; Spam landet in Sekunden, weiter zurück muss nicht gesucht werden.
-     * Liefert die Zahl der gelöschten Nachrichten (ohne die aus dem Fallen-Channel).
+     * Deletes the member's messages from [PURGE_WINDOW] in every channel the bot may read and manage.
+     * Unlike a ban, a timeout cannot do this itself; Discord offers "delete messages" only with a ban.
+     * Scans the last [PURGE_SCAN_LIMIT] messages per channel; spam lands within seconds, no need to
+     * look further back. Returns the number of deleted messages (excluding the trap channel).
      */
     private fun purgeRecentMessages(member: Member, skipMessageIdLong: Long): CompletableFuture<Int> {
         val guild = member.guild

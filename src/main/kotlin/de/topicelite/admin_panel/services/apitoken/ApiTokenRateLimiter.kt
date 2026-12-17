@@ -11,13 +11,13 @@ import java.time.Instant
 @Component
 class ApiTokenRateLimiter internal constructor(clock: () -> Instant) : SlidingWindowRateLimiter(clock) {
 
-    // Spring nimmt den parameterlosen Konstruktor; der mit Uhr ist für Tests
+    // Spring uses the no-arg constructor; the one with a clock is for tests
     constructor() : this({ Instant.now() })
 
     companion object {
-        /** Alle Anfragen eines Tokens. */
+        /** All requests of a token. */
         const val REQUESTS_PER_MINUTE = 60
-        /** Neue Deploy-Anfragen eines Tokens. */
+        /** New deploy requests of a token. */
         const val CREATES_PER_HOUR = 10
     }
 }

@@ -10,18 +10,18 @@ import net.dv8tion.jda.api.components.selections.StringSelectMenu
 import net.dv8tion.jda.api.interactions.InteractionHook
 import net.dv8tion.jda.api.interactions.modals.ModalInteraction
 
-/** Gemeinsame Teile der Plane-Modals (`/plane todo`, „An Plane übergeben“). */
+/** Shared parts of the Plane modals (`/plane todo`, "Hand over to Plane"). */
 internal object PlaneModalParts {
 
-    /** Discord-Nachrichten sind auf 2000 Zeichen begrenzt; etwas Luft für Markdown. */
+    /** Discord messages are limited to 2000 characters; leaves some room for Markdown. */
     private const val MESSAGE_CHUNK = 1900
 
-    /** Wie lange ein Anhang aus Discord höchstens laden darf. */
+    /** Maximum time to load an attachment from Discord. */
     const val DOWNLOAD_TIMEOUT_SECONDS = 30L
 
     /**
-     * Projektauswahl: Radio bei 2–10 Projekten, sonst Auswahlliste (Radio braucht mindestens zwei
-     * Optionen und erlaubt höchstens zehn).
+     * Project choice: radio for 2–10 projects, otherwise a select menu (radio needs at least two
+     * options and allows at most ten).
      */
     fun projectChoice(fieldId: String, projects: Map<String, String>, preselected: String?, placeholder: String? = null): LabelChildComponent =
         if (projects.size in 2..RadioGroup.OPTIONS_MAX_AMOUNT) {
@@ -43,9 +43,8 @@ internal object PlaneModalParts {
         }
 
     /**
-     * Gewählter Wert einer Radio-Gruppe oder Auswahlliste — gelesen nach dem **tatsächlichen**
-     * Komponententyp, damit eine Umstellung Radio ↔ Auswahl (Projektzahl geändert) bei einem offenen
-     * Modal nicht am Getter scheitert.
+     * Selected value of a radio group or select menu, read by the **actual** component type so that
+     * a switch radio ↔ select (project count changed) does not break the getter of an open modal.
      */
     fun readChoice(event: ModalInteraction, id: String): String? {
         val mapping = event.getValue(id) ?: return null
@@ -65,7 +64,7 @@ internal object PlaneModalParts {
         }
     }
 
-    /** Ephemere Folgenachricht(en) — eine Beschreibung allein darf schon 3000 Zeichen haben. */
+    /** Ephemeral follow-up message(s); a description alone may have 3000 characters. */
     fun sendChunked(hook: InteractionHook, text: String) {
         text.chunked(MESSAGE_CHUNK).forEach { hook.sendMessage(it).setEphemeral(true).queue() }
     }

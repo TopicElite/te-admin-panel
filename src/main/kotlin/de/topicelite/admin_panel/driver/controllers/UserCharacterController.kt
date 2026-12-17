@@ -23,7 +23,7 @@ import java.nio.charset.StandardCharsets
 import java.time.LocalDate
 
 /**
- * Charaktere eines Spielers aus der Akte ändern: Slots (Multichar), Name, Geburtsdatum, Lizenz.
+ * Edits a player's characters from the record: slots (multichar), name, date of birth, license.
  */
 @Controller
 class UserCharacterController(
@@ -36,9 +36,9 @@ class UserCharacterController(
 ) {
 
     /**
-     * Charakter-Slots eines Spielers setzen — bewusst nur hier im Panel, im IC-Menü gibt es dafür
-     * keine Aktion. `@Transactional` ist Pflicht: `licenses1Ids` ist eine LAZY-Collection, und ohne
-     * offene Session (`open-in-view=false`) fliegt eine LazyInitializationException.
+     * Sets a player's character slots — deliberately only here in the panel, the IC menu has no
+     * action for it. `@Transactional` is required: `licenses1Ids` is a LAZY collection, and without an
+     * open session (`open-in-view=false`) a LazyInitializationException is thrown.
      */
     @PostMapping("/user/{discordIdLong}/char-slots")
     @Transactional
@@ -125,7 +125,7 @@ class UserCharacterController(
         return changeOutcome(redirectUrl, change, "ChangeCharacterLicense")
     }
 
-    /** `?success<action>` bzw. `?error<action>`, dazu die übersetzte Meldung als `&message=`. */
+    /** `?success<action>` or `?error<action>`, plus the translated message as `&message=`. */
     private fun changeOutcome(redirectUrl: String, change: CharacterChangeResult, action: String): String {
         val encodedMessage = URLEncoder.encode(messages.get(change.message), StandardCharsets.UTF_8)
         val outcome = if (change.ok) "success" else "error"

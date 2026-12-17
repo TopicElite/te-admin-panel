@@ -1,18 +1,17 @@
 /*
- * Rechte-Ansicht: Suche, Filter, Bereichsleiste, einklappbare Bloecke, Aenderungszaehler.
+ * Permission view: search, filter, section nav, collapsible blocks, change counter.
  *
- * Arbeitet auf dem Markup der Rechte-Seiten — ein Container mit data-perm-root, darin je Seite
- * des Panels eine .permission-section (h3 + .permission-body). Im Body liegen Untergruppen
- * (.permission-group mit h4 + .permission-grid) oder direkt ein .permission-grid. An den
- * Feldnamen und am Speichern aendert sich nichts; ohne dieses Skript bleibt eine lesbare Liste.
+ * Works on the markup of the permission pages: a container with data-perm-root holding one
+ * .permission-section (h3 + .permission-body) per panel page. The body holds subgroups
+ * (.permission-group with h4 + .permission-grid) or a .permission-grid directly. Field names and
+ * saving are unchanged; without this script a readable list remains.
  *
- * Der Zaehler im Fuss zaehlt auch die uebrigen Felder des Formulars (Name, Farbe der Tool-Gruppe),
- * die derselbe Knopf speichert.
+ * The footer counter also counts the form's other fields (name, colour of the tool group), which
+ * the same button saves.
  *
- * Eingebunden in admin/tool-groups.html und webuser/view.html. Der Speichern-Knopf im Fuss ist
- * der Absende-Knopf des umgebenden Formulars; er erscheint nur, wenn mindestens ein Feld
- * bearbeitbar ist. Beschriftung ueber data-perm-save-label am Container.
- * Stile: users.css, Abschnitt "Rechte-Ansicht".
+ * Used in admin/tool-groups.html and webuser/view.html. The footer save button submits the
+ * surrounding form and only appears when at least one field is editable; its label comes from
+ * data-perm-save-label on the container. Styles: users.css.
  */
 (function () {
     'use strict';
@@ -45,7 +44,6 @@
         return extras.filter(function (extra) { return fieldValue(extra.input) !== extra.initial; }).length;
     }
 
-    // For the tests: the counting works without the page.
     // Counter above the rights. Owners and admins hold every right whatever the boxes say (data-perm-all), so they
     // get "all N" instead of "0 of N".
     function totalText(all, on, total) {
@@ -54,6 +52,7 @@
         return TEI18n.t('js.team.perm.total', on, total);
     }
 
+    // Exposed for the tests: the counting works without the page.
     window.TEPermissionFilter = { fieldValue: fieldValue, extraFields: extraFields, changedExtras: changedExtras, totalText: totalText };
 
     function enhance(root, index) {
@@ -75,8 +74,8 @@
                     node: item,
                     input: input,
                     initial: input.checked,
-                    // Gesucht wird im sichtbaren Text, im Blocknamen und im technischen Feldnamen.
                     group: group,
+                    // Search covers the visible text, the block name and the technical field name.
                     haystack: ((label ? label.textContent : '') + ' ' + title + ' ' +
                         (groupTitle ? groupTitle.textContent : '') + ' ' + (input.name || '')).toLowerCase()
                 };
@@ -89,7 +88,7 @@
             };
         });
 
-        // ── Werkzeugleiste ──────────────────────────────────────────────────
+        // ── Toolbar ─────────────────────────────────────────────────────────
         var bar = el('div', 'perm-bar');
         var searchId = 'perm-search-' + index;
         var searchLabel = el('label', 'sr-only', TEI18n.t('js.team.perm.search'));
@@ -122,7 +121,7 @@
         bar.appendChild(foldAll);
         bar.appendChild(sum);
 
-        // ── Bereichsleiste + Blockkoepfe ────────────────────────────────────
+        // ── Section nav + block headers ─────────────────────────────────────
         var nav = el('nav', 'perm-nav');
         nav.setAttribute('aria-label', TEI18n.t('js.team.perm.sections'));
         var main = el('div', 'perm-main');
@@ -168,7 +167,7 @@
             });
             function setAll(value) {
                 entry.items.forEach(function (item) {
-                    // Gesperrte Felder (kein Bearbeitungsrecht, Recht kommt aus der Gruppe) bleiben unberuehrt.
+                    // Disabled fields (no edit right, right inherited from the group) stay untouched.
                     if (!item.input.disabled && !item.node.classList.contains('is-off')) item.input.checked = value;
                 });
                 refresh();
@@ -180,7 +179,7 @@
         });
         main.appendChild(empty);
 
-        // ── Fuss ────────────────────────────────────────────────────────────
+        // ── Footer ──────────────────────────────────────────────────────────
         var foot = el('div', 'perm-foot');
         var footCount = el('span', 'perm-foot__count');
         footCount.setAttribute('role', 'status');
@@ -190,7 +189,6 @@
         save.type = 'submit';
         foot.appendChild(footCount);
         foot.appendChild(reset);
-        // Nur wo das Formular beschreibbar ist, gibt es etwas zu speichern.
         var writable = model.some(function (entry) { return entry.items.some(function (item) { return !item.input.disabled; }); });
         if (writable) foot.appendChild(save); else reset.classList.add('is-off');
 
@@ -200,7 +198,7 @@
         root.appendChild(foot);
         root.classList.add('perm-root', 'is-ready');
 
-        // ── Verhalten ───────────────────────────────────────────────────────
+        // ── Behaviour ───────────────────────────────────────────────────────
         function reducedMotion() {
             return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         }
@@ -211,8 +209,8 @@
             syncFoldAll();
         }
 
-        // Solange gesucht oder gefiltert wird, sind Treffer immer offen — der gemerkte Zustand
-        // gilt wieder, sobald die Suche leer ist.
+        // While searching or filtering, hits are always expanded; the remembered state returns
+        // once the search is empty.
         function applyCollapsed(entry) {
             var filtering = state.query !== '' || state.mode !== 'all';
             var shut = entry.collapsed && !filtering;
@@ -244,7 +242,7 @@
                     item.node.classList.toggle('is-off', !match);
                     if (match) visible++;
                 });
-                // Eine Untergruppe ohne Treffer verschwindet samt ihrer Zwischenueberschrift.
+                // A subgroup without hits hides together with its subheading.
                 entry.groups.forEach(function (group) {
                     group.classList.toggle('is-off', !group.querySelector('.permission-item:not(.is-off)'));
                 });
@@ -313,7 +311,7 @@
             extra.input.addEventListener('input', refresh);
             extra.input.addEventListener('change', refresh);
         });
-        // "/" springt in die Suche, Escape leert sie — wie in der Kommando-Palette.
+        // "/" jumps to the search, Escape clears it.
         document.addEventListener('keydown', function (event) {
             var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
             if (event.key === '/' && !typing && root.offsetParent !== null) {
@@ -326,7 +324,7 @@
             }
         });
 
-        // Welcher Block steht gerade oben? Markiert den Punkt in der Bereichsleiste.
+        // Highlights the block currently at the top in the section nav.
         if ('IntersectionObserver' in window) {
             var observer = new IntersectionObserver(function (entries) {
                 entries.forEach(function (observed) {
@@ -339,22 +337,22 @@
             model.forEach(function (entry) { observer.observe(entry.node); });
         }
 
-        // Die Leisten kleben unter- bzw. uebereinander: ihre Hoehe als Variable bereitstellen.
+        // The sticky bars need each other's height as CSS variables.
         function measure() {
             root.style.setProperty('--perm-bar-h', bar.offsetHeight + 'px');
             root.style.setProperty('--perm-foot-h', foot.offsetHeight + 'px');
         }
         window.addEventListener('resize', measure);
-        // Beim WebUser liegt die Ansicht in einem Reiter, der beim Laden noch ausgeblendet ist —
-        // dann misst measure() null. Der ResizeObserver meldet sich, sobald der Reiter sichtbar wird.
+        // On the web user page the view sits in a tab hidden on load, so measure() reads zero;
+        // the ResizeObserver fires once the tab becomes visible.
         if ('ResizeObserver' in window) {
             var sizeObserver = new ResizeObserver(measure);
             sizeObserver.observe(bar);
             sizeObserver.observe(foot);
         }
 
-        // Start: Bloecke ohne gesetztes Recht sind zu — so passt die Uebersicht auf einen Bildschirm.
-        // Ist gar nichts gesetzt (neue Gruppe), bleibt alles offen.
+        // Blocks without any granted right start collapsed so the overview fits one screen.
+        // If nothing is granted at all (new group), everything stays open.
         var anySet = model.some(function (entry) { return entry.items.some(function (item) { return item.input.checked; }); });
         model.forEach(function (entry) {
             entry.collapsed = anySet && !entry.items.some(function (item) { return item.input.checked; });

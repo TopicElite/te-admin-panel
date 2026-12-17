@@ -26,7 +26,7 @@ import java.awt.Color
 
 private val PANEL_ACCENT = Color(0x5865f2)
 
-/** Discord erlaubt höchstens 5 Knöpfe je Zeile. */
+/** Discord allows at most 5 buttons per row. */
 private const val BUTTONS_PER_ROW = 5
 private const val MAX_CATEGORY_BUTTONS = 25
 
@@ -88,7 +88,7 @@ class TicketSystemConfigService(
         return components
     }
 
-    /** Nur die Instanz, die an Discord sendet, schreibt die Panel-Nachricht. */
+    /** Only the instance that sends to Discord writes the panel message. */
     fun canWriteDiscord(): Boolean = discordGateway.sendsToDiscord()
 
     /**

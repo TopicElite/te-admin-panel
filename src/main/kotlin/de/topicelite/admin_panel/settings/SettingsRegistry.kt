@@ -62,7 +62,7 @@ object DiscordSettings {
 }
 
 /**
- * Login providers (tab "Anmeldung"). Discord OAuth2 of the panel's own Discord application; without
+ * Login providers (tab "Login"). Discord OAuth2 of the panel's own Discord application; without
  * both values the panel starts in setup mode (`docs/owner-and-permissions.md`). Only owners change them.
  */
 object LoginSettings {
@@ -111,6 +111,8 @@ object TimeZoneSettings {
         type = SettingType.TimeZone,
         default = "UTC",
         category = SettingCategory.APPEARANCE,
+        // UTC is only the fallback: the setup guide counts the zone as chosen once stored, a saved "UTC" included
+        explicitChoice = true,
     )
 
     val all: List<SettingKey<*>> = listOf(TIME_ZONE)

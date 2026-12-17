@@ -26,17 +26,16 @@ import java.io.IOException
 import java.nio.file.Path
 
 /**
- * Ändert das Kennzeichen eines Fahrzeugs — in der ganzen Game-DB, nicht nur in der Fahrzeugtabelle.
- * Auf dem Kennzeichen liegt kein Fremdschlüssel, und es steht auch eingebettet in JSON (Props des
- * Fahrzeugs, Tuning, Item-Metadaten); deshalb sucht [PlateScanner] die Fundstellen zur Laufzeit.
+ * Changes a vehicle's plate across the whole game database, not only in the vehicle table. There is no
+ * foreign key on the plate and it is also embedded in JSON (vehicle props, tuning, item metadata), so
+ * [PlateScanner] finds the locations at runtime.
  *
- * Reihenfolge (kritisch): eingeparktes Fahrzeug laden,
- * Zielkennzeichen prüfen, **ein** Scan für alt und neu, Konflikt ⇒ Abbruch, SQL-Backup als
- * Abbruchpunkt, Transaktion mit Verifikation (Rest ⇒ Rollback), `ox_inventory`-Cache nachziehen,
- * Notiz in der Akte.
+ * Order (critical): load the stored vehicle, check the target plate, **one** scan for old and new,
+ * conflict ⇒ abort, SQL backup as abort point, transaction with verification (leftover ⇒ rollback),
+ * update the `ox_inventory` cache, note in the user record.
  *
  * Comparison, longest plate and the places that stay come from the plate settings of the main server
- * ([PlateSettings]); without settings the behaviour from before applies.
+ * ([PlateSettings]); without settings the defaults apply.
  */
 @Service
 class FiveMVehiclePlateService(
@@ -62,7 +61,7 @@ class FiveMVehiclePlateService(
     fun rules(): PlateRules = settings.forPrimary()
 
     companion object {
-        /** Kennzeichen bestehen im Bestand ausschließlich aus Buchstaben, Ziffern und Leerzeichen. */
+        /** Plates consist only of letters, digits and spaces. */
         private val PLATE_REGEX = Regex("^[A-Za-z0-9 ]+$")
     }
 
@@ -79,13 +78,13 @@ class FiveMVehiclePlateService(
      */
     fun plateReferences(): List<ReferenceEntry> = schemas.forPrimary().references(ReferenceKind.PLATE)
 
-    /** Trimmt außen; die Schreibweise im Inneren bleibt, wie der Admin sie eingegeben hat. */
+    /** Trims the outside; the inner spelling stays as the admin typed it. */
     fun normalize(input: String?): String = input?.trim().orEmpty()
 
     /**
-     * Prüft ein Wunschkennzeichen **ohne** etwas zu ändern — die Live-Prüfung im Eingabefeld. Sie fragt
-     * nur Spalten mit `plate` im Namen ab, weil sie bei jedem Tastendruck antworten muss; die
-     * vollständige Prüfung läuft noch einmal in [changePlate].
+     * Checks a desired plate **without** changing anything (live check in the input field). It only
+     * queries columns with `plate` in their name because it answers on every keystroke; the full check
+     * runs again in [changePlate].
      */
     fun checkCandidate(candidate: String?, currentPlate: String, rules: PlateRules = rules()): PlateCheckResult {
         val plate = normalize(candidate)
@@ -109,9 +108,9 @@ class FiveMVehiclePlateService(
     }
 
     /**
-     * Durchsucht die **ganze** Game-DB nach [plates]; ein Durchlauf für alle.
+     * Scans the **whole** game database for [plates] in one pass.
      *
-     * @return Map Kennzeichen → Fundstellen; `null` wenn die DB nicht erreichbar ist.
+     * @return plate → locations; `null` when the database is unreachable.
      */
     fun scanPlates(plates: List<String>): Map<String, PlateScanResult>? = scanner().scan(plates)
 
@@ -136,10 +135,8 @@ class FiveMVehiclePlateService(
     ): Boolean = rules.rewrites(occurrence.label, forced, foreign)
 
     /**
-     * Setzt ein neues Kennzeichen.
-     *
-     * @param affectedUser Panel-User des Besitzers für die `UserNote`; `null` ist erlaubt
-     *   (Flottenfahrzeug oder kein Panel-Account) — der Audit-Text landet dann im Log.
+     * @param affectedUser panel user of the owner for the `UserNote`; `null` is allowed (fleet vehicle
+     *   or no panel account), the audit text then goes to the panel audit log.
      */
     fun changePlate(
         currentPlate: String,
@@ -148,12 +145,12 @@ class FiveMVehiclePlateService(
         fromUser: User,
     ): PlateChangeResult {
         val vehicle = fiveMVehicleService.getVehicleDetail(currentPlate) ?: return notFound(currentPlate)
-        // Ausgeparkt stünde ein Entity mit dem alten Kennzeichen in der Welt, beschlagnahmt hinge ein Impound-Record daran.
+        // Out on the map an entity with the old plate would stay in the world; impounded, an impound record hangs on it.
         if (!vehicle.stored || vehicle.isImpounded) {
             return refused(UiMessage("fivem.plate.change.not-stored", currentPlate, UiMessage(vehicle.stateKey)))
         }
         val key = vehicleKey() ?: return refused(UiMessage("fivem.plate.change.not-mapped"))
-        // Die Schreibweise aus der Datenbank: `REPLACE()` unterscheidet Groß-/Kleinschreibung, die Game-DB nicht.
+        // Spelling from the database: `REPLACE()` is case-sensitive, the game database is not.
         val oldPlate = vehicles.find(currentPlate)?.plate ?: return notFound(currentPlate)
 
         val rules = rules()
@@ -187,7 +184,7 @@ class FiveMVehiclePlateService(
                 backupFileName = backupName,
             )
 
-        // Ohne den Aufruf schriebe ox_inventory Kofferraum und Handschuhfach auf das alte Kennzeichen zurück.
+        // Without this call ox_inventory would write trunk and glovebox back to the old plate.
         val cacheSynced = fiveMApiService.updateVehiclePlateViaFivem(oldPlate, newPlate)
         // Full plates, owner and backup file are in the note; the log line masks the plates.
         logger.info(
@@ -218,8 +215,8 @@ class FiveMVehiclePlateService(
     private fun refused(message: UiMessage) = PlateChangeResult(false, message)
 
     /**
-     * Vergeben heißt nicht nur „steht in der Fahrzeugtabelle": ein verwaister Tuning- oder
-     * Werkstatt-Eintrag würde dem Fahrzeug fremde Daten anhängen.
+     * Taken means more than "in the vehicle table": an orphaned tuning or workshop entry would attach
+     * foreign data to the vehicle.
      */
     private fun conflict(newPlate: String, newScan: PlateScanResult): UiMessage? =
         if (newScan.occurrences.isEmpty()) null
@@ -239,7 +236,7 @@ class FiveMVehiclePlateService(
     private fun stillInVehicleTable(oldScan: PlateScanResult, key: ResolvedField): Boolean =
         oldScan.exactOccurrences.any { it.table.equals(key.table.name, true) && it.column.equals(key.column.name, true) }
 
-    /** SQL-Backup genau der Zeilen, die gleich geändert werden; `null` = gescheitert, nichts ist verändert. */
+    /** Backup of exactly the rows about to change; `null` = failed, nothing has been changed. */
     private fun backup(
         oldPlate: String,
         newPlate: String,
@@ -266,11 +263,11 @@ class FiveMVehiclePlateService(
     }
 
     /**
-     * Schreibt das neue Kennzeichen in alle Fundstellen und prüft noch in der Transaktion, ob das alte
-     * irgendwo stehen blieb (z. B. weil `REPLACE()` die Schreibweise nicht traf) — dann lieber gar
-     * nichts ändern als ein halb umbenanntes Fahrzeug hinterlassen.
+     * Writes the new plate into all locations and checks inside the transaction whether the old one
+     * remained anywhere (e.g. `REPLACE()` missed the spelling); then better change nothing than leave a
+     * half-renamed vehicle.
      *
-     * @return geänderte Zeilen und Tabellen; `null` = zurückgerollt
+     * @return changed rows and tables; `null` = rolled back
      */
     private fun rewrite(
         oldPlate: String,
@@ -311,9 +308,9 @@ class FiveMVehiclePlateService(
         }
 
     /**
-     * Exakt: Wert setzen. Eingebettet: in den Zeilen, die die Scan-Bedingung trifft, jedes Vorkommen
-     * per `REPLACE()` ersetzen — im Fahrzeug-JSON steht das Kennzeichen mehrfach, und zwar in jeder
-     * Schreibweise aus [spellings] (`REPLACE()` unterscheidet Groß-/Kleinschreibung, der Scan nicht).
+     * Exact: set the value. Embedded: replace every occurrence via `REPLACE()` in the rows the scan
+     * condition hits; the vehicle JSON holds the plate several times, in every spelling of [spellings]
+     * (`REPLACE()` is case-sensitive, the scan is not).
      */
     private fun rewriteStatement(
         occurrence: PlateOccurrence,
@@ -332,7 +329,7 @@ class FiveMVehiclePlateService(
         }
     }
 
-    /** Notiz in der Akte des Besitzers; ohne Panel-User ins Protokoll des Panels (`GameDataAuditTrail`), dann mit Hinweis für die Meldung. */
+    /** Without a panel user the note goes to the panel audit log (`GameDataAuditTrail`) and a hint is returned. */
     private fun writeNote(
         oldPlate: String,
         newPlate: String,

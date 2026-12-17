@@ -15,11 +15,10 @@ import java.nio.file.Files
 import java.nio.file.Paths
 
 /**
- * Löscht die Bilder von `/report` nach Ablauf der Aufbewahrung
- * (`TicketSystemConfig.reportImageRetentionDays`, Standard 90). Gezählt ab dem Schließen des
- * Tickets; ohne Ticket (Dev, abgelehnt, gescheitert) ab dem Report. Solange das Ticket offen ist,
- * bleiben die Bilder. Die Zeilen bleiben, Bild-Status wird `DELETED`. In Discord liegen die Bilder
- * weiter im Thread bzw. später im Transkript.
+ * Deletes `/report` images after the retention period (`TicketSystemConfig.reportImageRetentionDays`,
+ * default 90). Counted from the ticket's closing; without a ticket (dev, rejected, failed) from the
+ * report. Images stay while the ticket is open. The rows stay, the image state becomes `DELETED`. In
+ * Discord the images remain in the thread and later in the transcript.
  */
 @BelongsToModule("ingame-reports", runsWhenOff = true)
 @Component
@@ -49,7 +48,7 @@ class IngameReportCleanupScheduler(
                 val path = Paths.get(p.screenshotPath!!)
                 runCatching {
                     Files.deleteIfExists(path)
-                    // Ordner des Reports mit entfernen, sobald er leer ist
+                    // Remove the report's folder once it is empty
                     path.parent?.let { dir -> Files.list(dir).use { if (it.findAny().isEmpty) Files.delete(dir) } }
                 }.onFailure { logger.warn("Report #{}: image {} not deleted: {}", report.id, p.screenshotPath, it.message) }
                 p.screenshotPath = null

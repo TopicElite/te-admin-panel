@@ -6,8 +6,8 @@ import org.springframework.web.bind.annotation.ControllerAdvice
 import org.springframework.web.bind.annotation.ModelAttribute
 
 /**
- * Modellwerte, die jede Seite braucht: Adresse und Versionsnummer der Item-Bilder. Gilt auch für die Fehlerseite
- * (`PanelErrorController`): deshalb wirft hier nichts, auch nicht ohne Datenbank.
+ * Model values every page needs: address and version of the item images. Also used by the error page
+ * (`PanelErrorController`), so nothing here throws, not even without a database.
  */
 @ControllerAdvice
 class GlobalModelAttributes(
@@ -15,13 +15,13 @@ class GlobalModelAttributes(
     private val itemImages: ItemImages,
 ) {
     /**
-     * `?v=` für Item-Bild-Adressen (Items-Seite, Charakter-/Fahrzeug-/Lager-Inventar). Günstig: der
-     * Service liest den Bildordner höchstens einmal pro Minute.
+     * `?v=` for item image addresses (items page, character/vehicle/stash inventory). Cheap: the
+     * service reads the image folder at most once per minute.
      */
     @ModelAttribute("itemImageVersion")
     fun itemImageVersion(): Long = runCatching { itemImageVersionService.current() }.getOrDefault(0L)
 
-    /** Wo der Browser Item-Bilder lädt, mit `/` am Ende (Einstellungen → Item-Bilder). Nur Einstellungen, kein Dateizugriff. */
+    /** Where the browser loads item images from, ending in `/` (Settings → Item images). Settings only, no file access. */
     @ModelAttribute("itemImageBase")
     fun itemImageBase(): String = runCatching { itemImages.displayBase() }.getOrDefault(ItemImages.PANEL_BASE)
 }

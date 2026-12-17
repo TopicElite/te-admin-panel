@@ -8,7 +8,7 @@ import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 
-/** Die Online-Spielerzahl live auf dem Dashboard. */
+/** Live online player count on the dashboard. */
 @BelongsToModule("dashboard")
 @Service
 class DashboardSseService(
@@ -18,7 +18,6 @@ class DashboardSseService(
     private val logger = LoggerFactory.getLogger(DashboardSseService::class.java)
     private val clients = SseClients()
 
-    /** Der neue Client bekommt sofort die aktuelle Zahl. */
     fun subscribe(): SseEmitter {
         val emitter = clients.register()
         try {
@@ -31,7 +30,7 @@ class DashboardSseService(
         return emitter
     }
 
-    /** Nach `player/join`, `player/drop` und `player/list`. */
+    /** Called after `player/join`, `player/drop` and `player/list`. */
     fun broadcastOnlineCount() {
         if (clients.isEmpty()) return
 

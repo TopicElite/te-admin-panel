@@ -41,11 +41,13 @@
             </div>
         </section>
 
-        <!-- New panel version: owners and admins only, can be hidden per version (UpdateCheckService.notice) -->
-        <section th:if="${updateNotice != null}" class="update-card" aria-labelledby="updateCardTitle">
+        <!-- New panel version and newer resource releases reported by te_bridge: owners and admins only, can be hidden
+             (UpdateCheckService.notice per panel version, ResourceUpdateNotices.card per set of lines) -->
+        <section th:if="${updateNotice != null or resourceUpdates != null}" class="update-card" aria-labelledby="updateCardTitle">
             <div class="update-card__text">
-                <h2 id="updateCardTitle" class="t-ui t-fg" th:text="#{dashboard.update.title(${updateNotice.latest}, ${updateNotice.running})}">Neue Version</h2>
-                <details class="update-card__steps">
+                <h2 id="updateCardTitle" class="t-ui t-fg" th:if="${updateNotice != null}" th:text="#{dashboard.update.title(${updateNotice.latest}, ${updateNotice.running})}">Neue Version</h2>
+                <h2 id="updateCardTitle" class="t-ui t-fg" th:if="${updateNotice == null}" th:text="#{dashboard.update.resources.title}">Neue Versionen von Resources</h2>
+                <details class="update-card__steps" th:if="${updateNotice != null}">
                     <summary class="t-meta t-sub" th:text="#{dashboard.update.how}">So aktualisierst du</summary>
                     <ol class="t-meta t-muted">
                         <li th:text="#{dashboard.update.step.backup}">Panel-Datenbank sichern und die Release-Notes lesen.</li>
@@ -55,12 +57,22 @@
                             <span th:text="#{dashboard.update.step.jar.replace}">prüfen, die alte ersetzen, dann</span> <code>systemctl restart te-admin-panel</code>.</li>
                     </ol>
                 </details>
+                <ul th:if="${resourceUpdates != null}" class="update-card__resources t-meta t-muted">
+                    <li th:each="u : ${resourceUpdates.lines}">
+                        <a th:href="@{'/settings/servers/' + ${u.serverKey} + '#resource-updates'}" th:text="${u.serverName}">Server</a>:
+                        <code th:text="${u.name}">te_bridge</code>
+                        <span th:text="#{dashboard.update.resources.line(${u.running}, ${u.latest})}">1.0.0 → 1.1.0</span>
+                        <span th:if="${u.needsBridge != null}" class="t-warn" th:text="#{dashboard.update.resources.needs-bridge(${u.needsBridge})}">braucht te_bridge ≥ 1.1.0</span>
+                        <a th:if="${u.url != null}" th:href="${u.url}" target="_blank" rel="noopener noreferrer" th:text="#{dashboard.update.resources.release}">Release</a>
+                    </li>
+                </ul>
             </div>
             <div class="update-card__actions">
-                <a class="btn btn-sm" th:href="${updateNotice.releaseUrl}" target="_blank" rel="noopener noreferrer" th:text="#{dashboard.update.release-notes}">Release-Notes</a>
-                <a class="btn btn-sm" th:href="${updateNotice.guideUrl}" target="_blank" rel="noopener noreferrer" th:text="#{dashboard.update.guide}">Anleitung</a>
+                <a th:if="${updateNotice != null}" class="btn btn-sm" th:href="${updateNotice.releaseUrl}" target="_blank" rel="noopener noreferrer" th:text="#{dashboard.update.release-notes}">Release-Notes</a>
+                <a th:if="${updateNotice != null}" class="btn btn-sm" th:href="${updateNotice.guideUrl}" target="_blank" rel="noopener noreferrer" th:text="#{dashboard.update.guide}">Anleitung</a>
                 <form th:action="@{/settings/update-check/dismiss}" method="post">
-                    <input type="hidden" name="version" th:value="${updateNotice.latest}">
+                    <input th:if="${updateNotice != null}" type="hidden" name="version" th:value="${updateNotice.latest}">
+                    <input th:if="${resourceUpdates != null}" type="hidden" name="resources" th:value="${resourceUpdates.fingerprint}">
                     <button type="submit" class="btn btn-sm" th:text="#{dashboard.update.dismiss}">Ausblenden</button>
                 </form>
             </div>
@@ -129,7 +141,7 @@
                     </a>
                 </div>
 
-                <!-- Row 2: Beobachtung -->
+                <!-- Row 2: observation -->
                 <div th:if="${webUser != null and webUser.permissions.canViewUser}" class="dashboard-cards">
                     <!-- Observation Card -->
                     <a id="observationCard" href="/users?observation=true" class="dashboard-card observation loading">
@@ -160,7 +172,7 @@
                     </a>
                 </div>
 
-                <!-- Row 3: Deploy-Anfragen -->
+                <!-- Row 3: deploy requests -->
                 <div th:if="${webUser != null and webUser.permissions.canManageDeployRequests}" class="dashboard-cards">
                     <a id="deployCard" href="/deploy" class="dashboard-card warning loading">
                         <div class="card-header-row">

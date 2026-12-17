@@ -34,16 +34,16 @@ import java.time.LocalTime
 import java.time.format.DateTimeParseException
 
 /**
- * txAdmin-Steuerung (`/fivem/txadmin`): Server, Restart-Plan, Resources, Live-Konsole und Logs für alle
- * eingerichteten Server (`/settings/servers`), umschaltbar über `?server=<key>`.
+ * txAdmin control (`/fivem/txadmin`): server, restart schedule, resources, live console and logs for all
+ * configured servers (`/settings/servers`), switchable via `?server=<key>`.
  *
- * Rechte je **Art** des Servers ([TxAdminRights]): ein Satz für Testserver (`…Test`), einer für Live-Server
- * (`…Live`). Resources steuern gibt es nur für Testserver.
- * Dazu der Reiter **Wartungsmodus** (`canManageMaintenance`) — nur beim Hauptserver; seine
- * Formulare posten weiter an `MaintenanceController` (`/admin/maintenance/…`).
- * Resources steuern geht auf Live-Servern nie — der Service lehnt es unabhängig von den Rechten ab.
- * Dazu der Reiter **Configs** (`.cfg` im Datenordner) — Rechte prüft `TxAdminConfigService`, die
- * Routen liegen in `TxAdminConfigController`; er braucht keinen txAdmin-Zugang.
+ * Rights per server **kind** ([TxAdminRights]): one set for test servers (`…Test`), one for live servers
+ * (`…Live`). Resource control exists only for test servers; the service refuses it on live servers
+ * regardless of rights.
+ * Plus the **maintenance** tab (`canManageMaintenance`) — main server only; its forms post to
+ * `MaintenanceController` (`/admin/maintenance/…`).
+ * Plus the **Configs** tab (`.cfg` in the data folder) — rights are checked by `TxAdminConfigService`, the
+ * routes live in `TxAdminConfigController`; it needs no txAdmin access.
  * Details: `docs/handbook/txadmin.md`.
  */
 @Controller
@@ -57,7 +57,7 @@ class TxAdminController(
     private val servers: GameServerService,
     private val messages: PanelMessages,
 ) {
-    /** Was der Nutzer auf **diesem** Server darf. `null` = gar nichts. */
+    /** What the user may do on **this** server. `null` = nothing. */
     data class Access(
         val server: GameServer,
         val control: Boolean,
@@ -67,18 +67,18 @@ class TxAdminController(
         val viewConsole: Boolean,
         val useConsole: Boolean,
         val viewLogs: Boolean,
-        /** Wartungsmodus — nur für den Server dieses Panels, Recht `canManageMaintenance`. */
+        /** Maintenance mode — only for this panel's server, right `canManageMaintenance`. */
         val maintenance: Boolean,
-        /** Reiter „Configs": übergeordnetes Recht oder mindestens eine freigegebene Datei. */
+        /** "Configs" tab: the general right or at least one released file. */
         val configs: Boolean = false,
     ) {
-        /** Irgendein txAdmin-Recht (ohne Wartungsmodus, der läuft nicht über txAdmin). */
+        /** Any txAdmin right (maintenance excluded, it does not go through txAdmin). */
         val txAdmin: Boolean
             get() = control || schedule || viewResources || viewConsole || viewLogs
     }
 
     private fun access(webUser: WebUser, server: GameServer): Access? {
-        // `getWebUser()` liefert die effektiven Rechte — Admins haben dort ohnehin alles.
+        // `getWebUser()` returns the effective rights — admins have everything there anyway.
         val rights = TxAdminRights.of(webUser.permissions, server.kind)
         val access = Access(
             server = server,
@@ -95,7 +95,7 @@ class TxAdminController(
         return access.takeIf { it.txAdmin || it.maintenance || it.configs }
     }
 
-    /** Für die txAdmin-Routen: Server muss konfiguriert sein und der Nutzer dort ein txAdmin-Recht haben. */
+    /** For the txAdmin routes: the server must be configured and the user must have a txAdmin right there. */
     private fun requireAccess(webUser: WebUser, key: String?): Access {
         val server = servers.find(ServerKey.parse(key)) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         if (!txAdminService.isConfigured(server)) throw ResponseStatusException(HttpStatus.NOT_FOUND)
@@ -104,7 +104,7 @@ class TxAdminController(
         return acc
     }
 
-    /** Server, die im Umschalter erscheinen: txAdmin eingerichtet + Recht, oder Wartungsmodus. */
+    /** Servers shown in the switcher: txAdmin configured + right, or maintenance mode. */
     private fun visibleServers(webUser: WebUser): List<GameServer> = servers.all().filter { s ->
         val a = access(webUser, s) ?: return@filter false
         (a.txAdmin && txAdminService.isConfigured(s)) || a.maintenance || a.configs
@@ -132,8 +132,8 @@ class TxAdminController(
         }
         val selected = servers.find(ServerKey.parse(server))?.takeIf { it in allowed } ?: allowed.first()
         val acc = access(webUser, selected)!!
-        // Live-Teil (Status, SSE) nur, wenn txAdmin für diesen Server eingerichtet ist und der Nutzer
-        // dort ein txAdmin-Recht hat. Sonst bleibt allein der Wartungsmodus.
+        // Live part (status, SSE) only when txAdmin is configured for this server and the user has a
+        // txAdmin right there. Otherwise only maintenance mode remains.
         val live = acc.txAdmin && txAdminService.isConfigured(selected)
         val tabs = buildList {
             if (live && (acc.control || acc.schedule)) add("control")
@@ -168,7 +168,7 @@ class TxAdminController(
         return "fivem/txadmin"
     }
 
-    /** Live-Daten (Status, Konsole, Server-Log) per SSE — Inhalte je nach Recht. */
+    /** Live data (status, console, server log) via SSE — content depends on rights. */
     @GetMapping("/live", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
     @ResponseBody
     fun live(authentication: Authentication, @RequestParam server: String, response: HttpServletResponse): SseEmitter {
@@ -177,7 +177,7 @@ class TxAdminController(
         return txAdminService.subscribe(acc.server, console = acc.viewConsole, serverLog = acc.viewLogs)
     }
 
-    /** Spieler auf dem Server — für den Bestätigungs-Dialog vor Neustart/Stopp. */
+    /** Players on the server — for the confirmation dialog before restart/stop. */
     @GetMapping("/players")
     @ResponseBody
     fun players(authentication: Authentication, @RequestParam server: String): TxAdminService.PlayerList {
@@ -187,8 +187,8 @@ class TxAdminController(
     }
 
     /**
-     * Spielerliste unter „Steuerung" — nur für den Server dieses Panels (für den anderen kennt das
-     * Panel keine Spieler, `players.json` ist anonymisiert). Links nur mit den Rechten der Zielseiten.
+     * Player list under "Control" — only for this panel's server (the panel knows no players of other
+     * servers, `players.json` is anonymised). Links only with the rights of the target pages.
      */
     @GetMapping("/online")
     @ResponseBody
@@ -222,7 +222,7 @@ class TxAdminController(
 
         val result = when (action) {
             "start" -> txAdminService.startServer(target, webUser.user)
-            // Stopp und Neustart werfen alle Spieler raus — Stufe 3, Servername muss getippt werden.
+            // Stop and restart kick all players — level 3, the server name must be typed.
             "stop", "restart" -> {
                 if (!ConfirmName.matches(confirmName, target.name)) {
                     flash(ra, failure(UiMessage("txadmin.confirm-mismatch", target.name)))

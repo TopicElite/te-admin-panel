@@ -31,12 +31,11 @@ import java.util.concurrent.TimeUnit
 import java.util.function.Consumer
 
 /**
- * Discord-Seite der Support-Bewertungen: privater Thread im Kanal `SANCTION_USER_NOTIFY`, die
- * Nachricht mit den Stern-Buttons, das Bewertungs-Formular (Modal), Erinnerungen und das Löschen
- * des Threads.
+ * Discord side of the support ratings: private thread in the `SANCTION_USER_NOTIFY` channel, the
+ * message with the star buttons, the rating form (modal), reminders and deleting the thread.
  *
- * Bewusst ohne `@Transactional`: die Discord-Aufrufe laufen asynchron (`queue`), die DB-Schritte
- * liegen einzeln in [SupportRatingService].
+ * Deliberately without `@Transactional`: the Discord calls run asynchronously (`queue`), the DB steps
+ * live individually in [SupportRatingService].
  */
 @Service
 class SupportRatingDiscordService(
@@ -62,8 +61,8 @@ class SupportRatingDiscordService(
     }
 
     /**
-     * Ein Spieler hat einen Support-Kanal verlassen: Anfrage anlegen und Thread erstellen.
-     * Kein Teamler im Kanal gewesen, schon angefragt oder selbst Teamler → es passiert nichts.
+     * A player left a support channel: creates the request and the thread. Nothing happens if no team
+     * member was in the channel, a request already exists, or the player is a team member.
      */
     fun requestRating(channelIdLong: Long, member: Member) {
         if (!discordGateway.sendsToDiscord()) return
@@ -80,12 +79,11 @@ class SupportRatingDiscordService(
     }
 
     /**
-     * Ein Ticket wurde geschlossen: je bewertendem Spieler eine Anfrage und ein Thread.
+     * A ticket was closed: one request and one thread per rating player.
      *
-     * - Modus der Kategorie `OFF` → nichts. `PERSONAL` → zählt für den Teamler, dem das Ticket
-     *   zugewiesen ist (ohne Zuweisung keine Anfrage). `TEAM` → zählt für die Kategorie, sofern
-     *   ein Teamler geantwortet hat.
-     * - Bewerten dürfen der Eröffner und die hinzugefügten Personen — aber nie Teamler.
+     * - Category mode `OFF` -> nothing. `PERSONAL` -> counts for the team member the ticket is assigned to
+     *   (no assignment, no request). `TEAM` -> counts for the category, provided a team member replied.
+     * - The opener and added people may rate, but never team members.
      */
     fun requestTicketRatings(ticket: Ticket) {
         if (!discordGateway.sendsToDiscord()) return
@@ -113,7 +111,7 @@ class SupportRatingDiscordService(
         }
     }
 
-    /** Eröffner und hinzugefügte Personen, die noch auf dem Server sind — ohne Bots und Teamler. */
+    /** Opener and added people still on the server, without bots and team members. */
     private fun ratingPlayers(ticket: Ticket): List<Member> =
         (listOf(ticket.openedBy.discordIdLong) + ticket.additionalUserIds).distinct()
             .mapNotNull { guild.getMemberById(it) }
@@ -128,7 +126,7 @@ class SupportRatingDiscordService(
         }
 
         textChannel.createThreadChannel(title.take(THREAD_NAME_MAX), true)
-            // Standard wäre kürzer als die 3-Tage-Frist — ein archivierter Thread fiele aus dem Cache.
+            // The default would be shorter than the 3-day deadline; an archived thread would drop out of the cache.
             .setAutoArchiveDuration(ThreadChannel.AutoArchiveDuration.TIME_1_WEEK)
             .queue({ thread ->
                 supportRatingService.attachThread(ratingId, thread.idLong)
@@ -144,12 +142,12 @@ class SupportRatingDiscordService(
     }
 
     /**
-     * Die Nachricht im Thread — je nach Stand mit oder ohne gewählte Sterne. [finished] = Formular
-     * abgeschickt bzw. „Fertig": Zusammenfassung, alle Buttons deaktiviert (der Thread wird gleich gelöscht).
+     * The message in the thread, with or without chosen stars depending on the state. [finished] = form
+     * submitted or "Done": summary, all buttons disabled (the thread is about to be deleted).
      */
     fun buildMessage(rating: SupportRating, finished: Boolean = false): Container {
         val kind = if (rating.source == SupportRatingSource.TICKET) DiscordMessageKind.RATING_TICKET else DiscordMessageKind.RATING_VOICE
-        // Namen statt Mentions: eine Erwähnung würde den Teamler in den privaten Thread holen.
+        // Names instead of mentions: a mention would pull the team member into the private thread.
         val supporters = supportRatingService.getSupporterDiscordIds(rating)
             .mapNotNull { guild.getMemberById(it)?.effectiveName }
         val values = mapOf(
@@ -174,7 +172,7 @@ class SupportRatingDiscordService(
     private fun deadlineEpoch(rating: SupportRating): Long =
         rating.createdAt.plusHours(supportRatingService.expiryHours()).let(SystemTime::toInstant).epochSecond
 
-    /** Gewählte Bewertung; [finished] = Formular abgeschickt bzw. „Fertig" (der Thread wird gleich gelöscht). */
+    /** Chosen rating; [finished] = form submitted or "Done" (the thread is about to be deleted). */
     private fun stateText(rating: SupportRating, finished: Boolean): String = buildString {
         val stars = rating.stars
         if (stars != null) {
@@ -195,7 +193,7 @@ class SupportRatingDiscordService(
         button.withDisabled(finished)
     }
 
-    /** Ohne Sterne: Details gesperrt, „Nicht bewerten" offen; mit Sternen: Details und „Fertig". */
+    /** Without stars: details locked, "Do not rate" open; with stars: details and "Done". */
     private fun actionButtons(rating: SupportRating, finished: Boolean): List<Button> {
         val id = rating.id
         return if (rating.stars == null) listOf(
@@ -208,9 +206,8 @@ class SupportRatingDiscordService(
     }
 
     /**
-     * Aktualisiert die Thread-Nachricht per `editMessageById` — nicht über die Interaktion, denn
-     * deren einzige Antwort ist beim Stern-Klick schon das Modal. Fehler nur loggen (Thread kann
-     * inzwischen gelöscht sein).
+     * Updates the thread message via `editMessageById`, not through the interaction, whose only reply on a
+     * star click is already the modal. Errors are only logged (the thread may be deleted by now).
      */
     fun updateMessage(rating: SupportRating, finished: Boolean = false) {
         if (!discordGateway.sendsToDiscord()) return
@@ -224,7 +221,7 @@ class SupportRatingDiscordService(
             .queue(null, onError)
     }
 
-    /** `false` = Thread nicht (mehr) auffindbar. */
+    /** `false` = thread not found (any more). */
     fun sendReminder(rating: SupportRating, stage: Int): Boolean {
         val thread = findThread(rating) ?: return false
         val lead = bot.get(if (stage >= SupportRatingService.REMINDER_COUNT) "bot.support.rating.reminder.last" else "bot.support.rating.reminder.lead")
@@ -240,7 +237,7 @@ class SupportRatingDiscordService(
     fun findThread(rating: SupportRating): ThreadChannel? =
         rating.threadIdLong?.let { guild.getThreadChannelById(it) }
 
-    /** Nur wenn JDA verbunden ist, sagt ein fehlender Thread im Cache etwas aus. */
+    /** A thread missing from the cache only means something while JDA is connected. */
     fun isConnected(): Boolean = guild.jda.status == JDA.Status.CONNECTED
 
     fun deleteThread(rating: SupportRating, delaySeconds: Long = 0) {

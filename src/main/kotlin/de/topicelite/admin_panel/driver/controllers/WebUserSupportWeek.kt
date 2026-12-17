@@ -11,9 +11,9 @@ import de.topicelite.admin_panel.time.SystemTime
 import org.springframework.ui.Model
 
 /**
- * Reiter „Support“ der Profilseite eines Teammitglieds: eine Woche (aktuelle oder `?week=`). Zahlen aus
- * denselben Rohdaten wie die Übersicht `/activity/support`, sonst zeigten Übersicht und Profil
- * verschiedene Werte (`docs/handbook/team.md#support-activity`).
+ * "Support" tab of a team member's profile page: one week (current or `?week=`). Numbers come from the
+ * same raw data as the overview `/activity/support`, otherwise overview and profile would show
+ * different values (`docs/handbook/team.md#support-activity`).
  */
 class WebUserSupportWeek(
     private val supportActivityService: SupportActivityService,
@@ -38,7 +38,7 @@ class WebUserSupportWeek(
         model.addAttribute("absenceMap", webUserAbsenceService.getAbsenceMap(
             selectedWebUser, SystemTime.dateOf(selectedRecord.weekStart), SystemTime.dateOf(selectedRecord.weekEnd)))
         addDutyTimes(model, selectedWebUser, selectedRecord)
-        // Ø Sterne der gewählten Woche — nur mit dem Bewertungs-Recht, gleiche Methode wie die Übersicht.
+        // Average stars of the chosen week — only with the ratings right, same method as the overview.
         if (webUser.permissions.canViewSupportRatings) {
             model.addAttribute(
                 "weeklyRating",
@@ -61,7 +61,7 @@ class WebUserSupportWeek(
         model.addAttribute("ticketMessagesExact", ticketCount?.exact ?: true)
     }
 
-    /** Einreise-Dienst (te_bridge, Bereich immigration) und Duty-Modus (te_staff) sind getrennte Zeiten. */
+    /** Immigration duty (te_bridge, area immigration) and duty mode (te_staff) are separate times. */
     private fun addDutyTimes(model: Model, selectedWebUser: WebUser, record: SupportWeeklyRecord) {
         model.addAttribute("immigrationDutySeconds", immigrationService.getTotalDutySeconds(selectedWebUser, record.weekStart, record.weekEnd))
         model.addAttribute("immigrationDutyCount", immigrationService.getDutySessionCount(selectedWebUser, record.weekStart, record.weekEnd))

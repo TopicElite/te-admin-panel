@@ -31,8 +31,8 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
 /**
- * Security-Reiter der Akte: Security-Whitelist (`/user/{discordIdLong}/security-whitelist/…`) und
- * manuelle CheaterStats-Prüfungen (`/user/{discordIdLong}/cs/check…`).
+ * Security tab of the record: security whitelist (`/user/{discordIdLong}/security-whitelist/…`) and
+ * manual CheaterStats checks (`/user/{discordIdLong}/cs/check…`).
  */
 @Controller
 class UserSecurityController(
@@ -49,7 +49,7 @@ class UserSecurityController(
     cheaterStatsSnapshotRepository: CheaterStatsSnapshotRepository,
     cheaterStatsPresentationService: CheaterStatsPresentationService,
 ) {
-    // Logger-Kategorie der früheren Klasse, damit Log-Filter weiter greifen.
+    // Fixed logger category so existing log filters keep matching.
     private val logger = LoggerFactory.getLogger(UserController::class.java)
 
     private val whitelistEntries = SecurityWhitelistEntries(securityWhitelistRepository, fiveMApiService)
@@ -141,7 +141,7 @@ class UserSecurityController(
         }
     }
 
-    /** Bestandsroute — bleibt als Alias auf `CHECK_USER` erhalten (alte Links, Lesezeichen). */
+    /** Kept as an alias for `CHECK_USER` (old links, bookmarks). */
     @PostMapping("/user/{discordIdLong}/cs/check")
     fun checkCheaterStats(
         authentication: Authentication,
@@ -151,7 +151,7 @@ class UserSecurityController(
         authentication, discordIdLong, CheaterStatsEndpoint.CHECK_USER, null, null, redirectAttributes,
     )
 
-    /** AJAX-Zwilling der Bestandsroute — das Formular „Erneut prüfen" postet weiterhin hierher. */
+    /** AJAX twin of the alias route — the "check again" form posts here. */
     @PostMapping("/user/{discordIdLong}/cs/check", headers = ["X-Cs-Ajax"])
     fun checkCheaterStatsAjax(
         authentication: Authentication,
@@ -162,11 +162,11 @@ class UserSecurityController(
     )
 
     /**
-     * Manuelle CheaterStats-Prüfung **eines** Endpunkts aus der Akte; die Meldung kommt als
-     * Flash-Attribut zurück. ⚠️ Jeder Aufruf kostet Tokens — die Bremsen stehen in [runCheaterStatsCheck].
+     * Manual CheaterStats check of **one** endpoint from the record; the message comes back as a
+     * flash attribute. ⚠️ Every call costs tokens — the brakes are in [runCheaterStatsCheck].
      *
-     * @param queryMode nur für `ws`: `discordId` (Standard), `license` oder `name`.
-     * @param queryValue der zu suchende Wert bei `license`/`name`; sonst wird die Discord-ID genommen.
+     * @param queryMode only for `ws`: `discordId` (default), `license` or `name`.
+     * @param queryValue the value to search for with `license`/`name`; otherwise the Discord ID is used.
      */
     @PostMapping("/user/{discordIdLong}/cs/check/{endpoint}")
     fun checkCheaterStatsEndpoint(
@@ -188,9 +188,9 @@ class UserSecurityController(
     }
 
     /**
-     * Dieselbe Prüfung als AJAX: gleicher Pfad und gleiche Parameter, erkannt am Header `X-Cs-Ajax`.
-     * Zurück kommt nur der neu gerenderte Baustein aus `fragments/cheaterstats`; ohne JavaScript
-     * greift die Redirect-Route.
+     * The same check via AJAX: same path and parameters, recognised by the `X-Cs-Ajax` header.
+     * Returns only the re-rendered fragment from `fragments/cheaterstats`; without JavaScript
+     * the redirect route applies.
      */
     @PostMapping("/user/{discordIdLong}/cs/check/{endpoint}", headers = ["X-Cs-Ajax"])
     fun checkCheaterStatsEndpointAjax(
@@ -223,17 +223,17 @@ class UserSecurityController(
     }
 
     /**
-     * Ergebnis einer manuellen Prüfung: Meldung für die UI und der geprüfte User. Der User ist auch
-     * bei einem gescheiterten Abruf gesetzt, damit die AJAX-Route den bisherigen Stand zeigt; nur bei
-     * den Vorab-Abbrüchen (Recht, Policy, Rate-Limit) ist er `null`.
+     * Result of a manual check: message for the UI and the checked user. The user is set even when
+     * the lookup failed, so the AJAX route shows the previous state; only the early aborts (right,
+     * policy, rate limit) leave it `null`.
      */
     private data class CsCheckOutcome(val ok: Boolean, val message: UiMessage, val user: User?)
 
     /**
-     * Die eigentliche Prüfung — eine Stelle für Redirect- und AJAX-Route, damit die Bremsen nicht
-     * auseinanderlaufen. ⚠️ Jeder Aufruf kostet Tokens (3 bis 25); davor stehen das Recht
-     * `canRunCheaterStatsChecks`, der Rate-Limiter und die Policy des Endpunkts — ein auf `DISABLED`
-     * gestellter Endpunkt lässt sich auch per direktem POST nicht auslösen.
+     * The actual check — one place for the redirect and AJAX routes so the brakes cannot drift
+     * apart. ⚠️ Every call costs tokens (3 to 25); guarded by the right `canRunCheaterStatsChecks`,
+     * the rate limiter and the endpoint's policy — an endpoint set to `DISABLED` cannot be
+     * triggered even by a direct POST.
      */
     private fun runCheaterStatsCheck(
         webUser: WebUser,
@@ -255,7 +255,7 @@ class UserSecurityController(
         }
     }
 
-    /** Recht, Endpunkt, Policy und Rate-Limit; `null` = die Prüfung darf laufen (und ist gezählt). */
+    /** Right, endpoint, policy and rate limit; `null` = the check may run (and has been counted). */
     private fun refuseCheck(webUser: WebUser, discordIdLong: Long, endpoint: CheaterStatsEndpoint): UiMessage? {
         if (!webUser.permissions.canRunCheaterStatsChecks && !webUser.administrator) {
             return UiMessage("user.cs.check.no-permission")
@@ -275,7 +275,7 @@ class UserSecurityController(
         }
     }
 
-    /** Bestandsweg für `CHECK_USER`: pflegt zusätzlich `cheater_stats_entries` und den Cache-Fallback. */
+    /** Path for `CHECK_USER`: additionally maintains `cheater_stats_entries` and the cache fallback. */
     private fun checkUser(webUser: WebUser, affectedUser: User): CsCheckOutcome {
         securityCheckService.checkCheaterStats(
             user = affectedUser, discordId = affectedUser.discordId, connectionId = 0,
@@ -294,7 +294,7 @@ class UserSecurityController(
     ): CsCheckOutcome {
         val config = cheaterStatsPolicyService.getConfig()
         val policy = cheaterStatsPolicyService.getPolicy(endpoint)
-        // `ws` sucht wahlweise nach Lizenz oder Name; alles andere immer über die Discord-ID.
+        // `ws` searches by license or name as chosen; everything else always by Discord ID.
         val useAlternate = endpoint == CheaterStatsEndpoint.WS &&
             !queryMode.isNullOrBlank() && queryMode != "discordId" && !queryValue.isNullOrBlank()
         val snapshot = cheaterStatsQueryService.run(

@@ -17,14 +17,14 @@
             <button type="button" class="btn btn-primary" data-open-modal="createModal" th:if="${canManage and installed}" th:text="#{jobs.create.open}">+ Job anlegen</button>
         </div>
 
-        <!-- Wie die Flotte: keine Entwürfe. Das muss oben stehen, nicht im Kleingedruckten. -->
+        <!-- No drafts: this has to be at the top, not in the small print. -->
         <div class="error-banner" style="align-items:flex-start;" th:if="${canManage and installed}">
             <span class="icon">&#9888;</span>
             <span><b th:text="#{jobs.live.title}">Änderungen wirken sofort.</b> <th:block th:text="#{jobs.live.text}">Jede Änderung geht direkt an den FiveM-Server, mit dem dieses Panel
                 verbunden ist — ohne Entwurf und ohne Deploy-Anfrage. Ist der Server nicht erreichbar, wird nichts gespeichert.</th:block></span>
         </div>
 
-        <!-- Resource-Erkennung (ScriptResources): ohne laufendes te_jobs eine Hinweis-Karte statt Daten. -->
+        <!-- Resource detection (ScriptResources): without a running te_jobs a notice card instead of data. -->
         <div class="panel-card" th:if="${resourceState != 'RUNNING'}" role="status">
             <div class="panel-card__head panel-card__head--block"><h2 class="t-h3" th:text="#{jobs.resource.title}">te_jobs läuft auf dem Hauptserver nicht</h2></div>
             <div class="panel-card__body">
@@ -56,7 +56,7 @@
                 <label for="jobSearch" class="form-label" th:text="#{jobs.search}">Suchen</label>
                 <input type="text" id="jobSearch" class="form-input" th:placeholder="#{jobs.search.placeholder}" style="max-width:320px;"/>
             </div>
-            <!-- Spaltenkoepfe sortierbar (table-sort.js). data-sort ist der <td>-Index. -->
+            <!-- Sortable column headers (table-sort.js). data-sort is the <td> index. -->
             <table id="jobTable" class="user-table" style="width:100%;">
                 <thead>
                     <tr>

@@ -7,7 +7,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 
-/** Hält den Kontingent-Stand aktuell und warnt, bevor er aufgebraucht ist; `apikeystats` ist kostenlos, daher der enge Takt. */
+/** Keeps the quota status current and warns before it runs out; `apikeystats` is free, hence the tight schedule. */
 @BelongsToModule("cheaterstats")
 @Service
 class CheaterStatsUsageScheduler(
@@ -16,7 +16,7 @@ class CheaterStatsUsageScheduler(
 ) {
     private val logger = LoggerFactory.getLogger(CheaterStatsUsageScheduler::class.java)
 
-    /** Je Tag meldet jede Stufe nur einmal, eine höhere darf erneut melden. */
+    /** Each stage alerts once per day; a higher stage may alert again. */
     private var lastNotifiedStage: Int = 0
     private var lastNotifiedDay: java.time.LocalDate? = null
 
@@ -27,7 +27,7 @@ class CheaterStatsUsageScheduler(
         checkThresholds()
     }
 
-    /** Einmaliger Abruf kurz nach dem Start, damit die Karte nicht 15 Minuten leer bleibt. */
+    /** One fetch shortly after startup so the card is not empty for 15 minutes. */
     @Scheduled(initialDelay = 45_000, fixedDelay = Long.MAX_VALUE)
     fun refreshOnStartup() {
         refreshKeyStatus()
@@ -45,7 +45,7 @@ class CheaterStatsUsageScheduler(
             else -> 0
         }
         if (stage == 0) {
-            // Nach einem Kontingent-Reset wieder scharf schalten.
+            // Re-arm after a quota reset.
             lastNotifiedStage = 0
             return
         }

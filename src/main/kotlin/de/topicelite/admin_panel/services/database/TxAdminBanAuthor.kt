@@ -7,8 +7,8 @@ import org.slf4j.Logger
 internal data class TxAdminAuthorship(val author: User?, val reason: String)
 
 /**
- * Autor und Grund eines Banns aus txAdmin (Perm- und Temp-Ban). Kennt das Panel den txAdmin-Admin
- * nicht, gilt der Bot als Autor, und der txAdmin-Name steht im Grund.
+ * Author and reason of a txAdmin ban (permanent or temporary). If the panel does not know the txAdmin
+ * admin, the bot becomes the author and the txAdmin name goes into the reason.
  */
 internal fun UserService.txAdminAuthorship(event: TxAdminBanEvent, logLabel: String, logger: Logger): TxAdminAuthorship {
     val author = getUserByTxAdminUserName(event.author)

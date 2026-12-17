@@ -20,7 +20,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** ERR-002/DOK-007: a refused bridge request is visible without the log, and the Docker case is solvable. */
+/** A refused bridge request is visible without the log, and the Docker case is solvable. */
 class BridgeRefusalsTest {
 
     @Test

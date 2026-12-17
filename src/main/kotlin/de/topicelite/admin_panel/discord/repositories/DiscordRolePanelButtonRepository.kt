@@ -7,7 +7,7 @@ import org.springframework.data.repository.query.Param
 
 interface DiscordRolePanelButtonRepository : JpaRepository<DiscordRolePanelButton, Long> {
 
-    /** Button samt Panel (LAZY + open-in-view aus → sonst LazyInitializationException im Listener). */
+    /** Button with its panel (LAZY and open-in-view off, otherwise LazyInitializationException in the listener). */
     @Query("SELECT b FROM DiscordRolePanelButton b JOIN FETCH b.panel WHERE b.id = :id")
     fun findWithPanel(@Param("id") id: Long): DiscordRolePanelButton?
 }

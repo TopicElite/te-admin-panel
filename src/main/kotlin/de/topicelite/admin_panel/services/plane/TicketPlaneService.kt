@@ -34,11 +34,11 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
- * Support-Tickets ↔ Plane (`docs/handbook/discord.md#plane-handover`): Übergabe,
- * Nachtrag aus dem Kontextmenü und Antwortvorschläge. Den Rückkanal aus dem Webhook übernimmt
- * [TicketPlaneFeedback]. An den Spieler geht nur, was jemand sendet.
+ * Support tickets ↔ Plane (`docs/handbook/discord.md#plane-handover`): handover, additions from the
+ * context menu and reply proposals. [TicketPlaneFeedback] handles the back channel from the webhook. Only
+ * what someone sends reaches the player.
  *
- * Läuft nie auf dem JDA-Event-Thread (Aufrufer: Worker des Listeners), deshalb sind `complete()`-Aufrufe erlaubt.
+ * Never runs on the JDA event thread (callers: listener workers), so `complete()` calls are allowed.
  */
 @Service
 class TicketPlaneService(
@@ -67,7 +67,7 @@ class TicketPlaneService(
     )
 
     companion object {
-        /** Plane schickt denselben Statuswechsel teils doppelt (`state`/`state_id`) — so lange sammeln. */
+        /** Plane sometimes sends the same state change twice (`state`/`state_id`); collect for this long. */
         const val STATE_DEBOUNCE_S = 20L
         const val MAX_SCREENSHOTS = 10
         const val REPLY_TEXT_MAX = 1800
@@ -78,10 +78,10 @@ class TicketPlaneService(
         private const val MISSING_LIST_MAX = 1200
         private val TIME = DateTimeFormatter.ofPattern("HH:mm")
 
-        /** Platzhalter der Ablehnung: steht er noch im Text, geht die Antwort nicht raus. */
+        /** Placeholder of the rejection: while it is still in the text, the reply is not sent. */
         fun rejectPlaceholder(bot: BotTexts): String = bot.get("bot.plane.reply.reject-placeholder")
 
-        /** Texte an den Spieler: Ich-Form, ohne „wir“, ohne Ausrufezeichen. */
+        /** Player-facing texts: first person singular, no "we", no exclamation marks. */
         fun proposalText(bot: BotTexts, kind: PlaneTicketReplyKind, liveSince: LocalTime?, channelOpen: Boolean): String = when (kind) {
             PlaneTicketReplyKind.DEPLOYED -> bot.get("bot.plane.reply.text.deployed")
             PlaneTicketReplyKind.LIVE -> buildString {
@@ -93,7 +93,7 @@ class TicketPlaneService(
             PlaneTicketReplyKind.REJECTED -> bot.get("bot.plane.reply.text.rejected", rejectPlaceholder(bot))
         }
 
-        /** Beschreibung in Plane: Zusammenfassung + Fußzeile, keine Spielerdaten. */
+        /** Description in Plane: summary + footer, no player data. */
         fun buildDescription(bot: BotTexts, summary: String, ticketNumber: Long, categoryLabel: String, openedAt: LocalDateTime,
                              panelUrl: String?, actorName: String): String =
             summaryHtml(summary) + bot.get(
@@ -103,7 +103,7 @@ class TicketPlaneService(
 
         fun escapeHtml(text: String): String = PlaneHtml.escapeWithQuotes(text)
 
-        /** Kanal offen für den Spieler (geschlossene sieht er nicht mehr, gelöschte gibt es nicht). */
+        /** Channel open for the player (closed ones are hidden from them, deleted ones are gone). */
         fun isOpenForPlayer(status: TicketStatus) =
             status == TicketStatus.OPENED || status == TicketStatus.AUTOCLOSE || status == TicketStatus.CLOSEREQUEST
 
@@ -114,7 +114,7 @@ class TicketPlaneService(
             panelUrl?.let { " · " + bot.get("bot.plane.description.panel-link", it) } ?: ""
     }
 
-    /** Doppelklick-Schutz der Übergabe (Plane prüft `external_id` nicht atomar). */
+    /** Double-click guard of the handover (Plane does not check `external_id` atomically). */
     private val handoverInFlight = ConcurrentHashMap.newKeySet<Long>()
 
     fun rejectPlaceholder(): String = TicketPlaneService.rejectPlaceholder(bot)
@@ -125,7 +125,6 @@ class TicketPlaneService(
     fun activeLink(ticketId: Long): PlaneTicketLink? =
         linkRepository.findByTicketId(ticketId)?.takeIf { it.resolvedAt == null }
 
-    /** Ziel der Übergabe in Plane. */
     private data class HandoverTarget(
         val issueId: String,
         val projectId: String,
@@ -134,7 +133,7 @@ class TicketPlaneService(
         val authorLinked: Boolean,
     )
 
-    /** Übergabe abgelehnt, ohne dass etwas schiefging; [reason] geht an die Person zurück. */
+    /** Handover refused without an error; [reason] goes back to the person. */
     private class HandoverRefused(val reason: String) : RuntimeException(reason)
 
     fun handover(input: TicketHandoverInput): TicketHandoverResult {
@@ -168,7 +167,7 @@ class TicketPlaneService(
         return HandoverTarget(ref.id, ref.project, key, created = false, authorLinked = true)
     }
 
-    /** Ein POST ins Backlog; bei 409 (gleiche Ticketnummer) wird das vorhandene Element verknüpft. */
+    /** One POST into the backlog; on 409 (same ticket number) the existing item is linked. */
     private fun newWorkItem(input: TicketHandoverInput, ticket: Ticket): HandoverTarget {
         val projectKey = input.projectKey ?: throw HandoverRefused(bot.get("bot.plane.handover.no-project"))
         val projectId = planeApiService.resolveProjectId(projectKey)
@@ -220,20 +219,20 @@ class TicketPlaneService(
         linkRepository.save(link)
     }
 
-    /** Rückgabe: Anzahl hochgeladener Dateien und nicht übernommene (Name + Grund). */
+    /** Returns the number of uploaded files and the ones not taken over (name + reason). */
     private fun uploadScreenshots(ticket: Ticket, target: HandoverTarget): Pair<Int, List<String>> {
         val (files, skipped) = collectScreenshots(ticket)
         val rejected = uploadAll(target.projectId, target.issueId, files)
         return (files.size - rejected.size) to (skipped + rejected.map { bot.get("bot.plane.file.rejected", it.fileName) })
     }
 
-    /** Lädt jede Datei hoch; Rückgabe: die, die Plane nicht genommen hat. */
+    /** Uploads each file; returns those Plane did not accept. */
     private fun uploadAll(projectId: String, issueId: String, files: List<BugAttachment>): List<BugAttachment> =
         files.filterNot { f ->
             runCatching { planeApiService.uploadAttachment(projectId, issueId, f.fileName, f.mimeType, f.bytes) }.getOrDefault(false)
         }
 
-    /** Interner Thread (anlegen, Übergebende + Bearbeiter dazu) und öffentlicher Hinweis an den Spieler. */
+    /** Internal thread (create, add the person handing over + assignees) and a public notice to the player. */
     private fun announceHandover(ticket: Ticket, actor: Member, key: String, url: String, created: Boolean, count: Long) {
         val thread = channels.ensureInternalThread(ticket, actor)
         val how = if (created) bot.get("bot.plane.handover.how.created") else bot.get("bot.plane.handover.how.attached", count)
@@ -245,7 +244,7 @@ class TicketPlaneService(
         channels.sendAsTeam(channel, ticket, DiscordMessageKind.PLANE_HANDOVER, mapOf("staff.name" to actor.effectiveName))
     }
 
-    /** Bilder und Videos aus dem Ticketkanal, älteste zuerst; dazu gehören die Formular-Dateien des Bots. */
+    /** Images and videos from the ticket channel, oldest first, including the bot's form files. */
     private fun collectScreenshots(ticket: Ticket): Pair<List<BugAttachment>, List<String>> {
         val channel = channels.guild.getTextChannelById(ticket.textChannelId)
             ?: return emptyList<BugAttachment>() to listOf(bot.get("bot.plane.screenshots.channel-missing"))
@@ -254,14 +253,14 @@ class TicketPlaneService(
         return downloadAttachments(messages.reversed().flatMap { it.attachments }, MAX_SCREENSHOTS)
     }
 
-    /** Lädt Bilder/Videos herunter (CDN-Links laufen ab). Gibt die geladenen und die übersprungenen (Name + Grund) zurück. */
+    /** Downloads images/videos (CDN links expire). Returns the loaded ones and the skipped ones (name + reason). */
     fun downloadAttachments(attachments: List<Message.Attachment>, max: Int): Pair<List<BugAttachment>, List<String>> {
         val loaded = mutableListOf<BugAttachment>()
         val skipped = mutableListOf<String>()
         attachments.forEach { a ->
             val type = a.contentType?.substringBefore(';')?.trim().orEmpty()
             when {
-                !PlaneApiService.isUploadableType(type) -> Unit // Logs, Textdateien: kein Screenshot
+                !PlaneApiService.isUploadableType(type) -> Unit // logs, text files: not a screenshot
                 loaded.size >= max -> skipped += bot.get("bot.plane.file.too-many", a.fileName, max)
                 a.size > PlaneApiService.MAX_ATTACHMENT_BYTES -> skipped += bot.get("bot.plane.file.too-large", a.fileName)
                 else -> {
@@ -280,7 +279,7 @@ class TicketPlaneService(
         null
     }
 
-    /** Kontextmenü „An Plane anhängen“: Text und Bilder als Kommentar. Rückgabe: Text für die ephemere Antwort. */
+    /** Context menu "attach to Plane": text and images as a comment. Returns the text for the ephemeral reply. */
     fun attachMessage(ticket: Ticket, link: PlaneTicketLink, message: Message, actor: Member): String {
         val (files, skipped) = downloadAttachments(message.attachments, MAX_SCREENSHOTS)
         planeApiService.addComment(link.planeProjectId, link.planeIssueId, attachedMessageHtml(ticket, message, actor, files.size))
@@ -307,17 +306,17 @@ class TicketPlaneService(
             (if (fileCount == 0) "" else bot.get("bot.plane.description.follow-up.files", fileCount))
     }
 
-    /** Aus `PlaneWebhookService.handle`, eigene Kommentare sind dort schon aussortiert. Wirft nie. */
+    /** Called from `PlaneWebhookService.handle`, which already filters out our own comments. Never throws. */
     fun onWebhook(event: String, action: String, issueId: String, field: String?, oldValue: Any?, newValue: Any?,
                   actorName: String?, commentHtml: String?) =
         feedback.onWebhook(event, action, issueId, field, oldValue, newValue, actorName, commentHtml)
 
-    /** Ergebnis von [sendReply]/[discardReply] für die ephemere Antwort. */
+    /** Result of [sendReply]/[discardReply] for the ephemeral reply. */
     data class ReplyOutcome(val ok: Boolean, val message: String)
 
     private class OpenReply(val reply: PlaneTicketReply, val link: PlaneTicketLink, val ticket: Ticket)
 
-    /** Führt [action] nur für einen noch offenen Vorschlag mit Verknüpfung und Ticket aus. */
+    /** Runs [action] only for a still open proposal with link and ticket. */
     private inline fun withOpenReply(replyId: Long, action: (OpenReply) -> ReplyOutcome): ReplyOutcome {
         val reply = replyRepository.findById(replyId).orElse(null) ?: return ReplyOutcome(false, bot.get("bot.plane.reply.not-found"))
         if (reply.status != PlaneTicketReplyStatus.OPEN) return ReplyOutcome(false, bot.get("bot.plane.reply.done"))
@@ -327,8 +326,8 @@ class TicketPlaneService(
     }
 
     /**
-     * Offenes Ticket → im Kanal (mit Namen der sendenden Person), sonst per Nachricht (privater
-     * Thread). [text] = bearbeiteter Text, sonst der gespeicherte.
+     * Open ticket → in the channel (with the sender's name), otherwise as a direct message (private
+     * thread). [text] = edited text, otherwise the stored one.
      */
     fun sendReply(replyId: Long, actor: Member, text: String?, closeRequest: Boolean): ReplyOutcome = withOpenReply(replyId) { open ->
         val finalText = (text ?: open.reply.text).trim().take(REPLY_TEXT_MAX)
@@ -342,7 +341,7 @@ class TicketPlaneService(
         ReplyOutcome(true, bot.get("bot.plane.reply.sent", where))
     }
 
-    /** Rückgabe: wohin die Antwort ging, null wenn der Spieler nicht erreichbar ist. */
+    /** Returns where the reply went, null if the player is unreachable. */
     private fun deliver(open: OpenReply, actor: Member, finalText: String, closeRequest: Boolean): String? {
         val ticket = open.ticket
         val channel = channels.guild.getTextChannelById(ticket.textChannelId)
@@ -366,7 +365,7 @@ class TicketPlaneService(
         ReplyOutcome(true, bot.get("bot.plane.reply.discarded"))
     }
 
-    /** Speichert den Ausgang und schreibt die Vorschlag-Nachricht ohne Knöpfe neu. */
+    /** Stores the outcome and rewrites the proposal message without buttons. */
     private fun markHandled(open: OpenReply, status: PlaneTicketReplyStatus, actor: Member, footer: String) {
         val reply = open.reply
         reply.status = status

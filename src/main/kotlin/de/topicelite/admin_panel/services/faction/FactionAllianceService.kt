@@ -13,10 +13,10 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 
 /**
- * Bündnisse zwischen zwei Fraktionen.
+ * Alliances between two factions.
  *
- * Das Paar wird beim Anlegen **deterministisch sortiert** (kleinere id → `factionA`). Ohne das
- * entstehen A/B- und B/A-Zeilen, die der Duplikat-Check nicht mehr als dasselbe Bündnis erkennt.
+ * The pair is stored **sorted** (smaller id → `factionA`); otherwise A/B and B/A rows would slip
+ * past the duplicate check.
  */
 @Service
 @Transactional
@@ -47,7 +47,6 @@ class FactionAllianceService(
             throw FactionException(UiMessage("faction.error.alliance-exists", first.name, second.name))
         }
 
-        // Sortiert ablegen — siehe Klassen-Kommentar.
         val (a, b) = if ((first.id ?: 0) <= (second.id ?: 0)) first to second else second to first
 
         return factionAllianceRepository.save(

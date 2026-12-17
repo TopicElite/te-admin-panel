@@ -108,7 +108,7 @@ class ImportSourcesTest {
         assertEquals(ids[0], ids[2])
     }
 
-    /** Older anti-cheat bans come in only this way since the follow-up import was removed. */
+    /** Older anti-cheat bans come in only this way; there is no follow-up import. */
     @Test
     fun `exported anti-cheat bans keep their ban id`() {
         val table = ImportTable.read("ac_id;license;reason\n4711;license:w;Aimbot\n".toByteArray())

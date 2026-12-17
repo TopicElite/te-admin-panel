@@ -35,10 +35,10 @@ class EmbedBuilderController(
     private val mapper = jacksonObjectMapper()
 
     /**
-     * Builder-Zugang — dieselben Rechte wie die Seite `/embed` und `SentEmbedController.hasPageAccess`.
-     * canManageDeployRequests: Discord-Changelogs über „Gesendete Embeds" bearbeiten.
-     * Gilt auch für Senden und Vorlagen-Abruf: eine Kanal-Freigabe allein (bleibt beim Entzug des
-     * Builder-Rechts stehen) reicht nicht, um per fetch an der Seite vorbei als Bot zu posten.
+     * Builder access — the same rights as the page `/embed` and `SentEmbedController.hasPageAccess`.
+     * canManageDeployRequests: edit Discord changelogs via "Sent embeds".
+     * Also applies to sending and fetching templates: a channel permission alone (it survives revoking
+     * the builder right) is not enough to post as the bot via fetch, bypassing the page.
      */
     private fun hasBuilderAccess(webUser: WebUser): Boolean =
         webUser.administrator
@@ -59,10 +59,10 @@ class EmbedBuilderController(
         }
         model.addAttribute("webUser", webUser)
         if (sentId != null) {
-            // Bearbeiten-Modus: live aus Discord gelesen, Fallback auf den gespeicherten Stand.
-            // Steht der Kanal nicht in allowedChannels (z. B. Changelog-Kanal für
-            // canManageDeployRequests), legt das Builder-JS ihn als gesperrte Option an —
-            // so bietet die Senden-Auswahl keinen Kanal ohne Sende-Freigabe an.
+            // Edit mode: read live from Discord, falling back to the stored state.
+            // If the channel is not in allowedChannels (e.g. the changelog channel for
+            // canManageDeployRequests), the builder JS adds it as a locked option —
+            // so the send picker offers no channel without send permission.
             val sent = sentEmbedService.loadForEditor(sentId, webUser) ?: return "redirect:/embed/sent?NotFound"
             model.addAttribute("preloadSentJson", mapper.writeValueAsString(sent))
         }
@@ -109,7 +109,7 @@ class EmbedBuilderController(
         authentication: Authentication,
         @RequestParam channelId: Long,
     ): ResponseEntity<List<TemplateDto>> {
-        // Vorlagen sind interne Entwürfe (unveröffentlichte Ankündigungen) — nur mit Builder-Zugang
+        // Templates are internal drafts (unpublished announcements) — builder access only
         val webUser = discordOAuth2Service.getWebUser(authentication)
         if (!hasBuilderAccess(webUser)) return ResponseEntity.status(403).build()
         val templates = embedBuilderService.getTemplatesForChannel(channelId)
@@ -126,7 +126,7 @@ class EmbedBuilderController(
         @RequestBody body: SendEmbedRequest,
     ): ResponseEntity<Map<String, String>> {
         val webUser = discordOAuth2Service.getWebUser(authentication)
-        // Erst Builder-Zugang, dann (im Service) die Kanal-Freigabe — wie SentEmbedController
+        // Builder access first, then (in the service) the channel permission — like SentEmbedController
         if (!hasBuilderAccess(webUser)) {
             return ResponseEntity.status(403).body(mapOf("error" to messages.get("embed.error.forbidden")))
         }
@@ -225,15 +225,15 @@ class EmbedBuilderController(
         val discordCommandEnabled: Boolean = false,
     )
 
-    // channelId als String statt Long — Discord-IDs überschreiten Number.MAX_SAFE_INTEGER in JavaScript,
-    // parseInt() verliert Präzision. String → toLong() auf Server-Seite ist verlustfrei.
+    // channelId as String instead of Long — Discord IDs exceed Number.MAX_SAFE_INTEGER in JavaScript,
+    // parseInt() loses precision. String → toLong() on the server is lossless.
     @JsonIgnoreProperties(ignoreUnknown = true)
     data class SendEmbedRequest(
         val channelId: String = "0",
         val payloadJson: String = "{}",
-        /** Optionaler Anzeigename in „Gesendete Embeds" — leer = erste Textzeile. */
+        /** Optional display name in "Sent embeds" — empty = first text line. */
         val title: String? = null,
-        /** Vorlage, aus der gesendet wurde (reine Info für SentEmbed). */
+        /** Template the message was sent from (informational, for SentEmbed). */
         val templateId: Long? = null,
     )
 

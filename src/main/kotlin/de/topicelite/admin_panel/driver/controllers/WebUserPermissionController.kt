@@ -29,10 +29,10 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
 
 /**
- * Rechte eines Teammitglieds (`/webuser/{id}/edit/…`, `/webuser/{id}/char-ic/…`): Panel-Rechte,
- * Tool-Gruppe, Embed-Kanäle, IC-Rechte und IC-Gruppe, IC-Rechte je Charakter. Was Nicht-Admins hier
- * nicht dürfen, steht in `docs/handbook/team.md#panel-permissions` ("Limits").
- * Jede Änderung steht im Protokoll ([RightsAuditTrail]).
+ * Rights of a team member (`/webuser/{id}/edit/…`, `/webuser/{id}/char-ic/…`): panel rights,
+ * tool group, embed channels, IC rights and IC group, IC rights per character. What non-admins may
+ * not do here is listed in `docs/handbook/team.md#panel-permissions` ("Limits").
+ * Every change is logged ([RightsAuditTrail]).
  */
 @Controller
 class WebUserPermissionController(
@@ -66,7 +66,7 @@ class WebUserPermissionController(
         val redirectUrl = view(id)
         val webUser = discordOAuth2Service.getWebUser(authentication)
         if (!webUser.permissions.canChangePermission) { return "$redirectUrl?noPermissionForPermissionChange" }
-        // Eigene Rechte ändert nur ein Administrator — sonst gibt sich ein Rechte-Verwalter selbst alles.
+        // Only an administrator changes their own rights — otherwise a rights manager could grant themselves everything.
         if (!webUser.administrator && id == webUser.id) { return "$redirectUrl?noPermissionForPermissionChange" }
 
         try {
@@ -77,7 +77,7 @@ class WebUserPermissionController(
             readModuleRights(webUserPermissions, form)
             keepRightsTheEditorMayNotChange(webUserPermissions, selectedWebUser, webUser)
             val rightsBefore = RightsAuditTrail.memberRights(selectedWebUser.permissions)
-            // copyFrom statt des gebundenen Objekts: das wäre eine Detached Entity.
+            // copyFrom instead of the bound object: that would be a detached entity.
             selectedWebUser.permissions.copyFrom(webUserPermissions)
             webUserService.save(selectedWebUser)
             rightsAudit.memberRights(selectedWebUser, rightsBefore, webUser)
@@ -87,7 +87,7 @@ class WebUserPermissionController(
         }
     }
 
-    /** Rechte der Skript-Module sind keine Spalten, die Spring bindet: aus dem Formular lesen (`docs/modules.md`). */
+    /** Script module rights are not columns Spring binds: read them from the form (`docs/modules.md`). */
     private fun readModuleRights(target: WebUserPermissions, form: Map<String, String>) {
         target.moduleRights = mutableSetOf()
         target.allRights = false
@@ -96,8 +96,8 @@ class WebUserPermissionController(
     }
 
     /**
-     * Admin-Rechte gibt und nimmt nur ein Admin; Rechte abgeschalteter Module stehen nicht im Formular.
-     * Beide behalten den gespeicherten Wert des Ziels.
+     * Only an admin grants and revokes admin rights; rights of disabled modules are not in the form.
+     * Both keep the target's stored value.
      */
     private fun keepRightsTheEditorMayNotChange(target: WebUserPermissions, selectedWebUser: WebUser, editor: WebUser) {
         if (!editor.administrator) {
@@ -118,7 +118,7 @@ class WebUserPermissionController(
         if (!webUser.permissions.canChangePermission && !webUser.administrator) {
             return "$redirectUrl?noPermissionForPermissionChange"
         }
-        // Eigene Kanal-Freigaben setzt nur ein Administrator (wie die eigenen Rechte).
+        // Only an administrator sets their own channel permissions (like their own rights).
         if (!webUser.administrator && id == webUser.id) return "$redirectUrl?noPermissionForPermissionChange"
         val selectedWebUser = runCatching { webUserService.getById(id) }.getOrNull()
             ?: return "$redirectUrl?errorPermissionChange"
@@ -145,8 +145,8 @@ class WebUserPermissionController(
             selectedWebUser.icPermissions!!.copyFrom(icPermissions)
             webUserService.save(selectedWebUser)
             rightsAudit.memberIcRights(selectedWebUser, rightsBefore, webUser)
-            // Sonst wirkt die Änderung erst nach einem Rejoin — und wer zwischenzeitlich ohne
-            // IC-Recht dasteht, wird vom Negativ-Cache in auth.lua 5 Minuten ausgesperrt.
+            // Otherwise the change applies only after a rejoin — and anyone briefly without an
+            // IC right is locked out for 5 minutes by the negative cache in auth.lua.
             DiscordId.orNull(selectedWebUser.user.discordIdLong)?.let { icPermissionGroupService.refreshOnlinePlayer(it) }
             Flash.success("team.user.flash.ic-saved", redirectUrl)
         } catch (_: WebUserNotFoundException) {
@@ -191,8 +191,8 @@ class WebUserPermissionController(
         return try {
             val selectedWebUser = webUserService.getById(id)
             val newGroup = if (groupId != null) toolPermissionGroupService.getById(groupId) else null
-            // Nicht-Admins: keine eigene Gruppe setzen, keine Gruppe eines Admins ändern und keine Gruppe mit
-            // Admin-Rechten vergeben oder entziehen — sonst Umweg um edit/permission.
+            // Non-admins: no setting their own group, no changing an admin's group and no granting or revoking
+            // a group with admin rights — otherwise a detour around edit/permission.
             if (!webUser.administrator) {
                 val changesAdminOnly = newGroup?.id != selectedWebUser.toolPermissionGroup?.id &&
                     (RightGrantRules.grantsAdminOnly(newGroup) || RightGrantRules.grantsAdminOnly(selectedWebUser.toolPermissionGroup))
@@ -262,8 +262,8 @@ class WebUserPermissionController(
     private fun view(id: Long) = "redirect:/webuser/$id/view"
 
     /**
-     * Eigene IC-Rechte ändert nur ein Admin — auch beim Entfernen, ein entfernter deny-ACE wirkt wie
-     * eine Vergabe.
+     * Only an admin changes their own IC rights — removal included, since a removed deny ACE acts like
+     * a grant.
      */
     private fun editsOwnIcRights(webUser: WebUser, id: Long): Boolean = !webUser.administrator && id == webUser.id
 }

@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Jeder Scope spiegelt genau ein Browser-Recht; ohne Recht ist er weder wählbar noch wirksam. */
+/** Every scope mirrors exactly one browser right; without the right it can be neither chosen nor used. */
 class ApiTokenScopeTest {
 
     @Test
@@ -89,8 +89,8 @@ class ApiTokenScopeTest {
 
     @Test
     fun `jeder Scope hat Name, Beschreibung und Recht als Text`() {
-        // labelKey prüft MessageBundleTest über Translatable; Beschreibung und Recht sind eigene Schlüssel.
-        // Englisch genügt: dass Deutsch dieselben Schlüssel hat, prüft MessageBundleTest.
+        // MessageBundleTest checks labelKey via Translatable; description and right are keys of their own.
+        // English is enough: MessageBundleTest checks that German has the same keys.
         val source = PanelMessageSource()
         val keys = ApiTokenScope.entries.flatMap { listOf(it.labelKey, it.descriptionKey, it.requiredRightKey) } +
             ApiTokenScope.Group.entries.map { it.labelKey }

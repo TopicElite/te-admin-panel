@@ -18,8 +18,8 @@ import net.dv8tion.jda.api.interactions.InteractionHook
 import net.dv8tion.jda.api.utils.MarkdownSanitizer
 
 /**
- * Rollenvergabe der Community-Panels: einzelne Rollen-Buttons, das Auswahl-Fenster der Dialog-Modi
- * und dessen Ausweich-Nachricht. Muster der Antworten: [DiscordCommunityInteractionService].
+ * Role assignment of the community panels: single role buttons, the picker window of the dialog modes
+ * and its fallback message. Reply pattern: [DiscordCommunityInteractionService].
  */
 internal class RolePanelInteractions(
     private val rolePanelService: DiscordRolePanelService,
@@ -30,7 +30,7 @@ internal class RolePanelInteractions(
     private val logger = logger()
     private val cooldown = CommunityInteractionSupport.Cooldown(ROLE_COOLDOWN_MS)
 
-    /** Zielstand eines Klicks; [refusal] = nichts zu tun, nur diese Antwort. */
+    /** Target state of a click; [refusal] = nothing to do, only this reply. */
     private class RoleChange(val toAdd: List<Role> = emptyList(), val toRemove: List<Role> = emptyList(), val refusal: String? = null)
 
     fun handleRoleButton(event: ButtonInteractionEvent, buttonId: Long) {
@@ -57,7 +57,7 @@ internal class RolePanelInteractions(
         }
     }
 
-    /** Rolle des Buttons, wenn der Bot sie vergeben darf; sonst Fehler-Log und `null`. */
+    /** Role of the button if the bot may assign it; otherwise an error log and `null`. */
     private fun assignableButtonRole(member: Member, panel: DiscordRolePanel, button: DiscordRolePanelButton): Role? {
         val role = member.guild.getRoleById(button.roleId)
         if (role != null && support.canAssign(role)) return role
@@ -74,7 +74,7 @@ internal class RolePanelInteractions(
         return null
     }
 
-    /** Dialog-Panels: die einzelnen Buttons (Ausweichweg) verhalten sich wie TOGGLE bzw. UNIQUE. */
+    /** Dialog panels: the single buttons (fallback) behave like TOGGLE or UNIQUE. */
     private fun buttonChange(guild: Guild, panel: DiscordRolePanel, role: Role, memberRoleIds: Set<Long>): RoleChange {
         val hasRole = role.idLong in memberRoleIds
         return when (panel.mode) {
@@ -90,7 +90,7 @@ internal class RolePanelInteractions(
         }
     }
 
-    /** Andere Rollen dieses Panels, die das Mitglied hat — nur, was der Bot auch abnehmen darf. */
+    /** Other roles of this panel the member has, limited to those the bot may remove. */
     private fun otherHeldPanelRoles(guild: Guild, panel: DiscordRolePanel, role: Role, memberRoleIds: Set<Long>): List<Role> =
         panel.buttons.asSequence()
             .map { it.roleId }
@@ -108,7 +108,7 @@ internal class RolePanelInteractions(
         else bot.get("bot.community.role.added-removed-others", name, roleList(others))
     }
 
-    /** `te_cm_pick-{panelId}`: öffnet das Auswahl-Fenster — vorher nur Speicher-Stand und Member-Cache. */
+    /** `te_cm_pick-{panelId}`: opens the picker window; before that only in-memory state and the member cache. */
     fun handleRoleDialogOpen(event: ButtonInteractionEvent, panelId: Long) {
         if (cooldown.hit(event.user.discordId)) return event.replyEphemeral(support.cooldownText())
         val member = event.member ?: return event.replyEphemeral(support.guildOnlyText())
@@ -167,7 +167,7 @@ internal class RolePanelInteractions(
             RoleDialogOption(button.id, button.label.ifBlank { role.name }, button.emoji, role.idLong in memberRoleIds)
         }
 
-    /** `te_cm_pickdlg-{panelId}` abgesendet: Zielstand aus der Auswahl, ein `modifyMemberRoles`. */
+    /** `te_cm_pickdlg-{panelId}` submitted: target state from the selection, one `modifyMemberRoles`. */
     fun handleRoleDialogSubmit(event: ModalInteractionEvent, panelId: Long) {
         event.deferReply(true).queue()
         val hook = event.hook
@@ -204,7 +204,7 @@ internal class RolePanelInteractions(
         val panelRoleIds = panel.buttons.map { it.roleId }.toSet()
         val wantedIds = panel.buttons.filter { it.id in selected }.map { it.roleId }.toSet()
         val (toAdd, failed) = support.resolveRoles(guild, wantedIds.filter { it !in memberRoleIds })
-        // Entfernen nur, was der Bot auch darf — der Rest bleibt still unverändert.
+        // Remove only what the bot may remove; the rest stays unchanged silently.
         val toRemove = panelRoleIds.filter { it in memberRoleIds && it !in wantedIds }
             .mapNotNull { guild.getRoleById(it) }
             .filter { support.canAssign(it) }
@@ -236,7 +236,7 @@ internal class RolePanelInteractions(
         if (anyFailed) append('\n').append(bot.get("bot.community.role.reply-some-failed"))
     }
 
-    /** `te_cm_list-{panelId}`: Ausweichweg der Dialog-Panels — die Rollen als klassische Buttons. */
+    /** `te_cm_list-{panelId}`: fallback of the dialog panels, the roles as classic buttons. */
     fun handleRoleList(event: ButtonInteractionEvent, panelId: Long) {
         if (cooldown.hit(event.user.discordId)) return event.replyEphemeral(support.cooldownText())
         event.deferReply(true).queue()
@@ -266,7 +266,7 @@ internal class RolePanelInteractions(
         }
     }
 
-    /** Ein PATCH auf den Zielstand, Antwort + Log `SELF_ROLE`. */
+    /** One PATCH to the target state, reply plus log `SELF_ROLE`. */
     private fun applyRoles(
         hook: InteractionHook,
         member: Member,
@@ -292,12 +292,12 @@ internal class RolePanelInteractions(
                     support.logChange(DiscordLogEventType.SELF_ROLE, bot.get("bot.community.role.log.title"), member, toAdd, toRemove, panel.name, null)
                 }, { error -> failure(error) })
         } catch (e: Exception) {
-            // HierarchyException / InsufficientPermissionException werden synchron geworfen
+            // HierarchyException / InsufficientPermissionException are thrown synchronously
             failure(e)
         }
     }
 
-    /** Fehlt eine Pflichtrolle → Antworttext, sonst `null`. Mentions in ephemeren Antworten pingen nicht. */
+    /** Missing required role -> reply text, otherwise `null`. Mentions in ephemeral replies do not ping. */
     private fun missingRequiredText(requiredRoleIds: Set<Long>, memberRoleIds: Set<Long>): String? {
         if (requiredRoleIds.isEmpty() || requiredRoleIds.any { it in memberRoleIds }) return null
         val mentions = requiredRoleIds.joinToString(", ") { "<@&$it>" }
@@ -315,7 +315,7 @@ internal class RolePanelInteractions(
 
     private companion object {
         const val ROLE_COOLDOWN_MS = 2_000L
-        /** Discords Grenze für den Audit-Log-Grund. */
+        /** Discord's limit for the audit log reason. */
         const val MAX_REASON = 500
     }
 }

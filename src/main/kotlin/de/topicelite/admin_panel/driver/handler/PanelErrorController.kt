@@ -28,7 +28,7 @@ import java.util.Locale
  * - **Browser** (`Accept: text/html`, not under `/api/`): the panel page `error.html` with the panel layout, in the
  *   request's language, CSP with nonce, never a message or stack trace. Should that page fail itself (database gone,
  *   broken bean), a static page in both languages takes its place ([FALLBACK_PAGE]).
- * - **Everything else**, and always under `/api/`: JSON as before (`timestamp`, `status`, `error`, `path`).
+ * - **Everything else**, and always under `/api/`: JSON in Spring's shape (`timestamp`, `status`, `error`, `path`).
  *
  * Every error except 404 gets an error ID: it is on the page and in the log line, so an administrator finds the
  * stack trace a user reports. 5xx are logged with the exception, other 4xx as one line, 404 only at debug level.

@@ -93,7 +93,10 @@ rules: `defaultJob`, `stash = { slots, maxWeight }`, `factionBan = { enabled, ty
 **App "Dienste" (te_apps).** te_jobs answers the company directory and the boss menu of the phone/tablet app
 "Dienste" (te_apps setting `Services.resource = "te_jobs"`, the default). Which jobs are listed comes from
 `services.directory` in `config.lua` (job name → `{ label, place, call, message, top, shop, menu, autoDuty, logo,
-blips }`); a boss sets the picture, opens and closes a `shop` job and keeps its menu card in the app. Members see
+blips }`) and from the card "Services app" of a job in the panel (job page → Settings): its own entry is stored
+with the job (`te_jobs.data.services`, written through `SaveJobSettings`). It always sets shown, call, message, place
+and blips; name, picture link (https only), top, shop, menu and autoDuty each keep the config value unless the card
+sets them ("Default from the config.lua"). A job without an own entry uses the config entry; a boss sets the picture, opens and closes a `shop` job and keeps its menu card in the app. Members see
 their jobs (with a multijob script all of them), go on and off duty (te_bridge `setDuty`), switch the active job and
 leave a job (`services.leaveBanDays` days of faction ban for faction types). Bosses (boss grades of the job, without
 any the highest grade) manage the staff — list offline included (te_bridge `getJobEmployees`), grade (never above their

@@ -29,7 +29,7 @@ import net.dv8tion.jda.api.interactions.modals.ModalMapping
 import net.dv8tion.jda.api.modals.Modal
 import org.slf4j.LoggerFactory
 
-/** Eingaben aus dem Panel für ein Formularfeld — erst [TicketModalForm.normalize], dann [TicketModalForm.validate]. */
+/** Panel input for a form field; first [TicketModalForm.normalize], then [TicketModalForm.validate]. */
 data class TicketModalFieldInput(
     val label: String,
     val placeholder: String,
@@ -43,13 +43,13 @@ data class TicketModalFieldInput(
     val fileTypes: String = "",
 )
 
-/** Eine Antwortmöglichkeit aus [TicketModalField.options]. Der Text ist zugleich der Wert, den Discord zurückschickt. */
+/** An option of [TicketModalField.options]. The text is also the value Discord sends back. */
 data class TicketModalOption(val label: String, val description: String?)
 
 /**
- * Antwort auf ein Formularfeld. [value] ist der gespeicherte Text (`TicketModalResponse.value`),
- * [attachments] die hochgeladenen Dateien (nur `FILE_UPLOAD`). Nutzer-Erwähnungen (`USER_SELECT`)
- * pingen in der Eröffnungsnachricht nicht — dort pingt nur der Ersteller.
+ * Answer to a form field. [value] is the stored text (`TicketModalResponse.value`), [attachments] the
+ * uploaded files (only `FILE_UPLOAD`). User mentions (`USER_SELECT`) do not ping in the opening message;
+ * only the creator is pinged there.
  */
 data class TicketFormAnswer(
     val field: TicketModalField,
@@ -58,14 +58,14 @@ data class TicketFormAnswer(
 )
 
 /**
- * Antworten, wie sie die Eröffnungsnachricht zeigt: [texts] je ein `TextDisplay`-Inhalt,
- * [shortened] die Antworten, die dafür gekürzt wurden (ihr voller Text folgt als eigene Nachricht).
+ * Answers as the opening message shows them: [texts] one `TextDisplay` content each, [shortened] the
+ * answers that were shortened for it (their full text follows as a separate message).
  */
 data class TicketAnswerLayout(val texts: List<String>, val shortened: List<TicketFormAnswer>)
 
 /**
- * Ticket-Formular ↔ Discord-Modal: Felder prüfen, Modal bauen, Antworten lesen. Reine Logik; die
- * Grenzen stammen aus den JDA-Konstanten. Feldtyp → Komponente: `tickets.md` → „Feldtypen“.
+ * Ticket form <-> Discord modal: validates fields, builds the modal, reads answers. Pure logic; the
+ * limits come from the JDA constants.
  */
 object TicketModalForm {
 
@@ -73,9 +73,9 @@ object TicketModalForm {
 
     val LABEL_MAX: Int = Label.LABEL_MAX_LENGTH
     val LABEL_DESCRIPTION_MAX: Int = Label.DESCRIPTION_MAX_LENGTH
-    /** Gilt auch für Auswahllisten. */
+    /** Also applies to selects. */
     val PLACEHOLDER_MAX: Int = TextInput.MAX_PLACEHOLDER_LENGTH
-    /** Gilt auch für Radio und Checkboxen. */
+    /** Also applies to radio and checkboxes. */
     val OPTION_TEXT_MAX: Int = SelectOption.LABEL_MAX_LENGTH
     val OPTION_DESCRIPTION_MAX: Int = SelectOption.DESCRIPTION_MAX_LENGTH
     const val TEXT_DISPLAY_TITLE_MAX = 200
@@ -83,12 +83,12 @@ object TicketModalForm {
     val MAX_FILE_TYPES: Int = IFilterableFileTypes.MAX_FILE_TYPES
 
     private const val CHECKBOX_YES_VALUE = "ja"
-    /** So viel einer zu langen Option zeigt die Fehlermeldung. */
+    /** How much of an overlong option the error message shows. */
     private const val OPTION_ECHO_MAX = 30
     private val FILE_EXTENSION = Regex("[\\w\\-.]+")
     private val GENERIC_FILE_TYPES = mapOf("image" to FileType.IMAGE, "video" to FileType.VIDEO, "audio" to FileType.AUDIO)
 
-    /** Eine Option je Zeile, `Text` oder `Text|Beschreibung`; Leerzeilen fallen weg. */
+    /** One option per line, `Text` or `Text|Description`; blank lines are dropped. */
     fun parseOptions(raw: String): List<TicketModalOption> =
         raw.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { line ->
             val label = line.substringBefore('|').trim()
@@ -96,14 +96,14 @@ object TicketModalForm {
             TicketModalOption(label, description)
         }
 
-    /** Dateitypen, getrennt durch Komma, Leerzeichen oder Zeilenumbruch; führender Punkt fällt weg. */
+    /** File types separated by comma, space or newline; a leading dot is dropped. */
     fun parseFileTypes(raw: String): List<String> =
         raw.split(',', ';', ' ', '\n', '\r', '\t')
             .map { it.trim().removePrefix(".").lowercase() }
             .filter { it.isNotEmpty() }
             .distinct()
 
-    /** Größte erlaubte Höchstanzahl für den Typ (bei Auswahl begrenzt durch die Zahl der Optionen). */
+    /** Largest allowed maximum count for the type (for selects capped by the number of options). */
     fun maxRange(style: ModalFieldStyle, optionCount: Int): Int = when (style) {
         ModalFieldStyle.SELECT -> minOf(SelectMenu.OPTIONS_MAX_AMOUNT, optionCount)
         ModalFieldStyle.CHECKBOX_GROUP -> minOf(CheckboxGroup.OPTIONS_MAX_AMOUNT, optionCount)
@@ -112,7 +112,7 @@ object TicketModalForm {
         else -> 1
     }
 
-    /** Trimmt alles und leert, was für den Typ nicht gilt — so bleiben nach einem Typwechsel keine Altlasten stehen. */
+    /** Trims everything and clears what does not apply to the type, so no leftovers remain after a type change. */
     fun normalize(input: TicketModalFieldInput): TicketModalFieldInput {
         val style = input.style
         return TicketModalFieldInput(
@@ -131,7 +131,7 @@ object TicketModalForm {
         )
     }
 
-    /** Prüft ein [normalize]-tes Feld gegen Discords Grenzen. `null` = in Ordnung, sonst die Fehlermeldung fürs Panel. */
+    /** Checks a [normalize]d field against Discord's limits. `null` = fine, otherwise the error message for the panel. */
     fun validate(input: TicketModalFieldInput): UiMessage? {
         val style = input.style
         if (input.label.isBlank()) return UiMessage("discord-admin.ticket.field.error.label-missing")
@@ -201,9 +201,9 @@ object TicketModalForm {
     }
 
     /**
-     * Baut das Modal aus den Feldern (sortiert, höchstens [Modal.MAX_COMPONENTS]). Die Custom-ID jeder
-     * Komponente ist die Feld-ID. Wirft bei einer Konfiguration, die Discord ablehnen würde —
-     * der Aufrufer fängt das und antwortet ephemer.
+     * Builds the modal from the fields (sorted, at most [Modal.MAX_COMPONENTS]). The custom ID of each
+     * component is the field ID. Throws on a configuration Discord would reject; the caller catches it and
+     * replies ephemerally.
      */
     fun buildModal(modalId: String, title: String, fields: List<TicketModalField>): Modal {
         val builder = Modal.create(modalId, title.take(Modal.MAX_TITLE_LENGTH))
@@ -229,7 +229,7 @@ object TicketModalForm {
         val placeholder = field.placeholder.trim().take(PLACEHOLDER_MAX).ifBlank { null }
         val min = field.minValues.coerceAtLeast(1)
         val max = field.maxValues.coerceAtLeast(min)
-        // Pflicht mit Mindestanzahl 0 lehnt JDA ab (SelectMenu.Builder.build)
+        // JDA rejects required with a minimum of 0 (SelectMenu.Builder.build)
         val requiredMin = if (field.required) min else 0
         return when (field.style) {
             ModalFieldStyle.SHORT, ModalFieldStyle.PARAGRAPH -> TextInput
@@ -288,14 +288,14 @@ object TicketModalForm {
             .mapNotNull { GENERIC_FILE_TYPES[it] ?: runCatching { FileType.ofExtension(it) }.getOrNull() }
             .take(MAX_FILE_TYPES)
 
-    /** Höchstlänge einer Antwort in der Eröffnungsnachricht (Überschrift + Zitat). */
+    /** Maximum length of an answer in the opening message (heading + quote). */
     const val ANSWER_DISPLAY_MAX = 1000
-    /** Höchstlänge eines Teils, wenn eine gekürzte Antwort vollständig nachgeschickt wird (Nachricht ≤ 2000). */
+    /** Maximum length of one part when a shortened answer is sent in full afterwards (message ≤ 2000). */
     const val FULL_ANSWER_CHUNK = 1900
 
     /**
-     * Verteilt [budget] Zeichen der 4000 einer Components-V2-Nachricht auf die Antworten: je Antwort
-     * höchstens [ANSWER_DISPLAY_MAX] und ihr gleicher Anteil am Rest (`tickets.md` → „Länge der Eröffnungsnachricht“).
+     * Distributes [budget] of the 4000 characters of a Components V2 message over the answers: each answer
+     * gets at most [ANSWER_DISPLAY_MAX] and its equal share of the rest.
      */
     fun layoutAnswers(bot: BotTexts, answers: List<TicketFormAnswer>, budget: Int): TicketAnswerLayout {
         val shortenedMark = "\n" + bot.get("bot.tickets.answer.shortened")
@@ -322,7 +322,7 @@ object TicketModalForm {
         return TicketAnswerLayout(texts, shortened)
     }
 
-    /** Kürzt auf höchstens [max] Zeichen inkl. [suffix], ohne ein Surrogat-Paar (Emoji) zu zerschneiden. */
+    /** Cuts to at most [max] characters including [suffix] without splitting a surrogate pair (emoji). */
     fun shorten(text: String, max: Int, suffix: String = "…"): String {
         if (text.length <= max) return text
         var end = (max - suffix.length).coerceAtLeast(0)
@@ -330,7 +330,7 @@ object TicketModalForm {
         return text.substring(0, end) + suffix
     }
 
-    /** Zerlegt [text] in Teile ≤ [size] Zeichen, ohne ein Surrogat-Paar zu zerschneiden. */
+    /** Splits [text] into parts ≤ [size] characters without splitting a surrogate pair. */
     fun splitText(text: String, size: Int): List<String> {
         val parts = mutableListOf<String>()
         var start = 0
@@ -344,8 +344,8 @@ object TicketModalForm {
     }
 
     /**
-     * Liest nach dem **tatsächlichen** Komponententyp der Antwort, nicht nach dem gespeicherten Feldtyp,
-     * und dieselben Felder wie [buildModal] (`tickets.md` → „Antworten lesen“).
+     * Reads by the **actual** component type of the answer, not the stored field type, and the same fields
+     * as [buildModal].
      */
     fun readAnswers(event: ModalInteraction, fields: List<TicketModalField>): List<TicketFormAnswer> =
         fields.sortedBy { it.sortOrder }

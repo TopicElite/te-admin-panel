@@ -59,17 +59,17 @@ class ShopCraftingController(
     roles: GameServerRoles,
 ) : InventoryControllerBase(messages, roles, moduleRestartTargets) {
 
-    /** Jobliste für Job-Datalists (fällt bei DB-Problem auf leer zurück, damit die Seite lädt). */
+    /** Job list for job datalists (falls back to empty on DB problems so the page loads). */
     private fun jobNames() = runCatching { fiveMCharacterService.getAllJobs() }.getOrDefault(emptyList())
 
     /**
-     * Raw-/Zusatz-Lua von Shops und Ankauf-Shops: dasselbe Recht wie bei Items (`canEditItemRawLua`).
-     * Wird beim Speichern erneut geprüft — das Ausblenden im Template schützt nichts.
+     * Raw/extra Lua of shops and sell shops: same right as for items (`canEditItemRawLua`).
+     * Checked again on save — hiding it in the template protects nothing.
      */
     private fun canEditRawLua(webUser: WebUser): Boolean =
         webUser.permissions.canEditItemRawLua || webUser.administrator
 
-    /** `NaN`/`Infinity` ergäben in der Lua eine Variable bzw. einen Laufzeitfehler, keine Zahl. */
+    /** `NaN`/`Infinity` would become a variable or a runtime error in Lua, not a number. */
     private fun String?.finiteDouble(): Double? = this?.toDoubleOrNull()?.takeIf { it.isFinite() }
 
     @GetMapping("/fivem/shops")
@@ -154,7 +154,7 @@ class ShopCraftingController(
         val form = SellForm(sellKey, label, ped, coordsText, heading.finiteDouble(),
             scenario, useBlip, currency, blipSprite?.toIntOrNull(), blipColor?.toIntOrNull(),
             blipScale.finiteDouble(), blipName, rawLua, itemsText)
-        // Mit Preis-Katalog (SellPriceSource) gehen die Preise als Katalog-Revision mit — Shop und Katalog in einer Transaktion.
+        // With a price catalogue (SellPriceSource) the prices go along as a catalogue revision — shop and catalogue in one transaction.
         val actor = if (sellPrices.mayEditPrices(webUser.permissions))
             PriceActor(webUser.user.username, "discord:${webUser.user.discordIdLong}") else null
         val result = try {
@@ -198,14 +198,14 @@ class ShopCraftingController(
         model.addAttribute("webUser", webUser)
         model.addAttribute("categories", categories)
         model.addAttribute("recipes", recipes)
-        // Rezepte je Kategorie-Key (für gruppierte Ansicht); "" = ohne passende Kategorie
+        // Recipes per category key (grouped view); "" = no matching category
         model.addAttribute("recipesByCat", recipes.groupBy { it.categoryKey })
         model.addAttribute("recipeCountByCat", recipes.groupingBy { it.categoryKey }.eachCount())
         val catKeys = categories.map { it.catKey }.toSet()
         model.addAttribute("uncategorizedRecipes", recipes.filter { it.categoryKey !in catKeys })
-        // Zutaten-Text je Rezept (fürs Inline-Editieren im Accordion)
+        // Ingredient text per recipe (for inline editing in the accordion)
         model.addAttribute("ingByRecipe", recipes.associate { it.id!! to ShopLineFormat.ingredients(service.ingredients(it)) })
-        // Werkbänke je Kategorie-Key (Anzeige „welche Werkbänke bieten diese Kategorie")
+        // Workbenches per category key (shows which workbenches offer this category)
         model.addAttribute("wbByCat", categories.associate { c ->
             c.catKey to workbenches.filter { wb -> service.workbenchCategoryKeys(wb).contains(c.catKey) }.map { it.label }.joinToString(", ")
         })

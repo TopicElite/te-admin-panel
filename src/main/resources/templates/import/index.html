@@ -63,7 +63,7 @@
             </form>
         </section>
 
-        <!-- Datei -->
+        <!-- File -->
         <section class="panel-card panel-card--padded">
             <h2 class="t-h3" style="margin: 0 0 var(--te-s2);" th:text="#{import.file.title}">Datei (CSV oder JSON)</h2>
             <p class="t-body t-sub" style="margin: 0 0 var(--te-s4);" th:text="#{import.file.intro}"></p>
@@ -79,7 +79,7 @@
         </section>
     </div>
 
-    <!-- Gespeicherte Zuordnungen -->
+    <!-- Saved mappings -->
     <section class="panel-card panel-card--padded" style="margin-top: var(--te-s5);">
         <h2 class="t-h3" style="margin: 0 0 var(--te-s4);" th:text="#{import.mappings.title}">Gespeicherte Zuordnungen</h2>
         <p th:if="${#lists.isEmpty(mappings)}" class="t-body t-muted" th:text="#{import.mappings.empty}"></p>
@@ -131,7 +131,7 @@
         </details>
     </section>
 
-    <!-- Bisherige Importe -->
+    <!-- Past imports -->
     <section class="panel-card panel-card--padded">
         <h2 class="t-h3" style="margin: 0 0 var(--te-s4);" th:text="#{import.recent.title}">Bisherige Importe</h2>
         <p th:if="${#lists.isEmpty(recent)}" class="t-body t-muted" th:text="#{import.recent.empty}"></p>

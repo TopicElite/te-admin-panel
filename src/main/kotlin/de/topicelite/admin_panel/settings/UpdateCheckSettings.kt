@@ -3,7 +3,7 @@ package de.topicelite.admin_panel.settings
 import de.topicelite.admin_panel.i18n.UiMessage
 
 /**
- * Notice about new panel versions (tab "Betrieb"): the panel asks the GitHub releases API of [REPOSITORY]
+ * Notice about new panel versions (tab "Operations"): the panel asks the GitHub releases API of [REPOSITORY]
  * for the latest release, nothing else. Service: `UpdateCheckService`. Public docs: `docs/configuration.md`.
  */
 object UpdateCheckSettings {

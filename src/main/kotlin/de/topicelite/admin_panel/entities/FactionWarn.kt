@@ -11,18 +11,15 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Fraktionswarn („X erhält hiermit ihren 2. Fraktionswarn, Warndauer 30 Tage").
+ * Faction warn ("X hereby receives its 2nd faction warn, duration 30 days").
  *
- * **Warns werden NIE gelöscht.** Abgelaufene bleiben als Historie stehen und zählen weiter mit —
- * genau darauf stützt sich die Aussage „das ist ihr 3. Warn". Es gibt weder einen Cleanup-Job
- * noch ein persistiertes „abgelaufen"-Flag: maßgeblich ist allein [expiresAt] gegen `now`
- * (Muster [UserTempBan]).
+ * **Warns are NEVER deleted.** Expired ones stay as history and keep counting, which is what "this is
+ * their 3rd warn" relies on. There is no cleanup job and no persisted "expired" flag: only [expiresAt]
+ * against `now` decides (pattern of [UserTempBan]).
  *
- * **Die laufende Nummer wird ebenfalls nicht gespeichert**, sondern in
- * `FactionWarnService.getWarns()` aus der nach [issuedAt] sortierten Historie berechnet.
- * Ein persistierter Zähler bräche, sobald ein Warn nachträglich mit älterem Datum nachgetragen
- * oder als Fehleintrag aufgehoben wird. Aufgehobene Warns bekommen keine Nummer und zählen
- * nicht mit — dadurch heilt sich die Nummerierung nach einem Revoke selbst.
+ * **The running number is not stored either**; `FactionWarnService.getWarns()` computes it from the history
+ * sorted by [issuedAt]. A persisted counter would break when a warn is backdated or revoked as a mistake.
+ * Revoked warns get no number and do not count, so the numbering heals itself after a revoke.
  */
 @Entity
 data class FactionWarn(
@@ -30,7 +27,7 @@ data class FactionWarn(
     var faction: Faction? = null,
     @Column(length = Length.LONG32)
     var reason: String = "",
-    /** Nur für das Label „Warndauer: 30 Tage". Maßgeblich für den Ablauf ist [expiresAt]. */
+    /** Only for the "duration: 30 days" label. [expiresAt] decides the expiry. */
     var durationDays: Int = 14,
     var issuedAt: LocalDateTime = utcNow(),
     var expiresAt: LocalDateTime = utcNow().plusDays(14),
@@ -44,12 +41,10 @@ data class FactionWarn(
     @Column(length = Length.LONG32)
     var revokedReason: String? = null,
     /**
-     * Discord-Nachricht, aus der dieser Eintrag beim einmaligen Import stammt.
+     * Discord message this entry came from in the one-time import; `null` = created in the panel.
      *
-     * `null` = im Panel angelegt.
-     *
-     * Zugleich der Idempotenz-Schlüssel: der Import überspringt Nachrichten, zu denen schon ein
-     * Eintrag existiert — er lässt sich damit gefahrlos wiederholen.
+     * Also the idempotency key: the import skips messages that already have an entry, so it can be
+     * repeated safely.
      */
     var sourceMessageId: Long? = null,
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)

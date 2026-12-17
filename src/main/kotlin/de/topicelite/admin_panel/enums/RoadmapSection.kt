@@ -3,8 +3,8 @@ package de.topicelite.admin_panel.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Abschnitt eines Roadmap-Punkts. Die vier öffentlichen in der Reihenfolge des Discord-Posts.
- * [displayName] ist die Überschrift im Discord-Post und auf der Website (bleibt deutsch), im Panel gilt [labelKey].
+ * Section of a roadmap item; the four public ones in the order of the Discord post.
+ * [displayName] is the heading in the Discord post and on the website (stays German); the panel uses [labelKey].
  */
 enum class RoadmapSection(val displayName: String, val public: Boolean) : Translatable {
     RELEASE_PLANNED("Release geplant", true),

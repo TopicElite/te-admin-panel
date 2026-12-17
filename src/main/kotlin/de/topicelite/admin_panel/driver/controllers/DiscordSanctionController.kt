@@ -12,8 +12,8 @@ import org.springframework.web.bind.annotation.RequestParam
 import java.time.Duration
 
 /**
- * Discord-Aktionen auf der Nutzerseite: Timeout, Timeout aufheben, Bannen, Entbannen.
- * Die Arbeit macht [DiscordSanctionService]; hier nur Rechte, Eingaben und das Ergebnis-Banner.
+ * Discord actions on the user page: timeout, lift timeout, ban, unban.
+ * [DiscordSanctionService] does the work; here only rights, input and the result banner.
  */
 @Controller
 class DiscordSanctionController(
@@ -31,16 +31,16 @@ class DiscordSanctionController(
     ): String {
         val webUser = discordOAuth2Service.getWebUser(authentication)
         if (!webUser.permissions.canDiscordTimeout) return redirect(discordIdLong, "discordError=noPermission")
-        // Discord erlaubt höchstens 28 Tage Timeout.
+        // Discord allows at most 28 days of timeout.
         if (durationMinutes !in 1..MAX_TIMEOUT_MINUTES || reason.isBlank()) return redirect(discordIdLong, "discordError=invalid")
         val affected = affected(discordIdLong) ?: return redirect(discordIdLong, "discordError=failed")
         return result(discordIdLong, discordSanctionService.timeout(affected, webUser.user, reason.trim(), Duration.ofMinutes(durationMinutes)))
     }
 
     /**
-     * Aufheben läuft wie bei den übrigen Sanktionen über die **Karte** im Verlauf (`openRevokeModal`,
-     * Feld `revokeReason`). Die ID dient nur der Zuordnung — aufgehoben wird in Discord, und im Panel
-     * werden alle noch aktiven Einträge des Typs markiert.
+     * Revoking works like the other sanctions via the **card** in the history (`openRevokeModal`,
+     * field `revokeReason`). The ID only identifies the entry — the revoke happens in Discord, and in the
+     * panel all still active entries of the type are marked.
      */
     @PostMapping("/user/{discordIdLong}/discord/timeout/{sanctionId}/revoke")
     fun removeTimeout(

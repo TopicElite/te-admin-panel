@@ -10,9 +10,9 @@ import java.time.LocalDateTime
 import java.util.Locale
 
 /**
- * Anleitung zum Herunterladen für KI-Werkzeuge (`/profile/api-tokens/guide.md`). Der Text steht in
- * `templates/profile/api-guide.md`; eingesetzt werden Panel-Name und -Adresse, Nutzer, Zeitpunkt und die Scope-Tabelle
- * aus [ApiTokenScope] — neue Scopes erscheinen so ohne Textänderung. Enthält **nie** einen Token.
+ * Downloadable guide for AI tools (`/profile/api-tokens/guide.md`). The text lives in
+ * `templates/profile/api-guide.md`; filled in are panel name and address, user, time and the scope table
+ * from [ApiTokenScope], so new scopes appear without a text change. **Never** contains a token.
  *
  * The guide is documentation for tools, not interface: it is written in one language ([LOCALE], the language of the
  * template), whatever the user's panel language. The scope names, purposes and rights come from the message bundle
@@ -30,7 +30,7 @@ object ApiTokenGuide {
     fun template(): String = ClassPathResource(TEMPLATE).inputStream.use { String(it.readAllBytes(), Charsets.UTF_8) }
 
     /**
-     * [allowed] = Scopes, deren Recht der Nutzer gerade hat (`allowedFor` mit effektiven Rechten).
+     * [allowed] = scopes whose right the user currently has (`allowedFor` with effective rights).
      * [text] resolves a message in [LOCALE] (`PanelMessages.get(message, ApiTokenGuide.LOCALE)`).
      */
     fun render(

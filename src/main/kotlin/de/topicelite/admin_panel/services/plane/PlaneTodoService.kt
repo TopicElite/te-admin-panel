@@ -6,12 +6,11 @@ import de.topicelite.admin_panel.discord.texts.BotTexts
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 
-/** Ergebnis von `/plane todo`. */
+/** Result of `/plane todo`. */
 sealed interface TodoResult {
     /**
-     * [attachmentsUploaded] = Dateien, die wirklich in Plane liegen; [attachmentsFailed] = Namen der
-     * Dateien, die Plane nicht angenommen hat (die Antwort nennt sie, damit niemand seinen
-     * Screenshot faelschlich fuer uebernommen haelt).
+     * [attachmentsUploaded] = files actually stored in Plane; [attachmentsFailed] = names of files Plane
+     * rejected (the reply names them so nobody wrongly assumes their screenshot was taken over).
      */
     data class Created(
         val url: String,
@@ -20,16 +19,15 @@ sealed interface TodoResult {
         val attachmentsFailed: List<String> = emptyList(),
     ) : TodoResult
 
-    /** Das Kuerzel aus der Auswahl gibt es in Plane nicht — Konfiguration veraltet. */
+    /** The selected identifier does not exist in Plane (stale configuration). */
     data class UnknownProject(val identifier: String) : TodoResult
 
     data class Failed(val reason: String) : TodoResult
 }
 
 /**
- * Aufgaben aus `/plane todo`: anders als eine Bugmeldung direkt in den Standardstatus des Projekts.
- * Es gibt keinen Discord-Beitrag, der die Eingabe festhält, deshalb geht jeder Fehler sichtbar an die
- * Person zurück.
+ * Tasks from `/plane todo`: unlike a bug report they go straight into the project's default state.
+ * No Discord post keeps the input, so every error goes back to the person visibly.
  */
 @Service
 class PlaneTodoService(
@@ -54,7 +52,7 @@ class PlaneTodoService(
         if (projectId == null) {
             TodoResult.UnknownProject(projectIdentifier)
         } else {
-            // Damit die Aufgabe der Person gehört und nicht dem Bot. Idempotent.
+            // So the task belongs to the person, not the bot. Idempotent.
             val planeUserId = planeProvisionService.ensurePlaneUser(
                 discordId = author,
                 displayName = authorDisplayName,
@@ -85,7 +83,7 @@ class PlaneTodoService(
         TodoResult.Failed(ex.message ?: ex.javaClass.simpleName)
     }
 
-    /** Jede Datei einzeln abgesichert. Rückgabe: Namen der nicht übertragenen Dateien. */
+    /** Each file guarded on its own. Returns the names of files not transferred. */
     private fun uploadAttachments(projectId: String, issueId: String, attachments: List<BugAttachment>): List<String> =
         attachments.mapNotNull { file ->
             val ok = try {
@@ -97,7 +95,7 @@ class PlaneTodoService(
             if (ok) null else file.fileName
         }
 
-    /** Auch ohne Beschreibung steht in Plane, wer die Aufgabe angelegt hat. */
+    /** Even without a description, Plane shows who created the task. */
     private fun buildDescription(description: String, authorDisplayName: String, author: DiscordId): String {
         val body = if (description.isBlank()) "" else
             "<p>${escapeHtml(description).replace("\n", "<br>")}</p><hr>"

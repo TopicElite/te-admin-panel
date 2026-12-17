@@ -48,12 +48,12 @@ import org.springframework.web.bind.annotation.RestController
 import java.util.Locale
 
 /**
- * Inventar per Token, Teil 1 (`docs/api.md#inventory`): Items, Workflow-Stand,
- * „Auf Dev generieren" und „Veröffentlichen". Shops, Ankauf und Crafting: [ApiV1ShopCraftingController].
+ * Inventory via token, part 1 (`docs/api.md#inventory`): items, workflow state,
+ * "generate on dev" and "publish". Shops, buyback and crafting: [ApiV1ShopCraftingController].
  *
- * Gespeichert wird über dieselben Service-Methoden wie in `ItemManagementController` — dort stecken alle
- * fachlichen Prüfungen. Jede Änderung landet als Entwurf (DRAFT); auf den Testserver kommt sie erst mit
- * `generate-dev`, und `publish` legt nur die Deploy-Anfrage an. **Freigeben und übertragen gibt es per Token nicht.**
+ * Saves through the same service methods as `ItemManagementController` — all domain checks live there.
+ * Every change lands as a draft (DRAFT); it reaches the test server only with `generate-dev`, and
+ * `publish` only creates the deploy request. **Approving and transferring is not possible via token.**
  */
 @RestController
 @RequestMapping("/api/v1")
@@ -77,7 +77,7 @@ class ApiV1InventoryController(
     private val log = LoggerFactory.getLogger(ApiV1InventoryController::class.java)
     private val limits = ApiDeployRequestLimits(rateLimiter, deployRequestRepository)
 
-    /** Bereiche je „Veröffentlichen"-Knopf im Browser, mit ihrem Recht. */
+    /** Areas per "publish" button in the browser, with their right. */
     enum class Area(val right: String, val file: InventoryFile, val allowed: (ApiPrincipal) -> Boolean) {
         ITEMS("Items verwalten", InventoryFile.ITEMS, { it.permissions.canManageItems }),
         SHOPS("Shops verwalten", InventoryFile.SHOPS, { it.permissions.canManageShops }),
@@ -127,7 +127,7 @@ class ApiV1InventoryController(
         ResponseEntity.status(HttpStatus.CREATED).body(itemDto(saved, canEditRawLua(principal)) + ("nextStep" to DRAFT_HINT))
     }
 
-    /** Nur die gesendeten Felder ändern sich; `name` im Rumpf benennt um. */
+    /** Only the sent fields change; `name` in the body renames. */
     @Transactional
     @PatchMapping("/items/{name}")
     fun updateItem(
@@ -149,7 +149,7 @@ class ApiV1InventoryController(
         itemDto(saved, raw) + ("nextStep" to DRAFT_HINT)
     }
 
-    /** Wie „Löschen" im Browser: die Zeile geht, ein Platzhalter (`PendingRemoval`) trägt die Löschung durch den Workflow. */
+    /** Like "Delete" in the browser: the row goes, a placeholder (`PendingRemoval`) carries the deletion through the workflow. */
     @Transactional
     @DeleteMapping("/items/{name}")
     fun deleteItem(authentication: Authentication, @PathVariable name: String, request: HttpServletRequest): Map<String, Any?> =
@@ -163,7 +163,7 @@ class ApiV1InventoryController(
             linkedMapOf("name" to item.name, "deleted" to true, "nextStep" to REMOVAL_HINT)
         }
 
-    /** Was steht wo im Workflow — nur die Bereiche, für die der Besitzer das Recht hat. */
+    /** What is where in the workflow — only the areas the owner has the right for. */
     @Transactional(readOnly = true)
     @GetMapping("/inventory/status")
     fun status(authentication: Authentication): Map<String, Any?> {
@@ -192,9 +192,9 @@ class ApiV1InventoryController(
     }
 
     /**
-     * „Auf Dev generieren": schreibt alle sieben Inventar-Dateien auf den **Arbeitsserver** und setzt alle Entwürfe
-     * auf TESTING — wie der Knopf, also auch die Entwürfe anderer (`ItemLuaDeployService.regenerateDev`).
-     * Ohne Arbeitsserver mit Dateizugriff `422 NOT_CONFIGURED`.
+     * "Generate on dev": writes all seven inventory files to the **working server** and sets all drafts to
+     * TESTING — like the button, so other people's drafts too (`ItemLuaDeployService.regenerateDev`).
+     * Without a working server with file access `422 NOT_CONFIGURED`.
      */
     @PostMapping("/inventory/generate-dev")
     fun generateDev(
@@ -234,9 +234,9 @@ class ApiV1InventoryController(
     }
 
     /**
-     * „Veröffentlichen" eines Bereichs: TESTING → REVIEW (samt gemerkter Löschungen) und eine Deploy-Anfrage mit
-     * denselben Pfaden, derselben Kategorie und Sichtbarkeit wie im Browser. Die Anfrage zählt zu den API-Grenzen
-     * von `POST /deploy-requests` (10 je Stunde, 20 offene).
+     * "Publish" of an area: TESTING → REVIEW (including recorded deletions) and a deploy request with the same
+     * paths, category and visibility as in the browser. The request counts towards the API limits of
+     * `POST /deploy-requests` (10 per hour, 20 open).
      */
     @Transactional
     @PostMapping("/inventory/publish")

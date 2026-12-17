@@ -8,10 +8,10 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Naechtlicher Abgleich der gespeicherten Anzeigenamen mit Discord.
+ * Nightly sync of the stored display names with Discord.
  *
- * Der `NameUpdateListener` deckt nur Aenderungen ab, die der Bot live mitbekommt --
- * Umbenennungen waehrend eines Neustarts oder Ausfalls zieht dieser Job nach.
+ * `NameUpdateListener` only covers changes the bot sees live; this job catches renames that
+ * happened during a restart or outage.
  */
 @BelongsToModule("users")
 @Service
@@ -30,7 +30,7 @@ class DiscordNameSyncService(
             return
         }
 
-        // User einmal laden und mappen, statt pro Member eine Query abzusetzen.
+        // Load and map users once instead of one query per member.
         val usersByDiscordId = userService.getAll().associateBy { it.discordIdLong }
 
         var updated = 0

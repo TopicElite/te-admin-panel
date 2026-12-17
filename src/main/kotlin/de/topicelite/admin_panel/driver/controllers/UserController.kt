@@ -59,8 +59,8 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.ResponseBody
 
 /**
- * Spieler-Akte: Liste (`/users`), Akte (`/user/{discordIdLong}/view`), Charakterseiten und
- * Ticket-Transkripte. Die Aktionen der Akte liegen nach Reiter getrennt: [UserSanctionController],
+ * Player record: list (`/users`), record (`/user/{discordIdLong}/view`), character pages and
+ * ticket transcripts. The record's actions are split by tab: [UserSanctionController],
  * [UserNoteController], [UserCharacterController], [UserSecurityController], [UserFivemRightsController].
  */
 @Controller
@@ -142,13 +142,13 @@ class UserController(
         addFivemRights(model, webUser, user)
 
         model.addAttribute("userTickets", ticketRepository.findAllByOpenedBy(user).sortedByDescending { it.openedAt })
-        // Twitch: Karte nur zum Lesen, wenn zu diesem Discord-User ein Streamer gepflegt ist
+        // Twitch: read-only card when a streamer is set up for this Discord user
         model.addAttribute("twitchStreamers", twitchStreamerService.findByUser(user))
 
         return "user/view"
     }
 
-    /** Die Akte rendert nach dem Ende der Transaktion (`open-in-view=false`): LAZY-Collections jetzt laden. */
+    /** The record renders after the transaction ends (`open-in-view=false`): load LAZY collections now. */
     private fun initializeForTemplate(fm: FiveMUser) {
         Hibernate.initialize(fm.fivemUserNames)
         Hibernate.initialize(fm.licenses1Ids)
@@ -164,7 +164,7 @@ class UserController(
         Hibernate.initialize(fm.events)
     }
 
-    /** Sanktionen, Discord-Sanktionen, Notizen, Beobachtung und Einreisen — je mit Formular-Objekt und Vorlagen. */
+    /** Sanctions, Discord sanctions, notes, watch and immigration — each with form object and templates. */
     private fun addHistory(model: Model, webUser: WebUser, user: User, discordId: DiscordId): UserRecordHistory {
         val canViewSanctions = webUser.permissions.canViewUserSanctionsActivity || webUser.administrator
         val userWarns = if (canViewSanctions) userWarnService.getAllByAffectedUser(user) else mutableListOf()
@@ -209,10 +209,9 @@ class UserController(
     }
 
     /**
-     * Verlauf aus der DB, Status live aus Discord (die DB kennt nichts, was vor der Protokollierung
-     * vergeben wurde). Der Live-Abruf kostet bei Nicht-Mitgliedern einen REST-Aufruf und läuft deshalb
-     * nur, wenn jemand ihn braucht; er trägt Fehlendes nach und hebt Veraltetes auf, bevor der Verlauf
-     * geladen wird.
+     * History from the DB, status live from Discord (the DB knows nothing issued before logging
+     * started). The live lookup costs a REST call for non-members and therefore only runs when
+     * needed; it adds what is missing and lifts what is stale before the history is loaded.
      */
     private fun addDiscordSanctions(
         model: Model, webUser: WebUser, user: User, discordId: DiscordId, canViewSanctions: Boolean,
@@ -238,11 +237,11 @@ class UserController(
             model.addAttribute("sharedIds", fiveMUserService.findSharedIdsForUser(fiveMUser))
             model.addAttribute("characterNameModel", CharacterNameModel())
 
-            // Ohne Multichar oder ohne zugeordnete Slot-Tabelle keine Slot-Funktionen. null = kein
-            // eigener Eintrag, die Resource nutzt dann ihren Standardwert.
+            // No slot functions without multichar or a mapped slot table. null = no own entry,
+            // the resource then uses its default.
             if (fiveMCharSlotService.available()) {
-                // Ohne eigene Zeile gilt der Standard des Multichar-Profils (oder des Servers); unbekannt = null,
-                // dann zeigt die Seite nur die Zahl der Charaktere ("3 von 1" gab es mit einer festen 1).
+                // Without an own row the multichar profile's (or server's) default applies; unknown = null,
+                // then the page shows only the character count (a fixed 1 would read "3 of 1").
                 val charSlots = fiveMCharSlotService.getSlots(fiveMUser.licenses1Ids)
                 model.addAttribute("charSlotsShown", true)
                 model.addAttribute("charSlots", charSlots ?: fiveMCharSlotService.defaultSlots())
@@ -256,7 +255,7 @@ class UserController(
         }
     }
 
-    /** Reiter „Reports“: Zähler, Report-Verbot und die letzten Reports (`docs/handbook/discord.md#reports`). */
+    /** Tab "Reports": counters, report ban and the latest reports (`docs/handbook/discord.md#reports`). */
     private fun addReports(model: Model, webUser: WebUser, discordIdLong: Long) {
         val canView = webUser.permissions.canViewIngameReports
         model.addAttribute("reportInfo", ReportRecordInfo(
@@ -269,7 +268,7 @@ class UserController(
         ))
     }
 
-    /** Whitelist im Panel (Rolle „Whitelist vergeben“): erteilen `canWhitelist`, entziehen `canRevokeWhitelist`. */
+    /** Panel whitelist: granting needs `canWhitelist`, revoking `canRevokeWhitelist`. */
     private fun addWhitelist(model: Model, user: User) {
         model.addAttribute("activeWhitelist", userWhitelistService.findActive(user))
         model.addAttribute("whitelistRoleBound", discordBindingService.isBound(RoleBindingPurpose.IC_WHITELIST))
@@ -281,7 +280,7 @@ class UserController(
         cheaterStatsRecord.addSecurityTab(model, user, webUser)
     }
 
-    /** FiveM-Rechte global und je Charakter; die eigene Akte ändert nur ein Admin ([UserFivemRightsController]). */
+    /** FiveM rights globally and per character; only an admin changes their own record ([UserFivemRightsController]). */
     private fun addFivemRights(model: Model, webUser: WebUser, user: User) {
         model.addAttribute("fivemGroups", userFivemGroupService.getGroupsForUser(user))
         model.addAttribute("fivemAces", userAcePermissionService.getAcesForUser(user))
@@ -342,7 +341,7 @@ class UserController(
         } catch (e: Exception) {
             return charNotFound
         }
-        // Slot des Charakters (aus der Kennung, der Slot-Spalte oder 1 ohne Multichar), nie aus dem Text der Kennung
+        // Character slot (from the identifier, the slot column or 1 without multichar), never parsed from the identifier text
         val targetUser = baseChars.find { (it.slot ?: 1) == charNum } ?: return charNotFound
 
         val charDetail = try {
@@ -364,7 +363,6 @@ class UserController(
         else -> null
     }
 
-    /** Transkript eines Tickets des Spielers. */
     @GetMapping("/user/{discordIdLong}/ticket/{ticketId}/transcript")
     @ResponseBody
     fun getTicketTranscript(
@@ -386,7 +384,7 @@ class UserController(
             .body(file.readText())
     }
 
-    /** Die letzten Reports, die der Spieler gemeldet hat oder in denen er erfasst wurde, neueste zuerst. */
+    /** Latest reports the player filed or was captured in, newest first. */
     private fun reportRows(discordIdLong: Long): List<ReportRecordRow> {
         val latest = PageRequest.of(0, REPORT_ROWS)
         val reported = ingameReportRepository.findAllByReporterDiscordIdOrderByCreatedAtDesc(discordIdLong, latest).content
@@ -397,17 +395,17 @@ class UserController(
     }
 
     private companion object {
-        /** Mehr zeigt die Akte nicht; den Rest findet `/activity/reports`. */
+        /** The record shows no more; `/activity/reports` has the rest. */
         const val REPORT_ROWS = 50
 
-        /** Reports, die als „selbst gemeldet“ zählen. */
+        /** Reports that count as "filed by the player". */
         val REPORTED_STATUSES = listOf(IngameReportStatus.TICKET, IngameReportStatus.SAVED, IngameReportStatus.TICKET_FAILED)
 
         /**
-         * Transkripte enthalten fremde Inhalte (Discord-Namen, Nachrichten) und laufen auf der
-         * Panel-Origin: Sandbox ohne Skripte und mit opaker Origin, also kein Zugriff auf Session oder
-         * CSRF-Token — auch für ältere Dateien mit noch nicht escapten Namen. Popups und Downloads
-         * bleiben für die Anhang-Links, Bilder nur `https:`/`data:`.
+         * Transcripts contain foreign content (Discord names, messages) and are served on the panel
+         * origin: sandbox without scripts and with an opaque origin, so no access to session or
+         * CSRF token — also for older files with unescaped names. Popups and downloads stay allowed
+         * for attachment links, images only `https:`/`data:`.
          */
         const val TRANSCRIPT_CSP =
             "sandbox allow-popups allow-popups-to-escape-sandbox allow-downloads; " +

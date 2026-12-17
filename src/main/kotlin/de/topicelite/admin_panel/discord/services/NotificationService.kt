@@ -44,7 +44,7 @@ import java.time.LocalDateTime
 
 /**
  * Team notifications and player notices in Discord. Title, color, images and footer of every message
- * come from its template ([DiscordMessageKind], Settings → Discord → Vorlagen); this class supplies the
+ * come from its template ([DiscordMessageKind], Settings → Discord → Templates); this class supplies the
  * placeholder values and what the template cannot express (lists, buttons).
  */
 @Service
@@ -340,7 +340,7 @@ class NotificationService(
 
     /**
      * Notice to a player as private thread in `SANCTION_USER_NOTIFY`. With an appeal category set (ticket
-     * configuration) the button "Einspruch" is added (`ticket_appeal_<discordId>`, handled in
+     * configuration) an appeal button is added (`ticket_appeal_<discordId>`, handled in
      * `TicketCommandService.showAppealModal`); without it there is none.
      *
      * @param kind one of the player notices (`NOTICE_*`); [values] fill its placeholders besides the player.
@@ -372,10 +372,7 @@ class NotificationService(
         return true
     }
 
-    /**
-     * One summary post per mass unban (or its undo) in `USER_BANNED` instead of one message per ban
-     * (a single wave once produced 72 posts).
-     */
+    /** One summary post per mass unban (or its undo) in `USER_BANNED` instead of one message per ban. */
     fun sendMassRevokeSummary(actionId: Long, by: User?, reason: String, detections: String, players: Int, bans: Int, failed: Int, undone: Boolean = false) {
         val textChannel = channelFor(ChannelBindingEvent.USER_BANNED) ?: return
         val values = staffValues(by) + mapOf(

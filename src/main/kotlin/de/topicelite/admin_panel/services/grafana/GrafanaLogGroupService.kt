@@ -20,7 +20,7 @@ import java.util.Base64
 
 /**
  * Grafana groups: one organisation each with a filtered Loki datasource. The main org is never a group, and a group
- * has no admin role (an org admin could add an unfiltered datasource). Depth: `grafana.md` → „Grafana-Gruppen“.
+ * has no admin role (an org admin could add an unfiltered datasource).
  */
 @Service
 class GrafanaLogGroupService(
@@ -335,7 +335,7 @@ class GrafanaLogGroupService(
     }
 
     /**
-     * Some Grafana versions refuse `DELETE /api/orgs/{id}` (unified storage, `grafana.md`). Then the organisation is
+     * Some Grafana versions refuse `DELETE /api/orgs/{id}` (unified storage). Then the organisation is
      * emptied, deleted once more and otherwise left behind renamed; without a datasource nobody sees logs there.
      * @return true when the organisation is gone
      */

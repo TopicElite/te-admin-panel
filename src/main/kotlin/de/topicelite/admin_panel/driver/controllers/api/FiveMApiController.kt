@@ -78,16 +78,16 @@ class FiveMApiController(
     fun gameTexts(): ResponseEntity<GameTextBundle> = ResponseEntity.ok(templates.gameTextsForStaff())
 
     /**
-     * Where te_staff loads item images in the game (Settings → Item-Bilder), fetched at start and every few
+     * Where te_staff loads item images in the game (Settings → Item images), fetched at start and every few
      * minutes. `base` ends in `/` (`https://…/` or `nui://ox_inventory/web/images/`); `null` = keep the default.
      */
     @GetMapping("/server/item-images")
     fun itemImageBase(): ResponseEntity<Map<String, String?>> = ResponseEntity.ok(mapOf("base" to itemImages.gameBase()))
 
     /**
-     * The plate format for "Add to database" (German "In DB geben") in te_staff (Settings → Servers → Database → Plates), fetched at start and
+     * The plate format for "Add to database" in te_staff (Settings → Servers → Database → Plates), fetched at start and
      * every few minutes: `pattern` (`@` letter, `#` digit, `*` either, anything else literal) and `maxLength`. Only
-     * the main server's bridge is admitted, so these are its settings; without any, `@@@ ###` and 8 as before.
+     * the main server's bridge is admitted, so these are its settings; without any, `@@@ ###` and 8.
      */
     @GetMapping("/server/plates")
     fun plateFormat(): ResponseEntity<Map<String, Any>> {

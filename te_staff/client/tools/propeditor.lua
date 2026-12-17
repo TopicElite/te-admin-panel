@@ -17,7 +17,7 @@ local peVals         = { x = 0.0, y = 0.0, z = 0.0, rx = 0.0, ry = 0.0, rz = 0.0
 
 local PE_PUSH_MS     = 100     -- 10 Hz are enough for the display
 local PE_HOLD_DELAY  = 250     -- ms until auto repeat starts
-local PE_HOLD_RATE   = 40      -- ms zwischen zwei Wiederholungen
+local PE_HOLD_RATE   = 40      -- ms between two repeats
 
 -- Controls the editor takes over.
 -- ⚠️ 30 (INPUT_MOVE_LR) and 31 (INPUT_MOVE_UD) MUST be disabled too: the game moves the ped by these two axes, not by

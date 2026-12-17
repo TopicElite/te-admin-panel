@@ -3,13 +3,12 @@ package de.topicelite.admin_panel.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Kantenstil des Panels, je WebUser waehlbar.
+ * Corner style of the panel, chosen per WebUser.
  *
- * Der Enum-Name landet kleingeschrieben als `data-corners` am `<html>`-Element und setzt dort
- * die `--radius-*`-Tokens um. [SHARP] ist der Default (bisheriges Aussehen, alle Radien auf 0).
+ * The lowercase enum name becomes `data-corners` on the `<html>` element and switches the
+ * `--radius-*` tokens there. [SHARP] is the default (all radii 0).
  *
- * Runde Elemente wie Avatare nutzen weiterhin fest `border-radius: 50%` und sind bewusst
- * nicht an diese Einstellung gekoppelt. Texte: `design.corners.<name>` und `….description`.
+ * Round elements such as avatars keep a fixed `border-radius: 50%` and deliberately ignore this setting.
  */
 enum class DesignCorners : Translatable {
     SHARP,

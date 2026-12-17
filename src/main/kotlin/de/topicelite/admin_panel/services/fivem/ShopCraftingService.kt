@@ -23,7 +23,7 @@ import de.topicelite.admin_panel.repositories.ShopItemRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
-/** DTO für Shop-Speichern (vollständig strukturiert). */
+/** DTO for saving a shop (fully structured). */
 data class ShopForm(
     val shopKey: String, val label: String,
     val blipId: Int?, val blipColour: Int?, val blipScale: Double?,
@@ -62,9 +62,9 @@ class ShopCraftingService(
     fun shopItems(shop: ShopDefinition): List<ShopItem> = shopItemRepo.findByShopOrderBySortOrderAsc(shop)
 
     /**
-     * Wirft eine sprechende Meldung, statt die Unique-Constraint der DB auflaufen zu lassen —
-     * sonst landet der Nutzer auf der Whitelabel-Fehlerseite. [existingId] ist der Besitzer des
-     * Keys, [editingId] der gerade bearbeitete Datensatz (beim Anlegen null).
+     * Throws a readable message instead of running into the database's unique constraint, which would land the user
+     * on the whitelabel error page. [existingId] owns the key, [editingId] is the record being edited (null when
+     * creating).
      */
     private fun requireKeyFree(existingId: Long?, editingId: Long?, keyLabel: String, keyValue: String) {
         require(existingId == null || existingId == editingId) {
@@ -74,15 +74,15 @@ class ShopCraftingService(
     }
 
     /**
-     * [canEditRawLua] = `canEditItemRawLua` oder Administrator. Raw-Lua und Zusatz-Lua gehen
-     * ungeprüft in den Server-Lua-State — ohne das Recht bleibt `rawLua` unverändert, und
-     * Zusatz-Lua wird nur angenommen, wenn es schon vorher an einer Zeile des Shops stand.
+     * [canEditRawLua] = `canEditItemRawLua` or administrator. Raw Lua and extra Lua go unchecked into the server Lua
+     * state: without the right `rawLua` stays unchanged, and extra Lua is only accepted when it already stood on a
+     * line of the shop.
      */
     @Transactional
     fun saveShop(id: Long?, f: ShopForm, canEditRawLua: Boolean): ShopDefinition {
         require(f.shopKey.isNotBlank()) { "Shop-Key darf nicht leer sein." }
         requireKeyFree(shopRepo.findByShopKey(f.shopKey.trim())?.id, id, "Shop-Key", f.shopKey.trim())
-        // Diese Zahlen gehen unverpackt in shops.lua — dieselbe Prüfung wie beim Generieren.
+        // These numbers go unwrapped into shops.lua: the same check as when generating.
         LuaGeneratorService.requireShopNumbers("", f.groupsText, f.locationsText, f.targetsText)
         val shop = (id?.let { shopRepo.findById(it).orElse(null) } ?: ShopDefinition()).apply {
             shopKey = f.shopKey.trim(); label = f.label.trim()
@@ -97,14 +97,14 @@ class ShopCraftingService(
         val saved = shopRepo.save(shop)
         if (id == null) pendingRemovalService.forget(RemovalScope.SHOP, saved.shopKey)
         val old = shopItemRepo.findByShopOrderBySortOrderAsc(saved)
-        // Der Zeilen-Editor reicht vorhandenes Zusatz-Lua nur unverändert durch (neu eintippen lässt
-        // es sich dort nicht) — ohne Recht zählt deshalb nur, was vorher schon am Shop stand.
+        // The line editor only passes existing extra Lua through unchanged (it cannot be typed there), so without the
+        // right only what already stood on the shop counts.
         val oldExtras = old.mapNotNull { it.extraLua?.trim()?.takeIf(String::isNotBlank) }.toMutableList()
         shopItemRepo.deleteAll(old)
-        // Zeilenformat: name|preis|grade|metadata|rest-lua — alles ab Spalte 5 bleibt Roh-Lua.
+        // Line format: name|price|grade|metadata|rest-lua; everything from column 5 on stays raw Lua.
         parseLines(f.itemsText, 5).forEachIndexed { idx, p ->
             val extra = p.getOrNull(4)?.takeIf { it.isNotBlank() }
-            // Ablehnen rollt per @Transactional auch das Löschen der alten Zeilen zurück.
+            // Refusing also rolls back the deletion of the old lines via @Transactional.
             require(extra == null || canEditRawLua || oldExtras.remove(extra)) {
                 "Zeile '${p[0]}': Zusatz-Lua braucht das Recht 'Raw-Lua bearbeiten'."
             }
@@ -125,12 +125,12 @@ class ShopCraftingService(
         }
     }
 
-    // Ankauf-Shops
+    // Sell shops
     fun allSellShops(): List<SellShop> = sellRepo.findAll().sortedBy { it.sortOrder }
     fun sellShop(id: Long): SellShop? = sellRepo.findById(id).orElse(null)
     fun sellItems(shop: SellShop): List<SellItem> = sellItemRepo.findBySellShopOrderBySortOrderAsc(shop)
 
-    /** [canEditRawLua] wie bei [saveShop]: ohne das Recht bleibt `rawLua` unverändert stehen. */
+    /** [canEditRawLua] like in [saveShop]: without the right `rawLua` stays unchanged. */
     @Transactional
     fun saveSellShop(id: Long?, f: SellForm, canEditRawLua: Boolean): SellShop {
         require(f.sellKey.isNotBlank()) { "Ankauf-Shop-Key (id) darf nicht leer sein." }
@@ -217,11 +217,11 @@ class ShopCraftingService(
         }
     }
 
-    // Werkbänke (Standorte)
+    // Workbenches (locations)
     fun allWorkbenches(): List<CraftWorkbench> = workbenchRepo.findAll().sortedBy { it.sortOrder }
     fun workbench(id: Long): CraftWorkbench? = workbenchRepo.findById(id).orElse(null)
 
-    /** Kategorie-Keys einer Werkbank (aus categoriesText, eine je Zeile). */
+    /** Category keys of a workbench (from categoriesText, one per line). */
     fun workbenchCategoryKeys(wb: CraftWorkbench): List<String> =
         wb.categoriesText?.lineSequence()?.map { it.trim() }?.filter { it.isNotBlank() }?.toList() ?: emptyList()
 
@@ -229,7 +229,7 @@ class ShopCraftingService(
     fun saveWorkbench(id: Long?, label: String, coordsText: String?, jobsText: String?, categoriesText: String?,
                       noCrime: Boolean, noState: Boolean): CraftWorkbench {
         require(label.isNotBlank()) { "Bezeichnung darf nicht leer sein." }
-        // Crafting hat kein Raw-Lua-Feld — die Koordinate war hier der einzige Weg zu Code in der Config.
+        // Crafting has no raw Lua field; the coordinate was the only way to get code into the config here.
         LuaGeneratorService.requireCoordNumbers("", coordsText)
         val wb = (id?.let { workbenchRepo.findById(it).orElse(null) } ?: CraftWorkbench()).apply {
             this.label = label.trim()
@@ -252,17 +252,17 @@ class ShopCraftingService(
         }
     }
 
-    // Testing-Getter (was auf Dev steht und veröffentlicht würde)
+    // Testing getters (what is on the dev server and would be published)
     fun testingShops(): List<ShopDefinition> = shopRepo.findAll().filter { it.publishState == PublishState.TESTING }.sortedBy { it.shopKey }
     fun testingSells(): List<SellShop> = sellRepo.findAll().filter { it.publishState == PublishState.TESTING }.sortedBy { it.sortOrder }
     fun testingCategories(): List<CraftCategory> = catRepo.findAll().filter { it.publishState == PublishState.TESTING }.sortedBy { it.sortOrder }
     fun testingRecipes(): List<CraftRecipe> = recipeRepo.findAll().filter { it.publishState == PublishState.TESTING }.sortedBy { it.sortOrder }
     fun testingWorkbenches(): List<CraftWorkbench> = workbenchRepo.findAll().filter { it.publishState == PublishState.TESTING }.sortedBy { it.sortOrder }
 
-    /** Gelöschte Einträge, deren Löschung auf Dev steht — zählen beim Veröffentlichen mit. */
+    /** Deleted entries whose deletion is on the dev server; they count when publishing. */
     fun testingRemovals(scope: RemovalScope) = pendingRemovalService.testing(scope)
 
-    // Publish: nur TESTING (wirklich auf Dev) → REVIEW, plus gemerkte Löschungen
+    // Publish: only TESTING (really on the dev server) → REVIEW, plus remembered deletions
     private fun <T> promoteTesting(all: List<T>, state: (T) -> PublishState, set: (T) -> Unit, save: (List<T>) -> Unit): Int {
         val testing = all.filter { state(it) == PublishState.TESTING }
         testing.forEach(set); save(testing); return testing.size
@@ -283,7 +283,7 @@ class ShopCraftingService(
         promoteTesting(workbenchRepo.findAll(), { it.publishState }, { it.publishState = PublishState.REVIEW }, { workbenchRepo.saveAll(it) }) +
         pendingRemovalService.publish(RemovalScope.CRAFTING)
 
-    /** Parst Zeilen `a|b[|c]`; leere Zeilen/#-Kommentare ignoriert. */
+    /** Parses lines `a|b[|c]`; ignores empty lines and # comments. */
     private fun parseLines(text: String, maxParts: Int): List<List<String>> =
         text.lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("#") }
             .mapNotNull { line ->
@@ -292,9 +292,9 @@ class ShopCraftingService(
             }.toList()
 }
 
-/** Formatiert Kind-Zeilen fürs Textarea (Umkehrung von parseLines). */
+/** Formats child lines for the textarea (inverse of parseLines). */
 object ShopLineFormat {
-    /** `name|preis|grade|metadata|rest-lua`; leere Endspalten fallen weg (kurze Zeilen bleiben kurz). */
+    /** `name|price|grade|metadata|rest-lua`; empty trailing columns are dropped (short lines stay short). */
     fun shopItems(items: List<ShopItem>): String = items.joinToString("\n") { i ->
         listOf(i.itemName, i.price.toString(), i.grade?.toString() ?: "", i.metadataText ?: "", i.extraLua ?: "")
             .dropLastWhile { it.isBlank() }.joinToString("|")

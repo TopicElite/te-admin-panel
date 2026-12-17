@@ -54,8 +54,8 @@ interface PanelSettingRepository : JpaRepository<PanelSetting, String>
 enum class AuditKind { SETTING, MODULE, ADMIN, SETUP, RECOVERY, DISCORD, SERVER, INTEGRATION, DISCORD_TEMPLATE, LOGIN, RIGHTS, TICKETS, TEAM, GAME_DATA }
 
 /**
- * Read-only audit log of settings, module switches, servers, admin grants, rights, setup and recovery (security
- * measure S13). Secrets are logged as a "changed" marker only, never with a value.
+ * Read-only audit log of settings, module switches, servers, admin grants, rights, setup and recovery.
+ * Secrets are logged as a "changed" marker only, never with a value.
  */
 @Entity
 @Table(name = "panel_audit_log", indexes = [Index(columnList = "changedAt")])

@@ -2,23 +2,20 @@ package de.topicelite.admin_panel.models.fiveMDatabase
 
 import java.util.Locale
 
-/**
- * A position in the game world (x, y, z), used by the job and world pages of script modules. The name stays from the
- * time it belonged to the job page alone.
- */
+/** A position in the game world (x, y, z), used by the job and world pages of script modules. */
 data class JobVec3(val x: Double, val y: Double, val z: Double) {
-    /** Für das Eingabefeld — Punkt als Dezimaltrenner, unabhängig von der Server-Locale. */
+    /** For the input field: dot as decimal separator, regardless of the server locale. */
     val text: String get() = String.format(Locale.ROOT, "%.2f, %.2f, %.2f", x, y, z)
 }
 
-/** Eine GTA-Blipfarbe: gespeichert wird [id] (`colour` am Blip), [hex] ist nur die Vorschau. */
+/** A GTA blip colour: [id] is stored (`colour` on the blip), [hex] is only the preview. */
 data class BlipColor(val id: Int, val name: String, val hex: String, val transparent: Boolean = false)
 
 /**
- * GTA-Blipfarben 0–85 für die Farbauswahl (Panel). Namen nach docs.fivem.net/docs/game-references/blips
- * („Blip Colors"). **Die Hex-Werte sind Näherungen**: die Doku zeigt keine Farbwerte, sie sind aus den
- * Namen und dem Spiel abgeleitet und dienen nur der Vorschau — gespeichert wird immer die Nummer.
- * Dieselbe Liste steht für das IC-Menü in `te_staff/html/js/app.js` (`BLIP_COLORS`).
+ * GTA blip colours 0–85 for the colour picker. Names follow docs.fivem.net/docs/game-references/blips
+ * ("Blip Colors"). **The hex values are approximations**: the docs show no colour values, so they are
+ * derived from the names and the game and serve only as a preview; the number is always what is stored.
+ * The IC menu has the same list in `te_staff/html/js/app.js` (`BLIP_COLORS`).
  */
 object BlipColors {
     val all: List<BlipColor> = listOf(

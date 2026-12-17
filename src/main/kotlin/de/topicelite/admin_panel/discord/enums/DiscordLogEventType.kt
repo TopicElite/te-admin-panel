@@ -12,27 +12,25 @@ import de.topicelite.admin_panel.discord.enums.DiscordLogCategory.VOICE
 import de.topicelite.admin_panel.discord.texts.BotTexts
 import de.topicelite.admin_panel.i18n.Translatable
 
-// Akzentfarben der Log-Einträge (Container-Leiste in Discord)
-private const val GREEN = 0x2ECC71   // Beitritt, Entbannung, Anlegen
-private const val ORANGE = 0xE67E22  // Verlassen
-private const val RED = 0xE74C3C     // Löschen, Bann, Kick
-private const val BLUE = 0x3498DB    // Bearbeiten, Ändern
-private const val PURPLE = 0x9B59B6  // Sprachkanäle
-private const val TEAL = 0x1ABC9C    // Verifizierung & Rollenvergabe
-private const val AMBER = 0xF39C12   // Fehler, Timeouts
-private const val GREY = 0x95A5A6    // Sonstiges
+// Accent colors of the log entries (container bar in Discord)
+private const val GREEN = 0x2ECC71   // Join, unban, create
+private const val ORANGE = 0xE67E22  // Leave
+private const val RED = 0xE74C3C     // Delete, ban, kick
+private const val BLUE = 0x3498DB    // Edit, change
+private const val PURPLE = 0x9B59B6  // Voice channels
+private const val TEAL = 0x1ABC9C    // Verification & role panels
+private const val AMBER = 0xF39C12   // Errors, timeouts
+private const val GREY = 0x95A5A6    // Other
 
 /**
- * Alle Ereignisse, die die Discord-Logs kennen. Je Ereignis gibt es in `discord_log_event_setting`
- * einen eigenen Schalter, Kanal und „Bot-Aktionen mitloggen"-Haken — fehlt die Zeile, gelten
- * [defaultEnabled] und [defaultIncludeOwnBot].
+ * All events the Discord logs know. Each event has its own switch, channel and "log bot actions" checkbox in
+ * `discord_log_event_setting`; without a row [defaultEnabled] and [defaultIncludeOwnBot] apply.
  *
- * Gespeichert wird nur `name` als String (kein Enum-Typ in der DB): Umbenennen oder Entfernen
- * einer Konstante lässt alte Zeilen also still verwaisen, statt Inserts zu brechen.
- * Die Reihenfolge hier ist die Reihenfolge auf der Seite `/admin/discord/logs`.
+ * Only `name` is stored, as a string (no enum type in the DB): renaming or removing a constant silently orphans old
+ * rows instead of breaking inserts. The order here is the order on the page `/admin/discord/logs`.
  *
- * [title] ist der Titel in Discord (Log-Einträge, Systemsprache über `BotTexts`); auf der Seite stehen
- * Name und Erklärung als `discord-admin.log-event.<wert>` und `….description`.
+ * [title] is the title in Discord (log entries, system language via `BotTexts`); the page shows name and
+ * explanation as `discord-admin.log-event.<value>` and `….description`.
  */
 enum class DiscordLogEventType(
     val category: DiscordLogCategory,
@@ -98,7 +96,7 @@ enum class DiscordLogEventType(
     override val labelKey: String get() = "discord-admin.log-event.${name.lowercase().replace('_', '-')}"
     val descriptionKey: String get() = "$labelKey.description"
 
-    /** Titel des Log-Eintrags in Discord, in der Systemsprache. */
+    /** Title of the log entry in Discord, in the system language. */
     fun title(bot: BotTexts): String = when (this) {
         MEMBER_JOIN -> bot.get("bot.logs.event.member-join")
         MEMBER_LEAVE -> bot.get("bot.logs.event.member-leave")
@@ -147,7 +145,7 @@ enum class DiscordLogEventType(
     }
 
     companion object {
-        /** Gespeicherten Schlüssel zurück in den Typ — unbekannte (entfernte) Schlüssel ergeben `null`. */
+        /** Stored key back to the type; unknown (removed) keys yield `null`. */
         fun fromKey(key: String): DiscordLogEventType? = entries.firstOrNull { it.name == key }
     }
 }

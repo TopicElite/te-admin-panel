@@ -70,7 +70,7 @@ class RoleService(
     }
 
     fun addWhitelistRoleToUser(discordId: DiscordId): Boolean {
-        // Eine Instanz, die nicht sendet, pflegt nur ihre DB; die Rolle vergibt die sendende Instanz
+        // An instance that does not send only maintains its DB; the sending instance assigns the role
         if (!discordGateway.sendsToDiscord()) {
             logger.info("Whitelist role for {} not granted: this instance does not send to Discord", discordId.value)
             return true

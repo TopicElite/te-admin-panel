@@ -6,23 +6,21 @@ import jakarta.servlet.ServletRequestWrapper
 import jakarta.servlet.http.HttpServletRequest
 
 /**
- * Echte Quell-IP eines Requests. `request.remoteAddr` ist wegen `forward-headers-strategy=framework` der
- * LINKE X-Forwarded-For-/Forwarded-Eintrag — den bestimmt der Client. Deshalb der TCP-Peer aus dem
- * Container-Request; ist er ein vertrauenswürdiger Proxy ([TrustedProxies]: Loopback plus
- * `panel.trusted-proxies`), zählt der Eintrag, den dieser Proxy RECHTS an X-Forwarded-For anhängt
- * (nginx `$proxy_add_x_forwarded_for`). Ist auch der wieder ein vertrauenswürdiger Proxy (Kette), geht es
- * einen Eintrag weiter nach links — bis zur ersten Adresse, die kein Proxy der eigenen Installation ist.
+ * Real source IP of a request. Because of `forward-headers-strategy=framework`, `request.remoteAddr` is the
+ * LEFT X-Forwarded-For/Forwarded entry, which the client controls. So this takes the TCP peer of the container
+ * request; if it is a trusted proxy ([TrustedProxies]: loopback plus `panel.trusted-proxies`), the entry this
+ * proxy appends on the RIGHT of X-Forwarded-For counts (nginx `$proxy_add_x_forwarded_for`). If that is a
+ * trusted proxy again (chain), it moves one entry further left, up to the first address that is not a proxy
+ * of this installation.
  *
- * Genutzt von `FiveMApiKeyFilterService` (IP-Prüfung), `ApiTokenAuthenticationFilter` (Protokoll),
- * `PublicRateLimitFilter` (Limits je Adresse), `SetupController` (Sperre nach falschen Einrichtungs-Codes)
- * und den Security-Handlern (Protokoll).
+ * Used for IP checks, rate limits per address, the lockout after wrong setup codes and audit logging.
  */
 object ClientAddress {
     @Volatile
     private var trusted: TrustedProxies = TrustedProxies.LOOPBACK_ONLY
 
     fun of(request: HttpServletRequest): String {
-        // ForwardedHeaderFilter und Spring Session wickeln den Request ein — bis zum Container auspacken
+        // ForwardedHeaderFilter and Spring Session wrap the request; unwrap down to the container's
         var inner: ServletRequest = request
         while (inner is ServletRequestWrapper) inner = inner.request
         val forwardedFor = (inner as? HttpServletRequest)?.getHeaders("X-Forwarded-For")?.toList().orEmpty()
@@ -33,8 +31,8 @@ object ClientAddress {
     }
 
     /**
-     * Von rechts: solange die bisherige Adresse ein vertrauenswürdiger Proxy ist, zählt der Eintrag davor. Das
-     * Gateway des eigenen Containers gilt nur als direkter Peer, nie als Eintrag aus dem Header
+     * From the right: as long as the current address is a trusted proxy, the entry before it counts. The
+     * gateway of the own container counts only as the direct peer, never as an entry from the header
      * ([TrustedProxies.containsForwarded]).
      */
     fun resolve(peer: String, forwardedFor: List<String>): String {
@@ -49,7 +47,7 @@ object ClientAddress {
         return address
     }
 
-    /** Setzt die Liste beim Start (`TrustedProxies.Installer`); Tests setzen danach `LOOPBACK_ONLY` zurück. */
+    /** Sets the list at start (`TrustedProxies.Installer`); tests reset it to `LOOPBACK_ONLY` afterwards. */
     fun install(proxies: TrustedProxies) {
         trusted = proxies
     }

@@ -1,32 +1,32 @@
 package de.topicelite.admin_panel.models.fiveMDatabase
 
 /**
- * Eine Zeile der Fahrzeug-Uebersicht (`/fivem/vehicles`).
+ * A row of the vehicle overview (`/fivem/vehicles`).
  *
- * Status kommt seit dem Umbau auf te_garage aus **`owned_vehicles.stored`** (0 = ausgeparkt,
- * 1 = eingeparkt, 2 = beschlagnahmt) — nicht mehr aus den jg-Spalten `in_garage`/`impound`.
+ * The status comes from **`owned_vehicles.stored`** (0 = out, 1 = stored, 2 = impounded), not from the
+ * jg columns `in_garage`/`impound`.
  */
 data class VehicleListItem(
     val plate: String,
     val spawnname: String?,
     val ownerIdentifier: String?,
     val ownerName: String?,
-    /** `garage_id` aus der DB — der **Key** einer Garage, nicht der Anzeigename. */
+    /** `garage_id` from the DB: the **key** of a garage, not the display name. */
     val garageKey: String?,
-    /** Aufgeloester Anzeigename; `null`, wenn der Key zu keiner Panel-Garage passt. */
+    /** Resolved display name; `null` if the key matches no panel garage. */
     val garageLabel: String?,
-    /** `car` / `boat` / `air`, ESX-Default `vehicle`. */
+    /** `car` / `boat` / `air`, ESX default `vehicle`. */
     val vehicleType: String,
     val stored: Boolean,
     val isImpounded: Boolean,
     /** Stored model hash without a known name (ESX without a vehicle list); the page shows „Hash …“. */
     val modelHash: Long? = null,
 ) {
-    /** Flottenfahrzeug der Fraktion (`owner = 'job:<name>'`), sonst Privatfahrzeug. */
+    /** Faction fleet vehicle (`owner = 'job:<name>'`), otherwise a private vehicle. */
     val fleetJob: String?
         get() = ownerIdentifier?.takeIf { it.startsWith("job:") }?.removePrefix("job:")?.takeIf { it.isNotBlank() }
 
-    /** Zeigt `garage_id` auf eine Garage, die es im Panel nicht (mehr) gibt? */
+    /** Whether `garage_id` points to a garage the panel does not know (any more). */
     val garageUnknown: Boolean
         get() = !garageKey.isNullOrBlank() && garageLabel == null
 

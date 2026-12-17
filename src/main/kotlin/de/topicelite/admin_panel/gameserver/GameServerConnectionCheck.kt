@@ -144,6 +144,7 @@ class GameServerConnectionCheck(
         servers.recordFramework(server.serverKey, framework)
         servers.recordIntegrations(server.serverKey, DetectedIntegrations.fromHealth(health["integrations"]))
         servers.recordResources(server.serverKey, RunningResources.fromHealth(health["resources"]))
+        servers.recordResourceUpdates(server.serverKey, ResourceUpdates.fromHealth(health["updates"]))
         servers.recordCharacterIdFormat(server.serverKey, health["characterIdFormat"]?.toString())
     }
 

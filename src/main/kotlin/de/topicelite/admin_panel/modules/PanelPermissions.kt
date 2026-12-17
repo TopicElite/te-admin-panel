@@ -96,7 +96,7 @@ data class PermissionGroup(val title: String?, val permissions: List<PanelPermis
 object PanelPermissions {
     /** Core rights (columns); together with the rights of the script modules in [ModuleRegistry.permissions]. */
     val core: List<PanelPermission> = listOf(
-        // Benutzer
+        // Users
         p("canViewUser", "Benutzer anzeigen", "Benutzer", "Akte", "users"),
         p("canWarn", "Verwarnen", "Benutzer", "Sanktionen", "sanctions"),
         p("canTempBan", "Temporär bannen", "Benutzer", "Sanktionen", "sanctions"),
@@ -119,7 +119,7 @@ object PanelPermissions {
         p("canChangeObservation", "Beobachtung setzen", "Benutzer", "Beobachtung", "notes"),
         p("canChangeObservationAnalyse", "Analyse-Beobachtung setzen", "Benutzer", "Beobachtung", "notes"),
 
-        // FiveM Daten
+        // FiveM data
         p("canViewFiveMCharacterDetails", "Charakter-Details anzeigen", "FiveM Daten", "Charaktere", "characters"),
         p("canChangeNameForFiveMCharacter", "Charaktername ändern", "FiveM Daten", "Charaktere", "characters"),
         p("canChangeBirthdateForFiveMCharacter", "Geburtsdatum ändern", "FiveM Daten", "Charaktere", "characters"),
@@ -147,7 +147,7 @@ object PanelPermissions {
         p("canManageCrafting", "Crafting verwalten", "FiveM Config", "Items, Shops, Crafting", "inventory"),
         p("canEditItemRawLua", "Raw-Lua bearbeiten (Items, Shops, Ankauf, Skript-Module)", "FiveM Config", "Items, Shops, Crafting", "inventory"),
 
-        // Wirtschaft
+        // Economy
 
         // txAdmin
         p("canControlTxAdminTest", "Server starten, stoppen, neu starten", "txAdmin", "Testserver", "txadmin"),
@@ -167,7 +167,7 @@ object PanelPermissions {
         p("canManageTxAdminConfigsLive", "Configs: alle Dateien, anlegen, Zugriff vergeben (nur Admin vergibt)", "txAdmin", "Live-Server", "txadmin-configs", adminOnly = true),
         p("canManageMaintenance", "Wartungsmodus verwalten (Server dieses Panels)", "txAdmin", "Wartungsmodus", "maintenance"),
 
-        // Aktivitäten
+        // Activities
         p("canViewFiveMPlayerActivity", "Spieler-Aktivitäten anzeigen", "Aktivitäten", "FiveM & Benutzer", "characters"),
         p("canViewUserSanctionsActivity", "Sanktions-Aktivitäten anzeigen", "Aktivitäten", "FiveM & Benutzer", "sanctions"),
         p("canViewSupportActivity", "Support-Aktivität anzeigen", "Aktivitäten", "Support", "support-activity"),
@@ -189,11 +189,11 @@ object PanelPermissions {
         p("canChangePermission", "Berechtigungen & Gruppen verwalten", "Team", null, "users", adminOnly = true),
         p("canManageGrafana", "Grafana-Zugänge verwalten (nur Admin vergibt)", "Team", null, "grafana", adminOnly = true),
 
-        // Fraktionen
+        // Factions
         p("canViewFactions", "Fraktionen einsehen", "Fraktionen", null, "factions"),
         p("canManageFactions", "Fraktionen verwalten", "Fraktionen", null, "factions"),
 
-        // Vorlagen & Embeds
+        // Templates & embeds
         p("canCreateAndEditTemplates", "Templates erstellen/bearbeiten", "Vorlagen & Embeds", "Sanktions-Vorlagen", "sanctions"),
         p("canDeleteTemplates", "Templates löschen", "Vorlagen & Embeds", "Sanktions-Vorlagen", "sanctions"),
         p("canUseEmbedBuilder", "Embed Builder nutzen", "Vorlagen & Embeds", "Embeds", "embed-builder"),

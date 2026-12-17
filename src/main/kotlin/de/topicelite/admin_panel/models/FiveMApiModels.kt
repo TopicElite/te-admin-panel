@@ -5,9 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
 import de.topicelite.admin_panel.entities.FiveMUser
 import java.time.LocalDateTime
 
-/**
- * Standard API Response Wrapper
- */
+/** Standard API response wrapper. */
 data class ApiResponse<T>(
     val success: Boolean,
     val message: String? = null,
@@ -16,13 +14,10 @@ data class ApiResponse<T>(
 )
 
 // ============================================
-// BEISPIEL 1: Spieler-Daten von FiveM -> Kotlin
-// FiveM sendet Spielerdaten an das Support Tool
+// Player data: FiveM -> panel
 // ============================================
 
-/**
- * Request: FiveM sendet Spieler-Verbindungsdaten
- */
+/** Request: FiveM sends a player's connection data. */
 data class PlayerIds(
     val playerName: String?,
     val discordId: String?,
@@ -34,9 +29,9 @@ data class PlayerIds(
     val liveId: String?,
     val hardwareIds: List<String>,
     val id: String?,
-    /** UTC in ms, vom Spielserver beim Entstehen gesetzt (Warteschlange in te_bridge). Optional. */
+    /** UTC in ms, set by the game server when the event occurs (te_bridge queue). Optional. */
     val occurredAt: Long? = null,
-    /** Eindeutig je Ereignis — Duplikat-Erkennung bei Wiederholung. Optional. */
+    /** Unique per event, detects duplicates on retries. Optional. */
     val eventId: String? = null,
 )
 
@@ -46,32 +41,24 @@ data class PlayerDrop(
     val reason: String?,
     val resource: String?,
     val clientDropReason: String?,
-    /** UTC in ms, vom Spielserver beim Entstehen gesetzt (Warteschlange in te_bridge). Optional. */
+    /** UTC in ms, set by the game server when the event occurs (te_bridge queue). Optional. */
     val occurredAt: Long? = null,
-    /** Eindeutig je Ereignis — Duplikat-Erkennung bei Wiederholung. Optional. */
+    /** Unique per event, detects duplicates on retries. Optional. */
     val eventId: String? = null,
 )
 
-// Hinweis: Die Antwort auf den Connect-Check ist `PlayerConnectCheckResponse` (weiter unten),
-// nicht ein "PlayerConnectResponse" - das war ein Ueberbleibsel aus dem Grundgeruest.
-
 // ============================================
-// Kotlin -> FiveM (Kick/Ban Befehl)
-// Support Tool sendet Befehle an FiveM Server
+// Panel -> FiveM (kick/ban commands)
 // ============================================
 
-/**
- * Request: Kotlin sendet Kick-Befehl an FiveM
- */
+/** Request: the panel sends a kick command to FiveM. */
 data class KickPlayerRequest(
     val fiveMUser: FiveMUser,
     val reason: String,
     val kickedBy: String
 )
 
-/**
- * Request: Kotlin sendet Ban-Notification an FiveM
- */
+/** Request: the panel sends a ban notification to FiveM. */
 data class BanNotifyRequest(
     val discordId: Long,
     val reason: String,
@@ -81,12 +68,10 @@ data class BanNotifyRequest(
 )
 
 // ============================================
-// BEISPIEL 4: Server-Status Abfrage
+// Server status
 // ============================================
 
-/**
- * Response: Aktueller Server-Status
- */
+/** Response: current server status. */
 data class ServerStatusResponse(
     val online: Boolean,
     val playerCount: Int,
@@ -99,25 +84,23 @@ data class OnlinePlayer(
     val name: String,
     val discordId: Long?,
     val ping: Int,
-    val playTime: Int // in Minuten
+    val playTime: Int // in minutes
 )
 
 // ============================================
 // Whitelist-Sync
 // ============================================
-// Hinweis: Das Whitelist-Update an FiveM laeuft als GET mit Query-Params
-// (`FiveMApiService.updateWhitelist`), nicht ueber ein Request-Objekt.
+// The whitelist update to FiveM is a GET with query params (`FiveMApiService.updateWhitelist`),
+// not a request object.
 
-/**
- * Request: Security Whitelist Import vom Blacklist Enforcer
- */
+/** Request: security whitelist import from the blacklist enforcer. */
 data class SecurityWhitelistImportRequest(
     val discordId: String,
     val reason: String,
     val whitelistDate: String? = null,
-    /** UTC in ms, vom Spielserver beim Entstehen gesetzt (Warteschlange in te_bridge). Optional. */
+    /** UTC in ms, set by the game server when the event occurs (te_bridge queue). Optional. */
     val occurredAt: Long? = null,
-    /** Eindeutig je Ereignis — Duplikat-Erkennung bei Wiederholung. Optional. */
+    /** Unique per event, detects duplicates on retries. Optional. */
     val eventId: String? = null,
 )
 
@@ -125,17 +108,15 @@ data class SecurityWhitelistImportRequest(
 // Character Join/Leave Events
 // ============================================
 
-/**
- * Request: FiveM sendet Character Join/Leave Event
- */
+/** Request: FiveM sends a character join/leave event. */
 data class CharacterEventJoin(
     val playerName: String?,
     val playerId: Long?,
     val identifier: String?,
     val charId: Int?,
-    /** UTC in ms, vom Spielserver beim Entstehen gesetzt (Warteschlange in te_bridge). Optional. */
+    /** UTC in ms, set by the game server when the event occurs (te_bridge queue). Optional. */
     val occurredAt: Long? = null,
-    /** Eindeutig je Ereignis — Duplikat-Erkennung bei Wiederholung. Optional. */
+    /** Unique per event, detects duplicates on retries. Optional. */
     val eventId: String? = null,
 )
 
@@ -145,9 +126,9 @@ data class CharacterEventLeave(
     val reason: String?,
     val resource: String?,
     val clientDropReason: String?,
-    /** UTC in ms, vom Spielserver beim Entstehen gesetzt (Warteschlange in te_bridge). Optional. */
+    /** UTC in ms, set by the game server when the event occurs (te_bridge queue). Optional. */
     val occurredAt: Long? = null,
-    /** Eindeutig je Ereignis — Duplikat-Erkennung bei Wiederholung. Optional. */
+    /** Unique per event, detects duplicates on retries. Optional. */
     val eventId: String? = null,
 )
 
@@ -155,25 +136,22 @@ data class CharacterEventLeave(
 // txAdmin Ban Event
 // ============================================
 
-/**
- * Request: FiveM sendet txAdmin Ban Event
- * Event: txAdmin:events:playerBanned
- */
+/** Request: FiveM forwards the txAdmin event `txAdmin:events:playerBanned`. */
 data class TxAdminBanEvent(
-    val author: String?,           // Admin-Name der den Ban ausgeführt hat
-    val reason: String?,           // Ban-Grund
-    val actionId: String?,         // Eindeutige Action-ID
-    val expiration: Long?,         // Unix-Timestamp oder null (permanent)
-    val durationInput: String?,    // Dauer-Eingabe (z.B. "2 days", "permanent")
-    val durationTranslated: String?, // Lesbare Dauer oder null
-    val targetNetId: Int?,         // NetID des Spielers (null wenn offline gebannt)
-    val targetIds: List<String>?,  // Array mit Identifiern (discord, steam, license, etc.)
-    val targetHwids: List<String>?, // Array mit Hardware-IDs (kann leer sein)
-    val targetName: String?,       // Spielername oder "identifiers" bei Legacy-Bans
-    val kickMessage: String?,      // Angezeigte Kick-Nachricht
-    /** UTC in ms, vom Spielserver beim Entstehen gesetzt (Warteschlange in te_bridge). Optional. */
+    val author: String?,           // name of the admin who issued the ban
+    val reason: String?,           // ban reason
+    val actionId: String?,         // unique action id
+    val expiration: Long?,         // Unix timestamp or null (permanent)
+    val durationInput: String?,    // duration input (e.g. "2 days", "permanent")
+    val durationTranslated: String?, // readable duration or null
+    val targetNetId: Int?,         // player's net id (null when banned offline)
+    val targetIds: List<String>?,  // identifiers (discord, steam, license, etc.)
+    val targetHwids: List<String>?, // hardware ids (may be empty)
+    val targetName: String?,       // player name, or "identifiers" for legacy bans
+    val kickMessage: String?,      // kick message shown
+    /** UTC in ms, set by the game server when the event occurs (te_bridge queue). Optional. */
     val occurredAt: Long? = null,
-    /** Eindeutig je Ereignis — Duplikat-Erkennung bei Wiederholung. Optional. */
+    /** Unique per event, detects duplicates on retries. Optional. */
     val eventId: String? = null,
 )
 
@@ -181,56 +159,47 @@ data class TxAdminBanEvent(
 // Anticheat Ban Event
 // ============================================
 
-/**
- * Request: FiveM Anticheat sendet Ban Event
- */
+/** Request: the FiveM anti-cheat sends a ban event. */
 data class AnticheatBanEvent(
     val data: AnticheatBanData,
-    val banId: String?,              // Anticheat Ban-ID
-    val correlationId: Long? = null, // UserBan.id bei Tool-initiierten Bans
-    /** UTC in ms, vom Spielserver beim Entstehen gesetzt (Warteschlange in te_bridge). Optional. */
+    val banId: String?,              // anti-cheat ban id
+    val correlationId: Long? = null, // UserBan.id for bans issued from the panel
+    /** UTC in ms, set by the game server when the event occurs (te_bridge queue). Optional. */
     val occurredAt: Long? = null,
-    /** Eindeutig je Ereignis — Duplikat-Erkennung bei Wiederholung. Optional. */
+    /** Unique per event, detects duplicates on retries. Optional. */
     val eventId: String? = null,
 )
 
-/**
- * Anticheat Ban Daten
- */
+/** Anti-cheat ban data. */
 data class AnticheatBanData(
-    val ip: String?,                // IP-Adresse oder "Invalid"
-    val steam: String?,             // Steam-ID oder "Invalid"
-    val name: String?,              // Spielername
-    val live: String?,              // Microsoft Live ID (z.B. "live:844425770871944")
-    val discord: String?,           // Discord-ID als String
-    val manual: Boolean?,           // Manueller Ban oder automatisch
-    val screenshoturl: String?,     // Screenshot URL (kann leer sein)
-    val license: String?,           // Rockstar License (z.B. "license:xxx")
-    val reason: String?,            // Ban-Grund
-    val tokens: List<String>?,      // Hardware-Tokens (z.B. "3:abc...", "4:xyz...")
-    val xbl: String?,               // Xbox Live ID (z.B. "xbl:xxx")
+    val ip: String?,                // IP address or "Invalid"
+    val steam: String?,             // Steam id or "Invalid"
+    val name: String?,              // player name
+    val live: String?,              // Microsoft Live id (e.g. "live:844425770871944")
+    val discord: String?,           // Discord id as string
+    val manual: Boolean?,           // manual or automatic ban
+    val screenshoturl: String?,     // screenshot URL (may be empty)
+    val license: String?,           // Rockstar license (e.g. "license:xxx")
+    val reason: String?,            // ban reason
+    val tokens: List<String>?,      // hardware tokens (e.g. "3:abc...", "4:xyz...")
+    val xbl: String?,               // Xbox Live id (e.g. "xbl:xxx")
     @JsonProperty("fg_ts")
-    val fgTs: AnticheatFingerprint? // Fingerprint Timestamps
+    val fgTs: AnticheatFingerprint? // fingerprint timestamps
 )
 
-/**
- * Anticheat Fingerprint Daten
- */
+/** Anti-cheat fingerprint data. */
 data class AnticheatFingerprint(
-    val t1: String?,                // Token 1 (oder "off")
-    val t2: String?,                // Token 2 (oder "off")
-    val t3: String?,                // Token 3 (Hash)
-    val t4: String?                 // Token 4 (ID)
+    val t1: String?,                // token 1 (or "off")
+    val t2: String?,                // token 2 (or "off")
+    val t3: String?,                // token 3 (hash)
+    val t4: String?                 // token 4 (id)
 )
 
 // ============================================
-// Player Connect Check (Whitelist, Ban, Ban-Evasion)
+// Player connect check (whitelist, ban, ban evasion)
 // ============================================
 
-/**
- * Request: FiveM sendet Player Connect Check
- * Enthält alle Identifier und Hardware-IDs für Ban-Evasion Check
- */
+/** Request: FiveM sends the player connect check, with all identifiers and hardware ids for the ban evasion check. */
 data class PlayerConnectRequest(
     val playerName: String,
     val discordId: String,
@@ -244,42 +213,40 @@ data class PlayerConnectRequest(
     val hardwareIds: List<String> = emptyList()
 )
 
-/**
- * Response: Einheitliches Format für Player Connect Check
- */
+/** Response: uniform format of the player connect check. */
 data class PlayerConnectCheckResponse(
     val allowed: Boolean,
 
-    // Grund-Flags (nur eines ist true wenn allowed=false)
+    // reason flags (exactly one is true when allowed=false)
     val notOnDiscord: Boolean = false,
     val notWhitelisted: Boolean = false,
     val banned: Boolean = false,
     val securityBan: Boolean = false,
 
-    // Ban-Details (nur wenn banned=true oder securityBan=true)
+    // ban details (only when banned=true or securityBan=true)
     val permanent: Boolean? = null,
     val banEvasion: Boolean = false,
     val originalUser: String? = null,
     val reason: String? = null,
-    val expiry: LocalDateTime? = null,       // nur bei TempBan
-    val duration: String? = null,            // lesbar, nur bei TempBan
+    val expiry: LocalDateTime? = null,       // temp bans only
+    val duration: String? = null,            // readable, temp bans only
 
-    // Nachricht für Spieler
+    // message for the player
     val message: String,
 
-    // Adaptive Card für FiveM (JSON String)
+    // adaptive card for FiveM (JSON string)
     val adaptiveCard: String? = null,
 
     /**
-     * Texts of the connect card from the templates (Settings → Discord → Vorlagen): upper line, title,
+     * Texts of the connect card from the templates (Settings → Discord → Templates): upper line, title,
      * text, footer. te_staff builds the card of the connect window from it (adaptivecard.lua).
      */
     val card: de.topicelite.admin_panel.discord.templates.GameCard? = null,
 
-    // Queue-Priorität (niedrigere Zahl = höhere Priorität, default = niedrigste)
+    // queue priority (lower number = higher priority, default = lowest)
     val queuePriority: Int = 500000,
 
-    // Wartungsmodus: globaler Zustand + ob dieser Spieler ihn umgehen darf
+    // maintenance mode: global state + whether this player may bypass it
     val maintenanceActive: Boolean = false,
     val maintenanceBypass: Boolean = false,
 
@@ -292,7 +259,7 @@ data class PlayerConnectCheckResponse(
 
 
 // ============================================
-// Wartungsmodus – Kick-Filter (Lua -> Kotlin)
+// Maintenance mode kick filter (Lua -> panel)
 // ============================================
 
 data class MaintenanceKickFilterRequest(
@@ -305,16 +272,16 @@ data class MaintenanceKickFilterResponse(
 
 
 // ============================================
-// Anticheat Media Callback (Lua -> Kotlin)
+// Anti-cheat media callback (Lua -> panel)
 // ============================================
 
 data class AnticheatMediaCallback(
     val discordId: Long,
     val url: String,
-    val type: String, // "screenshot" oder "video"
-    /** UTC in ms, vom Spielserver beim Entstehen gesetzt (Warteschlange in te_bridge). Optional. */
+    val type: String, // "screenshot" or "video"
+    /** UTC in ms, set by the game server when the event occurs (te_bridge queue). Optional. */
     val occurredAt: Long? = null,
-    /** Eindeutig je Ereignis — Duplikat-Erkennung bei Wiederholung. Optional. */
+    /** Unique per event, detects duplicates on retries. Optional. */
     val eventId: String? = null,
 )
 
@@ -333,7 +300,7 @@ data class ActivePlayerList(
 )
 
 // ============================================
-// LiveMap – Spielerpositionen (Lua -> Kotlin)
+// LiveMap player positions (Lua -> panel)
 // ============================================
 
 data class PlayerPosition(
@@ -346,7 +313,7 @@ data class PlayerPosition(
     val inVehicle: Boolean? = null,
 )
 
-// LiveMap – angereicherte Sicht fürs Frontend (Lua-Daten + DB-Nachschlag), siehe LiveMapEnrichmentService
+// LiveMap view for the frontend (Lua data + DB lookup), see LiveMapEnrichmentService
 data class LiveMapPlayerView(
     val playerId: Long?,
     val discordId: String?,
@@ -357,8 +324,8 @@ data class LiveMapPlayerView(
     val inVehicle: Boolean?,
     val playerName: String,
     val livePlayTimeMinutes: Long,
-    // Ohne @get:JsonProperty serialisiert Jackson den Kotlin-Getter isAdmin() als "admin"
-    // -- das JS liest position.isAdmin und bekaeme sonst immer undefined (Filter "Nur Admins" tot).
+    // Without @get:JsonProperty Jackson serialises the getter isAdmin() as "admin"; the JS reads
+    // position.isAdmin and would always get undefined (breaking the admins-only filter).
     @get:JsonProperty("isAdmin")
     val isAdmin: Boolean,
     val adminGroupColor: String?,

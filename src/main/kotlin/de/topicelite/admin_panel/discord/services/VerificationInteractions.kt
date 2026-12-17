@@ -18,8 +18,8 @@ import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
 
 /**
- * Verifizieren: Ein-Klick-Weg, Regel-Fenster und dessen Ausweich-Nachricht mit Antwort-Buttons.
- * Muster und Reihenfolge der Antworten: [DiscordCommunityInteractionService].
+ * Verification: one-click path, rules window and its fallback message with answer buttons.
+ * Reply pattern and order: [DiscordCommunityInteractionService].
  */
 internal class VerificationInteractions(
     private val verificationConfigService: DiscordVerificationConfigService,
@@ -31,7 +31,7 @@ internal class VerificationInteractions(
     private val logger = logger()
     private val cooldown = CommunityInteractionSupport.Cooldown(VERIFY_COOLDOWN_MS)
 
-    /** Auf welchem Weg die Regeln bestätigt wurden. */
+    /** How the rules were confirmed. */
     private enum class RulesPath { NONE, DIALOG, FALLBACK }
 
     private fun logLine(path: RulesPath): String? = when (path) {
@@ -40,7 +40,7 @@ internal class VerificationInteractions(
         RulesPath.FALLBACK -> bot.get("bot.community.verify.log.rules-fallback")
     }
 
-    /** Mit eingeschaltetem Regel-Fenster öffnet der Klick das Fenster, sonst der Ein-Klick-Weg. */
+    /** With the rules window enabled the click opens the window, otherwise the one-click path. */
     fun handleVerify(event: ButtonInteractionEvent) {
         if (cooldown.hit(event.user.discordId)) return event.replyEphemeral(support.cooldownText())
         val member = event.member ?: return event.replyEphemeral(support.guildOnlyText())
@@ -85,7 +85,7 @@ internal class VerificationInteractions(
         }
     }
 
-    /** Regel-Fenster abgesendet: Haken und Kontrollfrage prüfen, dann verifizieren. */
+    /** Rules window submitted: checks the checkbox and the control question, then verifies. */
     fun handleRulesSubmit(event: ModalInteractionEvent) {
         event.deferReply(true).queue()
         val hook = event.hook
@@ -111,8 +111,8 @@ internal class VerificationInteractions(
     }
 
     /**
-     * Ausweichweg „Formular lädt nicht?“: Regeln als ephemere Nachricht mit Antwort-Buttons
-     * (Kontrollfrage) bzw. einem „Regeln akzeptieren“-Button. Funktioniert in jeder Discord-App.
+     * Fallback "form does not load?": rules as an ephemeral message with answer buttons (control question)
+     * or one "accept rules" button. Works in every Discord app.
      */
     fun handleVerifyAlt(event: ButtonInteractionEvent) {
         if (cooldown.hit(event.user.discordId)) return event.replyEphemeral(support.cooldownText())
@@ -161,7 +161,7 @@ internal class VerificationInteractions(
         }
     }
 
-    /** Antwort-Button der Ausweich-Nachricht (`te_cm_vans-{token}`). */
+    /** Answer button of the fallback message (`te_cm_vans-{token}`). */
     fun handleVerifyAnswer(event: ButtonInteractionEvent, token: String) {
         if (cooldown.hit(event.user.discordId)) return event.replyEphemeral(support.cooldownText())
         event.deferReply(true).queue()
@@ -182,16 +182,16 @@ internal class VerificationInteractions(
         }
     }
 
-    /** Nach `deferReply`: Kontoalter, Zielstand der Rollen, Rollen-Prüfung, „Regeln akzeptiert am“, ein PATCH. */
+    /** After `deferReply`: account age, target role state, role check, "rules accepted at", one PATCH. */
     private fun verify(hook: InteractionHook, member: Member, config: DiscordVerificationConfig, path: RulesPath) {
         if (!config.enabled) return support.answer(hook, disabledText())
         precheck(member, config)?.let { return support.answer(hook, it) }
-        // Regel-Fenster an, aber ohne Regeln angekommen (Speicher-Stand veraltet) → nicht umgehen lassen.
+        // Rules window on, but no rules arrived (stale in-memory state): do not allow bypassing.
         if (config.rulesEnabled && path == RulesPath.NONE) return support.answer(hook, rulesChangedText())
 
         val memberRoleIds = member.roles.map { it.idLong }.toSet()
         val toAddIds = config.grantRoleIds.filter { it !in memberRoleIds }
-        // Eine Rolle in beiden Listen machte den PATCH widersprüchlich — Vergeben gewinnt.
+        // A role in both lists would make the PATCH contradictory; assigning wins.
         val toRemoveIds = config.removeRoleIds.filter { it in memberRoleIds && it !in config.grantRoleIds }
 
         val (toAdd, addProblems) = support.resolveRoles(member.guild, toAddIds)
@@ -234,13 +234,13 @@ internal class VerificationInteractions(
                     failure(error)
                 })
         } catch (e: Exception) {
-            // HierarchyException / InsufficientPermissionException werden synchron geworfen
+            // HierarchyException / InsufficientPermissionException are thrown synchronously
             support.answer(hook, misconfiguredText())
             failure(e)
         }
     }
 
-    /** Konto zu jung oder schon verifiziert → der passende Antworttext, sonst `null`. */
+    /** Account too young or already verified -> the matching reply text, otherwise `null`. */
     private fun precheck(member: Member, config: DiscordVerificationConfig): String? {
         val ctx = placeholderService.contextFor(member)
         if (tooYoung(member, config.minAccountAgeDays)) return placeholderService.apply(config.tooYoungMessage, ctx)
@@ -258,7 +258,7 @@ internal class VerificationInteractions(
     private fun tooYoung(member: Member, minDays: Int): Boolean =
         minDays > 0 && ChronoUnit.DAYS.between(member.user.timeCreated, OffsetDateTime.now()) < minDays
 
-    /** `true` = es gibt noch eine Rolle zu vergeben oder zu entfernen. */
+    /** `true` = there is still a role to assign or remove. */
     private fun needsVerification(member: Member, grantIds: Set<Long>, removeIds: Set<Long>): Boolean {
         val memberRoleIds = member.roles.map { it.idLong }.toSet()
         return grantIds.any { it !in memberRoleIds } || removeIds.any { it in memberRoleIds && it !in grantIds }
@@ -267,7 +267,7 @@ internal class VerificationInteractions(
     private companion object {
         const val VERIFY_COOLDOWN_MS = 3_000L
         const val VERIFICATION_PATH = "/admin/discord/community/verification"
-        /** Antwort-Token der Ausweich-Nachricht ohne Kontrollfrage. */
+        /** Answer token of the fallback message without a control question. */
         const val ACCEPT_TOKEN = "ok"
     }
 }

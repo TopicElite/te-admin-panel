@@ -26,7 +26,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** The import preview page (scenario finds NAM-012 to NAM-014): shortened identifiers, the prefix default, an empty source. */
+/** The import preview page: shortened identifiers, the prefix default, an empty source. */
 class ImportPreviewPageTest {
 
     private class FrameStubResolver : StringTemplateResolver() {

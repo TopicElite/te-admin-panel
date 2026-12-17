@@ -3,42 +3,38 @@ package de.topicelite.admin_panel.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Wann ein CheaterStats-Endpunkt überhaupt aufgerufen werden darf.
+ * When a CheaterStats endpoint may be called at all.
  *
- * Die drei Stufen sind absichtlich **aufsteigend** definiert: [DISABLED] steht ganz unten und ist
- * der Default für alles Neue. Ein Endpunkt, den niemand bewusst freigeschaltet hat, verbraucht so
- * garantiert keine Tokens — und kann auch niemanden aussperren.
- *
- * Name und Erklärung auf der Konfigurationsseite: `cheaterstats.mode.<wert>` und `….description`.
+ * The stages are deliberately **ascending**: [DISABLED] is the lowest and the default for anything new.
+ * An endpoint nobody enabled on purpose never spends tokens and cannot lock anyone out.
  */
 enum class CheaterStatsCheckMode : Translatable {
-    /** Steht nirgends zur Verfügung — kein Button, kein Connect-Aufruf. */
+    /** Not available anywhere: no button, no connect call. */
     DISABLED,
 
-    /** Nur über den Knopf in der Nutzerakte. Kostet nur, wenn jemand bewusst klickt. */
+    /** Only via the button in the user file. Costs only when someone clicks on purpose. */
     MANUAL_ONLY,
 
     /**
-     * Läuft **einmal** — beim allerersten Connect eines Spielers, danach nie wieder automatisch.
+     * Runs **once**, on a player's very first connect, never automatically afterwards.
      *
-     * Gedacht für Endpunkte, deren Aussage sich kaum ändert (wo jemand Kunde ist, bleibt er es),
-     * und deren Kosten sich bei jedem Reconnect summieren würden. Ein Bestandsspieler wird in
-     * dieser Stufe **nie** automatisch geprüft — auch nicht nachträglich; wer das will, klickt in
-     * der Nutzerakte.
+     * Meant for endpoints whose answer hardly changes and whose cost would add up on every reconnect.
+     * Existing players are **never** checked automatically in this stage, not even retroactively;
+     * use the button in the user file for that.
      */
     AUTO_ON_FIRST_CONNECT,
 
-    /** Läuft bei **jedem** Spieler-Connect — die Stufe, die dauerhaft Tokens zieht. */
+    /** Runs on **every** player connect; the stage that spends tokens continuously. */
     AUTO_ON_CONNECT,
     ;
 
     override val labelKey: String get() = "cheaterstats.mode." + name.lowercase().replace('_', '-')
     val descriptionKey: String get() = "$labelKey.description"
 
-    /** Darf dieser Modus im Connect-Pfad überhaupt auslösen? (Ob er es *diesmal* tut: [firstConnectOnly]) */
+    /** Whether this mode may fire in the connect path at all (whether it does *this time*: [firstConnectOnly]). */
     val runsOnConnect: Boolean get() = this == AUTO_ON_CONNECT || this == AUTO_ON_FIRST_CONNECT
 
-    /** Läuft nur beim allerersten Connect — die zusätzliche Bedingung prüft `CheaterStatsPolicyService`. */
+    /** Runs only on the very first connect; `CheaterStatsPolicyService` checks that extra condition. */
     val firstConnectOnly: Boolean get() = this == AUTO_ON_FIRST_CONNECT
 
     val runsManually: Boolean get() = this != DISABLED

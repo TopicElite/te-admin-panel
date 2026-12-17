@@ -28,7 +28,7 @@ class TeamStep(
 
     /**
      * Done with a granted admin or an active team member besides the owners. An owner who holds the team role is
-     * active too, but alone they are not a team (NAM-003): with the role bound and nobody else, the step stays open.
+     * active too, but alone they are not a team: with the role bound and nobody else, the step stays open.
      */
     override fun status(): StepStatus {
         val admins = admins().size

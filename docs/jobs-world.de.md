@@ -97,7 +97,11 @@ gespeicherte Sperren bleiben und gelten wieder, sobald sie an sind. `/factionban
 **App „Dienste“ (te_apps).** te_jobs beantwortet das Firmenverzeichnis und die Verwaltung der Handy-/Tablet-App
 „Dienste“ (te_apps-Einstellung `Services.resource = "te_jobs"`, Standard). Welche Jobs erscheinen, steht in
 `services.directory` in der `config.lua` (Jobname → `{ label, place, call, message, top, shop, menu, autoDuty, logo,
-blips }`); Bild, Öffnen/Schließen eines `shop`-Jobs und die Menükarte pflegt der Chef in der App. Mitglieder sehen ihre
+blips }`) und aus der Karte „Dienste-App“ eines Jobs im Panel (Job-Seite → Einstellungen): deren eigener Eintrag
+liegt beim Job (`te_jobs.data.services`, geschrieben über `SaveJobSettings`) und setzt immer anzeigen, anrufbar,
+anschreibbar, Ort und Blips; Name, Bild-Link (nur https), oben, `shop`, `menu` und `autoDuty` behalten je Feld den
+Wert der `config.lua`, solange die Karte sie nicht setzt („Standard aus der config.lua“). Ein Job ohne eigenen
+Eintrag nimmt den Config-Eintrag. Bild, Öffnen/Schließen eines `shop`-Jobs und die Menükarte pflegt der Chef in der App. Mitglieder sehen ihre
 Jobs (mit Multijob-Skript alle), gehen in und aus dem Dienst (te_bridge `setDuty`), wechseln den aktiven Job und
 verlassen einen Job (`services.leaveBanDays` Tage Fraktionssperre bei Fraktions-Typen). Chefs (Chef-Ränge des Jobs, ohne
 solche der höchste Rang) verwalten das Personal — Liste auch offline (te_bridge `getJobEmployees`), Rang (nie über dem

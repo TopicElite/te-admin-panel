@@ -37,7 +37,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * S8 and S10 through the real filter chain (`docs/security.md`): security headers on pages, the CSP nonce in
+ * The security filters through the real chain (`docs/security.md`): security headers on pages, the CSP nonce in
  * the rendered `<script>` blocks, HSTS only on HTTPS, and the login rate limit. Same context as
  * `LoginProviderPagesTest` (properties and spy beans), plus Spring Security and the rate-limit filter in MockMvc.
  */

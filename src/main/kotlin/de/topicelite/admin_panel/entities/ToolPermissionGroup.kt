@@ -23,11 +23,11 @@ data class ToolPermissionGroup(
     @Column(nullable = false)
     var color: String = "#818cf8",
 
-    // ── Benutzer-Verwaltung ──────────────────────────────────────────
+    // ── User management ──────────────────────────────────────────────
     var canViewUser: Boolean = false,
     var canViewUserSanctionsActivity: Boolean = false,
 
-    // ── Benutzer-Sanktion ────────────────────────────────────────────
+    // ── User sanctions ───────────────────────────────────────────────
     var canWarn: Boolean = false,
     var canRevokeWarn: Boolean = false,
     var canTempBan: Boolean = false,
@@ -45,7 +45,7 @@ data class ToolPermissionGroup(
     var canWhitelist: Boolean = false,
     var canRevokeWhitelist: Boolean = false,
 
-    // ── Benutzer-Notizen ─────────────────────────────────────────────
+    // ── User notes ───────────────────────────────────────────────────
     var canCreateUserNotes: Boolean = false,
     var canEditUserNotes: Boolean = false,
     var canDeleteUserNotes: Boolean = false,
@@ -53,11 +53,11 @@ data class ToolPermissionGroup(
     var canEditAnalyzeNotes: Boolean = false,
     var canDeleteAnalyzeNotes: Boolean = false,
 
-    // ── Beobachtung & Analyse ────────────────────────────────────────
+    // ── Observation & analysis ───────────────────────────────────────
     var canChangeObservation: Boolean = false,
     var canChangeObservationAnalyse: Boolean = false,
 
-    // ── Template-Verwaltung ──────────────────────────────────────────
+    // ── Template management ──────────────────────────────────────────
     var canCreateAndEditTemplates: Boolean = false,
     var canDeleteTemplates: Boolean = false,
 
@@ -84,7 +84,7 @@ data class ToolPermissionGroup(
     var canDeleteFiveMCharacter: Boolean = false,
     var canManageCharSlots: Boolean = false,
 
-    // ── Team-Verwaltung ──────────────────────────────────────────────
+    // ── Team management ──────────────────────────────────────────────
     var canViewWebUser: Boolean = false,
     var canBlockWebUser: Boolean = false,
     var canManageIcRights: Boolean = false,
@@ -111,32 +111,32 @@ data class ToolPermissionGroup(
     // ── LiveMap ─────────────────────────────────────────────────────
     var canViewLiveMap: Boolean = false,
 
-    // ── Ticket-System ────────────────────────────────────────────────
+    // ── Ticket system ────────────────────────────────────────────────
     var canManageTicketConfig: Boolean = false,
 
-    // ── Deploy-Workflow ──────────────────────────────────────────────
+    // ── Deploy workflow ──────────────────────────────────────────────
     var canCreateDeployRequest: Boolean = false,
     var canManageDeployRequests: Boolean = false,
     var canTransferDeployRequestsTest: Boolean = false,
     var canTransferDeployRequestsLive: Boolean = false,
     var canUseApiTokens: Boolean = false,
 
-    // ── Embed-Builder ────────────────────────────────────────────────
+    // ── Embed builder ────────────────────────────────────────────────
     var canUseEmbedBuilder: Boolean = false,
     var canManageEmbedTemplates: Boolean = false,
     var canManageEmbedPermissions: Boolean = false,
 
-    // ── Item-/Shop-Verwaltung ────────────────────────────────────────
+    // ── Item/shop management ─────────────────────────────────────────
     var canManageItems: Boolean = false,
     var canManageShops: Boolean = false,
     var canManageCrafting: Boolean = false,
     var canEditItemRawLua: Boolean = false,
 
 
-    // ── Testserver ───────────────────────────────────────────────────
+    // ── Test server ──────────────────────────────────────────────────
     var canRestartTestServer: Boolean = false,
 
-    // ── txAdmin (je Server-Art ein Satz) ───────────────────────────────
+    // ── txAdmin (one set per server kind) ────────────────────────────
     var canControlTxAdminTest: Boolean = false,
     var canManageTxAdminScheduleTest: Boolean = false,
     var canViewTxAdminResourcesTest: Boolean = false,
@@ -153,7 +153,7 @@ data class ToolPermissionGroup(
     var canManageTxAdminConfigsTest: Boolean = false,
     var canManageTxAdminConfigsLive: Boolean = false,
 
-    // ── Wartungsmodus ────────────────────────────────────────────────
+    // ── Maintenance mode ─────────────────────────────────────────────
     var canManageMaintenance: Boolean = false,
 
     // ── Dashboard ────────────────────────────────────────────────────
@@ -163,11 +163,11 @@ data class ToolPermissionGroup(
     var canManageTwitchConfig: Boolean = false,
     var canManageTwitchStreamers: Boolean = false,
 
-    // ── Fraktionsverwaltung ──────────────────────────────────────────
+    // ── Faction management ───────────────────────────────────────────
     var canViewFactions: Boolean = false,
     var canManageFactions: Boolean = false,
 
-    // ── Discord-Community & Logs ─────────────────────────────────────
+    // ── Discord community & logs ─────────────────────────────────────
     var canManageDiscordCommunity: Boolean = false,
     var canManageDiscordLogs: Boolean = false,
 

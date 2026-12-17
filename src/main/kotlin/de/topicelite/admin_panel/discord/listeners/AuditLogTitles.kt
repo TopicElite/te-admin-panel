@@ -5,7 +5,7 @@ import de.topicelite.admin_panel.discord.texts.BotTexts
 import net.dv8tion.jda.api.audit.ActionType
 import net.dv8tion.jda.api.entities.channel.ChannelType
 
-/** Überschriften und Bezeichnungen der Discord-Logs aus dem Audit-Log ([DiscordLogAuditListener]). */
+/** Titles and labels of the Discord logs from the audit log ([DiscordLogAuditListener]). */
 internal object AuditLogTitles {
 
     fun title(bot: BotTexts, action: ActionType, type: DiscordLogEventType): String = when (action) {
@@ -51,7 +51,7 @@ internal object AuditLogTitles {
         else -> type.title(bot)
     }
 
-    /** Bezeichnung des betroffenen Objekts für Einträge ohne eigene Darstellung. */
+    /** Label of the affected object for entries without their own rendering. */
     fun objectLabel(bot: BotTexts, type: ActionType): String = when (type) {
         ActionType.STICKER_CREATE, ActionType.STICKER_UPDATE, ActionType.STICKER_DELETE -> bot.get("bot.logs.object.sticker")
         ActionType.WEBHOOK_CREATE, ActionType.WEBHOOK_UPDATE, ActionType.WEBHOOK_REMOVE -> bot.get("bot.logs.object.webhook")
@@ -76,7 +76,7 @@ internal object AuditLogTitles {
         else -> type.name
     }
 
-    /** Ersetzt den Zahlenwert `type` durch einen lesbaren Kanaltyp. */
+    /** Replaces the numeric `type` with a readable channel type. */
     fun withChannelTypeNames(bot: BotTexts, changes: Map<String, Pair<Any?, Any?>>): Map<String, Pair<Any?, Any?>> {
         val typeChange = changes["type"] ?: return changes
         fun name(value: Any?): Any? = (value as? Number)?.let { channelTypeName(bot, ChannelType.fromId(it.toInt())) } ?: value

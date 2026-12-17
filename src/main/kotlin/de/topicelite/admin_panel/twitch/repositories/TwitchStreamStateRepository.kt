@@ -11,7 +11,6 @@ interface TwitchStreamStateRepository : JpaRepository<TwitchStreamState, Long> {
 
     fun findByStreamer(streamer: TwitchStreamer): Optional<TwitchStreamState>
 
-    /** Live-Rollen-Abgleich beim Start. */
     fun findByStatus(status: TwitchStreamStatus): List<TwitchStreamState>
 
     fun findByStatusNot(status: TwitchStreamStatus): List<TwitchStreamState>

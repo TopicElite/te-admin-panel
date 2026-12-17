@@ -1,12 +1,12 @@
 /*
- * Ticket-Konfiguration (admin/ticket-config.html): Formularfelder der Ticket-Kategorien.
+ * Ticket configuration (admin/ticket-config.html): form fields of the ticket categories.
  *
- * - Typ-Auswahl blendet die passenden Eingaben ein/aus. Welche Eingabe zu welchem Typ gehört,
- *   steht als data-uses-* an den <option>-Elementen (Quelle: ModalFieldStyle.kt) — hier gibt es
- *   bewusst keine zweite Liste. Teile tragen data-field-part="placeholder|options|range|fileTypes|required".
- * - openEditFieldModal(btn) befüllt den Bearbeiten-Dialog aus den data-* des Knopfs.
+ * - The type select shows/hides the matching inputs. Which input belongs to which type is
+ *   stated as data-uses-* on the <option> elements (source: ModalFieldStyle.kt) — there is
+ *   deliberately no second list here. Parts carry data-field-part="placeholder|options|range|fileTypes|required".
+ * - openEditFieldModal(btn) fills the edit dialog from the button's data-*.
  *
- * Reine Bequemlichkeit: Grenzen und Pflichtangaben prüft TicketModalForm.validate auf dem Server.
+ * Convenience only: TicketModalForm.validate checks limits and required values on the server.
  */
 (function () {
     'use strict';
@@ -64,7 +64,7 @@
         openModal('editFieldModal');
     }
 
-    // Bearbeiten-Knöpfe der Felder tragen data-action="openEditFieldModal" (CSP: keine Inline-Handler).
+    // The fields' edit buttons carry data-action="openEditFieldModal" (CSP: no inline handlers).
     TEActions.register({ openEditFieldModal: openEditFieldModal });
 
     function init() {

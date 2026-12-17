@@ -9,14 +9,13 @@ import java.util.Optional
 
 interface TwitchStreamSessionRepository : JpaRepository<TwitchStreamSession, Long> {
 
-    /** Die laufende Session — es kann je Streamer nur eine geben. */
+    /** The running session; there is at most one per streamer. */
     fun findByStreamerAndEndedAtIsNull(streamer: TwitchStreamer): Optional<TwitchStreamSession>
 
     /**
-     * Sessions einer Kalenderwoche. Gefiltert wird über [TwitchStreamSession.startedAt], ein Stream
-     * zählt also vollständig in die Woche, in der er **begonnen** hat — ein Stream über Mitternacht
-     * am Sonntag bleibt in der alten Woche. Ein Split wäre bei den Zeiten möglich, bei den
-     * Ø-Zuschauern aber nicht: die Aggregatspalten lassen sich nicht auf zwei Wochen aufteilen.
+     * Sessions of a calendar week, filtered by [TwitchStreamSession.startedAt]: a stream counts fully
+     * in the week it started. Splitting would work for durations but not for average viewers, since
+     * the aggregate columns cannot be divided between two weeks.
      */
     fun findByStreamerAndStartedAtGreaterThanEqualAndStartedAtLessThanOrderByStartedAtDesc(
         streamer: TwitchStreamer,
@@ -24,13 +23,12 @@ interface TwitchStreamSessionRepository : JpaRepository<TwitchStreamSession, Lon
         to: LocalDateTime,
     ): List<TwitchStreamSession>
 
-    /** Historie-Tabelle der Detailseite (Pageable steuert das Limit). */
     fun findByStreamerOrderByStartedAtDesc(
         streamer: TwitchStreamer,
         pageable: Pageable,
     ): List<TwitchStreamSession>
 
-    /** „Zuletzt live" — die jüngste Session, egal ob abgeschlossen oder laufend. */
+    /** Latest session, finished or running. */
     fun findFirstByStreamerOrderByStartedAtDesc(streamer: TwitchStreamer): Optional<TwitchStreamSession>
 
     fun deleteByStreamer(streamer: TwitchStreamer)

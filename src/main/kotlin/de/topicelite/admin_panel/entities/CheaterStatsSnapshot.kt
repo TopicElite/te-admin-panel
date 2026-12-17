@@ -9,27 +9,17 @@ import java.time.LocalDateTime
 import org.hibernate.Length
 
 /**
- * Das Ergebnis **eines** CheaterStats-Abrufs für **einen** Spieler.
+ * The result of **one** CheaterStats request for **one** player.
  *
- * ## Warum eine Tabelle für alle Endpunkte
- * Die sieben Antwortformate werden **gelesen und angezeigt, nicht gejoint**. Sieben Tabellen
- * hießen sieben Repositories, sieben Mapper und sieben Migrationen bei jeder Schemaänderung des
- * Anbieters — für Daten, die am Ende nur als Karte in der Nutzerakte landen.
+ * One table for all endpoints: the response formats are read and displayed, never joined. Only what ban
+ * thresholds and sorting need is a column of its own ([threatScore] … [vacBanned]); everything else stays
+ * in [rawJson], immune to provider schema changes and kept as evidence.
  *
- * Abgefragt werden muss nur das, was Ban-Schwellen und Sortierung brauchen; genau das steht als
- * eigene Spalte da ([threadScore] … [vacBanned]). Alles Übrige liegt in [rawJson] und ist damit
- * gegen Schemaänderungen immun — und zugleich das Beweismittel, wenn etwas an CheaterStats
- * gemeldet werden muss.
+ * `cheater_stats_entries` stays alongside as the **normalized** hit store for `checkUser` (servers + roles,
+ * one row per player and server) and carries the ban fallback when the API is down.
  *
- * ## `cheater_stats_entries` bleibt daneben bestehen
- * Die alte Tabelle ist der **normalisierte** Treffer-Speicher für `checkUser` (Server + Rollen,
- * je Spieler und Server eine Zeile) und trägt den Ban-Fallback bei API-Ausfall. Sie wird
- * weiterhin gefüllt; der Snapshot tritt daneben, nicht an ihre Stelle.
- *
- * > **Nebeneffekt, der einen Altmangel behebt:** Auch ein **sauberes** Ergebnis schreibt einen
- * > Snapshot (`found = false`, `hitCount = 0`). Bisher kam „Letzte Prüfung" aus
- * > `max(entries.lastChecked)` — ein Spieler ohne Treffer zeigte darum für immer „Noch nie
- * > geprüft", egal wie oft man ihn geprüft hatte.
+ * A **clean** result also writes a snapshot (`found = false`, `hitCount = 0`), so "last check" is known
+ * for players without hits too.
  */
 @Entity
 @Table(
@@ -49,43 +39,43 @@ class CheaterStatsSnapshot(
     @Column(nullable = false)
     var endpoint: CheaterStatsEndpoint,
 
-    /** Der gesendete Wert — Discord-ID, Lizenz oder Name (bei `ws` frei wählbar). */
+    /** The value sent: Discord ID, license or name (free choice for `ws`). */
     @Column(name = "query_value", nullable = false, length = 200)
     var queryValue: String,
 
-    /** Nur `checkMessages`: nach welchem Stichwort gesucht wurde. */
+    /** `checkMessages` only: the keyword searched for. */
     @Column(name = "query_keyword", length = 200)
     var queryKeyword: String? = null,
 
     @Column(name = "fetched_at", nullable = false)
     var fetchedAt: LocalDateTime = utcNow(),
 
-    /** Hat die API überhaupt etwas zu dem Spieler gefunden? */
+    /** Whether the API found anything about the player. */
     @Column(nullable = false)
     var found: Boolean = false,
 
-    /** Anzahl der Fundstücke — Server, Nachrichten oder Bans, je nach Endpunkt. */
+    /** Number of findings: servers, messages or bans, depending on the endpoint. */
     @Column(name = "hit_count", nullable = false)
     var hitCount: Int = 0,
 
     /**
-     * Preis **zum Abrufzeitpunkt**, nicht aus dem Enum nachgeschlagen. Ändert CheaterStats die
-     * Preisliste, bliebe die Verbrauchshistorie sonst rückwirkend falsch.
+     * Price **at request time**, not looked up from the enum, so the usage history stays correct when
+     * CheaterStats changes its price list.
      */
     @Column(name = "token_cost", nullable = false)
     var tokenCost: Int = 0,
 
-    /** `connect` | `panel` | `scheduler` — Muster wie `ImmigrationLog.source`. */
+    /** `connect` | `panel` | `scheduler`, same pattern as `ImmigrationLog.source`. */
     @Column(nullable = false, length = 20)
     var source: String = "connect",
 
-    /** Wer die Prüfung ausgelöst hat; `null` bei Connect und Scheduler. */
+    /** Who triggered the check; `null` for connect and scheduler. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "triggered_by_id")
     var triggeredBy: WebUser? = null,
 
-    // ── Kennzahlen: nullable, je Endpunkt befüllt ────────────────────────────
-    /** `threadscore` bzw. `ws.player.threatScore`. */
+    // ── Metrics: nullable, filled per endpoint ───────────────────────────────
+    /** `threadscore` or `ws.player.threatScore`. */
     @Column(name = "threat_score")
     var threatScore: Int? = null,
 
@@ -95,11 +85,11 @@ class CheaterStatsSnapshot(
     @Column(name = "confidence")
     var confidence: Int? = null,
 
-    /** `acbans.summary.riskScore` — als Double, die API liefert Nachkommastellen. */
+    /** `acbans.summary.riskScore`; a Double because the API returns decimals. */
     @Column(name = "risk_score")
     var riskScore: Double? = null,
 
-    /** Normalisiert auf Großbuchstaben, damit Vergleiche nicht an Schreibweisen scheitern. */
+    /** Normalized to upper case so comparisons do not fail on spelling. */
     @Column(name = "risk_level", length = 32)
     var riskLevel: String? = null,
 
@@ -113,9 +103,8 @@ class CheaterStatsSnapshot(
     var vacBanned: Boolean? = null,
 
     /**
-     * `acbans.summary.customerGuilds` — in wie vielen Cheat-Shops der Spieler als **Kunde**
-     * geführt wird. Die trennschärfste Einzelzahl der API: sie unterscheidet „war mal in dem
-     * Discord" von „hat dort gekauft".
+     * `acbans.summary.customerGuilds`: in how many cheat shops the player is listed as a **customer**.
+     * Distinguishes "was in that Discord" from "bought there".
      */
     @Column(name = "customer_guilds")
     var customerGuilds: Int? = null,
@@ -124,37 +113,35 @@ class CheaterStatsSnapshot(
     @Column(name = "servers_visited")
     var serversVisited: Int? = null,
 
-    /** `acbans.summary.gameBans` — Spielsperren bei Steam, getrennt von VAC. */
+    /** `acbans.summary.gameBans`: Steam game bans, separate from VAC. */
     @Column(name = "game_bans")
     var gameBans: Int? = null,
 
-    /** `acbans.summary.hwidCount` — Zahl bekannter Hardware-Kennungen. */
+    /** `acbans.summary.hwidCount`: number of known hardware IDs. */
     @Column(name = "hwid_count")
     var hwidCount: Int? = null,
 
-    /** `ws.player.distinctServers` — auf wie vielen verschiedenen Servern gebannt. */
+    /** `ws.player.distinctServers`: banned on how many different servers. */
     @Column(name = "distinct_servers")
     var distinctServers: Int? = null,
 
-    /** `ocean.relatedAccounts` — Zahl verknüpfter Zweitkonten. */
+    /** `ocean.relatedAccounts`: number of linked alt accounts. */
     @Column(name = "related_accounts")
     var relatedAccounts: Int? = null,
 
     /**
-     * `checkUser`: wie viele der [hitCount] Server eine **belastende Rolle** tragen.
+     * `checkUser`: how many of the [hitCount] servers carry an **incriminating role**.
      *
-     * Wird beim Abruf mit den **dann geltenden** Rollen-Stichwörtern berechnet und
-     * mitgeschrieben — wie [tokenCost] eine Momentaufnahme. Wer die Stichwortlisten ändert,
-     * ändert damit nicht rückwirkend alte Snapshots; der neue Wert gilt ab der nächsten Prüfung.
-     * Die Alternative wäre, bei jeder Anzeige neu über die Rollen zu laufen — dann stünde in der
-     * Ban-Begründung eine andere Zahl als die, die den Bann ausgelöst hat.
+     * Computed at request time with the role keywords **valid then**, a snapshot like [tokenCost]. Changing
+     * the keyword lists does not rewrite old snapshots, so a ban reason always shows the number that
+     * triggered the ban.
      */
     @Column(name = "flagged_server_count")
     var flaggedServerCount: Int? = null,
 
     /**
-     * Die vollständige Antwort. `LONGTEXT`, aber vom Service auf ~60 000 Zeichen gekappt — eine
-     * durchgedrehte Antwort soll keine Zeile sprengen.
+     * The full response. `LONGTEXT`, but capped by the service at about 60,000 characters so a runaway
+     * response cannot blow up a row.
      */
     @Column(name = "raw_json", length = Length.LONG32)
     var rawJson: String? = null,

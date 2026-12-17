@@ -34,7 +34,7 @@ import java.time.Duration
 import java.time.LocalDateTime
 
 /**
- * First-run setup and recovery (`docs/owner-and-permissions.md`, plan 2.10, security measure S3).
+ * First-run setup and recovery (`docs/owner-and-permissions.md`).
  *
  * - **Setup mode** = no login provider configured. [SetupModeFilter] sends every page to `/setup`.
  * - On start the panel issues a **setup code** (128 bit) if it is in setup mode or a recovery was
@@ -272,7 +272,7 @@ class SetupService internal constructor(
     }
 
     /**
-     * The setup was done in one browser, the first owner login happens in another (ERR-001). Completing needs a
+     * The setup was done in one browser, the first owner login happens in another. Completing needs a
      * redeemed code (someone read the log or the code file), a configured login provider and an ID from
      * `panel.owners` — never an adopted one, adoption stays in the session with the code. Language and time zone
      * were stored with the code already; the other session's grant ends with the flow.

@@ -4,9 +4,8 @@ import de.topicelite.admin_panel.discord.texts.BotTexts
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Gruppierung der Discord-Log-Ereignisse (Reihenfolge = Reihenfolge auf der Seite).
- * [label] ist der Text in den Log-Einträgen in Discord (`DiscordLogFormatter`, Systemsprache über
- * `BotTexts`); auf der Seite steht `discord-admin.log-category.<wert>`.
+ * Group of Discord log events (order = order on the page). [label] is the text in the log entries in Discord
+ * (`DiscordLogFormatter`, system language via `BotTexts`); the page shows `discord-admin.log-category.<value>`.
  */
 enum class DiscordLogCategory : Translatable {
     MEMBER,
@@ -21,7 +20,7 @@ enum class DiscordLogCategory : Translatable {
 
     override val labelKey: String get() = "discord-admin.log-category.${name.lowercase()}"
 
-    /** Name der Gruppe in der Fußzeile eines Log-Eintrags, in der Systemsprache. */
+    /** Name of the group in the footer of a log entry, in the system language. */
     fun label(bot: BotTexts): String = when (this) {
         MEMBER -> bot.get("bot.logs.category.member")
         MESSAGE -> bot.get("bot.logs.category.message")

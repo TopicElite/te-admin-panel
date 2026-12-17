@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
 
-/** Sicherheits-Konfiguration (`/admin/config/security`): Prüfung des Discord-Kontoalters. CheaterStats: [CheaterStatsConfigController]. */
+/** Security configuration (`/admin/config/security`): Discord account age check. CheaterStats: [CheaterStatsConfigController]. */
 @Controller
 class SecurityConfigController(
     private val securityConfigRepository: SecurityConfigRepository,

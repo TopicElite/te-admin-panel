@@ -3,7 +3,7 @@ package de.topicelite.admin_panel.settings
 import de.topicelite.admin_panel.i18n.UiMessage
 
 /**
- * Appearance of the panel (tab "Erscheinungsbild"). Read through `branding/Branding`, which adds the
+ * Appearance of the panel (tab "Appearance"). Read through `branding/Branding`, which adds the
  * fallbacks. The images are uploaded on the same tab; their settings only hold the name of the stored
  * file (`branding/BrandingImageStore`). Public docs: `docs/configuration.md`.
  */

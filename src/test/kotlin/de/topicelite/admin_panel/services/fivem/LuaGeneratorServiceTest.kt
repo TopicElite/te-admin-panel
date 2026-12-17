@@ -51,7 +51,7 @@ class LuaGeneratorServiceTest {
 
     @Test
     fun `basicneeds adds to Config Items instead of replacing it`() {
-        // Loaded after config.lua of esx_basicneeds: bread and water of the operator must stay (DOK-005).
+        // Loaded after config.lua of esx_basicneeds: bread and water of the operator must stay.
         val lua = service.generateBasicneeds(
             listOf(item("cola", consumable = true, consumeType = ConsumeType.DRINK, consumeStatus = 150000)),
             includeDrafts = true,
@@ -125,22 +125,21 @@ class LuaGeneratorServiceTest {
 
     @Test
     fun `basicneeds Default-Anim nutzt name und settings, niemals clip`() {
-        // esx_basicneeds/client/main.lua liest anim.name und reicht anim.settings an
-        // TaskPlayAnim durch. Mit clip und ohne settings laeuft dort table.unpack(nil)
-        // in einen Laufzeitfehler und der Spieler kann bis zum Reconnect nichts mehr
-        // konsumieren (Vorfall 22.08.2026).
+        // esx_basicneeds/client/main.lua reads anim.name and passes anim.settings on to
+        // TaskPlayAnim. With clip and without settings, table.unpack(nil) raises a runtime
+        // error there and the player cannot consume anything until reconnecting.
         val items = listOf(
             item("bread", consumable = true, consumeType = ConsumeType.FOOD, consumeStatus = 200000),
             item("cola", consumable = true, consumeType = ConsumeType.DRINK, consumeStatus = 150000),
         )
         val lua = service.generateBasicneeds(items, includeDrafts = true)
 
-        // _fp wie bei allen importierten Burger-Items (ConsumeDefaults)
+        // _fp as with all imported burger items (ConsumeDefaults)
         assertContains(lua, "name = 'mp_player_int_eat_burger_fp',")
         assertContains(lua, "name = 'loop_bottle',")
         assertFalse(lua.contains("clip = "), "esx_basicneeds liest anim.name, nicht anim.clip")
 
-        // settings ist Pflicht: es wird via table.unpack an TaskPlayAnim gereicht
+        // settings is required: it is passed to TaskPlayAnim via table.unpack
         val settingsCount = lua.split("settings = { 8, -8, -1, 49, 0, 0, 0, 0 },").size - 1
         assertTrue(
             settingsCount == 2,
@@ -158,7 +157,7 @@ class LuaGeneratorServiceTest {
         assertContains(lua, "{ label = 'An' },")
     }
 
-    // ── Raw-Lua mit Code und Item-Erweiterungen ──────────────────────
+    // ── Raw Lua with code and item extensions ────────────────────────
     private val codeRaw = "client = { export = 'radio.use' },\nbuttons = { { label = 'An', action = function(slot) print(slot) end } },"
 
     @Test
@@ -222,7 +221,7 @@ class LuaGeneratorServiceTest {
         assertContains(e.message!!, "broken")
     }
 
-    // ── Shops: grade + metadata je Inventar-Zeile ────────────────────
+    // ── Shops: grade + metadata per inventory line ───────────────────
     private fun shop() = ShopDefinition(shopKey = "PoliceArmoury", label = "Waffenschrank", id = 1L)
 
     private fun shopItem(
@@ -272,7 +271,7 @@ class LuaGeneratorServiceTest {
 
     @Test
     fun `metadata values Kotlin parses as numbers but Lua does not are quoted`() {
-        // toDoubleOrNull() nimmt all das an — unverpackt wäre es in der Lua ein Syntaxfehler bzw. eine globale Variable
+        // toDoubleOrNull() accepts all of these; unwrapped they would be a syntax error or a global variable in Lua
         val lua = shopLua(shopItem("radio", metadataText = "a=+5; b=1d; c=NaN; d=-Infinity; e=0x1p3; f=-2.5e3"))
         assertContains(lua, "metadata = { a = '+5', b = '1d', c = 'NaN', d = '-Infinity', e = '0x1p3', f = -2.5e3 }")
     }
@@ -303,7 +302,7 @@ class LuaGeneratorServiceTest {
 
     @Test
     fun `smoke item without values falls back to preset`() {
-        // Ohne Positions/Anims bricht das escrowed Script beim Benutzen ab — leer heißt Vorlage.
+        // Without Positions/Anims the escrowed script breaks on use, so empty means preset.
         val lua = service.generateSmoke(listOf(smoke("kippe", SmokeCategory.SMOKING_ITEM, "NEED_LIGHTER")), includeDrafts = true)
         assertContains(lua, "['kippe'] = {")
         assertContains(lua, "Type = 'NEED_LIGHTER',")
@@ -311,7 +310,7 @@ class LuaGeneratorServiceTest {
         assertContains(lua, "Setting = { Size = 100, Remove = 0.3, Time = 3 },")
         assertContains(lua, "Positions = {")
         assertContains(lua, "Anims = {")
-        // Wirkung und Husten werden NICHT vorbelegt: leer heißt keine Wirkung / nie
+        // Effect and cough are NOT preset: empty means no effect / never
         assertContains(lua, "Status = {},")
         assertContains(lua, "CoughChance = false,")
     }
@@ -351,7 +350,7 @@ class LuaGeneratorServiceTest {
         assertContains(lua, "Config.SmokingItems = {}")
     }
 
-    // ── Zahlen-Tokens und Daten-Lua: kein Code in den Configs ────────
+    // ── Number tokens and data Lua: no code in the configs ───────────
     @Test
     fun `shop groups locations and targets reject code`() {
         fun lua(s: ShopDefinition) = service.generateShops(listOf(s), emptyMap(), includeDrafts = true)
@@ -384,7 +383,7 @@ class LuaGeneratorServiceTest {
             "pos = vec3(1, 2, os.time())",
             "pos = vec3(1, 2, 3).x",
             "x = 1 --[[\nos.exit()]]",
-            // Kommentar nur mit \r beendet: indentRaw macht daraus eine eigene Zeile mit dem Code
+            // Comment ended by \r only: indentRaw turns it into a line of its own with the code
             "pos = vec3(1, 2, 3), -- c\ros.execute('x')",
             "x = 'a\\z\n b'",
             "x = " + "{".repeat(60) + "}".repeat(60),

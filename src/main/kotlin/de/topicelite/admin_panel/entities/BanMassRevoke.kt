@@ -17,35 +17,34 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Eine Massen-Entbannung (`/bans/mass-unban`), z. B. nach einer Fehlbann-Welle des
- * Anti-Cheats. Hält Begründung, Filter und Status; die einzelnen Banns stehen in
- * [BanMassRevokeItem]. Wird **nie** gelöscht — es ist das Protokoll. Siehe
+ * A mass unban (`/bans/mass-unban`), e.g. after a wave of false anti-cheat bans. Holds reason, filter and
+ * status; the individual bans are in [BanMassRevokeItem]. **Never** deleted: it is the log. See
  * `docs/handbook/sanctions.md#mass-unban`.
  */
 @Entity
 @Table(indexes = [Index(columnList = "createdAt")])
 data class BanMassRevoke(
-    /** Wer ausgelöst hat — `User`, nicht `WebUser`, wie bei den anderen Aktions-Historien. */
+    /** Who triggered it; `User`, not `WebUser`, like the other action histories. */
     @ManyToOne
     var createdBy: User? = null,
     var createdAt: LocalDateTime = utcNow(),
-    /** Pflichtbegründung (≥ 10 Zeichen). Jeder Ban bekommt `mass-unban.revoke-reason` („Mass unban #<id>: <reason>“) in der Systemsprache. */
+    /** Mandatory reason (≥ 10 characters). Every ban gets `mass-unban.revoke-reason` ("Mass unban #<id>: <reason>") in the system language. */
     @Column(length = Length.LONG32)
     var reason: String = "",
-    /** Gespeicherter Filter — für „Nachzügler“: später eingehende Banns, die genauso passen. */
+    /** Stored filter, for stragglers: bans arriving later that match the same way. */
     var filterFrom: LocalDateTime = utcNow(),
     var filterTo: LocalDateTime = utcNow(),
-    /** `BanSource`-Namen, kommagetrennt. */
+    /** `BanSource` names, comma-separated. */
     var filterSources: String = "",
-    /** Erkennungen (erste Zeile des AC-Grunds), je Zeile eine. Leer = alle. */
+    /** Detections (first line of the AC reason), one per line. Empty = all. */
     @Column(length = Length.LONG32)
     var filterDetections: String = "",
-    /** Spieler über einen privaten Thread im Sanktions-Kanal benachrichtigen (nur Prod). */
+    /** Notify players via a private thread in the sanctions channel (only on the instance sending to Discord). */
     var notifyPlayers: Boolean = false,
     @JdbcTypeCode(SqlTypes.VARCHAR)
     var status: BanMassRevokeStatus = BanMassRevokeStatus.RUNNING,
     var finishedAt: LocalDateTime? = null,
-    /** Sammel-Post und Spieler-Nachrichten sind raus (einmal je Aktion, nicht bei Nachzüglern erneut). */
+    /** Summary post and player messages are out (once per action, not again for stragglers). */
     var announced: Boolean = false,
     @ManyToOne
     var undoneBy: User? = null,
@@ -66,9 +65,9 @@ data class BanMassRevoke(
 }
 
 /**
- * Ein Panel-Ban innerhalb einer [BanMassRevoke]. Ban-Evasion-Kopien bekommen eine eigene Zeile
- * ([evasionCopy] = true, Status `NO_ID`). Das WaveShield-Ergebnis steht zusätzlich am Ban selbst
- * (`UserBan.antiCheatUnbanStatus`), damit die Akte es auch ohne diese Tabelle zeigt.
+ * One panel ban within a [BanMassRevoke]. Ban evasion copies get their own row ([evasionCopy] = true,
+ * status `NO_ID`). The WaveShield result is also stored on the ban itself (`UserBan.antiCheatUnbanStatus`)
+ * so the user file shows it without this table.
  */
 @Entity
 @Table(indexes = [Index(columnList = "action_id")])
@@ -79,22 +78,22 @@ data class BanMassRevokeItem(
     var ban: UserBan? = null,
     var antiCheatId: String? = null,
     var evasionCopy: Boolean = false,
-    /** Panel-Sperre aufgehoben. */
+    /** Panel ban lifted. */
     var panelDone: Boolean = false,
     @JdbcTypeCode(SqlTypes.VARCHAR)
     var wsStatus: AntiCheatUnbanStatus = AntiCheatUnbanStatus.PENDING,
     @Column(length = Length.LONG32)
     var wsError: String? = null,
     var attempts: Int = 0,
-    /** Als Nachzügler hinzugekommen (nach dem ersten Lauf). */
+    /** Added as a straggler (after the first run). */
     var straggler: Boolean = false,
-    /** Durch „Rückgängig“ wieder aktiv gesetzt. */
+    /** Set active again by "undo". */
     var undone: Boolean = false,
-    /** Spieler hat seine „Bann aufgehoben“-Nachricht bekommen (bzw. es wurde versucht). */
+    /** The player got (or was attempted to get) the "ban lifted" message. */
     var notified: Boolean = false,
     /**
-     * In der Vorschau **abgewählt** — bleibt aktiv, steht nur im Protokoll. Ohne diese Zeile käme
-     * der Ban auf der Detailseite fälschlich als „Nachzügler“ wieder (Dev-Test 1.86.0).
+     * **Deselected** in the preview: stays active, only listed in the log. Without this row the ban would
+     * wrongly show up again as a straggler on the detail page.
      */
     var skipped: Boolean = false,
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)

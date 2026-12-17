@@ -13,7 +13,7 @@ import org.springframework.security.oauth2.core.AuthorizationGrantType
 import org.springframework.stereotype.Component
 
 /**
- * OAuth2 login providers built from the settings (tab "Anmeldung") instead of `application.properties`:
+ * OAuth2 login providers built from the settings (tab "Login") instead of `application.properties`:
  * Discord from `login.discord.*`, further OIDC/OAuth2 providers from `login_provider`
  * ([LoginProviderRegistrations]). The Discord registration is rebuilt after a [SettingChangedEvent] of a
  * `login.*` key, so a new client ID or secret applies to the next login without a restart.

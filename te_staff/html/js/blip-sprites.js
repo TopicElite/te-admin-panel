@@ -1,9 +1,9 @@
-/* Blip-Symbole fuer die Auswahl im Panel (generiert, nicht von Hand aendern).
- * Quelle: FiveM-Blipliste https://docs.fivem.net/docs/game-references/blips/ (22.10.2026), 801 Symbole;
- * Nummern ohne Bild (rote Platzhalter der Doku) sind weggelassen. Ein Sprite-Sheet, 32px je Feld,
- * 30 Spalten. Die Bilder sind weiss mit schwarzem Rand; eingefaerbt wird wie im Spiel per
- * Multiplizieren (Weiss -> Blipfarbe, Schwarz bleibt), Maske = dasselbe Bild.
- * Gleiche Datei in src/main/resources/static/js/ (Web-Panel) und te_staff/html/js/ (IC-Menue).
+/* Blip icons for the picker (generated, do not edit by hand).
+ * Source: FiveM blip list https://docs.fivem.net/docs/game-references/blips/, 801 icons;
+ * numbers without an image (red placeholders in the docs) are left out. One sprite sheet, 32px per cell,
+ * 30 columns. The images are white with a black outline; tinting works as in the game by
+ * multiplying (white -> blip colour, black stays), mask = the same image.
+ * Same file in src/main/resources/static/js/ (web panel) and te_staff/html/js/ (IC menu).
  */
 (function (global) {
     'use strict';
@@ -13,11 +13,11 @@
     LIST.forEach(function (s, i) { INDEX[s[0]] = i; });
 
     global.BlipSprites = {
-        list: LIST,                                   // [[nummer, name], ...] aufsteigend
+        list: LIST,                                   // [[number, name], ...] ascending
         has: function (id) { return INDEX[Number(id)] !== undefined; },
         name: function (id) { var i = INDEX[Number(id)]; return i === undefined ? null : LIST[i][1]; },
-        /* Inline-Stil fuer ein Symbol: nur Spalte/Zeile als CSS-Variablen. Bild, Maske, Groesse und
-           Einfaerbung macht die Klasse .blip-icon (Farbe ueber --blip-color). Unbekannt -> ''. */
+        /* Inline style for one icon: only column/row as CSS variables. Image, mask, size and
+           tint come from the class .blip-icon (colour via --blip-color). Unknown -> ''. */
         vars: function (id) {
             var i = INDEX[Number(id)];
             if (i === undefined) return '';

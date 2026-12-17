@@ -7,13 +7,14 @@ import de.topicelite.admin_panel.gameserver.ssh.ProcessRunner
 import de.topicelite.admin_panel.gameserver.ssh.SshClient
 import org.springframework.stereotype.Component
 import java.io.IOException
+import java.time.Duration
 
 class TransferFailedException(message: String, ui: UiMessage? = null) : FileAccessException(message, ui)
 
 /** One side of a copy. [absolutePath] must come from a checked `FileAccess`. */
 data class RsyncPath(val host: FileHost, val absolutePath: String)
 
-/** Receives what rsync reports while it runs. */
+/** Receives what a transfer reports while it runs. */
 interface TransferProgress {
     /** A transferred file or a message of rsync or ssh. */
     fun line(text: String) {}
@@ -31,6 +32,15 @@ class Rsync(
     private val ssh: SshClient,
     private val processes: ProcessRunner,
 ) {
+    /**
+     * rsync can be started on the panel host and understands its paths: never on Windows, where a path `C:/…`
+     * would be the host `C`. Asked once; installing rsync later needs a restart of the panel.
+     */
+    val availableLocally: Boolean by lazy {
+        !System.getProperty("os.name").orEmpty().startsWith("Windows") &&
+            runCatching { processes.run(listOf("rsync", "--version"), ByteArray(0), VERSION_TIMEOUT).exitCode == 0 }.getOrDefault(false)
+    }
+
     /** Copies [source] itself, file or folder, into [targetFolder]. rsync reaches only one host over SSH. */
     fun copyInto(source: RsyncPath, targetFolder: RsyncPath, progress: TransferProgress) {
         val command = command(source, targetFolder)
@@ -63,6 +73,8 @@ class Rsync(
     }
 
     internal companion object {
+        val VERSION_TIMEOUT: Duration = Duration.ofSeconds(10)
+
         /** `--no-inc-recursive` counts all files first; otherwise the percentage of `progress2` jumps back. */
         val OPTIONS = listOf("-a", "--protect-args", "--timeout=300", "--info=name1,progress2", "--no-inc-recursive")
 

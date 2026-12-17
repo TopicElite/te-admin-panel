@@ -14,23 +14,16 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Öffentliche Fraktions-Bekanntmachung — der Text, der nach außen geht (heute: der
- * Fraktionsinformations-Channel).
+ * Public faction announcement: the text that goes out (the faction information channel).
  *
- * **Eigene Entity statt „aus Warn/Auflösung abgeleitet".** Der öffentliche Text ist redaktionell:
- * andere Formulierung, ohne interne Gründe, unabhängig editier- und zurückziehbar. Es gibt
- * Bekanntmachungen ohne internen Vorgang („X ist hiermit offiziell") und interne Vorgänge ohne
- * Bekanntmachung. [sourceWarn] / [sourceAlliance] halten den Bezug fest, wo es einen gibt.
- *
- * **Erweiterungspunkt Discord:** aktuell wird nichts gepostet, der fertige Text steht als
- * Vorschau zum Kopieren in der UI. Zum Nachrüsten reichen drei Dinge: ein Feld
- * `discordMessageId: Long?` hier, ein Ereignis in `ChannelBindingEvent` und eine
- * `NotificationService`-Methode, die `FactionAnnouncementService.buildAnnouncementText()`
- * aufruft — diese Funktion existiert bereits und ist frei von Seiteneffekten.
+ * **Own entity instead of derived from warn/dissolution.** The public text is editorial: different wording,
+ * no internal reasons, editable and withdrawable on its own. There are announcements without an internal
+ * case and internal cases without announcement; [sourceWarn] / [sourceAlliance] record the link where
+ * there is one.
  */
 @Entity
 data class FactionAnnouncement(
-    /** `null` = allgemeine Meldung ohne Bezug auf eine bestimmte Fraktion. */
+    /** `null` = general notice not tied to a specific faction. */
     @ManyToOne
     var faction: Faction? = null,
     @JdbcTypeCode(SqlTypes.VARCHAR)
@@ -47,10 +40,8 @@ data class FactionAnnouncement(
     var createdBy: WebUser? = null,
     var createdAt: LocalDateTime = utcNow(),
     /**
-     * Gesetzt, sobald der Text nach Discord gepostet wurde. Dient zugleich als Sperre gegen
-     * doppeltes Veröffentlichen — `null` heißt „noch nicht draußen".
-     *
-     * Bleibt auf Dev immer `null`: [NotificationService] postet nur, wenn die Instanz an Discord sendet.
+     * Set once the text was posted to Discord; also the lock against publishing twice (`null` = not out
+     * yet). Stays `null` on instances that do not send to Discord ([NotificationService]).
      */
     var discordMessageId: Long? = null,
     var publishedToDiscordAt: LocalDateTime? = null,
@@ -64,12 +55,11 @@ data class FactionAnnouncement(
     @Column(length = Length.LONG32)
     var withdrawnReason: String? = null,
     /**
-     * Discord-Nachricht, aus der dieser Eintrag beim einmaligen Import stammt.
+     * Discord message this entry came from in the one-time import. For imported announcements it is the
+     * **same** message as [discordMessageId]: the entry mirrors an already published post.
      *
-     * Bei importierten Bekanntmachungen ist dies **dieselbe** Nachricht wie [discordMessageId]: der Eintrag bildet einen bereits veröffentlichten Post ab.
-     *
-     * Zugleich der Idempotenz-Schlüssel: der Import überspringt Nachrichten, zu denen schon ein
-     * Eintrag existiert — er lässt sich damit gefahrlos wiederholen.
+     * Also the idempotency key: the import skips messages that already have an entry, so it can be
+     * repeated safely.
      */
     var sourceMessageId: Long? = null,
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)

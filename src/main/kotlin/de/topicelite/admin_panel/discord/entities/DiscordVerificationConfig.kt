@@ -20,22 +20,22 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Singleton: Verifizierungs-Panel mit **einem** Button (`te_cm_verify`). Ein Klick vergibt
- * [grantRoleIds] und entzieht [removeRoleIds]. Zugriff über `DiscordVerificationConfigService`.
+ * Singleton: verification panel with **one** button (`te_cm_verify`). A click grants [grantRoleIds] and removes
+ * [removeRoleIds]. Access through `DiscordVerificationConfigService`.
  *
- * [messageChannelId]/[messageId] zeigen auf die tatsächlich gepostete Nachricht und werden
- * **nur** vom Publisher über `updateMessageRef` gesetzt — `save()` lässt sie unangetastet.
- * Weicht [channelId] von [messageChannelId] ab, postet der Publisher beim nächsten Senden neu.
+ * [messageChannelId]/[messageId] point to the message actually posted and are set **only** by the publisher through
+ * `updateMessageRef`; `save()` leaves them untouched. If [channelId] differs from [messageChannelId], the publisher
+ * posts anew on the next send.
  */
 @Entity
 @Table(name = "discord_verification_config")
 class DiscordVerificationConfig(
     var enabled: Boolean = false,
 
-    /** Gewünschter Kanal für das Panel. */
+    /** Desired channel for the panel. */
     var channelId: Long = 0L,
 
-    /** Kanal, in dem die gepostete Nachricht liegt (0 = nie gesendet). */
+    /** Channel holding the posted message (0 = never sent). */
     var messageChannelId: Long = 0L,
 
     var messageId: Long = 0L,
@@ -50,7 +50,7 @@ class DiscordVerificationConfig(
     @Column(length = 80)
     var buttonLabel: String = "Verifizieren",
 
-    /** Unicode-Emoji oder `<:name:id>` / `<a:name:id>`; leer = ohne Emoji. */
+    /** Unicode emoji or `<:name:id>` / `<a:name:id>`; empty = no emoji. */
     @Column(length = 100)
     var buttonEmoji: String = "✅",
 
@@ -70,7 +70,7 @@ class DiscordVerificationConfig(
     @Column(name = "role_id")
     var removeRoleIds: MutableSet<Long> = mutableSetOf(),
 
-    /** Mindestalter des Discord-Kontos in Tagen; 0 = keine Prüfung. */
+    /** Minimum age of the Discord account in days; 0 = no check. */
     var minAccountAgeDays: Int = 0,
 
     @Column(length = Length.LONG32)
@@ -82,36 +82,36 @@ class DiscordVerificationConfig(
     @Column(length = Length.LONG32)
     var tooYoungMessage: String = "Dein Discord-Konto ist noch zu neu. Bitte versuche es später erneut.",
 
-    // Regel-Fenster: zuschaltbar, Standard aus
+    // Rules dialog: optional, off by default
 
-    /** An: Der Button öffnet erst ein Fenster mit Regeln, Pflicht-Haken und ggf. Kontrollfrage. */
+    /** On: the button first opens a dialog with rules, a required checkbox and an optional control question. */
     @Column(nullable = false)
     var rulesEnabled: Boolean = false,
 
-    /** Zweiter Button „Formular lädt nicht?“ — Regeln als Nachricht mit Antwort-Buttons. */
+    /** Second button "Form not loading?": the rules as a message with answer buttons. */
     @Column(nullable = false)
     var rulesFallback: Boolean = true,
 
-    /** Fenstertitel (Discord: höchstens 45 Zeichen). */
+    /** Dialog title (Discord: at most 45 characters). */
     @Column(length = 45, nullable = false)
     var rulesTitle: String = "Server-Regeln",
 
-    /** Regel-Kurzfassung (Markdown), oben im Fenster als Infotext. */
+    /** Short version of the rules (Markdown), shown as info text at the top of the dialog. */
     @Column(length = Length.LONG32, nullable = false)
     var rulesText: String = "",
 
-    /** Text neben dem Pflicht-Haken (höchstens 100 Zeichen). */
+    /** Text next to the required checkbox (at most 100 characters). */
     @Column(length = 100, nullable = false)
     var rulesCheckboxText: String = "Ich habe die Regeln gelesen und akzeptiere sie.",
 
-    /** Kontrollfrage (höchstens 45 Zeichen); leer = keine Frage. */
+    /** Control question (at most 45 characters); empty = no question. */
     @Column(length = 45, nullable = false)
     var rulesQuestion: String = "",
 
     @Column(length = 100, nullable = false)
     var rulesCorrectAnswer: String = "",
 
-    /** Falsche Antworten, eine je Zeile (1–9). */
+    /** Wrong answers, one per line (1–9). */
     @Column(length = Length.LONG32, nullable = false)
     var rulesWrongAnswers: String = "",
 

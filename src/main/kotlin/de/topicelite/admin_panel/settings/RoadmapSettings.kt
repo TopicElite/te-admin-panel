@@ -3,8 +3,8 @@ package de.topicelite.admin_panel.settings
 import de.topicelite.admin_panel.modules.PanelModules
 
 /**
- * Roadmap mirror of the Plane tickets and the JSON export for a website (Settings → Integrationen →
- * Roadmap und Website). Section per Plane state comes from the Plane mappings. Public docs: `docs/integrations.md`.
+ * Roadmap mirror of the Plane tickets and the JSON export for a website (Settings → Integrations →
+ * Roadmap and website). Section per Plane state comes from the Plane mappings. Public docs: `docs/integrations.md`.
  */
 object RoadmapSettings {
     private val MODULE = PanelModules.CHANGELOG.key

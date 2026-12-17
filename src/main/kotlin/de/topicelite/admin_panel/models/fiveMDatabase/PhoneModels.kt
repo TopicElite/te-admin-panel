@@ -1,11 +1,10 @@
 package de.topicelite.admin_panel.models.fiveMDatabase
 
 /**
- * Ergebnis eines Telefonnummern-Wechsels oder einer Handy-Entfernung
- * (siehe `services/fivem/FiveMPhoneNumberService`).
+ * Result of a phone number change or phone removal (see `services/fivem/FiveMPhoneNumberService`).
  *
- * `message` übersetzt der Controller und gibt sie als Flash-Attribut in die UI —
- * die vollständigen Details (Tabellenliste, Fehler) stehen im Server-Log und in der `UserNote`.
+ * The controller translates `message` and passes it to the UI as a flash attribute; the full details
+ * (table list, errors) are in the server log and the `UserNote`.
  */
 data class PhoneChangeResult(
     val success: Boolean,

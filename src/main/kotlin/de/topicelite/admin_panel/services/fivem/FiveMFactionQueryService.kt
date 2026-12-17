@@ -15,20 +15,13 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /**
- * Lesezugriffe auf die FiveM-Game-DB für die Fraktionsverwaltung.
+ * Read access to the game database for faction management.
  *
- * **Warum eine eigene Klasse statt Anbau an [FiveMUserService]:** dort arbeitet die
- * Charakter-Suche durchgängig mit `LOWER(u.job) LIKE LOWER('%wert%')`. Für eine
- * Fraktions-Mitgliederliste ist das falsch — `police` würde dann auch `state_police` und
- * `police_academy` einsammeln. Hier wird ausschließlich **exakt** verglichen.
+ * Separate from [FiveMUserService], whose character search matches jobs with `LIKE '%value%'`: for a
+ * member list `police` would then also collect `state_police`. Here jobs are compared **exactly**.
  *
- * **`null` vs. `emptyList()`:** [GameSessions.onPrimary] gibt bei einem SQL-Fehler
- * (DB weg, falsche Zugangsdaten) `null` zurück. Diese Unterscheidung wird hier bewusst nach
- * oben durchgereicht statt mit `?: emptyList()` zu verschlucken — sonst sähe „FiveM-DB nicht
- * erreichbar" in der UI genauso aus wie „Fraktion hat keine Mitglieder".
- *
- * Alles läuft über die Schema-Zuordnung (`gameschema/`): Charaktere über `character`, Anstellungen eines
- * Multijob-Skripts über `employment`.
+ * **`null` vs. `emptyList()`:** [GameSessions.onPrimary] returns `null` on an SQL error. This is passed
+ * up deliberately, otherwise "game database unreachable" would look like "faction has no members".
  */
 @Service
 class FiveMFactionQueryService(
@@ -112,27 +105,25 @@ class FiveMFactionQueryService(
     }
 
     /**
-     * Live-Daten zu den manuell verknüpften Charakteren — eine Query für alle, nicht je Mitglied
-     * eine. Fehlt ein Identifier im Ergebnis, existiert der Charakter nicht mehr; die UI zeigt
-     * dann den gespeicherten Namens-Snapshot mit Hinweis.
+     * Live data of the manually linked characters in one query. A missing identifier in the result means
+     * the character no longer exists; the UI then shows the stored name snapshot with a hint.
      */
     fun getCharactersByIdentifiers(ids: Collection<CharacterId>): Map<String, FactionJobMember> {
         if (ids.isEmpty()) return emptyMap()
         return members(characters.findAll(ids).orEmpty()).associateBy { it.identifier }
     }
 
-    /** Autocomplete im „Mitglied verknüpfen"-Modal und Charakter-Treffer der Suche; über die Schema-Zuordnung. */
     fun searchCharactersForLink(query: String): List<FactionJobMember> {
         val trimmed = query.trim()
         if (trimmed.length < 2) return emptyList()
         return members(characters.searchByNameOrKey(trimmed, LINK_SEARCH_LIMIT).orEmpty())
     }
 
-    /** Prüft, ob es den Charakter überhaupt gibt — verhindert Karteileichen beim Verknüpfen. */
+    /** Prevents linking characters that do not exist. */
     fun findCharacter(id: CharacterId): FactionJobMember? =
         characters.find(id)?.let { members(listOf(it)).first() }
 
-    /** Charaktere aus der Schema-Zuordnung als Mitglieder; die Stufe am Boden in **einer** Folgeabfrage. */
+    /** The death stage is loaded in **one** follow-up query. */
     private fun members(found: List<GameCharacter>): List<FactionJobMember> {
         val stages = deathStages.of(found.map { it.id.value })
         return found.map { c ->

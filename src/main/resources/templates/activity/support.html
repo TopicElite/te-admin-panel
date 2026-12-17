@@ -55,7 +55,7 @@
                    th:classappend="${mode == 'month'} ? 'active' : ''" th:text="#{activity.support.mode.month}">Monat</a>
             </div>
 
-            <!-- Wochenselektor -->
+            <!-- Week selector -->
             <form th:if="${mode == 'week'}" method="get" action="/activity/support"
                   style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
                 <input type="hidden" name="mode" value="week">
@@ -75,7 +75,7 @@
                 </select>
             </form>
 
-            <!-- Monatsselektor -->
+            <!-- Month selector -->
             <form th:if="${mode == 'month'}" method="get" action="/activity/support"
                   style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
                 <input type="hidden" name="mode" value="month">
@@ -198,7 +198,7 @@
                                 <span class="t-nowrap" th:text="${row.webUser.user.username}">Username</span>
                             </div>
                         </td>
-                        <!-- Team Beitritt -->
+                        <!-- Team join -->
                         <td th:data-label="#{activity.support.col.team-join}"
                             th:attr="data-sort-value=${row.webUser.teamJoinDate != null ? #times.format(row.webUser.teamJoinDate, 'yyyy-MM-dd') : ''}">
                             <span th:if="${row.webUser.teamJoinDate != null}"
@@ -230,7 +230,7 @@
                                   style="cursor: help;">~</span>
                             <span th:text="${row.ticketMessageCount}">0</span>
                         </td>
-                        <!-- Einreise-Dienst -->
+                        <!-- Immigration duty -->
                         <td th:data-label="#{activity.support.col.immigration-duty}"
                             th:attr="data-sort-value=${row.immigrationDutySeconds}">
                             <span th:if="${row.immigrationDutySeconds >= 3600}"
@@ -241,7 +241,7 @@
                                   th:text="${row.immigrationDutySeconds} + 's'">0s</span>
                             <span th:if="${row.immigrationDutySeconds == 0}" class="t-muted">–</span>
                         </td>
-                        <!-- Einreise-Dienst Anzahl -->
+                        <!-- Immigration duty count -->
                         <td th:data-label="#{activity.support.col.immigration-duty-count}"
                             th:attr="data-sort-value=${row.immigrationDutyCount}">
                             <span th:if="${row.immigrationDutyCount > 0}"
@@ -254,7 +254,7 @@
                                   th:text="${row.immigrationCount}">0</span>
                             <span th:if="${row.immigrationCount == 0}" class="t-muted">–</span>
                         </td>
-                        <!-- Duty-Modus (te_staff) -->
+                        <!-- Duty mode (te_staff) -->
                         <td th:data-label="#{activity.support.col.staff-duty}"
                             th:attr="data-sort-value=${row.staffDutySeconds}">
                             <span th:if="${row.staffDutySeconds >= 3600}"
@@ -265,14 +265,14 @@
                                   th:text="${row.staffDutySeconds} + 's'">0s</span>
                             <span th:if="${row.staffDutySeconds == 0}" class="t-muted">–</span>
                         </td>
-                        <!-- Duty-Modus Anzahl -->
+                        <!-- Duty mode count -->
                         <td th:data-label="#{activity.support.col.staff-duty-count}"
                             th:attr="data-sort-value=${row.staffDutyCount}">
                             <span th:if="${row.staffDutyCount > 0}"
                                   th:text="${row.staffDutyCount}">0</span>
                             <span th:if="${row.staffDutyCount == 0}" class="t-muted">–</span>
                         </td>
-                        <!-- Letzte Verbindung -->
+                        <!-- Last connection -->
                         <td th:data-label="#{activity.support.col.last-connection}"
                             th:attr="data-sort-value=${row.lastConnection != null ? #times.format(row.lastConnection, 'yyyy-MM-dd') + 'T' + #times.format(row.lastConnection, 'HH:mm') : ''}">
                             <span th:if="${row.lastConnection != null}"
@@ -309,7 +309,7 @@
                                   class="avail-dot" th:classappend="${row.availabilityMap.containsKey(dayDate) and row.availabilityMap.get(dayDate)} ? 't-ok' : (${row.availabilityMap.containsKey(dayDate) and !row.availabilityMap.get(dayDate)} ? 't-bad' : 't-muted')"
                                   th:title="#{activity.support.available}">&#9679;</span>
                         </td>
-                        <!-- Aktion -->
+                        <!-- Action -->
                         <td th:data-label="#{activity.support.col.action}">
                             <a th:href="@{'/webuser/' + ${row.webUser.id} + '/view?tab=support'}" class="btn" th:text="#{activity.support.show}">
                                 Anzeigen

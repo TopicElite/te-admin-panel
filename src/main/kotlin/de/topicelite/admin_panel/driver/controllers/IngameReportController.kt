@@ -34,9 +34,9 @@ import java.nio.file.Files
 import java.nio.file.Paths
 
 /**
- * Panel-Seite der Reports aus dem Spiel (`/activity/reports`, Recht `canViewIngameReports`):
- * Liste, Detail mit Spielerliste und Bildern, Report-Verbote (`canBlockReports`). Das Dev-Panel
- * öffnet kein Discord-Ticket — dort ist diese Seite die einzige Ansicht. Tiefe: `docs/handbook/discord.md#reports`.
+ * Panel page of in-game reports (`/activity/reports`, right `canViewIngameReports`):
+ * list, detail with player list and images, report bans (`canBlockReports`). An instance that does not
+ * send to Discord opens no ticket — there this page is the only view. Details: `docs/handbook/discord.md#reports`.
  */
 @Controller
 class IngameReportController(
@@ -101,7 +101,7 @@ class IngameReportController(
         return "activity/report-detail"
     }
 
-    /** Ein Screenshot. Nur mit Recht, nur aus dem Bild-Ordner (Pfad kommt aus der DB, nie aus der Anfrage). */
+    /** A screenshot. Only with the right, only from the image folder (the path comes from the DB, never from the request). */
     @GetMapping("/activity/reports/{id}/image/{playerId}")
     fun image(@PathVariable id: Long, @PathVariable playerId: Long, authentication: Authentication): ResponseEntity<Resource> {
         val webUser = discordOAuth2Service.getWebUser(authentication)
@@ -174,7 +174,7 @@ class IngameReportController(
             ?: DiscordId.orNull(report.reporterDiscordId)?.let(userService::getUserByDiscordIdLong)?.username
             ?: report.reporterDiscordId.toString()
 
-    /** Nur Pfade im Panel (kein `//host`, kein Schema) — sonst wäre das eine offene Weiterleitung. */
+    /** Only paths within the panel (no `//host`, no scheme) — otherwise this would be an open redirect. */
     private fun safeBack(back: String): String =
         if (back.startsWith("/") && !back.startsWith("//") && !back.contains("\\") && !back.contains("://")) back else "/activity/reports"
 

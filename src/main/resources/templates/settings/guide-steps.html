@@ -30,7 +30,7 @@
     <span class="guide-progress__bar" th:style="${'width:' + (p.total == 0 ? 100 : (p.done + p.skipped) * 100 / p.total) + '%'}"></span>
 </div>
 
-<!-- ─── Felder eines Settings-Reiters (GuideSettingsForm) ─── -->
+<!-- ─── Fields of a settings tab (GuideSettingsForm) ─── -->
 <th:block th:fragment="settingsForm(form)">
     <form th:action="@{${form.action}}" method="post" class="panel-card__section">
         <input type="hidden" name="guide" th:value="${guideStep}">
@@ -49,7 +49,7 @@
     </th:block>
 </th:block>
 
-<!-- ─── Erscheinungsbild ─── -->
+<!-- ─── Appearance ─── -->
 <div th:fragment="appearance">
     <th:block th:replace="~{settings/guide-steps :: settingsForm(${settingsForm})}"></th:block>
     <p class="panel-card__section t-body">
@@ -58,7 +58,7 @@
     </p>
 </div>
 
-<!-- ─── Module ─── -->
+<!-- ─── Modules ─── -->
 <div th:fragment="modules">
     <p class="panel-card__section t-body t-muted" th:text="#{guide.modules.intro}"></p>
     <div class="panel-card__section">
@@ -75,7 +75,7 @@
     <div th:replace="~{settings/settings :: moduleTable}"></div>
 </div>
 
-<!-- ─── Discord-Bot ─── -->
+<!-- ─── Discord bot ─── -->
 <div th:fragment="discordBot">
     <div th:replace="~{settings/settings :: discordStatus}"></div>
     <div class="panel-card__section">
@@ -135,7 +135,7 @@
     </form>
 </div>
 
-<!-- ─── FiveM-Server ─── -->
+<!-- ─── FiveM servers ─── -->
 <div th:fragment="servers">
     <div class="panel-card__section">
         <div class="guide-row">
@@ -193,7 +193,7 @@
     </div>
 </div>
 
-<!-- ─── Integrationen ─── -->
+<!-- ─── Integrations ─── -->
 <div th:fragment="integrations" class="panel-card__section">
     <ul class="guide-servers">
         <li th:each="i : ${integrations}" class="guide-servers__item">
@@ -235,7 +235,7 @@
     </div>
 </div>
 
-<!-- ─── Weitere Anmeldewege (optional) ─── -->
+<!-- ─── More login methods (optional) ─── -->
 <div th:fragment="loginProviders">
     <div class="panel-card__section">
         <p class="t-body" th:text="#{guide.login-providers.intro}"></p>

@@ -3,9 +3,8 @@ package de.topicelite.admin_panel.services.txadmin
 import de.topicelite.admin_panel.services.txadmin.TxAdminLiveHub.ServerLogEntry
 
 /**
- * Ende der Konsole eines txAdmin, höchstens [maxChars] Zeichen. Gekürzt wird vorn an einer
- * Zeilengrenze, damit keine halbe Zeile stehen bleibt. Nicht threadsicher — der [TxAdminLiveHub]
- * greift nur unter seiner Sperre zu.
+ * Tail of a txAdmin console, at most [maxChars] characters. Trimmed at the front on a line boundary so no
+ * half line remains. Not thread-safe: [TxAdminLiveHub] only accesses it under its lock.
  */
 internal class ConsoleBuffer(private val maxChars: Int) {
     private val text = StringBuilder()
@@ -33,7 +32,7 @@ internal class ConsoleBuffer(private val maxChars: Int) {
     }
 }
 
-/** Die letzten [maxEntries] Einträge des Server-Logs; wie [ConsoleBuffer] nur unter der Sperre des Hubs. */
+/** The last [maxEntries] entries of the server log; like [ConsoleBuffer] only under the hub's lock. */
 internal class ServerLogBuffer(private val maxEntries: Int) {
     private val entries = ArrayDeque<ServerLogEntry>()
 

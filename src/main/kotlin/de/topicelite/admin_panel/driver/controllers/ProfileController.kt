@@ -72,8 +72,8 @@ class ProfileController(
     @PostMapping("/design/save")
     @ResponseBody
     fun saveDesign(
-        // Alle optional: ein Tab, der vor einem Update geladen wurde, schickt ein neues Feld nicht mit.
-        // Ein 400 darauf wertet tePost nicht aus — Speichern täte scheinbar nichts. Fehlt ein Wert, gilt der Standard.
+        // All optional: a tab loaded before an update does not send a new field.
+        // tePost ignores a 400 — saving would seem to do nothing. A missing value means the default.
         @RequestParam(required = false) theme: String?,
         @RequestParam(required = false) corners: String?,
         @RequestParam(required = false) accent: String?,
@@ -82,13 +82,13 @@ class ProfileController(
     ): Map<String, Any> {
         val webUser = discordOAuth2Service.getWebUser(authentication)
         val webUserId = webUser.id ?: return mapOf("success" to false)
-        // Unbekannte Werte (manipulierter POST) fallen still auf den Standard zurück statt 500.
+        // Unknown values (tampered POST) silently fall back to the default instead of 500.
         val parsedTheme = DesignTheme.entries.find { it.name == theme } ?: DesignTheme.PURE_BLACK
         val parsedCorners = DesignCorners.entries.find { it.name == corners } ?: DesignCorners.SHARP
         val parsedAccent = DesignAccent.entries.find { it.name == accent } ?: DesignAccent.PANEL
         val parsedDensity = DesignDensity.entries.find { it.name == density } ?: DesignDensity.COMFORTABLE
         webUserService.updateDesign(webUserId, parsedTheme, parsedCorners, parsedAccent, parsedDensity)
-        // Ohne Dichte: das IC-Menü hat feste Abstände, `/v1/design/update` kennt den Parameter nicht.
+        // No density: the IC menu has fixed spacing, `/v1/design/update` does not know the parameter.
         icPermissionGroupService.pushDesignToOnlinePlayer(
             webUser, parsedTheme.name.lowercase(), parsedCorners.name.lowercase(), parsedAccent.name.lowercase()
         )
@@ -104,9 +104,9 @@ class ProfileController(
     }
 
     /**
-     * Event-Feed für FullCalendar. Die Lib ruft mit `start`/`end` des sichtbaren Bereichs auf
-     * (ISO, je nach Ansicht mit Uhrzeit/Offset) — daher nur den Datumsteil parsen. Liefert die
-     * Abwesenheiten **aller** User; `own` markiert die eigenen (nur die sind editierbar).
+     * Event feed for FullCalendar. The library calls with `start`/`end` of the visible range
+     * (ISO, with time/offset depending on the view) — so only the date part is parsed. Returns the
+     * absences of **all** users; `own` marks the caller's (only those are editable).
      */
     @GetMapping("/absence/events")
     @ResponseBody
@@ -151,8 +151,8 @@ class ProfileController(
     }
 
     /**
-     * Löscht ohne Rückfrage; für das „Rückgängig" der Oberfläche kommen die Werte des gelöschten
-     * Eintrags zurück (Wanduhr der Systemzeitzone, wie `/absence/create` sie annimmt).
+     * Deletes without confirmation; for the UI's "undo" the deleted entry's values are returned
+     * (wall clock of the system time zone, as `/absence/create` accepts them).
      */
     @PostMapping("/absence/delete")
     @ResponseBody
@@ -173,9 +173,9 @@ class ProfileController(
     }
 
     /**
-     * Validierungsfehler → JSON statt 500, Text in der Sprache der Anfrage. [AbsenceRejected] (Ende < Start, fremder
-     * Eintrag) nennt den Grund; jede andere `IllegalArgumentException` bekommt den allgemeinen Satz, damit keine
-     * Bibliotheksmeldung im Kalender landet.
+     * Validation errors → JSON instead of 500, text in the request's language. [AbsenceRejected] (end < start, foreign
+     * entry) names the reason; any other `IllegalArgumentException` gets the generic sentence so no library
+     * message ends up in the calendar.
      */
     @ExceptionHandler(IllegalArgumentException::class)
     @ResponseBody
