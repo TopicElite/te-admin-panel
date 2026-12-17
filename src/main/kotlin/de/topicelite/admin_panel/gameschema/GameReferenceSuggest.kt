@@ -14,7 +14,7 @@ data class ReferenceSuggestion(val kind: ReferenceKind, val table: String, val c
 }
 
 /**
- * „Passende Spalten vorschlagen" on the database page: text columns whose name looks like a plate, phone number or
+ * "Suggest matching columns" on the database page: text columns whose name looks like a plate, phone number or
  * character key and that are not in the reference list yet, each checked against a few real values. Read only.
  *
  * Every candidate is counted first (one query per table, `COUNT(*) FILTER` per column), then the list is sorted by

@@ -1,6 +1,6 @@
 package de.topicelite.admin_panel.enums
 
-/** Wofür eine Support-Bewertung abgegeben wurde. */
+/** What a support rating was given for. */
 enum class SupportRatingSource(val displayName: String) {
     VOICE("Voice-Support"),
     TICKET("Ticket"),

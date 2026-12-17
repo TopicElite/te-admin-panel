@@ -10,16 +10,16 @@ import de.topicelite.admin_panel.enums.CheaterStatsEndpoint
 import de.topicelite.admin_panel.time.utcNow
 
 /**
- * Wertet ein `checkUser`-Ergebnis nach der Policy des Endpunkts aus, frisch von der API oder aus
- * den gespeicherten Einträgen. Der globale [CheaterStatsConfig.autoBanEnabled] ist ein Not-Aus
- * darüber: er kann einen Bann nur verhindern, nie auslösen.
+ * Evaluates a `checkUser` result against the endpoint policy, fresh from the API or from stored
+ * entries. The global [CheaterStatsConfig.autoBanEnabled] is a kill switch on top: it can only
+ * prevent a ban, never trigger one.
  */
 internal class CheckUserVerdict(private val sanctions: SecuritySanctions) {
 
     /**
-     * Gebaut, aber nicht gespeichert: an dem Snapshot hängt die Entscheidung, ein Fehler beim
-     * Speichern darf sie nicht mitreißen. [relevantEntries] sind die Einträge nach Abzug der
-     * ignorierten Server, sonst zählten diese bei den Schwellen weiter mit.
+     * Built but not saved: the decision depends on the snapshot, and a save failure must not take
+     * it down. [relevantEntries] exclude ignored servers, otherwise they would still count toward
+     * the thresholds.
      */
     fun snapshot(
         user: User,
@@ -97,7 +97,7 @@ internal class CheckUserVerdict(private val sanctions: SecuritySanctions) {
         )
     }
 
-    /** Worauf sich das Ergebnis stützt; geht in Ban-Grund und Ban-Meldung. */
+    /** What the result is based on; goes into the ban reason and ban notification. */
     data class Evidence(
         val entryCount: Int,
         val serverNames: List<String>,

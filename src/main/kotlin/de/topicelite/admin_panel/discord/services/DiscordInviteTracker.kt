@@ -19,9 +19,9 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Erkennt die beim Beitritt genutzte Einladung — Discord sagt es nicht, erkennbar nur am Vergleich
- * der Nutzungszahlen vorher/nachher. Braucht das Bot-Recht **„Server verwalten"** (sonst [disabled]).
- * Nur `queue()`.
+ * Detects the invite used on join. Discord does not tell; it shows only by comparing use counts
+ * before and after. Needs the bot permission **"Manage Server"** (otherwise [disabled]).
+ * `queue()` only.
  */
 @BelongsToModule("discord-logs")
 @Component
@@ -37,13 +37,13 @@ class DiscordInviteTracker(
 
     private val cache = ConcurrentHashMap<String, CachedInvite>()
 
-    /** Gerade gelöschte Einladungen — eine Einmal-Einladung verschwindet beim Einlösen, oft vor dem Join-Event. */
+    /** Recently deleted invites: a single-use invite disappears when redeemed, often before the join event. */
     private val recentlyDeleted = ConcurrentHashMap<String, Pair<CachedInvite, Long>>()
 
     @Volatile
     private var disabledFlag = false
 
-    /** `true`, wenn dem Bot „Server verwalten" fehlt und Einladungen nicht lesbar sind. */
+    /** `true` if the bot lacks "Manage Server" and cannot read invites. */
     val disabled: Boolean get() = disabledFlag
 
     private val timer = Executors.newSingleThreadScheduledExecutor { r ->
@@ -95,9 +95,9 @@ class DiscordInviteTracker(
     }
 
     /**
-     * Ermittelt die beim letzten Beitritt genutzte Einladung und ruft [callback] mit einer
-     * Beschreibung (Systemsprache) auf — oder mit `null` (unbekannt, Tracker aus, Fehler, 3 s Timeout).
-     * Der Callback kommt genau einmal, auf einem JDA- oder Tracker-Thread.
+     * Determines the invite used for the latest join and calls [callback] with a description
+     * (system language), or with `null` (unknown, tracker off, error, 3 s timeout).
+     * The callback fires exactly once, on a JDA or tracker thread.
      */
     fun resolveJoin(callback: (String?) -> Unit) {
         val finish = onceOnly(callback)
@@ -106,7 +106,7 @@ class DiscordInviteTracker(
             return
         }
         if (disabledFlag) {
-            // Recht inzwischen nachgetragen? Dann für die nächsten Beitritte neu einlesen.
+            // Permission granted in the meantime? Then reload for the next joins.
             if (guild.selfMember.hasPermission(Permission.MANAGE_SERVER)) seed()
             finish(bot.get("bot.logs.invite.no-permission"))
             return
@@ -139,7 +139,7 @@ class DiscordInviteTracker(
         }
     }
 
-    /** Vergleicht mit dem Cache, aktualisiert ihn und beschreibt den Treffer. */
+    /** Compares with the cache, updates it and describes the match. */
     @Synchronized
     private fun diff(invites: List<Invite>): String? {
         val now = System.currentTimeMillis()
@@ -159,7 +159,7 @@ class DiscordInviteTracker(
         }
     }
 
-    /** Schreibt die neuen Nutzungszahlen in den Cache; zurück kommen die Einladungen mit mehr Nutzungen. */
+    /** Writes the new use counts into the cache; returns the invites whose count went up. */
     private fun updateAndFindUsed(invites: List<Invite>): List<CachedInvite> = invites.mapNotNull { invite ->
         val before = cache[invite.code]
         val after = toCached(invite)
@@ -167,7 +167,7 @@ class DiscordInviteTracker(
         after.takeIf { (before == null && it.uses > 0) || (before != null && it.uses > before.uses) }
     }
 
-    /** Eine verschwundene Einmal-Einladung, die genau eine Nutzung vor dem Limit stand — eingelöst. */
+    /** A vanished single-use invite that was one use below its limit: redeemed. */
     private fun consumedSingleUse(vanished: List<CachedInvite>): CachedInvite? =
         vanished.filter { it.maxUses > 0 && it.uses + 1 >= it.maxUses }
             .distinctBy { it.code }
@@ -187,7 +187,7 @@ class DiscordInviteTracker(
         append(" · ").append(bot.get("bot.logs.invite.uses", uses))
     }
 
-    /** Nutzungszahlen gibt es nur bei „expandierten" Einladungen (Gateway-Create und Server-Liste sind es). */
+    /** Use counts exist only on "expanded" invites (gateway create and the server list are). */
     private fun toCached(invite: Invite) = CachedInvite(
         code = invite.code,
         uses = if (invite.isExpanded) invite.uses else 0,

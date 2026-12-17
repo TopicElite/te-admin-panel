@@ -26,7 +26,7 @@ data class GrafanaActionLog(
     @ManyToOne
     var createdBy: User? = null,
     var createdAt: LocalDateTime = utcNow(),
-    /** Gesetzt bei Aktionen einer Grafana-Gruppe (`GrafanaLogGroup`); `discordIdLong` ist dann 0 oder das betroffene Mitglied. */
+    /** Set for actions of a Grafana group (`GrafanaLogGroup`); `discordIdLong` is then 0 or the affected member. */
     var logGroupId: Long? = null,
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long? = null,

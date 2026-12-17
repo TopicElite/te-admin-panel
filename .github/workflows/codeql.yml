@@ -6,9 +6,7 @@ name: CodeQL
 # code scanning available) they are kept as a SARIF artifact of the run.
 
 on:
-  # Only main (the public repository) on push. In the private working repository the analysis runs on
-  # the self-hosted runner and took all four cores for 15–30 minutes after every merge, blocking the CI
-  # behind it: there it runs on Mondays and by hand (workflow_dispatch) before an export.
+  # Runs on push only in this repository (branch main); elsewhere only on schedule or on demand.
   push:
     branches: [main]
     paths:

@@ -1,14 +1,14 @@
 /**
- * Chart.js an die Design-Tokens binden (`static/css/te-tokens.css`). Braucht
- * `vendor/chartjs/chart.umd.min.js` VOR dieser Datei.
+ * Binds Chart.js to the design tokens (`static/css/te-tokens.css`). Needs
+ * `vendor/chartjs/chart.umd.min.js` BEFORE this file.
  *
- * Canvas kennt keine CSS-Variablen, und `color-mix(…)` als `fillStyle` können nicht alle Browser.
- * Deshalb wird jedes Token über ein unsichtbares Probe-Element zu `rgb(…)` aufgelöst — so kommt
- * auch heraus, was Theme (`data-theme`) und Akzent (`data-accent`) gerade daraus machen.
+ * Canvas knows no CSS variables, and not every browser takes `color-mix(…)` as `fillStyle`.
+ * So every token is resolved to `rgb(…)` through an invisible probe element — which also yields
+ * what the theme (`data-theme`) and accent (`data-accent`) currently make of it.
  *
- * Farben in Datasets stehen deshalb als Token-Name (`teColor: '--te-series-1'`), nie als Hex.
- * `TEChart.create` färbt danach ein; ändert sich `data-theme`/`data-accent` am `<html>`, werden alle
- * Diagramme neu eingefärbt.
+ * Colours in datasets are therefore token names (`teColor: '--te-series-1'`), never hex.
+ * `TEChart.create` tints them; when `data-theme`/`data-accent` on `<html>` changes, all
+ * charts are repainted.
  */
 (function () {
     'use strict';
@@ -29,7 +29,7 @@
         return getComputedStyle(probe).color;
     }
 
-    /** `rgb(r, g, b)` → `rgba(r, g, b, a)`. Andere Formen bleiben unverändert. */
+    /** `rgb(r, g, b)` → `rgba(r, g, b, a)`. Other forms stay unchanged. */
     function alpha(rgb, a) {
         const m = /^rgba?\(([^)]+)\)$/.exec(rgb);
         if (!m) return rgb;
@@ -56,10 +56,10 @@
     }
 
     /**
-     * Färbt die Datasets nach `teColor` — als **neue** Objekte. Chart.js merkt sich die aufgelösten
-     * Farben je Dataset; ändert man nur Felder am vorhandenen Objekt, zeichnet es Balken weiter in
-     * der Standardfarbe (schwarz, 10 %), also unsichtbar. Ein neues Objekt löst neu auf.
-     * Achsen und Gitter erben Chart.defaults.color/borderColor und brauchen nichts.
+     * Tints the datasets by `teColor` — as **new** objects. Chart.js caches the resolved colours
+     * per dataset; changing fields on the existing object keeps drawing bars in the default
+     * colour (black, 10 %), i.e. invisible. A new object resolves again.
+     * Axes and grid inherit Chart.defaults.color/borderColor and need nothing.
      */
     function paintData(type, data) {
         data.datasets = data.datasets.map(ds => {
@@ -76,10 +76,10 @@
 
     const paint = chart => paintData(chart.config.type, chart.data);
 
-    /** Sprache der Seite (`TEI18n.lang`, `static/js/i18n.js`); ohne i18n.js Englisch. */
+    /** Page language (`TEI18n.lang`, `static/js/i18n.js`); English without i18n.js. */
     const lang = () => TEI18n.lang;
 
-    /** Kurzform für Achsen in der Sprache der Seite: 1.2 M / 350 k / 900 bzw. 1,2 Mio. / 350 Tsd. (Schlüssel `js.chart.*`) */
+    /** Short axis form in the page language: 1.2 M / 350 k / 900 or 1,2 Mio. / 350 Tsd. (keys `js.chart.*`) */
     function compact(v) {
         const a = Math.abs(v);
         if (a >= 1e9) return TEI18n.t('js.chart.billion', (v / 1e9).toLocaleString(lang(), { maximumFractionDigits: 1 }));
@@ -97,7 +97,7 @@
         return chart;
     }
 
-    /** Baut ein Diagramm ab und vergisst es (sonst färbt `repaintAll` ein zerstörtes Diagramm neu ein). */
+    /** Destroys a chart and forgets it (otherwise `repaintAll` would repaint a destroyed chart). */
     function destroy(chart) {
         if (!chart) return;
         charts.delete(chart);

@@ -19,13 +19,13 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
 /**
- * Welt aus `te_world` (`/fivem/world`): Karten-Blips, NPCs, Fahrstühle — `docs/jobs-world.md`.
+ * World of `te_world` (`/fivem/world`): map blips, NPCs, elevators, see `docs/jobs-world.md`.
  *
- * `canViewWorld` liest, `canManageWorld` schreibt und löscht, `canManagePopulation` stellt die
- * Bevölkerung ein (Reiter „Bevölkerung“, jede Änderung im [WorldActionLog]). Whether te_world controls the population
- * at all (`population.enabled`, [WorldSettingsService]) is switched by owners and admins only. **Jede Schreibaktion wirkt sofort**
- * auf dem verbundenen FiveM-Server; ist er nicht erreichbar, wird nichts geschrieben. Läuft `te_world` auf dem
- * Hauptserver nicht ([ScriptResources]), zeigt die Seite eine Hinweis-Karte statt Daten und schreibt nichts.
+ * `canViewWorld` reads, `canManageWorld` writes and deletes, `canManagePopulation` sets the
+ * population (tab "Population", every change in the [WorldActionLog]). Whether te_world controls the population
+ * at all (`population.enabled`, [WorldSettingsService]) is switched by owners and admins only. **Every write takes
+ * effect immediately** on the connected FiveM server; if it is not reachable, nothing is written. If `te_world` does
+ * not run on the main server ([ScriptResources]), the page shows a notice card instead of data and writes nothing.
  */
 @Controller
 class WorldController(
@@ -36,7 +36,7 @@ class WorldController(
     private val scriptResources: ScriptResources,
     private val messages: PanelMessages,
 ) {
-    /** `te_world` läuft auf dem Hauptserver (laut letzter Meldung von te_bridge). */
+    /** `te_world` runs on the main server (as last reported by te_bridge). */
     private fun running() = scriptResources.state(WorldModule.KEY) == ResourceState.RUNNING
 
     private fun notRunning(ra: RedirectAttributes): String {
@@ -146,7 +146,7 @@ class WorldController(
             return back("npcs")
         }
         val c = listOf(x, y, z)
-        // Custom-Peds tragen auch Bindestriche (z. B. ft-amakita)
+        // Custom peds may contain hyphens too (e.g. ft-amakita)
         if (!Regex("^[A-Za-z0-9_-]+$").matches(model.trim())) {
             ra.addFlashAttribute("error", messages.get("world.error.model"))
             return back("npcs")
@@ -157,7 +157,7 @@ class WorldController(
         return back("npcs")
     }
 
-    // ══════════════ Fahrstühle ══════════════
+    // ══════════════ Elevators ══════════════
 
     @PostMapping("/fivem/world/elevators")
     fun saveElevator(
@@ -188,7 +188,7 @@ class WorldController(
         return back("elevators")
     }
 
-    // ══════════════ Bevölkerung ══════════════
+    // ══════════════ Population ══════════════
 
     @PostMapping("/fivem/world/population")
     fun savePopulation(
@@ -260,7 +260,7 @@ class WorldController(
         return back("population")
     }
 
-    // ══════════════ Löschen (nur hier, nicht ingame) ══════════════
+    // ══════════════ Delete (only here, not in game) ══════════════
 
     @PostMapping("/fivem/world/{kind}/{id}/delete")
     fun delete(

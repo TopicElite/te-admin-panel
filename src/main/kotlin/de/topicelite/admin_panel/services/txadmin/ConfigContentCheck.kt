@@ -6,17 +6,17 @@ import de.topicelite.admin_panel.services.txadmin.TxAdminConfigFileStore.Compani
 import de.topicelite.admin_panel.services.txadmin.TxAdminConfigService.ConfigException
 
 /**
- * Prüft den Inhalt einer `.cfg` vor dem Schreiben: Fehler werfen [ConfigException] (nichts wird
- * geschrieben), Warnungen kommen zurück. Nachgebaut nach txAdmins eigenem Editor
- * (`validateModifyServerConfig`, 8.1.1): ohne Endpunkt startet der Server nicht. Dazu: ein `exec` auf
- * eine Panel-Config, die es nicht gibt, ließe z. B. `sv_licenseKey` stumm weg.
+ * Checks the content of a `.cfg` before writing: errors throw [ConfigException] (nothing is written),
+ * warnings are returned. Modelled on txAdmin's own editor (`validateModifyServerConfig`, 8.1.1): without an
+ * endpoint the server does not start. Also: an `exec` of a panel config that does not exist would silently
+ * drop e.g. `sv_licenseKey`.
  */
 internal object ConfigContentCheck {
     private const val FIRST_PRINTABLE = 0x20
     private const val DELETE_CHAR = '\u007f'
     private val REQUIRED_ENDPOINTS = listOf("endpoint_add_tcp", "endpoint_add_udp")
 
-    /** [existingPaths] liest die Dateien des Servers, nur wenn ein `exec` auf eine Panel-Config zeigt. */
+    /** [existingPaths] reads the server's files, only when an `exec` points to a panel config. */
     fun check(serverName: String, path: String, text: String, existingPaths: () -> Set<String>): List<UiMessage> {
         requireSize(text)
         requireNoControlChars(text)
@@ -39,7 +39,7 @@ internal object ConfigContentCheck {
         }
     }
 
-    /** Zeilen ohne Leerzeilen und Kommentare. */
+    /** Lines without blank lines and comments. */
     private fun commandLines(text: String): List<String> =
         text.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("//") }
 

@@ -13,21 +13,18 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Öffentliche Fraktions-Bekanntmachungen — der Text, der nach außen geht.
+ * Public faction announcements.
  *
- * Anlegen und Veröffentlichen sind **getrennt**: `create()` schreibt den Text nur ins Panel,
- * erst [publishToDiscord] postet ihn in den Fraktionsinformations-Channel
- * (`ChannelBindingEvent.FACTION_ANNOUNCEMENT`). So kann man formulieren, gegenlesen und erst
- * dann rausgeben.
+ * Creating and publishing are **separate**: `create()` only stores the text in the panel,
+ * [publishToDiscord] posts it to the channel bound to `ChannelBindingEvent.FACTION_ANNOUNCEMENT`,
+ * so the text can be proofread first.
  *
- * **Gepostet wird ausschließlich auf Produktiv** — `NotificationService.sendFactionAnnouncement`
- * bricht ab, wenn die Instanz nicht an Discord sendet, und gibt `null` zurück; [publishToDiscord] wirft dann
- * eine Exception, statt einen Erfolg zu behaupten, der nie im Channel ankam. Auf Dev bleibt der
- * Button also folgenlos, und `discordMessageId` bleibt `null`.
+ * Only an instance that sends to Discord posts: otherwise `NotificationService.sendFactionAnnouncement`
+ * returns `null` and [publishToDiscord] throws instead of claiming a success that never reached the channel.
  *
  * The drafts (`draftFrom*`) come from the Discord templates `FACTION_*` ([FactionDraftTexts]); the team edits
- * them in the dialog before saving. [buildAnnouncementText] speist sowohl die Vorschau in der UI als auch den
- * Discord-Post. Warn, alliance and test phase drafts follow the owner switches ([FactionRules]).
+ * them in the dialog before saving. [buildAnnouncementText] feeds both the UI preview and the
+ * Discord post. Warn, alliance and test phase drafts follow the owner switches ([FactionRules]).
  */
 @Service
 @Transactional
@@ -81,19 +78,15 @@ class FactionAnnouncementService(
     }
 
     /**
-     * Zieht eine Bekanntmachung zurück und **löscht dabei die Discord-Nachricht**, falls sie
-     * veröffentlicht war.
+     * Withdraws an announcement and **deletes its Discord message** if it was published.
      *
-     * `discordMessageId` wird danach geleert — die Nachricht existiert nicht mehr, das Feld wäre
-     * sonst ein toter Verweis. `publishedToDiscordAt`/`-By` bleiben als Historie stehen: dass der
-     * Text mal draußen war, ist eine relevante Information.
+     * `discordMessageId` is cleared afterwards; `publishedToDiscordAt`/`-By` stay as history, since
+     * having been public is relevant information.
      *
-     * **Ein fehlgeschlagenes Löschen bricht das Zurückziehen nicht ab** (z. B. weil die Nachricht
-     * im Channel schon von Hand entfernt wurde). Der Rückgabewert sagt dem Aufrufer, ob er darauf
-     * hinweisen muss — stillschweigend „zurückgezogen" zu melden, während der Post noch öffentlich
-     * steht, wäre der schlechtere Ausgang.
+     * **A failed delete does not stop the withdrawal** (e.g. the message was already removed by hand);
+     * the return value tells the caller to point out that the post may still be public.
      *
-     * @return `false`, wenn es eine Discord-Nachricht gab, die **nicht** gelöscht werden konnte.
+     * @return `false` if there was a Discord message that could **not** be deleted.
      */
     fun withdraw(id: Long, reason: String, webUser: WebUser): Boolean {
         val trimmed = reason.trim()
@@ -176,14 +169,13 @@ class FactionAnnouncementService(
     }
 
     /**
-     * Postet die Bekanntmachung in den öffentlichen Fraktionsinformations-Channel.
+     * Posts the announcement to the public faction channel.
      *
-     * Der Guard gegen doppeltes Posten ist `discordMessageId`: ist er gesetzt, war der Text schon
-     * draußen. Zurückgezogene Bekanntmachungen gehen gar nicht erst raus.
+     * A set `discordMessageId` guards against posting twice; withdrawn announcements are never posted.
      *
-     * Gibt [NotificationService.sendFactionAnnouncement] `null` zurück (nicht produktiv, Channel
-     * fehlt, JDA-Fehler), wird **nichts** gespeichert und der Aufrufer bekommt eine Exception —
-     * lieber eine ehrliche Fehlermeldung als ein „veröffentlicht", das nie im Channel ankam.
+     * If [NotificationService.sendFactionAnnouncement] returns `null` (instance does not send, channel
+     * missing, JDA error), **nothing** is stored and the caller gets an exception rather than a false
+     * "published".
      */
     fun publishToDiscord(id: Long, webUser: WebUser) {
         val announcement = factionAnnouncementRepository.findById(id)
@@ -200,13 +192,8 @@ class FactionAnnouncementService(
         factionAnnouncementRepository.save(announcement)
     }
 
-    /**
-     * Der fertige Meldungstext. Genau dieser String ginge später 1:1 nach Discord —
-     * siehe Klassen-Kommentar.
-     */
+    /** The final text, used 1:1 for the preview and the Discord post. */
     fun buildAnnouncementText(a: FactionAnnouncement): String = buildString {
-        // Ueberschrift als Discord-Heading (##), Kerndaten im Rumpf fett — so hebt sich der
-        // Titel im Channel ab, ohne dass der ganze Text schreit.
         appendLine("## ${a.title}")
         appendLine()
         append(a.body)

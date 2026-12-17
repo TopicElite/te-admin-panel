@@ -15,20 +15,20 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Grafana-Gruppe: eine eigene Grafana-Organisation mit einer Loki-Datenquelle, die über
- * den Log-Filter des Panels läuft (`GrafanaLokiProxyFilter`). Die Filterwerte sind kommagetrennte Listen;
- * `jobs` leer heißt: der Filter lässt **nichts** durch. Tiefe: `docs/integrations.md` → "Log groups and the log filter".
+ * Grafana group: an own Grafana organization with a Loki data source that runs through the panel's log
+ * filter (`GrafanaLokiProxyFilter`). The filter values are comma-separated lists; empty `jobs` means the
+ * filter lets **nothing** through. See `docs/integrations.md` → "Log groups and the log filter".
  */
 @Entity
 @Table(name = "grafana_log_group")
 class GrafanaLogGroup(
     @Column(length = 60, nullable = false)
     var name: String = "",
-    /** Grafana-Organisation; nie die Main Org (`GrafanaConfig.mainOrgId`). */
+    /** Grafana organization; never the main org (`GrafanaConfig.mainOrgId`). */
     var orgId: Long? = null,
     @Column(length = 64)
     var datasourceUid: String? = null,
-    /** SHA-256 (hex) des Schlüssels, den die Datenquelle als `X-Panel-Loki-Key` mitschickt. Klartext steht nur in Grafana. */
+    /** SHA-256 (hex) of the key the data source sends as `X-Panel-Loki-Key`. The plain text exists only in Grafana. */
     @Column(length = 64)
     var tokenHash: String? = null,
     @Column(length = Length.LONG32)
@@ -39,10 +39,10 @@ class GrafanaLogGroup(
     var resources: String = "",
     @Column(length = Length.LONG32)
     var levels: String = "",
-    /** UIDs der Dashboards aus der Main Org, die in die Gruppe kopiert werden. */
+    /** UIDs of the main org dashboards copied into the group. */
     @Column(length = Length.LONG32)
     var dashboardUids: String = "",
-    /** Rolle, die der Abgleich vergibt (Viewer/Editor). */
+    /** Role assigned by the sync (Viewer/Editor). */
     @Column(length = 16)
     var memberRole: String = "Viewer",
     @ManyToMany(fetch = FetchType.EAGER)

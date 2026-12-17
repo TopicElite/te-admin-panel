@@ -13,8 +13,8 @@ import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
 /**
- * Zeiten im **Duty-Modus** von te_staff. Der Einreise-Dienst (Einreise-Skript über te_bridge) ist davon
- * getrennt und liegt in [ImmigrationService].
+ * Times in the te_staff **duty mode**. Immigration duty (immigration script via te_bridge) is separate
+ * and lives in [ImmigrationService].
  */
 @Service
 @Transactional
@@ -25,9 +25,9 @@ class StaffDutyService(
 ) {
 
     /**
-     * [at] = echter Zeitpunkt aus FiveM (`occurredAt`, bei Nachlieferung in der Vergangenheit).
-     * Die Warteschlange in te_bridge liefert streng in Reihenfolge — eine offene Session ist
-     * deshalb nie jünger als [at]; `maxOf` fängt nur den Uhrfehler ab.
+     * [at] = real time from FiveM (`occurredAt`, in the past when delivered late). The te_bridge queue
+     * delivers strictly in order, so an open session is never newer than [at]; `maxOf` only guards
+     * against clock skew.
      */
     fun dutyStart(discordId: DiscordId, at: LocalDateTime = utcNow()) {
         val webUser = findWebUser(discordId) ?: return
@@ -47,14 +47,12 @@ class StaffDutyService(
     }
 
     /**
-     * Abgleich mit der **vollständigen** Liste im Duty-Modus (te_staff schickt sie regelmäßig und
-     * nach dem Resource-Start): fehlende Sessions schließen, neue öffnen. Fängt ab, was die
-     * Einzelmeldungen verpassen -- Neustart von te_staff ohne Abmeldung, verlorene Requests,
-     * Wochen-Rollover. Gegenstück zu `ImmigrationService.syncDuty`.
+     * Syncs with the **complete** duty mode list (te_staff sends it periodically and after resource
+     * start): closes missing sessions, opens new ones. Catches what the single events miss (te_staff
+     * restart without sign-off, lost requests, weekly rollover). Counterpart of `ImmigrationService.syncDuty`.
      *
-     * [at] = Zeitpunkt der Liste in FiveM. Die Liste läuft durch dieselbe Warteschlange wie
-     * `dutyStart`/`dutyEnd`; mit „jetzt" statt [at] schlösse eine nachgelieferte Liste Sessions zur
-     * falschen Uhrzeit.
+     * [at] = time of the list in FiveM. The list goes through the same queue as `dutyStart`/`dutyEnd`;
+     * using "now" instead would close sessions at the wrong time when the list arrives late.
      */
     fun syncDuty(discordIds: Collection<DiscordId>, at: LocalDateTime = utcNow()) {
         val onDuty = discordIds.toSet().mapNotNull { findWebUser(it) }.associateBy { it.id }
@@ -69,7 +67,7 @@ class StaffDutyService(
         }
     }
 
-    /** Wer gerade im Duty-Modus ist (offene Sessions) -- für die Live-Karte im Dashboard. */
+    /** Who is in duty mode right now (open sessions), for the dashboard live card. */
     fun getOnDutyStaff(): List<WebUser> = staffDutySessionRepository.findByEndedAtIsNull().map { it.webUser }
 
     fun closeAllOpenSessions(closedAt: LocalDateTime) {

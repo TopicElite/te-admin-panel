@@ -106,7 +106,7 @@ class CommandListener(
         event.replyEphemeral(bot.get("bot.tickets.move.done", voiceChannel.asMention))
     }
 
-    /** "Gelesen" under a player notice deletes its thread. */
+    /** The "read" button under a player notice deletes its thread. */
     private fun deleteNotifyThread(event: ButtonInteractionEvent) {
         // Not `event.channel`: for a channel the bot cannot see it is a detached snapshot whose delete() throws.
         val channel = event.attachedGuildChannel() ?: return event.replyEphemeral(CHANNEL_NOT_ACCESSIBLE_TEXT)
@@ -137,14 +137,14 @@ class CommandListener(
             return
         }
 
-        // Einspruch gegen eine Sanktion (`ticket_appeal_<discordId>`) — eigenes Präfix, vor `ticket_modal_`
+        // Appeal against a sanction (`ticket_appeal_<discordId>`): own prefix, checked before `ticket_modal_`
         TicketCommandModals.parseAppealId(modalId)?.let { discordId ->
             ticketCommandService.createAppealTicket(event, discordId)
             return
         }
 
-        // `/ticket`-Unterbefehle (`ticket_cmd_<unterbefehl>_<channelId>`) — vor dem Ticket-Formular
-        // geprüft und mit eigenem Präfix, damit `ticket_modal_` sie nie erfasst
+        // `/ticket` subcommands (`ticket_cmd_<subcommand>_<channelId>`): own prefix, checked before the
+        // ticket form so `ticket_modal_` never matches them
         if (modalId.startsWith(TicketCommandModals.PREFIX)) {
             ticketCommandService.handleCommandModal(event)
             return

@@ -1,21 +1,21 @@
 /**
- * Duty-Gate für die IC-Rechte-Formulare (`/admin/ic-groups`, WebUser → IC-Menü Rechte).
+ * Duty gate for the IC rights forms (`/admin/ic-groups`, web user → IC menu rights).
  *
- * Ohne das Recht „Duty" kann niemand in den Dienst gehen — und alles, was der Duty-Pflicht
- * unterliegt, ist damit im Spiel tot. Fehlt der Haken, werden diese Rechte deshalb gesperrt und
- * geleert (beim Speichern kommen sie als `false` an, weil `disabled` nicht mit gesendet wird).
+ * Without the "Duty" right nobody can go on duty — and everything that requires duty is dead in
+ * the game. So when the box is unticked these rights are locked and cleared (on save they arrive
+ * as `false`, because `disabled` fields are not sent).
  *
- * Die Ausnahmeliste ist der Spiegel von `HasPermission()` in `te_staff/server/access/sessions.lua` — dort sind
- * genau diese Rechte ohne Dienst erlaubt. Ändert sich die Lua-Seite, muss DUTY_FREE mitwandern.
+ * The exception list mirrors `HasPermission()` in `te_staff/server/access/sessions.lua`, which allows
+ * exactly these rights without duty. If the Lua side changes, DUTY_FREE has to follow.
  *
- * Aktiv nur in Formularen mit `data-duty-gate`, die eine `canDuty`-Checkbox enthalten.
+ * Active only in forms with `data-duty-gate` that contain a `canDuty` checkbox.
  */
 (function () {
     'use strict';
 
     var DUTY_FREE = [
-        'canDuty',          // das Recht selbst
-        'dutyExempt',       // Duty-Ausnahme — ohne Duty erst recht relevant
+        'canDuty',          // the right itself
+        'dutyExempt',       // duty exemption — matters all the more without duty
         'canSendpm',
         'canHighTeamChat',
         'canTeamChat',
@@ -30,8 +30,8 @@
             form.querySelectorAll('input[type="checkbox"]'),
             function (cb) { return DUTY_FREE.indexOf(cb.name) === -1; }
         );
-        // Ursprünglich gesperrte Checkboxen (Gruppen-Recht, fehlende Bearbeitungsrechte) merken —
-        // die dürfen beim Wieder-Aktivieren NICHT freigeschaltet werden.
+        // Remember checkboxes that were locked originally (group right, missing edit rights) —
+        // re-enabling must NOT unlock them.
         boxes.forEach(function (cb) {
             cb.dataset.preLocked = cb.disabled ? '1' : '0';
         });

@@ -15,17 +15,14 @@ import java.time.LocalDateTime
 import kotlin.math.max
 
 /**
- * Schreibt und liest die Stream-Historie ([TwitchStreamSession]).
+ * Stream history ([TwitchStreamSession]).
  *
- * > **Diese Klasse ist die einzige Quelle für alles Historische.** Twitch gibt vergangene
- * > Zuschauerzahlen nicht an Dritte heraus (Analytics braucht einen Broadcaster-Token, wir fahren
- * > einen App-Token). Was hier nicht mitgeschrieben wird, ist dauerhaft weg — ein Backfill ist
- * > nicht möglich.
+ * The only source of historical data: Twitch does not expose past viewer counts to an app token
+ * (analytics needs a broadcaster token), so anything not recorded here is lost for good.
  *
- * Aufgerufen wird [record] **ausschliesslich** aus [TwitchRefreshScheduler], nicht aus
- * [TwitchEventService]: die ClientHelper-Events kommen unregelmässig (GoLive, Titelwechsel), und
- * ungleich verteilte Messpunkte würden die Ø-Zuschauer zu den ereignisreichen Momenten hin
- * verzerren. Der feste Scheduler-Takt liefert gleich gewichtete Samples.
+ * [record] is called only from [TwitchRefreshScheduler], never from [TwitchEventService]: events arrive
+ * irregularly and would skew average viewers towards eventful moments. The fixed interval gives equally
+ * weighted samples.
  */
 @Service
 @Transactional
@@ -37,26 +34,24 @@ class TwitchSessionService(
     private val logger = LoggerFactory.getLogger(TwitchSessionService::class.java)
 
     /**
-     * Obergrenze für einen einzelnen Messabstand. Ohne diesen Deckel würde ein Panel-Ausfall (oder
-     * ein Stream, der schon vor dem Neustart lief) als durchgehende Streamzeit „mit unserem Titel"
-     * durchgehen, obwohl in der Lücke niemand den Titel geprüft hat.
+     * Cap for a single sample gap. Without it, panel downtime (or a stream already running before a
+     * restart) would count as matched-title time although nobody checked the title meanwhile.
      *
-     * Folge: [TwitchStreamSession.matchedSeconds] ist nach einer Lücke bewusst eine **Untergrenze**.
-     * Die Gesamtdauer bleibt korrekt — die kommt aus `startedAt`/`endedAt`, nicht aus den Deltas.
+     * So [TwitchStreamSession.matchedSeconds] is a lower bound after a gap. The total duration stays
+     * correct since it comes from `startedAt`/`endedAt`, not from the gaps.
      */
     private val maxGapSeconds: Long get() = settings.get(TwitchSettings.REFRESH_INTERVAL_SECONDS) * 3L
 
-    /** Zwei Startzeiten innerhalb dieser Spanne gelten als derselbe Stream (Rundung, Zeitzonen). */
+    /** Two start times within this span are the same stream (rounding, time zones). */
     private val sameSessionToleranceSeconds = 60L
 
-    // ─── Schreiben ───────────────────────────────────────────────────────────
+    // ─── Write ───────────────────────────────────────────────────────────────
 
     /**
-     * Eine Messung verbuchen. [snapshot] `null` bedeutet offline.
+     * Records one sample; [snapshot] `null` means offline.
      *
-     * [titleMatches] wird vom Aufrufer bestimmt (`TwitchNotifyConfigService.titleMatches`) — der
-     * Service kennt die Whitelist bewusst nicht, sonst hinge die Aufzeichnung an der
-     * Benachrichtigungs-Config.
+     * The caller decides [titleMatches]: this service does not know the whitelist, so recording does not
+     * depend on the notification config.
      */
     fun record(streamer: TwitchStreamer, snapshot: TwitchStreamSnapshot?, titleMatches: Boolean) {
         val now = utcNow()
@@ -69,7 +64,7 @@ class TwitchSessionService(
 
         val startedAt = snapshot.startedAt ?: open?.startedAt ?: now
 
-        // Anderer Stream im selben Poll-Fenster (kurz aus und wieder an): alte Session abschliessen.
+        // Different stream within one poll window (briefly off and on again): close the old session.
         if (open != null && !isSameSession(open.startedAt, startedAt)) {
             close(open)
             sessionRepository.save(newSession(streamer, snapshot, startedAt, titleMatches, now))
@@ -84,10 +79,7 @@ class TwitchSessionService(
         sessionRepository.save(open.apply { addSample(snapshot, titleMatches, now) })
     }
 
-    /**
-     * Sessions eines gelöschten Streamers wegräumen — `ddl-auto=update` räumt nie auf, und ohne
-     * den Streamer wären die Zeilen nicht mehr zuzuordnen.
-     */
+    /** Removes sessions of a deleted streamer; without the streamer they could not be attributed. */
     fun deleteFor(streamer: TwitchStreamer) = sessionRepository.deleteByStreamer(streamer)
 
     private fun newSession(
@@ -97,8 +89,8 @@ class TwitchSessionService(
         titleMatches: Boolean,
         now: LocalDateTime,
     ): TwitchStreamSession {
-        // lastSeenAt startet auf startedAt: der erste Messabstand wird dann beim nächsten Tick
-        // gebildet und vom maxGap-Deckel begrenzt, falls der Stream schon länger lief.
+        // lastSeenAt starts at startedAt: the first gap is taken on the next tick and capped by
+        // maxGap if the stream was already running for a while.
         val session = TwitchStreamSession(
             streamer = streamer,
             startedAt = startedAt,
@@ -113,8 +105,8 @@ class TwitchSessionService(
     }
 
     private fun close(session: TwitchStreamSession) {
-        // endedAt = lastSeenAt, nicht `now`: der Stream endete irgendwann zwischen der letzten
-        // bestätigten Sichtung und jetzt. Die Sichtung ist der belastbare Wert.
+        // endedAt = lastSeenAt, not `now`: the stream ended somewhere between the last confirmed
+        // sighting and now, and the sighting is the reliable value.
         session.endedAt = session.lastSeenAt
         sessionRepository.save(session)
     }
@@ -146,9 +138,9 @@ class TwitchSessionService(
     private fun isSameSession(a: LocalDateTime, b: LocalDateTime): Boolean =
         Duration.between(a, b).abs().seconds <= sameSessionToleranceSeconds
 
-    // ─── Lesen ───────────────────────────────────────────────────────────────
+    // ─── Read ────────────────────────────────────────────────────────────────
 
-    /** Sessions der Woche `[from, to)` — absteigend, also die jüngste zuerst. */
+    /** Sessions of the week `[from, to)`, newest first. */
     @Transactional(readOnly = true)
     fun sessionsBetween(streamer: TwitchStreamer, from: LocalDateTime, to: LocalDateTime): List<TwitchStreamSession> =
         sessionRepository.findByStreamerAndStartedAtGreaterThanEqualAndStartedAtLessThanOrderByStartedAtDesc(
@@ -163,10 +155,7 @@ class TwitchSessionService(
     fun recentSessions(streamer: TwitchStreamer, limit: Int): List<TwitchStreamSession> =
         sessionRepository.findByStreamerOrderByStartedAtDesc(streamer, PageRequest.of(0, limit))
 
-    /**
-     * Die jüngste Session — `running` unterscheidet „läuft gerade" von „zuletzt beendet am".
-     * `null`, solange für den Streamer noch nichts aufgezeichnet wurde.
-     */
+    /** Latest session (`running` tells live from finished); `null` while nothing was recorded. */
     @Transactional(readOnly = true)
     fun lastSession(streamer: TwitchStreamer): TwitchStreamSession? =
         sessionRepository.findFirstByStreamerOrderByStartedAtDesc(streamer).orElse(null)

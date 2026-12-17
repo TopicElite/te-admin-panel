@@ -3,9 +3,9 @@ package de.topicelite.admin_panel.discord.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Wann Begrüßung bzw. Auto-Rollen greifen. `AFTER_SCREENING` wartet auf das Bestätigen der
- * Server-Regeln (Membership Screening) — ist das Mitglied beim Beitritt gar nicht „pending",
- * wird sofort ausgelöst. Name auf der Seite: `discord-admin.trigger.<wert>`.
+ * When welcome and auto roles fire. `AFTER_SCREENING` waits until the member accepts the server rules (Membership
+ * Screening); a member who is not "pending" on join triggers at once. Name on the page:
+ * `discord-admin.trigger.<value>`.
  */
 enum class DiscordJoinTrigger : Translatable {
     ON_JOIN,

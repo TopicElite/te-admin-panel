@@ -1,13 +1,13 @@
 package de.topicelite.admin_panel.enums
 
-/** Zustand einer Bewertungsanfrage nach einem Voice-Support. */
+/** State of a rating request after a support case. */
 enum class SupportRatingStatus {
-    /** Thread erstellt, noch keine Sterne vergeben. */
+    /** Thread created, no stars given yet. */
     OPEN,
-    /** Sterne vergeben — zählt in Listen und Durchschnitt. */
+    /** Stars given; counts in lists and averages. */
     RATED,
-    /** Spieler hat „Nicht bewerten" gewählt. */
+    /** The player chose "don't rate". */
     DECLINED,
-    /** Frist abgelaufen (oder Thread nicht erstellbar), ohne dass bewertet wurde. */
+    /** Deadline passed (or the thread could not be created) without a rating. */
     EXPIRED,
 }

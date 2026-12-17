@@ -1,9 +1,8 @@
 /**
- * Fraktions-Detailseite (`templates/faction/view.html`) — alles zu einer Fraktion auf einer Seite.
+ * Faction detail page (`templates/faction/view.html`) — everything about one faction on one page.
  *
- * Tab-Umschaltung nach dem Muster von `user-view.js` (`switchFivemTab`), aber mit eigenem
- * Panel-Präfix `faction-tab-` und eigenem localStorage-Schlüssel je Fraktion, damit man nach
- * einem POST auf demselben Reiter landet.
+ * Tab switching follows `user-view.js` (`switchFivemTab`), but with its own panel prefix
+ * `faction-tab-` and its own localStorage key per faction, so a POST lands on the same tab.
  */
 (function () {
     'use strict';
@@ -42,7 +41,7 @@
         openModal('revokeWarnModal');
     }
 
-    // ─── Bündnisse ───────────────────────────────────────────────────────────
+    // ─── Alliances ───────────────────────────────────────────────────────────
 
     function openApprove(btn) {
         const form = document.getElementById('approveForm');
@@ -58,7 +57,7 @@
         openModal('endAllianceModal');
     }
 
-    // ─── Dokumentation ───────────────────────────────────────────────────────
+    // ─── Documentation ───────────────────────────────────────────────────────
 
     function openDocCreate() {
         document.getElementById('docModalTitle').textContent = TEI18n.t('js.faction.doc.new');
@@ -67,7 +66,7 @@
         document.getElementById('docTitle').value = '';
         document.getElementById('docBody').value = '';
         document.getElementById('docEntryDate').value = today();
-        // Neue Einträge sind standardmäßig dieser Fraktion zugeordnet — der häufigste Fall.
+        // New entries belong to this faction by default — the most common case.
         selectFactions([factionId]);
         openModal('docModal');
     }
@@ -91,7 +90,7 @@
         });
     }
 
-    // ─── Bekanntmachungen ────────────────────────────────────────────────────
+    // ─── Announcements ───────────────────────────────────────────────────────
 
     function openAnnouncementBlank() {
         setValue('annKind', 'OTHER');
@@ -103,18 +102,16 @@
     }
 
     /**
-     * Vorbelegung aus einem internen Vorgang (Warn / Auflösung / Testphase / Bündnis).
-     * Der Textbaustein kommt vom Server, damit die UI und ein späterer Discord-Post denselben
-     * Wortlaut verwenden.
+     * Prefill from an internal event (warn / dissolution / trial / alliance).
+     * The text comes from the server so the UI and a later Discord post use the same wording.
      */
     function openAnnouncementDraft(btn) {
         const url = '/factions/api/draft?source=' + encodeURIComponent(btn.dataset.source) +
                     '&id=' + encodeURIComponent(btn.dataset.id);
         fetch(url, { headers: { 'Accept': 'application/json' } })
             .then(function (r) {
-                // Ohne diesen Wurf loeste die Kette bei !r.ok auf null auf, der
-                // naechste Schritt kehrte still zurueck und der Klick hatte gar
-                // keine sichtbare Wirkung — kein Modal, keine Meldung, nichts.
+                // Without this throw the chain resolved to null on !r.ok, the next
+                // step returned silently and the click had no visible effect at all.
                 if (!r.ok) { throw new Error('HTTP ' + r.status); }
                 return r.json();
             })
@@ -144,14 +141,14 @@
         if (el) el.value = (value === null || value === undefined) ? '' : value;
     }
 
-    // ─── Inline-Bearbeitung ──────────────────────────────────────────────────
+    // ─── Inline editing ──────────────────────────────────────────────────────
 
     /**
-     * Klappt den Editor eines Feldes auf bzw. wieder zu (Stift und „Abbrechen" rufen beides auf).
+     * Opens or closes the editor of a field (the pencil and "Cancel" both call this).
      *
-     * Es ist immer nur ein Editor offen — sonst hat man mehrere halb ausgefüllte Formulare
-     * gleichzeitig und weiß nicht mehr, welches man gerade speichert. Der Wert daneben wird
-     * ausgeblendet, solange bearbeitet wird (`.editing` am umgebenden `.detail-item`).
+     * Only one editor is open at a time — otherwise there are several half-filled forms and it is
+     * unclear which one is being saved. The value next to it is hidden while editing
+     * (`.editing` on the surrounding `.detail-item`).
      */
     function fkToggle(btn) {
         const form = document.getElementById(btn.dataset.target);
@@ -173,7 +170,7 @@
         if (field) field.focus();
     }
 
-    // ─── Charakter-Autocomplete ──────────────────────────────────────────────
+    // ─── Character autocomplete ──────────────────────────────────────────────
 
     function initMemberSearch() {
         const search = document.getElementById('memberSearch');
@@ -207,7 +204,7 @@
             return;
         }
         rows.forEach(function (row) {
-            // textContent statt innerHTML — Charakternamen sind freier Spielertext.
+            // textContent instead of innerHTML — character names are free player text.
             const item = document.createElement('button');
             item.type = 'button';
             item.className = 'btn btn-sm';
@@ -222,7 +219,7 @@
         });
     }
 
-    // ─── Initialisierung ─────────────────────────────────────────────────────
+    // ─── Initialization ──────────────────────────────────────────────────────
 
     document.addEventListener('DOMContentLoaded', function () {
         initMemberSearch();
@@ -235,7 +232,7 @@
         const tabs = document.querySelector('.fivem-tabs');
         if (!tabs) return;
 
-        // ?tab= schlägt den gemerkten Reiter — POST-Redirects nutzen das, um gezielt zurückzuführen.
+        // ?tab= beats the remembered tab — POST redirects use it to return to a specific tab.
         const wanted = new URLSearchParams(window.location.search).get('tab');
         let saved = null;
         try { saved = localStorage.getItem(STORAGE_KEY); } catch (_) {}
@@ -253,7 +250,7 @@
         if (tabButtons.length) switchFactionTab(tabButtons[0].dataset.tab, tabButtons[0]);
     });
 
-    // ─── Aktionen (data-action im Markup, actions.js) ───────────────────────
+    // ─── Actions (data-action in the markup, actions.js) ────────────────────
 
     TEActions.register({
         switchFactionTab(btn) { switchFactionTab(btn.dataset.tab, btn); },

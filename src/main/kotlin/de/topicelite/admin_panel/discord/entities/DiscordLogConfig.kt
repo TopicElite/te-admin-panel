@@ -15,20 +15,20 @@ import java.time.LocalDateTime
 import jakarta.persistence.GenerationType
 
 /**
- * Singleton: globale Einstellungen der Discord-Logs. Je Ereignis gibt es zusätzlich eine Zeile in
- * [DiscordLogEventSetting]. Gelesen wird zur Laufzeit **nie direkt**, sondern über den
- * In-Memory-Snapshot `DiscordLogConfigService.snapshot()` — Events treffen so nie die DB.
+ * Singleton: global settings of the Discord logs; each event also has a row in [DiscordLogEventSetting]. Never read
+ * directly at runtime but through the in-memory snapshot `DiscordLogConfigService.snapshot()`, so events never hit
+ * the DB.
  */
 @Entity
 @Table(name = "discord_log_config")
 class DiscordLogConfig(
-    /** Hauptschalter — aus = es wird gar nichts geloggt und nichts gecacht. */
+    /** Master switch: off = nothing is logged or cached. */
     var enabled: Boolean = false,
 
-    /** Kanal für alle Ereignisse ohne eigenen Kanal (0 = keiner). */
+    /** Channel for all events without a channel of their own (0 = none). */
     var defaultChannelId: Long = 0L,
 
-    /** Nachrichten/Namen/Avatare von Bots ignorieren (Beitritt/Austritt werden trotzdem geloggt). */
+    /** Ignore messages, names and avatars of bots (join and leave are still logged). */
     var ignoreBots: Boolean = true,
 
     @ElementCollection(fetch = FetchType.EAGER)
@@ -37,27 +37,27 @@ class DiscordLogConfig(
     @Column(name = "channel_id")
     var ignoredChannelIds: MutableSet<Long> = mutableSetOf(),
 
-    /** Kategorien — gilt für alle Kanäle (und deren Threads) darin. */
+    /** Categories: apply to all channels (and their threads) inside. */
     @ElementCollection(fetch = FetchType.EAGER)
     @Fetch(FetchMode.SELECT)
     @CollectionTable(name = "discord_log_ignored_category", joinColumns = [JoinColumn(name = "discord_log_config_id")])
     @Column(name = "channel_id")
     var ignoredCategoryIds: MutableSet<Long> = mutableSetOf(),
 
-    /** Nachrichten von Mitgliedern mit einer dieser Rollen werden weder gecacht noch geloggt. */
+    /** Messages from members with any of these roles are neither cached nor logged. */
     @ElementCollection(fetch = FetchType.EAGER)
     @Fetch(FetchMode.SELECT)
     @CollectionTable(name = "discord_log_ignored_role", joinColumns = [JoinColumn(name = "discord_log_config_id")])
     @Column(name = "role_id")
     var ignoredRoleIds: MutableSet<Long> = mutableSetOf(),
 
-    /** Nachrichteninhalte in `discord_message_cache` speichern (nötig für Inhalt in Bearbeitet/Gelöscht-Logs). */
+    /** Store message content in `discord_message_cache` (needed to show it in edit and delete logs). */
     var messageCacheEnabled: Boolean = true,
 
-    /** Aufbewahrung des Nachrichten-Caches in Tagen, 1..30 (DSGVO). */
+    /** Retention of the message cache in days, 1..30 (GDPR). */
     var messageCacheRetentionDays: Int = 7,
 
-    /** „Gelöscht von" per Audit-Log ermitteln (best effort, kostet einen Audit-Log-Abruf je 2 s). */
+    /** Resolve "deleted by" from the audit log (best effort, costs one audit log fetch per 2 s). */
     var resolveDeleteActor: Boolean = true,
 
     var updatedAt: LocalDateTime? = null,

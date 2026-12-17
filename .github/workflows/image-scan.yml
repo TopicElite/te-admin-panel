@@ -50,8 +50,7 @@ jobs:
           load: true
           push: false
           tags: te-admin-panel:scan
-          # GitHub's build cache only in the public repo: in a private repo without Actions billing it answers 400
-          # ("Our services aren't available right now") and fails the step. Empty = no cache.
+          # Build cache only in this repository; forks and copies elsewhere build without it. Empty = no cache.
           cache-from: ${{ github.repository == 'TopicElite/te-admin-panel' && 'type=gha' || '' }}
           cache-to: ${{ github.repository == 'TopicElite/te-admin-panel' && 'type=gha,mode=max' || '' }}
 

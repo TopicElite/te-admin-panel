@@ -18,7 +18,7 @@ import net.dv8tion.jda.api.components.textinput.TextInputStyle
 import net.dv8tion.jda.api.interactions.modals.ModalInteraction
 import net.dv8tion.jda.api.modals.Modal
 
-/** Antworten aus dem Bewertungs-Formular. `stars` = `null`, wenn das Feld fehlte (Modal aus der Zeit vor dem Formular). */
+/** Answers from the rating form. `stars` = `null` when the field is missing (older modal without it). */
 data class SupportRatingModalInput(
     val stars: Int?,
     val resolution: SupportRatingResolution?,
@@ -26,20 +26,19 @@ data class SupportRatingModalInput(
     val comment: String,
 )
 
-/** Das Bewertungs-Formular: Sterne, „Problem gelöst?", Stichworte, Rezension. */
+/** The rating form: stars, "problem solved?", keywords, review. */
 object SupportRatingModal {
     const val MAX_STARS = 5
 
-    /** Alte ID beibehalten: ein vor dem Formular geöffnetes Rezensions-Modal bleibt so lesbar. */
+    /** Keeps the old ID so a review modal opened before the form existed stays readable. */
     const val FIELD_COMMENT = "rezension"
     const val FIELD_STARS = "sterne"
     const val FIELD_RESOLUTION = "resolved"
     const val FIELD_TAGS = "stichworte"
 
     /**
-     * Vorbelegt mit [stars] und dem, was schon gespeichert ist. Vier `Label`s, also unter Discords
-     * Grenze von fünf Elementen. Wirft, falls JDA eine Grenze verletzt sieht — der Aufrufer fällt
-     * dann auf die reine Stern-Bewertung zurück.
+     * Prefilled with [stars] and what is already stored. Four `Label`s, so below Discord's limit of five
+     * elements. Throws if JDA sees a limit violated; the caller then falls back to the plain star rating.
      */
     fun build(rating: SupportRating, stars: Int, bot: BotTexts): Modal {
         val title = bot.get(if (rating.source == SupportRatingSource.TICKET) "bot.support.rating.modal.title-ticket" else "bot.support.rating.modal.title-voice")
@@ -75,7 +74,7 @@ object SupportRatingModal {
 
     private fun tagGroup(rating: SupportRating, bot: BotTexts) = CheckboxGroup.create(FIELD_TAGS)
         .addOptions(SupportRatingTag.entries.map { CheckboxGroupOption.of(bot.get(UiMessage(it.labelKey)), it.name) })
-        // Mindestanzahl 0 geht nur zusammen mit setRequired(false) (CheckboxGroup.Builder.build).
+        // A minimum of 0 only works together with setRequired(false) (CheckboxGroup.Builder.build).
         .setRequiredRange(0, SupportRatingTag.entries.size)
         .setRequired(false)
         .setSelectedValues(SupportRatingTag.parse(rating.tags).map { it.name })
@@ -89,8 +88,8 @@ object SupportRatingModal {
         .build()
 
     /**
-     * Liest nach dem **tatsächlichen** Komponententyp (wie `TicketModalForm.readAnswers`), damit ein
-     * noch offenes Modal aus der Zeit vor dem Formular (nur Rezension) nicht wirft.
+     * Reads by the **actual** component type (like `TicketModalForm.readAnswers`), so a still open modal
+     * from before the form (review only) does not throw.
      */
     fun read(event: ModalInteraction): SupportRatingModalInput {
         val stars = event.getValue(FIELD_STARS)

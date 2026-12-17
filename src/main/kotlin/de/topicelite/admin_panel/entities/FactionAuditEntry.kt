@@ -11,13 +11,12 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Ein Änderungseintrag am Fraktions-Datensatz: wer hat wann welches Feld von welchem auf welchen
- * Wert gesetzt. Speist den Reiter „Verlauf".
+ * One change to a faction record: who set which field from which value to which, and when. Feeds the
+ * "history" tab.
  *
- * **Bewusst eine eigene Tabelle statt Hibernate Envers** (das im Projekt nur `UserNote` nutzt):
- * Envers versioniert ganze Zeilen und macht aus „wer hat die Führung geändert" eine Diff-Rechnung
- * über `_aud`-Tabellen. Hier wird genau das gespeichert, was der Verlauf anzeigen soll — eine
- * Zeile je Änderung, direkt lesbar.
+ * **Deliberately its own table instead of Hibernate Envers**: Envers versions whole rows and turns "who
+ * changed the leadership" into a diff over `_aud` tables. Here exactly what the history shows is stored,
+ * one readable row per change.
  *
  * [label], [oldValue] and [newValue] are stored language-neutral: the label as a token of [field], dates as ISO,
  * enum values as tokens of their `labelKey`; `FactionAuditService.getForFaction` shows them in the reader's
@@ -27,20 +26,20 @@ import org.hibernate.Length
 data class FactionAuditEntry(
     @ManyToOne
     var faction: Faction? = null,
-    /** Technischer Feldname (`leadership`, `status`, …) — für Filter und Icon-Auswahl. */
+    /** Technical field name (`leadership`, `status`, …), for filters and icon choice. */
     var field: String = "",
-    /** Anzeigename des Feldes zum Zeitpunkt der Änderung („Führung", „Phase"). */
+    /** Label of the field, stored language-neutral (see class KDoc). */
     var label: String = "",
     @Column(length = Length.LONG32)
     var oldValue: String? = null,
     @Column(length = Length.LONG32)
     var newValue: String? = null,
     /**
-     * Wer die Änderung ausgelöst hat — **`User`, nicht `WebUser`**, wie bei allen anderen
-     * Aktions-Historien des Projekts (`UserWarn.fromUser`, `SecurityWhitelist.whitelistedBy`).
+     * Who triggered the change: **`User`, not `WebUser`**, like all other action histories
+     * (`UserWarn.fromUser`, `SecurityWhitelist.whitelistedBy`).
      *
-     * `null` = **automatisch passiert** (Bot/System) und wird im Verlauf als „System" angezeigt.
-     * Mit `WebUser` liesse sich das nicht ausdrücken: automatische Vorgänge haben kein Panel-Konto.
+     * `null` = **happened automatically** (bot/system), shown as "System" in the history. `WebUser` could not
+     * express that: automatic actions have no panel account.
      */
     @ManyToOne
     var changedBy: User? = null,

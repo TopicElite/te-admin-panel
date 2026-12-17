@@ -4,11 +4,11 @@ import de.topicelite.admin_panel.i18n.UiMessage
 import java.net.InetAddress
 
 /**
- * IP-Bindung eines Tokens (`ApiToken.allowedIps`): einzelne Adressen oder Netze (`1.2.3.0/24`, `2a02:810::/48`).
- * Nur IP-Literale — [InetAddress.getByName] wird erst aufgerufen, wenn das Muster schon eine Zahl bzw.
- * Hex-Adresse ist, macht also nie eine DNS-Abfrage.
+ * IP binding of a token (`ApiToken.allowedIps`): single addresses or networks (`1.2.3.0/24`, `2a02:810::/48`).
+ * IP literals only: [InetAddress.getByName] is called only once the pattern is already a numeric or hex
+ * address, so it never makes a DNS lookup.
  *
- * Netze höchstens /16 (IPv4) bzw. /32 (IPv6) breit, damit niemand `0.0.0.0/0` einträgt und die Bindung so aushebelt.
+ * Networks at most /16 (IPv4) or /32 (IPv6) wide, so nobody enters `0.0.0.0/0` and defeats the binding.
  */
 object ApiTokenIpAllowList {
     const val MAX_ENTRIES = 5
@@ -21,8 +21,8 @@ object ApiTokenIpAllowList {
     private data class Entry(val address: ByteArray, val prefix: Int)
 
     /**
-     * Freitext (Komma, Leerzeichen, Zeilen) → normalisierte Liste für die Spalte, oder [ApiTokenException]
-     * mit einer Meldung für den Nutzer. Leer → null (der Aufrufer lehnt das ab, jeder Token braucht eine Bindung).
+     * Free text (commas, spaces, lines) → normalised list for the column, or [ApiTokenException] with a message
+     * for the user. Empty → null (the caller refuses that, every token needs a binding).
      */
     fun normalize(raw: String?): String? {
         val parts = raw.orEmpty().split(',', ' ', '\n', '\r', ';', '\t').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
@@ -38,11 +38,11 @@ object ApiTokenIpAllowList {
         }
     }
 
-    /** Fail-closed: [stored] null/leer oder ohne parsebaren Eintrag passt auf **keine** IP. */
+    /** Fail-closed: [stored] null/empty or without a parsable entry matches **no** IP. */
     fun matches(stored: String?, ip: String?): Boolean {
         if (stored.isNullOrBlank()) return false
         val client = ip?.let { parseAddress(it) } ?: return false
-        // Zu breite Netze auch hier verwerfen: ein von Hand geänderter DB-Wert `0.0.0.0/0` darf nicht öffnen
+        // Reject too broad networks here too: a hand-edited database value `0.0.0.0/0` must not open it up
         return stored.split(',').mapNotNull { parse(it.trim()) }
             .filter { it.prefix >= if (it.address.size == 4) MIN_PREFIX_V4 else MIN_PREFIX_V6 }
             .any { inNetwork(client, it) }
@@ -55,7 +55,7 @@ object ApiTokenIpAllowList {
         return Entry(address, prefix)
     }
 
-    /** IPv4-gemappte IPv6-Adressen werden zu IPv4 (so liefert `InetAddress` sie ohnehin). */
+    /** IPv4-mapped IPv6 addresses become IPv4 (as `InetAddress` returns them anyway). */
     private fun parseAddress(text: String): ByteArray? {
         val t = text.trim().substringBefore('%').removeSurrounding("[", "]")
         if (t.isEmpty()) return null

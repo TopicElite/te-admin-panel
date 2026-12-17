@@ -27,9 +27,4 @@ data class UserWhitelist(
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long? = null
-
-//    var askForApproval: Boolean = false,
-//    var rejectReason: String = "",
-//    @ManyToOne
-//    var approvalUser: User? = null,
 )

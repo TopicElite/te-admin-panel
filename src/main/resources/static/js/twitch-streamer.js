@@ -1,13 +1,12 @@
 /**
- * Twitch-Streamer-Detailseite (`templates/twitch/streamer.html`).
+ * Twitch streamer detail page (`templates/twitch/streamer.html`).
  *
- * Inline-Editoren (Stufe, Notiz, Discord-Verknüpfung, Creator Code) auf- und zuklappen — Muster wie `fkToggle` in
- * `faction-view.js`, nur mit eigenem `tw-`Präfix, damit sich die Klassen der beiden Seiten nicht
- * ins Gehege kommen. Dazu die Nutzersuche für die Discord-Verknüpfung.
+ * Opens and closes the inline editors (tier, note, Discord link, creator code) — same pattern as
+ * `fkToggle` in `faction-view.js`, but with its own `tw-` prefix so the classes of the two pages
+ * do not collide. Plus the user search for the Discord link.
  *
- * Bewusst kein Polling: die Wochenzahlen ändern sich im Messtakt des Schedulers (Minuten), ein
- * Auto-Refresh wie in der Übersicht brächte hier nichts. Kein Diagramm — als die Seite entstand,
- * gab es noch keine Chart-Library; heute gäbe es `te-chart.js` (Chart.js).
+ * Deliberately no polling: the weekly figures change at the scheduler's sampling rate (minutes),
+ * an auto refresh like on the overview would gain nothing here.
  */
 (function () {
     'use strict';
@@ -17,8 +16,8 @@
         if (!form) return;
         const willOpen = !form.classList.contains('open');
 
-        // Immer erst alles schliessen — sonst stehen zwei Editoren gleichzeitig offen und man
-        // speichert den falschen.
+        // Always close everything first — otherwise two editors are open at once and the
+        // wrong one gets saved.
         document.querySelectorAll('.tw-editor.open').forEach(function (open) {
             open.classList.remove('open');
             const item = open.closest('.detail-item');
@@ -34,12 +33,12 @@
         if (field) field.focus();
     }
 
-    // Stift- und Abbrechen-Knöpfe tragen data-action="twToggle" (CSP: keine Inline-Handler).
+    // Pencil and cancel buttons carry data-action="twToggle" (CSP: no inline handlers).
     TEActions.register({ twToggle: twToggle });
 
-    // Discord-Verknüpfung ändern: Suche wie im Anlege-Dialog der Übersicht (/twitch/api/users).
-    // Leeres Feld + Speichern löst die Verknüpfung; der Server lehnt das ab, solange ein Creator
-    // Code daran hängt.
+    // Change the Discord link: search like the create dialog of the overview (/twitch/api/users).
+    // Empty field + save removes the link; the server refuses that while a creator code
+    // is attached.
     (function () {
         const input = document.getElementById('twUserSearch');
         if (!input) return;
@@ -78,7 +77,7 @@
             }, 250);
         });
 
-        // Ohne Auswahl aus der Liste, aber mit Text im Feld wäre ein Speichern ein versehentliches Lösen.
+        // Text in the field without a pick from the list: saving would remove the link by accident.
         input.form.addEventListener('submit', function (event) {
             if (!hidden.value && input.value.trim() !== '') {
                 event.preventDefault();

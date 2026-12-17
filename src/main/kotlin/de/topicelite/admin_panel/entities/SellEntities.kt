@@ -15,8 +15,8 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Ankauf-Shop (Config des Ankauf-Skripts, `Config.Shops = { {...} }`).
- * Vollständig strukturiert. `coordsText` = `x|y|z`. Blip als Einzelfelder.
+ * Sell shop (config of the sell script, `Config.Shops = { {...} }`), fully structured. `coordsText` =
+ * `x|y|z`. Blip as single fields.
  */
 @Entity
 @Table(name = "sell_shops")
@@ -35,7 +35,7 @@ data class SellShop(
     var blipColor: Int? = null,
     var blipScale: Double? = null,
     var blipName: String? = null,
-    /** Notausgang, i. d. R. leer. */
+    /** Escape hatch, usually empty. */
     @Column(length = Length.LONG32)
     var rawLua: String? = null,
     var sortOrder: Int = 0,

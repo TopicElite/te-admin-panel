@@ -1,4 +1,4 @@
-/* Crafting-UI: Tabs + Accordion + Lazy-Init der Zeilen-/Koordinaten-Editoren. */
+/* Crafting UI: tabs + accordion + lazy init of the row/coordinate editors. */
 (function () {
     function initIngrows(el) {
         if (el._init) return; el._init = 1;
@@ -32,7 +32,7 @@
         root.querySelectorAll('[data-coords]').forEach(initCoords);
     }
 
-    // Accordion auf-/zuklappen; beim Öffnen die enthaltenen Editoren lazy initialisieren.
+    // Toggle the accordion; opening initializes the editors inside lazily.
     window.ctToggle = function (head) {
         var body = head.nextElementSibling;
         var open = body.style.display !== 'none';
@@ -41,11 +41,8 @@
         if (!open) initWithin(body);
     };
 
-    // ctDel() ist entfallen: die Rueckfrage haengt als data-te-confirm am Knopf,
-    // das Absenden des versteckten Formulars uebernimmt te-dialog.js.
-
-    // "+ Rezept" in einer Kategorie: Kategorie im Modal vorbelegen.
-    // Knopf: data-action="openNewRecipe" th:data-category="…" (actions.js).
+    // "+ Recipe" in a category: preselect the category in the modal.
+    // Button: data-action="openNewRecipe" th:data-category="…" (actions.js).
     TEActions.register({
         openNewRecipe(btn) {
             var f = document.getElementById('nrCategory');
@@ -67,7 +64,7 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         initTabs();
-        // Modals sind display:none aber im DOM → deren Editoren jetzt initialisieren.
+        // Modals are display:none but in the DOM → initialize their editors now.
         document.querySelectorAll('.modal-overlay').forEach(initWithin);
     });
 })();

@@ -8,7 +8,7 @@ import java.sql.SQLNonTransientConnectionException
 import java.sql.SQLSyntaxErrorException
 import kotlin.test.assertEquals
 
-/** The game database check says what went wrong in the operator's words, not the driver's (NAM-007). */
+/** The game database check says what went wrong in the operator's words, not the driver's. */
 class DatabaseFailureTest {
 
     private val database = DatabaseConnection("db.example", 3307, "fivem", "panel", "secret")

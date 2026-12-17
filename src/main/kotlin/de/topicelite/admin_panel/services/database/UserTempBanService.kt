@@ -142,7 +142,7 @@ class UserTempBanService(
         }
     }
 
-    /** Import-Bereich (`ImportWriter`): ein Temp-Ban aus einem anderen System, ohne Discord-Meldung und Kick. */
+    /** Import (`ImportWriter`): a temp ban from another system, without Discord message and kick. */
     fun createImported(sanction: ImportedSanction, until: LocalDateTime, txAdminId: String?, antiCheatId: String? = null): UserTempBan = save(UserTempBan(
         affectedUser = sanction.affected,
         fromUser = sanction.from,
@@ -157,7 +157,7 @@ class UserTempBanService(
         revokedReason = sanction.revocation?.reason,
     ))
 
-    /** [at]/[delayed] wie bei `UserBanService.saveAPITxAdminBan`. */
+    /** [at]/[delayed] as in `UserBanService.saveAPITxAdminBan`. */
     fun saveAPITxAdminTempBan(event: TxAdminBanEvent, at: LocalDateTime = utcNow(), delayed: Boolean = false): Boolean {
         val affectedUsers = fiveMUserService.findUsersByIds(event.targetIds?: emptyList(), event.targetHwids?: emptyList())
         if (affectedUsers.isEmpty()) return false
@@ -180,12 +180,12 @@ class UserTempBanService(
         return true
     }
 
-    /** Auch eine aufgehobene Kopie zählt: derselbe Original-Ban wird nicht zweimal kopiert. */
+    /** A revoked copy counts too: the same original ban is never copied twice. */
     fun findCopiedBanForBan(affectedUser: User, originalBan: UserTempBan): UserTempBan? {
         return userTempBanRepository.findByAffectedUserAndCopiedFromBan(affectedUser, originalBan)
     }
 
-    /** Ban-Evasion: Kopie für ein weiteres Konto, ohne txAdmin-ID (die gehört dem Original). */
+    /** Ban evasion: copy for another account, without txAdmin ID (it belongs to the original). */
     fun copyBanForUser(originalBan: UserTempBan, targetUser: User): UserTempBan {
         val copiedBan = UserTempBan(
             affectedUser = targetUser,
@@ -201,7 +201,7 @@ class UserTempBanService(
         return saved
     }
 
-    /** Aktiv = nicht aufgehoben und nicht abgelaufen. */
+    /** Active = neither revoked nor expired. */
     fun hasActiveTempBan(user: User): Boolean {
         return userTempBanRepository.existsActiveTempBan(user, utcNow())
     }

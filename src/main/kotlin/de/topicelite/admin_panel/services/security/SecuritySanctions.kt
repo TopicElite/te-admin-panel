@@ -4,7 +4,7 @@ import de.topicelite.admin_panel.discord.services.NotificationService
 import de.topicelite.admin_panel.entities.User
 import de.topicelite.admin_panel.services.database.UserBanService
 
-/** Die Folgen einer Sicherheitsprüfung: Sicherheitsbann oder Meldung an das Team. */
+/** Consequences of a security check: security ban or a notification to the team. */
 internal class SecuritySanctions(
     private val userBanService: UserBanService,
     private val notificationService: NotificationService,
@@ -22,7 +22,7 @@ internal class SecuritySanctions(
         notificationService.sendSecurityBanNotification(user, reason, additionalInfo, cheaterStatsData)
     }
 
-    /** Ohne Bann erfährt das Team über den Flag-Kanal davon, sonst stünde der Treffer nur in der DB. */
+    /** Without a ban the team learns of it via the flag channel, otherwise the hit would only sit in the DB. */
     fun flag(user: User, findings: List<String>, blocked: Boolean) {
         notificationService.sendCheaterStatsPlayerFlagged(user = user, findings = findings, blocked = blocked)
     }

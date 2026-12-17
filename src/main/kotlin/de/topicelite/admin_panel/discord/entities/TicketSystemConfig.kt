@@ -17,30 +17,33 @@ data class TicketSystemConfig(
     var footerText: String = "",
     var lastTicketNumber: Long = 0,
     /**
-     * Panel-Ticket-Kategorie (`TicketCategory.id`) für Einsprüche gegen Sanktionen. `null` = aus:
-     * Die Sanktions-Info an Spieler bekommt dann keinen „Einspruch“-Button.
+     * Panel ticket category (`TicketCategory.id`) for appeals against sanctions. `null` = off: the sanction notice
+     * to players then has no "Appeal" button.
      */
     var appealCategoryId: Long? = null,
     /**
-     * Team still in den internen Thread eintragen (Erwähnung per Bearbeiten, `TicketService.addTeamSilently`).
-     * Standard aus — Discord sagt das Verhalten nicht schriftlich zu. Sichtbar ist der Thread auch ohne.
+     * Silently add the team to the internal thread (mention by editing, `TicketService.addTeamSilently`). Off by
+     * default: Discord does not document this behaviour. The thread is visible without it too.
      */
     var internThreadSilentAdd: Boolean = false,
-    /** Panel-Ticket-Kategorie für `/report` aus dem Spiel. `null` = Funktion aus. Tiefe: `docs/handbook/discord.md#reports` */
+    /** Panel ticket category for `/report` from the game. `null` = off. See `docs/handbook/discord.md#reports`. */
     var reportCategoryId: Long? = null,
-    /** Umkreis in Metern (5–100), in dem Spieler mit erfasst werden. */
+    /** Radius in meters (5–100) within which players are captured. */
     var reportRadius: Int = 30,
-    /** Höchstzahl erfasster Spieler inkl. Melder (1–25), die nächsten zuerst. */
+    /** Maximum number of captured players including the reporter (1–25), nearest first. */
     var reportMaxPlayers: Int = 15,
-    /** Abklingzeit je Melder in Minuten (0–1440). */
+    /** Cooldown per reporter in minutes (0–1440). */
     var reportCooldownMinutes: Int = 10,
-    /** Höchstens so viele Reports je Stunde für alle zusammen (Schutz vor Discords Kanal-Sperre), 1–100. */
+    /** At most this many reports per hour in total (protects against Discord's channel rate limit), 1–100. */
     var reportHourlyLimit: Int = 10,
-    /** Screenshots der erfassten Spieler anfordern. */
+    /** Request screenshots of the captured players. */
     var reportScreenshots: Boolean = true,
-    /** Auch Teamler im Duty-Modus ablichten. */
+    /** Also capture team members in duty mode. */
     var reportScreenshotStaff: Boolean = true,
-    /** Tage nach dem Schließen des Tickets (bzw. nach dem Report ohne Ticket), danach löscht `IngameReportCleanupScheduler` die Bilder. */
+    /**
+     * Days after the ticket closes (or after a report without ticket) until `IngameReportCleanupScheduler` deletes
+     * the images.
+     */
     var reportImageRetentionDays: Int = 90,
     /** Tell the captured players (not the reporter) in the game that a report included them (`GameTextKind.REPORT_CAPTURED`). */
     var reportNotifyPlayers: Boolean = false,

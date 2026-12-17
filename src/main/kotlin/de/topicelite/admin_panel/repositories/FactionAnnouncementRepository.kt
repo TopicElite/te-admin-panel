@@ -32,10 +32,10 @@ interface FactionAnnouncementRepository : JpaRepository<FactionAnnouncement, Lon
     )
     fun findByFactionWithRelations(@Param("faction") faction: Faction): List<FactionAnnouncement>
 
-    /** Steuert den „bereits veröffentlicht"-Hinweis am Warn. */
+    /** Drives the "already published" hint on the warn. */
     fun findFirstBySourceWarn(sourceWarn: FactionWarn): FactionAnnouncement?
 
-    /** Alle Warn-ids, zu denen es schon eine Bekanntmachung gibt — eine Query statt je Warn eine. */
+    /** All warn ids that already have an announcement, one query instead of one per warn. */
     @Query("SELECT n.sourceWarn.id FROM FactionAnnouncement n WHERE n.sourceWarn IS NOT NULL")
     fun findAnnouncedWarnIds(): List<Long>
 }

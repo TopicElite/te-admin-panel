@@ -1,13 +1,13 @@
 package de.topicelite.admin_panel.enums
 
-/** Über welchen Weg eine gespeicherte Discord-Nachricht ([de.topicelite.admin_panel.entities.SentEmbed]) kam. */
+/** How a stored Discord message ([de.topicelite.admin_panel.entities.SentEmbed]) was sent. */
 enum class SentEmbedSource(val displayName: String) {
-    /** Aus dem Embed Builder gesendet (`POST /embed/api/send`). */
+    /** Sent from the embed builder (`POST /embed/api/send`). */
     BUILDER("Embed Builder"),
-    /** Discord-Changelog aus der Deploy-Liste (`POST /api/deploy/changelog/publish`) — auch importierte Posts im Changelog-Kanal. */
+    /** Discord changelog from the deploy list (`POST /api/deploy/changelog/publish`), including imported posts in the changelog channel. */
     DEPLOY_CHANGELOG("Changelog"),
-    /** Nachträglich aus Discord übernommen: ältere Bot-Nachricht, die vor dem Speichern gesendet wurde. */
+    /** Taken over from Discord afterwards: an older bot message sent before it was stored. */
     IMPORTED("Importiert"),
-    /** Über den Slash-Command `/template-post` gesendet — nur, wenn dort „Im Panel bearbeitbar machen“ angehakt war. */
+    /** Sent via the slash command `/template-post`, only when "editable in the panel" was ticked there. */
     TEMPLATE_POST("/template-post"),
 }

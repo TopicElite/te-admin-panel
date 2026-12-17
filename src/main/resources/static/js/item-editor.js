@@ -1,32 +1,32 @@
 /*
- * Items-Seite (inventory/items.html): Vorbelegung der Konsum-Felder, Abschnitt Rauchen
- * (devcore_smoke: Ein-/Ausblenden, Beschriftung, Vorbelegung) + Entwürfe je Item im Tab.
+ * Items page (inventory/items.html): consume field defaults, smoking section
+ * (devcore_smoke: show/hide, labels, defaults) and per-item drafts in the tab.
  *
- * Muss NACH lua-editor.js eingebunden sein: beide starten bei DOMContentLoaded, und die
- * CodeMirror-Instanzen (textarea._cm) müssen stehen, bevor hier Werte gelesen oder gesetzt werden.
- * toggleConsume()/toggleDevcore() kommen aus dem Inline-Skript der Seite.
+ * Must load AFTER lua-editor.js: both start on DOMContentLoaded, and the CodeMirror instances
+ * (textarea._cm) must exist before values are read or written here.
+ * toggleConsume()/toggleDevcore() come from the page's inline script.
  *
- * Markup-Vertrag:
+ * Markup contract:
  *   #consumeDefaults        data-food-status|prop|anim, data-drink-status|prop|anim (ConsumeDefaults.kt)
- *   [data-status-percent]   Prozentfeld ohne name, Wert = id des versteckten Rohwert-Felds (mit name);
- *                           [data-status-raw-hint="<id>"] zeigt „entspricht <Rohwert>“
- *   #smokeDefaults          data-presets = JSON je Art/Kategorie (SmokeDefaults.kt)
- *   #smoke-category/-type   Selects; [data-smoke-show="TOKEN …"] blendet ein, wenn die Kategorie ODER
- *                           (bei Rauchware) die Art einem Token entspricht; [data-smoke-label-TOKEN]
- *                           tauscht den Text, [data-smoke-field] bekommt Vorbelegung + Platzhalter
- *   textarea._invRows       Zeilen-Editor (inventory-rows.js), wird beim Wiederherstellen neu aufgebaut
- *   #itemsPageConfig        data-saved-item-id (nur direkt nach erfolgreichem Speichern gesetzt)
- *   form[data-item-draft]   data-item-id — der Editor; Bild-Upload und Anlegen-Modal sind bewusst außen vor
- *   [data-draft-hint]       Hinweis mit [data-draft-text] und [data-draft-discard]; Texte aus
- *                           data-restored-label/data-discard-label, gesetzt nur solange er sichtbar ist
- *   .fl-item[data-item-id]  mit .item-draft-dot darin (data-unsaved-label: Text, nur bei Entwurf gesetzt)
+ *   [data-status-percent]   percent field without name, value = id of the hidden raw field (with name);
+ *                           [data-status-raw-hint="<id>"] shows "equals <raw>"
+ *   #smokeDefaults          data-presets = JSON per type/category (SmokeDefaults.kt)
+ *   #smoke-category/-type   selects; [data-smoke-show="TOKEN …"] shows when the category OR
+ *                           (for smoking items) the type matches a token; [data-smoke-label-TOKEN]
+ *                           swaps the text, [data-smoke-field] gets default + placeholder
+ *   textarea._invRows       row editor (inventory-rows.js), rebuilt on restore
+ *   #itemsPageConfig        data-saved-item-id (set only right after a successful save)
+ *   form[data-item-draft]   data-item-id; the editor. Image upload and create modal are deliberately excluded
+ *   [data-draft-hint]       hint with [data-draft-text] and [data-draft-discard]; texts from
+ *                           data-restored-label/data-discard-label, set only while visible
+ *   .fl-item[data-item-id]  containing .item-draft-dot (data-unsaved-label: text, set only with a draft)
  */
 (function () {
     'use strict';
 
-    var PREFIX = 'bl.itemDraft:';
+    var PREFIX = 'te.itemDraft:';
 
-    // ── sessionStorage — jeder Zugriff kann werfen (Privatmodus, Speicher voll, Richtlinie) ──
+    // ── sessionStorage: every access can throw (private mode, quota, policy) ──
     function storage() {
         try { return window.sessionStorage; } catch (e) { return null; }
     }
@@ -38,12 +38,12 @@
     function sSet(k, v) {
         var s = storage();
         if (!s) return;
-        try { s.setItem(k, v); } catch (e) { /* voll/gesperrt: Entwurf geht verloren, Seite läuft weiter */ }
+        try { s.setItem(k, v); } catch (e) { /* full/blocked: the draft is lost, the page keeps working */ }
     }
     function sDel(k) {
         var s = storage();
         if (!s) return;
-        try { s.removeItem(k); } catch (e) { /* egal */ }
+        try { s.removeItem(k); } catch (e) { /* ignore */ }
     }
     function draftKeys() {
         var s = storage(), out = [];
@@ -53,7 +53,7 @@
                 var k = s.key(i);
                 if (k && k.indexOf(PREFIX) === 0) out.push(k);
             }
-        } catch (e) { /* egal */ }
+        } catch (e) { /* ignore */ }
         return out;
     }
     function readDraft(key) {
@@ -72,7 +72,6 @@
         } catch (e) { return false; }
     }
 
-    // ── Formularfelder ──
     function fieldsOf(form) {
         return Array.prototype.filter.call(form.elements, function (el) {
             return el.name && el.type !== 'hidden' && el.type !== 'submit'
@@ -128,19 +127,18 @@
         }
     }
 
-    // ── Entwürfe ──
+    // ── Drafts ──
     function initDrafts() {
-        // F5 heißt „Serverstand, bitte" — alle Entwürfe des Tabs verwerfen, bevor irgendetwas
-        // wiederhergestellt wird.
+        // F5 means "server state, please": drop all drafts of the tab before restoring anything.
         if (isReload()) draftKeys().forEach(sDel);
 
-        // Nach erfolgreichem Speichern ist der Entwurf erledigt. Bei Flash „error" fehlt das
-        // Attribut, der Entwurf bleibt und die Eingaben kommen zurück.
+        // A successful save finishes the draft. On an error flash the attribute is missing, so the
+        // draft stays and the input comes back.
         var pageCfg = document.getElementById('itemsPageConfig');
         var savedId = pageCfg && pageCfg.dataset.savedItemId;
         if (savedId) sDel(PREFIX + savedId);
 
-        // Liste markieren; Entwürfe gelöschter Items aufräumen
+        // Drop drafts of deleted items.
         var items = document.querySelectorAll('.fl-item[data-item-id]');
         var known = {};
         Array.prototype.forEach.call(items, function (a) { known[a.dataset.itemId] = true; });
@@ -164,7 +162,7 @@
             if (text) text.textContent = on ? (hint.getAttribute('data-restored-label') || '') : '';
             if (button) button.textContent = on ? (hint.getAttribute('data-discard-label') || '') : '';
         }
-        var baseline = snapshot(form);   // = Serverstand dieses Seitenaufrufs
+        var baseline = snapshot(form);   // server state of this page load
         var applying = false;
 
         function capture() {
@@ -175,8 +173,8 @@
                 setDot(id, false);
                 showHint(false);
             } else {
-                // base = Serverstand beim Entstehen des Entwurfs: beim Wiederherstellen werden nur
-                // die Felder zurückgeschrieben, die man selbst geändert hat.
+                // base = server state when the draft started: restoring only writes back the
+                // fields the user changed.
                 sSet(key, JSON.stringify({ base: baseline, values: now, savedAt: Date.now() }));
                 setDot(id, true);
             }
@@ -196,7 +194,7 @@
                 sDel(key);
                 setDot(id, false);
             } else {
-                capture();   // Entwurf auf den aktuellen Serverstand umschreiben
+                capture();   // rebase the draft onto the current server state
                 showHint(true);
             }
         }
@@ -212,9 +210,8 @@
         var discard = hint && hint.querySelector('[data-draft-discard]');
         if (discard) {
             discard.addEventListener('click', function () {
-                // Bewusst KEIN Neuladen: ein Aufruf derselben URL meldet Chromium als
-                // Navigationstyp „reload" — und der verwirft oben die Entwürfe ALLER Items.
-                // Der Schnappschuss von oben ist der Serverstand dieses Aufrufs.
+                // Deliberately NO reload: Chromium reports loading the same URL as navigation type
+                // "reload", which would drop the drafts of ALL items above.
                 applying = true;
                 fieldsOf(form).forEach(function (el) {
                     if (Object.prototype.hasOwnProperty.call(baseline, el.name)) writeField(el, baseline[el.name]);
@@ -230,7 +227,7 @@
         return api;
     }
 
-    // ── Hunger/Durst in Prozent; gespeichert wird der Rohwert (esx_status Config.StatusMax) ──
+    // ── Hunger/thirst shown in percent; the raw value is stored (esx_status Config.StatusMax) ──
     var STATUS_MAX = 1000000;
 
     function initStatusPercent(drafts) {
@@ -270,7 +267,7 @@
         return syncAll;
     }
 
-    // ── Vorbelegung Essen/Trinken ──
+    // ── Food/drink defaults ──
     function initConsumeDefaults(drafts, syncStatus) {
         var cfg = document.getElementById('consumeDefaults');
         var toggle = document.getElementById('consumableToggle');
@@ -292,7 +289,7 @@
         function animValue() { return !anim ? '' : anim._cm ? anim._cm.getValue() : anim.value; }
         function setAnim(v) { if (!anim) return; if (anim._cm) anim._cm.setValue(v); else anim.value = v; }
 
-        // Nur leere Felder — oder Felder, die noch exakt die Vorbelegung des anderen Typs tragen.
+        // Only empty fields, or fields still holding exactly the other type's default.
         function fill(type, previousType) {
             var p = presets[type];
             if (!p) return;
@@ -313,8 +310,8 @@
 
         toggle.addEventListener('change', function () {
             if (!toggle.checked) return;
-            // Noch nie konfiguriert ⇒ „nach Konsum entfernen" gehört zur Vorbelegung. Eine Checkbox
-            // kennt kein „leer", deshalb nur in diesem Fall — sonst bleibt die bewusste Wahl stehen.
+            // Never configured: "remove after use" is part of the default. A checkbox has no "empty",
+            // so only in this case; otherwise a deliberate choice stays.
             var untouched = norm(status.value) === '' && norm(prop.value) === '' && norm(animValue()) === '';
             fill(typeSel.value, null);
             if (untouched && remove) remove.checked = true;
@@ -334,7 +331,7 @@
         }
     }
 
-    // ── Rauchen (devcore_smoke) ──
+    // ── Smoking (devcore_smoke) ──
     var smokePresets = null;
     function presetsSmoke() {
         if (smokePresets) return smokePresets;
@@ -342,21 +339,21 @@
         try { smokePresets = JSON.parse((cfg && cfg.dataset.presets) || '{}'); } catch (e) { smokePresets = {}; }
         return smokePresets;
     }
-    /** Schlüssel der Vorlage: bei Rauchware die Art, sonst die Kategorie. */
+    /** Preset key: the type for smoking items, otherwise the category. */
     function smokeKey() {
         var cat = document.getElementById('smoke-category');
         var type = document.getElementById('smoke-type');
         if (!cat || !cat.value) return '';
         return cat.value === 'SMOKING_ITEM' ? ((type && type.value) || 'NEED_LIGHTER') : cat.value;
     }
-    /** Name der Vorlage in der Sprache der Seite; ohne Übersetzung das Label aus SmokeDefaults.kt. */
+    /** Preset name in the page language; without a translation the label from SmokeDefaults.kt. */
     function presetName(key, preset) {
         var k = 'js.inventory.smoke.preset.' + String(key || '').toLowerCase().replace(/_/g, '-');
         var name = TEI18n.t(k);
         return name === k ? preset.label : name;
     }
 
-    // Global: refreshSections() und das Wiederherstellen eines Entwurfs rufen es.
+    // Global: refreshSections() and draft restore call it.
     window.toggleSmoke = function () {
         var section = document.getElementById('smokeSection');
         var cat = document.getElementById('smoke-category');
@@ -372,7 +369,7 @@
             var tokens = el.getAttribute('data-smoke-show').split(/\s+/);
             el.hidden = tokens.indexOf(category) < 0 && tokens.indexOf(key) < 0;
         });
-        // getAttribute statt dataset: HTML schreibt Attributnamen klein, VAPE-PUFF wäre im dataset kaputt
+        // getAttribute, not dataset: HTML lowercases attribute names, VAPE-PUFF would break in dataset
         section.querySelectorAll('[data-smoke-label-default]').forEach(function (el) {
             el.textContent = el.getAttribute('data-smoke-label-' + key)
                 || el.getAttribute('data-smoke-label-' + category)
@@ -402,8 +399,8 @@
         function get(el) { return el._cm ? el._cm.getValue() : el.value; }
         function set(el, v) { if (el._cm) el._cm.setValue(v); else el.value = v; }
 
-        // Wie bei Essen/Trinken: nur leere Felder — oder Felder, die noch exakt die Vorlage der
-        // vorherigen Auswahl tragen (dann war es nie eine bewusste Eingabe).
+        // As for food/drink: only empty fields, or fields still holding exactly the previous
+        // selection's preset (never a deliberate input then).
         function fill(key, previousKey) {
             var all = presetsSmoke();
             var p = all[key];
@@ -455,9 +452,9 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         window.toggleSmoke();
-        var drafts = initDrafts();          // zuerst: stellt ggf. den Typ wieder her
+        var drafts = initDrafts();          // first: may restore the type
         var syncStatus = initStatusPercent(drafts);
-        initConsumeDefaults(drafts, syncStatus);        // merkt sich danach den (wiederhergestellten) Typ
-        initSmoke(drafts);                  // dito für Kategorie/Art
+        initConsumeDefaults(drafts, syncStatus);        // then remembers the (restored) type
+        initSmoke(drafts);                  // same for category/type
     });
 })();

@@ -11,14 +11,11 @@ import java.time.LocalDate
 import jakarta.persistence.GenerationType
 
 /**
- * Ticket-Nachrichten je Teammitglied und **Tag** — eine Zeile pro (WebUser, Datum) mit Zähler.
+ * Ticket messages per team member and **day**: one row per (WebUser, date) with a counter.
  *
- * Bewusst nur tagesgenau: Wochen und Kalendermonate brechen immer auf Tagesgrenzen, für deren
- * exakte Auswertung ist der Tageszähler also **genauso präzise** wie ein Log je Einzelnachricht —
- * speichert aber keine Uhrzeiten und damit deutlich weniger Detail über einzelne Personen.
- *
- * Vorgänger `TicketMessageLog` (eine Zeile je Nachricht mit Zeitstempel) wurde in v1.39.1 durch
- * diese Tabelle ersetzt.
+ * Deliberately per day only: weeks and calendar months always break on day boundaries, so the daily
+ * counter is **as precise** as a log per message, but stores no times and thus far less detail about
+ * individuals.
  */
 @Entity
 @Table(uniqueConstraints = [UniqueConstraint(columnNames = ["web_user_id", "date"])])

@@ -1,13 +1,13 @@
 ﻿/* =============================================
    TE Admin Panel - Shared Utility Functions
-   Geladen auf allen Seiten via layout.html scripts-Fragment.
+   Loaded on every page via the layout.html scripts fragment.
    ============================================= */
 
 /**
- * Escaped HTML-Sonderzeichen zur Verhinderung von XSS.
- * Maskiert auch " und ' — die Ausgabe kann damit nicht aus einem Attributwert ausbrechen
- * (title="…", value="…"). textContent/innerHTML allein lässt Anführungszeichen stehen.
- * Prüft kein URL-Schema: in href/src bleibt `javascript:` gefährlich, das muss der Aufrufer sperren.
+ * Escapes HTML special characters to prevent XSS.
+ * Also escapes " and ' — so the output cannot break out of an attribute value
+ * (title="…", value="…"). textContent/innerHTML alone leaves quotes in place.
+ * Does not check URL schemes: in href/src `javascript:` stays dangerous, the caller has to block it.
  * @param {string} text
  * @returns {string}
  */
@@ -18,9 +18,9 @@ function escapeHtml(text) {
 }
 
 /**
- * Lässt für href/src nur http(s)-Adressen und relative Pfade durch, mit allowDataImage auch
- * `data:image/…`. Alles andere (`javascript:`, `data:text/html`, `vbscript:` …) wird zu ''.
- * Ersetzt das Escaping nicht: das Ergebnis trotzdem durch escapeHtml() schicken.
+ * Lets only http(s) addresses and relative paths through for href/src, with allowDataImage also
+ * `data:image/…`. Everything else (`javascript:`, `data:text/html`, `vbscript:` …) becomes ''.
+ * Does not replace escaping: still pass the result through escapeHtml().
  * @param {string} url
  * @param {boolean} [allowDataImage]
  * @returns {string}
@@ -38,7 +38,7 @@ function safeUrl(url, allowDataImage) {
 }
 
 /**
- * Konvertiert ein Date-Objekt in einen datetime-local Input-String (YYYY-MM-DDTHH:MM).
+ * Converts a Date into a datetime-local input string (YYYY-MM-DDTHH:MM).
  * @param {Date} date
  * @returns {string}
  */
@@ -52,8 +52,8 @@ function formatDatetimeLocal(date) {
 }
 
 /**
- * Schließt ein Success/Error-Banner mit Animation.
- * Wird via onclick="closeBanner(this)" in Templates aufgerufen.
+ * Closes a success/error banner with an animation.
+ * Called by the delegated [data-close-banner] listener in modal.js.
  * @param {HTMLElement} button
  */
 function closeBanner(button) {
@@ -64,11 +64,11 @@ function closeBanner(button) {
 }
 
 /**
- * Form-POST per fetch mit CSRF-Header — für AJAX-Endpoints ohne <form th:action>.
- * Erwartet im Template den üblichen Holder:
+ * Form POST via fetch with the CSRF header — for AJAX endpoints without <form th:action>.
+ * Expects the usual holder in the template:
  *   <div id="csrf-holder" th:data-token="${_csrf.token}" th:data-header="${_csrf.headerName}" style="display:none"></div>
  * @param {string} url
- * @param {Object} body  Key-Value-Paare, werden URL-encodiert
+ * @param {Object} body  key-value pairs, URL-encoded
  * @returns {Promise<Response>}
  */
 function tePost(url, body) {

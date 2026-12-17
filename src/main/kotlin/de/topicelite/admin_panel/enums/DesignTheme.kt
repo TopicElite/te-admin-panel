@@ -3,13 +3,10 @@ package de.topicelite.admin_panel.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Farbschema des Panels, je WebUser waehlbar.
+ * Colour scheme of the panel, chosen per WebUser.
  *
- * Der Enum-Name landet kleingeschrieben als `data-theme` am `<html>`-Element; das CSS haengt
- * die passenden Design-Tokens daran (`:root[data-theme="light"]` usw.).
- *
- * [PURE_BLACK] ist der Default und entspricht exakt dem bisherigen Aussehen — wer nichts
- * einstellt, sieht das Panel unveraendert. Texte: `design.theme.<name>` und `….description`.
+ * The lowercase enum name becomes `data-theme` on the `<html>` element; the CSS hangs the matching
+ * design tokens on it (`:root[data-theme="light"]` etc.). [PURE_BLACK] is the default.
  */
 enum class DesignTheme : Translatable {
     LIGHT,

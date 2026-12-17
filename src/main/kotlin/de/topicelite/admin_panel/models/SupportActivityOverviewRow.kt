@@ -5,31 +5,31 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
- * Eine Zeile der Support-Aktivitäts-Übersicht — identisch aufgebaut für Wochen- und Monatsmodus,
- * da beide dieselben Zeitraum-Berechnungen nutzen.
+ * One row of the support activity overview, the same for week and month mode since both use the same
+ * period calculations.
  *
- * `availabilityMap`/`absenceMap` werden nur im Wochenmodus gefüllt (Tagespunkte Mo–So),
- * `absenceDayCount` nur im Monatsmodus (dort gibt es statt 28–31 Spalten eine Zahl).
+ * `availabilityMap`/`absenceMap` are filled only in week mode (day dots Mon–Sun), `absenceDayCount`
+ * only in month mode (a number instead of 28–31 columns).
  */
 data class SupportActivityOverviewRow(
     val webUser: WebUser,
     val icHours: Double,
     val voiceSupportCount: Int,
-    /** Ø Sterne der Voice-Supports im Zeitraum; `null` = keine Bewertung (oder kein Recht, sie zu sehen). */
+    /** Average stars of the voice supports in the period; `null` = no rating (or no right to see it). */
     val ratingAverage: Double?,
     val ratingCount: Int,
     val ticketMessageCount: Int,
-    /** false = aus Wochenwerten genähert (Zeitraum vor dem TicketMessageDailyCount) → UI zeigt `~` */
+    /** false = approximated from weekly values (period before TicketMessageDailyCount); the UI shows `~` */
     val ticketMessagesExact: Boolean,
-    /** Einreise-Dienst (Einreise-Skript, gemeldet über te_bridge). */
+    /** Immigration duty (immigration script, reported via te_bridge). */
     val immigrationDutySeconds: Long,
     val immigrationDutyCount: Int,
-    /** Duty-Modus von te_staff (Admin-Menü) — getrennt vom Einreise-Dienst. */
+    /** Duty mode of te_staff (admin menu), separate from immigration duty. */
     val staffDutySeconds: Long,
     val staffDutyCount: Int,
     val immigrationCount: Int,
     val lastConnection: LocalDateTime?,
-    /** Fertig formatiert (Monatsmodus: mehrere Wochenblöcke) — leer = keine Bemerkung. */
+    /** Preformatted (month mode: several week blocks); empty = no remark. */
     val remarkText: String,
     val availabilityMap: Map<LocalDate, Boolean>,
     val absenceMap: Map<String, String?>,

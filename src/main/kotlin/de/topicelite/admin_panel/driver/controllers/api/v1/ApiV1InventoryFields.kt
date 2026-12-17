@@ -20,15 +20,15 @@ import de.topicelite.admin_panel.services.fivem.SellForm
 import de.topicelite.admin_panel.services.fivem.ShopForm
 
 /**
- * Inventar per Token (`docs/api.md#inventory`): JSON-Rumpf ⇄ dieselben Formular-Objekte, die
- * auch die Browser-Controller an `ItemDefinitionService`/`ShopCraftingService` geben. Die fachlichen Prüfungen
- * (Namensregel, Klammern, Daten-Lua, Zahlen, Item-Verweise) laufen danach unverändert im Service.
+ * Inventory via token (`docs/api.md#inventory`): JSON body ⇄ the same form objects the browser controllers
+ * pass to `ItemDefinitionService`/`ShopCraftingService`. Domain checks (name rule, brackets, data Lua, numbers,
+ * item references) then run unchanged in the service.
  *
- * Hier nur, was der Browser über die Form-Felder sicherstellt: Typen, Pflichtfelder, unbekannte Felder und die
- * Zeilen der Zeilen-Editoren (`|` trennt die Spalten, ein Zeilenumbruch die Zeilen — beides darf in keinem Wert stehen).
+ * Only what the browser ensures through its form fields is checked here: types, required fields, unknown fields
+ * and the rows of the row editors (`|` separates columns, a line break separates rows — neither may appear in a value).
  *
- * **PATCH** = gespeicherte Werte ([itemValues] usw.) + Rumpf, danach wie POST. So gilt für beide derselbe Weg.
- * Raw-Lua steht in den Werten nur mit dem Recht, ohne bleibt es im Service unangetastet.
+ * **PATCH** = stored values ([itemValues] etc.) + body, then like POST, so both take the same path.
+ * Raw Lua is part of the values only with the right; without it the service leaves it untouched.
  */
 object ApiV1InventoryFields {
 
@@ -51,7 +51,7 @@ object ApiV1InventoryFields {
         "sellKey", "label", "ped", "coordsText", "heading", "scenario", "useBlip", "currency", "blipSprite",
         "blipColor", "blipScale", "blipName", "rawLua", "items",
     )
-    /** Nur für die Anfrage, nicht gespeichert: Kommentar und Bestätigung für den Wirtschafts-Katalog (wie im Browser). */
+    /** Request-only, not stored: comment and confirmation for the economy catalogue (as in the browser). */
     val SELL_REQUEST_FIELDS: Set<String> = setOf("economyComment", "economyConfirmed")
     val CATEGORY_FIELDS: Set<String> = linkedSetOf("catKey", "label")
     val RECIPE_FIELDS: Set<String> = linkedSetOf(
@@ -89,13 +89,13 @@ object ApiV1InventoryFields {
         else -> throw ApiV1.invalid(field, "Zahl")
     }
 
-    /** Fehlt = false, wie eine nicht angehakte Checkbox im Browser. */
+    /** Missing = false, like an unchecked checkbox in the browser. */
     fun flag(body: Map<String, Any?>, field: String): Boolean = ApiV1.bool(body, field) ?: false
 
     inline fun <reified E : Enum<E>> enumOrNull(body: Map<String, Any?>, field: String): E? =
         ApiV1.enumValue<E>(body, field, required = false)
 
-    /** Liste von Texten oder Text mit Zeilenumbrüchen → ein Eintrag je Zeile (Format der Textareas). */
+    /** List of strings or text with line breaks → one entry per line (textarea format). */
     fun lines(body: Map<String, Any?>, field: String): String? {
         val entries = when (val raw = body[field]) {
             null -> return null
@@ -125,7 +125,7 @@ object ApiV1InventoryFields {
         }
     }
 
-    /** Ein Zellenwert: weder `|` (Spaltentrenner) noch Zeilenumbruch, ein Item-Name auch nicht mit `#` (Kommentar). */
+    /** A cell value: neither `|` (column separator) nor a line break; an item name also not with `#` (comment). */
     private fun cell(field: String, value: String, allowPipe: Boolean = false): String {
         if (!allowPipe && value.contains('|')) throw ApiV1.invalid(field, "darf kein „|“ enthalten (trennt die Spalten)")
         if (value.contains('\n') || value.contains('\r')) throw ApiV1.invalid(field, "darf keinen Zeilenumbruch enthalten")
@@ -149,7 +149,7 @@ object ApiV1InventoryFields {
         return v
     }
 
-    /** `metadata`: Text `key=value;key2=value2` oder Objekt `{"key": "value"}` → Text wie im Browser. */
+    /** `metadata`: text `key=value;key2=value2` or object `{"key": "value"}` → text as in the browser. */
     private fun metadata(raw: Any?, field: String): String? = when (raw) {
         null -> null
         is String -> raw.trim().takeIf { it.isNotEmpty() }?.let { cell(field, it) }
@@ -170,7 +170,7 @@ object ApiV1InventoryFields {
     private val PRICE_ROW_FIELDS = setOf("item", "price")
     private val INGREDIENT_ROW_FIELDS = setOf("item", "count")
 
-    /** Shop-Zeilen → `name|preis|grade|metadata|rest-lua` (`ShopLineFormat.shopItems`, `parseLines(…, 5)`). */
+    /** Shop rows → `name|price|grade|metadata|rest-lua` (`ShopLineFormat.shopItems`, `parseLines(…, 5)`). */
     fun shopItemsText(body: Map<String, Any?>): String? = rows(body, "items", "item, price, grade?, metadata?, extraLua?")
         ?.mapIndexed { i, row ->
             val f = "items[$i]"
@@ -180,12 +180,12 @@ object ApiV1InventoryFields {
                 nonNegative(row, "price", "$f.price", required = true).toString(),
                 int(row, "grade")?.toString() ?: "",
                 metadata(row["metadata"], "$f.metadata") ?: "",
-                // Rest-Spalte: `|` bleibt erlaubt (parseLines mit limit 5), ein Zeilenumbruch nicht
+                // Rest column: `|` stays allowed (parseLines with limit 5), a line break does not
                 str(row, "extraLua")?.let { cell("$f.extraLua", it, allowPipe = true) } ?: "",
             ).dropLastWhile { it.isBlank() }.joinToString("|")
         }?.joinToString("\n")
 
-    /** Zusatz-Lua der Zeilen in [itemsText] (5. Spalte), für die Rechte-Prüfung vor dem Speichern. */
+    /** Extra Lua of the rows in [itemsText] (5th column), for the rights check before saving. */
     fun shopExtras(itemsText: String): List<String> =
         itemsText.lines().mapNotNull { it.split("|", limit = 5).getOrNull(4)?.trim()?.takeIf(String::isNotBlank) }
 
@@ -287,7 +287,7 @@ object ApiV1InventoryFields {
         ingredientsText = ingredientsText(b) ?: "",
     )
 
-    /** Schreibbare Felder eines Items. [withRawLua] = Recht `canEditItemRawLua`; ohne fehlt `rawLua`. */
+    /** Writable fields of an item. [withRawLua] = right `canEditItemRawLua`; without it `rawLua` is missing. */
     fun itemValues(i: ItemDefinition, withRawLua: Boolean): Map<String, Any?> = linkedMapOf<String, Any?>(
         "name" to i.name, "label" to i.label, "weight" to i.weight, "stackable" to i.stackable,
         "closeOnUse" to i.closeOnUse, "description" to i.description, "degradeMinutes" to i.degradeMinutes,
@@ -317,7 +317,7 @@ object ApiV1InventoryFields {
         r.extraLua?.let { put("extraLua", it) }
     }
 
-    /** [withRawLua] wie bei [itemValues]. Das Zusatz-Lua der Zeilen steht immer drin (der Browser reicht es ebenso durch). */
+    /** [withRawLua] as in [itemValues]. The rows' extra Lua is always included (the browser passes it through as well). */
     fun shopValues(s: ShopDefinition, rows: List<ShopItem>, withRawLua: Boolean): Map<String, Any?> = linkedMapOf<String, Any?>(
         "shopKey" to s.shopKey, "label" to s.label, "blipId" to s.blipId, "blipColour" to s.blipColour,
         "blipScale" to s.blipScale, "groupsText" to s.groupsText, "locationsText" to s.locationsText,
@@ -356,12 +356,12 @@ object ApiV1InventoryFields {
     const val DRAFT_HINT = "Gespeichert als Entwurf (DRAFT), noch nicht auf dem Testserver. " +
         "Mit POST /api/v1/inventory/generate-dev schreiben, danach POST /api/v1/inventory/publish."
 
-    /** Wie `ItemManagementController.canEditRawLua`: eigenes Recht oder Administrator. */
+    /** Like `ItemManagementController.canEditRawLua`: own right or administrator. */
     fun canEditRawLua(p: ApiPrincipal): Boolean = p.permissions.canEditItemRawLua || p.administrator
 
     /**
-     * Raw-Lua ohne Recht: der Browser blendet das Feld aus und der Service übergeht es still. Über die API gibt es
-     * stattdessen eine klare 403, sonst hielte ein Aufrufer seine Änderung für gespeichert.
+     * Raw Lua without the right: the browser hides the field and the service silently skips it. The API returns
+     * a clear 403 instead, otherwise a caller would assume the change was saved.
      */
     fun requireRawLuaRight(p: ApiPrincipal, sent: Boolean, what: String = "Raw-Lua (rawLua)") {
         if (sent && !canEditRawLua(p)) {
@@ -371,8 +371,8 @@ object ApiV1InventoryFields {
     }
 
     /**
-     * Shop-Zeilen: ohne Recht darf nur Zusatz-Lua stehen, das vorher schon an einer Zeile des Shops stand
-     * (dieselbe Regel wie `ShopCraftingService.saveShop`, hier vorab für die 403).
+     * Shop rows: without the right only extra Lua that already stood on a row of the shop is allowed
+     * (same rule as `ShopCraftingService.saveShop`, checked here up front for the 403).
      */
     fun requireExtraLuaRight(p: ApiPrincipal, itemsText: String, oldExtras: List<String>) {
         if (canEditRawLua(p)) return
@@ -382,7 +382,7 @@ object ApiV1InventoryFields {
         }
     }
 
-    /** Prüfungen der Services (`require(…)`) → `422 VALIDATION_FAILED` mit derselben Meldung wie im Browser. */
+    /** Service checks (`require(…)`) → `422 VALIDATION_FAILED` with the same message as in the browser. */
     inline fun <T> validated(block: () -> T): T = try {
         block()
     } catch (e: IllegalArgumentException) {
@@ -391,7 +391,7 @@ object ApiV1InventoryFields {
 
     fun notFound(what: String, key: Any): Nothing = throw ApiRequestException(404, "NOT_FOUND", "$what „$key“ nicht gefunden.")
 
-    /** PATCH: gespeicherte Werte + Rumpf. Ein leerer Rumpf ändert nichts und wird abgewiesen. */
+    /** PATCH: stored values + body. An empty body changes nothing and is rejected. */
     fun merge(current: Map<String, Any?>, body: Map<String, Any?>, allowed: Set<String>): Map<String, Any?> {
         ApiV1.rejectUnknown(body, allowed)
         if (body.isEmpty()) {

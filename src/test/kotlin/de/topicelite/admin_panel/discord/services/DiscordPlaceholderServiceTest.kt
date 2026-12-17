@@ -6,9 +6,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 
 /**
- * `render` ist die reine Platzhalter-Logik hinter Begrüßung, Verifizierungs-Antworten und Panels.
- * Getestet ohne Spring/JDA: jedes Token, unbekannte Tokens, Kontext ohne User und das Escapen von
- * Markdown in frei wählbaren Discord-Namen.
+ * `render` is the pure placeholder logic behind welcome messages, verification replies and panels.
+ * Tested without Spring/JDA: every token, unknown tokens, context without a user and escaping of
+ * Markdown in freely chosen Discord names.
  */
 class DiscordPlaceholderServiceTest {
 
@@ -89,10 +89,10 @@ class DiscordPlaceholderServiceTest {
 
     @Test
     fun `Werte werden nicht erneut ersetzt`() {
-        // Ein Name, der selbst wie ein Token aussieht, darf nicht zum Servernamen werden
+        // A name that looks like a token itself must not turn into the server name
         val sneaky = ctx.copy(userName = "{server}")
         assertEquals("{server}", render("{user_name}", sneaky))
-        // "$" im Wert ist kein Regex-Gruppenverweis
+        // "$" in the value is no regex group reference
         val dollar = ctx.copy(serverName = "Server \$1")
         assertEquals("Server \$1", render("{server}", dollar))
     }

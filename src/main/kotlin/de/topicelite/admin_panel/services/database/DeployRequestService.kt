@@ -48,8 +48,8 @@ class DeployRequestService(
         visibility: ChangelogVisibility = ChangelogVisibility.PUBLIC,
         createdViaTokenId: Long? = null,
     ): DeployRequest {
-        // createdViaBrowser = true heißt in der Praxis „Pfade und Modus geprüft“ (Knopf „Transfer“ in der Liste),
-        // gilt also auch für Anfragen über einen API-Token (die prüfen dieselben Regeln, siehe ApiV1Controller).
+        // createdViaBrowser = true effectively means "paths and mode checked" (enables the transfer button), so it
+        // also holds for requests via an API token (they check the same rules, see ApiV1Controller).
         val request = DeployRequest(
             createdBy = createdBy,
             filePaths = filePaths.trim(),
@@ -70,7 +70,7 @@ class DeployRequestService(
 
     fun find(id: Long): DeployRequest? = deployRequestRepository.findById(id).orElse(null)
 
-    /** Nur der Ersteller darf seine eigene, noch offene Anfrage bearbeiten oder zurückziehen. */
+    /** Only the creator may edit or withdraw their own, still open request. */
     fun findOwnedPending(id: Long, webUser: WebUser): DeployRequest? {
         val request = deployRequestRepository.findById(id).orElse(null) ?: return null
         if (request.createdBy.id != webUser.id) return null
@@ -78,7 +78,7 @@ class DeployRequestService(
         return request
     }
 
-    /** Admins bearbeiten jede Anfrage, außer während Transfer oder Rollback; alle anderen nur die eigene, noch offene. */
+    /** Admins edit any request except during transfer or rollback; everyone else only their own open one. */
     fun findEditable(id: Long, webUser: WebUser): DeployRequest? {
         val request = deployRequestRepository.findById(id).orElse(null) ?: return null
         if (request.status in RUNNING_STATES) return null
@@ -86,7 +86,7 @@ class DeployRequestService(
         return request.takeIf { it.createdBy.id == webUser.id && it.status == DeployRequestStatus.PENDING }
     }
 
-    /** Nach dem Transfer hängen Rollback und Backup an Pfaden und Modus, die bleiben dann fest. */
+    /** After the transfer, rollback and backup depend on paths and mode, so these are locked. */
     fun pathsLocked(request: DeployRequest): Boolean =
         request.status != DeployRequestStatus.PENDING && request.status != DeployRequestStatus.TRANSFER_FAILED
 
@@ -158,7 +158,7 @@ class DeployRequestService(
     fun completable(request: DeployRequest): Boolean =
         request.status == DeployRequestStatus.PENDING || request.status == DeployRequestStatus.TRANSFER_FAILED
 
-    /** Läuft für die Anfrage gerade ein Transfer oder Rollback? */
+    /** Whether a transfer or rollback is running for the request. */
     fun isRunning(id: Long): Boolean =
         deployRequestRepository.findById(id).orElse(null)?.status in RUNNING_STATES
 
@@ -176,10 +176,9 @@ class DeployRequestService(
     }
 
     /**
-     * [confirmedPaths]/[confirmedMode]: was der Freigebende im Dialog bestätigt hat. Weicht das vom
-     * DB-Stand ab (Ersteller hat die offene Anfrage inzwischen bearbeitet), startet nichts. Ohne Pfade
-     * startet ebenfalls nichts: eine solche Anfrage hätte nichts zu übertragen (früher entstand sie beim
-     * Veröffentlichen von Items auf dem Datenbank-Weg). Jede Ablehnung nennt ihren Grund.
+     * [confirmedPaths]/[confirmedMode]: what the approver confirmed in the dialog. If that differs from the
+     * DB (the creator edited the open request meanwhile), nothing starts. Nothing starts without paths
+     * either. Every refusal names its reason.
      */
     fun startTransfer(
         id: Long,
@@ -195,7 +194,7 @@ class DeployRequestService(
             return TransferStart.Refused(UiMessage("deploy.transfer.refused.status", id, UiMessage(statusKey)))
         }
         if (normalizePaths(request.filePaths).isEmpty()) return TransferStart.Refused(UiMessage("deploy.transfer.refused.no-paths", id))
-        // Altdaten können NULL in transfer_mode haben — Liste und Transfer behandeln das als COPY
+        // Old rows may have NULL in transfer_mode; list and transfer treat that as COPY
         val currentMode: DeployTransferMode? = request.transferMode
         val changed = (confirmedPaths != null && normalizePaths(confirmedPaths) != normalizePaths(request.filePaths)) ||
             (confirmedMode != null && confirmedMode != (currentMode ?: DeployTransferMode.COPY)) ||
@@ -206,10 +205,10 @@ class DeployRequestService(
         return TransferStart.Started(deployRequestRepository.save(request))
     }
 
-    /** Quelle und Ziel, wie der Bestätigungsdialog sie zeigt: `quelle>ziel`. */
+    /** Source and target as the confirmation dialog shows them: `source>target`. */
     fun routeKey(request: DeployRequest): String = "${request.sourceServer?.key.orEmpty()}>${request.targetServer?.key.orEmpty()}"
 
-    // Gleiche Zerlegung wie DeployPaths: Zeilen trimmen (CRLF aus Formularen), Leerzeilen weg
+    // Same split as DeployPaths: trim lines (CRLF from forms), drop blank lines
     private fun normalizePaths(filePaths: String): List<String> =
         filePaths.split("\n").map { it.trim() }.filter { it.isNotBlank() }
 
@@ -247,7 +246,7 @@ class DeployRequestService(
         return deployRequestRepository.save(request)
     }
 
-    /** [discordMessageId]: der Changelog-Post, in dem diese Requests stehen (für „Gesendete Embeds"). */
+    /** [discordMessageId]: the changelog post listing these requests (for "Sent embeds"). */
     fun markPublished(ids: List<Long>, discordMessageId: Long? = null) {
         ids.forEach { id ->
             deployRequestRepository.findById(id).ifPresent { request ->
@@ -295,7 +294,7 @@ class DeployRequestService(
 
     data class ChangelogLine(val category: DeployCategory, val changeType: DeployChangeType, val changelogMessage: String)
 
-    /** Nur Zeilen mit Sichtbarkeit PUBLIC, interne kommen nie in den Post. */
+    /** Internal lines never go into the post. */
     fun buildChangelogTextFromEntries(entries: List<de.topicelite.admin_panel.entities.ChangelogEntry>): String =
         buildLines(entries.filter { it.visibility != ChangelogVisibility.INTERNAL }.map { ChangelogLine(it.category, it.changeType, it.text) })
 
@@ -309,7 +308,7 @@ class DeployRequestService(
             .joinToString("\n---\n")
     }
 
-    /** Ein Punkt je Zeile ([ChangelogLines]): jede Zeile bekommt das Emoji ihres Typs. */
+    /** One bullet per line ([ChangelogLines]), each with the emoji of its type. */
     private fun categoryBlock(category: DeployCategory, lines: List<ChangelogLine>): String = buildString {
         append("### ${category.emoji} ${category.displayName}\n")
         lines.sortedBy { CHANGE_TYPE_ORDER.indexOf(it.changeType) }.forEach { line ->

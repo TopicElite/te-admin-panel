@@ -1,16 +1,16 @@
 package de.topicelite.admin_panel.enums
 
-/** Woher eine Discord-Sanktion stammt. */
+/** Where a Discord sanction comes from. */
 enum class DiscordSanctionSource(val displayName: String) {
-    /** Über das Admin-Panel ausgelöst. */
+    /** Issued from the admin panel. */
     PANEL("Panel"),
-    /** Automatisch durch die Spam-Falle (`SpamTrapListener`). */
+    /** Automatically by the spam trap (`SpamTrapListener`). */
     SPAM_TRAP("Spam-Falle"),
-    /** Direkt in Discord vergeben, über das Audit-Log übernommen (`DiscordModerationListener`). */
+    /** Issued directly in Discord, taken over from the audit log (`DiscordModerationListener`). */
     DISCORD("Discord"),
     /**
-     * Beim Abgleich nachgetragen: war in Discord aktiv, stand aber nicht im Panel — vergeben, bevor es
-     * die Protokollierung gab, oder während der Bot offline war (`DiscordSanctionService.syncAll/syncUser`).
+     * Added during sync: active in Discord but missing in the panel, e.g. issued while the bot was
+     * offline (`DiscordSanctionService.syncAll/syncUser`).
      */
     IMPORT("Nachgetragen"),
 }

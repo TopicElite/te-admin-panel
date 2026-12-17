@@ -14,7 +14,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Reine Logik der Ticket-Übergabe an Plane: Texte an den Spieler, Beschreibung, IDs, Vorbelegung. */
+/** Pure logic of handing tickets to Plane: texts to the player, description, IDs, prefill. */
 class TicketPlaneTextsTest {
 
     private val bot = BotTexts.fixed(PanelLanguage.GERMAN)

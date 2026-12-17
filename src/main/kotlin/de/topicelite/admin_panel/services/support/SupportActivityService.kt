@@ -25,13 +25,13 @@ import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
 
-/** Ticket-Zahl plus die Info, ob sie exakt ist oder aus Wochenwerten genähert wurde. */
+/** Ticket count plus whether it is exact or approximated from weekly values. */
 data class TicketCount(val value: Int, val exact: Boolean)
 
 /**
- * Support-Aktivität je Woche und Zeitraum. ⚠️ Die Kennzahlen eines Zeitraums `[from, to)` kommen aus
- * den Rohdaten, je Kennzahl **eine** Sammel-Query für den ganzen Team-Bestand — nie eine Query je
- * Teamler (`docs/handbook/team.md#metrics`).
+ * Support activity per week and period. ⚠️ The metrics of a period `[from, to)` come from the raw data,
+ * with **one** aggregate query per metric for the whole team, never one query per staff member
+ * (`docs/handbook/team.md#metrics`).
  */
 @Service
 @Transactional
@@ -46,7 +46,7 @@ class SupportActivityService(
     private val logger = LoggerFactory.getLogger(SupportActivityService::class.java)
 
     private companion object {
-        /** Vorlauf, damit eine bei `from` schon laufende Session anteilig zählt; längere sind unrealistisch. */
+        /** Lookback so a session already running at `from` counts proportionally; longer ones are unrealistic. */
         const val SESSION_LOOKBACK_HOURS = 48L
         const val SECONDS_PER_HOUR = 3600.0
     }
@@ -95,7 +95,7 @@ class SupportActivityService(
     fun getAvailabilityMap(record: SupportWeeklyRecord): Map<LocalDate, Boolean> =
         supportDayAvailabilityRepository.findByWeeklyRecord(record).associate { it.date to it.available }
 
-    /** Die FiveM-Konten des Teams und zu jedem die WebUser-ID. */
+    /** The team's FiveM accounts, each with its WebUser ID. */
     private class TeamFiveMUsers(val fiveMUsers: List<FiveMUser>, val webUserIdByFiveMUserId: Map<Long, Long>)
 
     private fun teamFiveMUsers(webUsers: List<WebUser>): TeamFiveMUsers {
@@ -111,12 +111,12 @@ class SupportActivityService(
         return TeamFiveMUsers(fiveMUsers, webUserIdByFiveMUserId)
     }
 
-    /** IC-Stunden je WebUser aus den JOIN/LEAVE-Events, Sessions auf `[from, to)` beschnitten. */
+    /** IC hours per WebUser from JOIN/LEAVE events, sessions clipped to `[from, to)`. */
     fun calculateIcHoursGrouped(webUsers: List<WebUser>, from: LocalDateTime, to: LocalDateTime): Map<Long, Double> {
         val team = teamFiveMUsers(webUsers)
         if (team.fiveMUsers.isEmpty()) return emptyMap()
 
-        // Billiger als je Teamler eine „letztes Event davor“-Query.
+        // Cheaper than one "last event before" query per staff member.
         val events = fiveMUserEventRepository.findByFiveMUserInAndTimestampBetweenOrderByTimestampAsc(
             team.fiveMUsers, from.minusHours(SESSION_LOOKBACK_HOURS), to,
         )
@@ -128,7 +128,7 @@ class SupportActivityService(
         return result
     }
 
-    /** Voice-Support-Sessions je WebUser (eine Zeile je Supporter je Channel). */
+    /** Voice support sessions per WebUser (one row per supporter per channel). */
     fun countVoiceSupportGrouped(webUsers: List<WebUser>, from: LocalDateTime, to: LocalDateTime): Map<Long, Int> {
         val webUserIdByDiscordId = webUserIdsByDiscordId(webUsers)
         return voiceSupportParticipantRepository.findByIsSupporterTrueAndJoinedAtBetween(from, to)
@@ -138,8 +138,8 @@ class SupportActivityService(
     }
 
     /**
-     * Ticket-Nachrichten je WebUser. Exakt, sobald der Zeitraum ganz **ab** dem ersten erfassten Tag
-     * liegt; davor anteilig aus den Wochenzählern genähert (`exact = false`, die UI zeigt `~`).
+     * Ticket messages per WebUser. Exact once the period lies entirely **from** the first recorded day on;
+     * before that approximated proportionally from the weekly counters (`exact = false`, the UI shows `~`).
      */
     fun getTicketMessageCountsGrouped(webUsers: List<WebUser>, from: LocalDateTime, to: LocalDateTime): Map<Long, TicketCount> {
         val cutover = ticketMessageDailyCountRepository.findCutover()
@@ -163,12 +163,12 @@ class SupportActivityService(
         return approx
     }
 
-    /** Wochen-Records, die `[from, to)` schneiden — je WebUser (für die Bemerkungen). */
+    /** Week records overlapping `[from, to)`, per WebUser (for the remarks). */
     fun getRecordsGroupedByWebUser(from: LocalDateTime, to: LocalDateTime): Map<Long, List<SupportWeeklyRecord>> =
         supportWeeklyRecordRepository.findByWeekStartLessThanAndWeekEndGreaterThan(to, from)
             .groupBy { it.webUser.id ?: -1L }
 
-    /** Monate, für die überhaupt Daten existieren — abgeleitet aus den vorhandenen Wochen. */
+    /** Months that have any data, derived from the existing weeks. */
     fun getAvailableMonths(): List<YearMonth> =
         getAvailableWeekStarts()
             .flatMap { weekStart ->
@@ -178,7 +178,7 @@ class SupportActivityService(
             .distinct()
             .sortedDescending()
 
-    /** Summiert die Session-Dauern (Sekunden), beschnitten auf `[from, to)`. */
+    /** Sums session durations (seconds), clipped to `[from, to)`. */
     private fun sumSessionSeconds(events: List<FiveMUserEvent>, from: LocalDateTime, to: LocalDateTime): Long {
         val now = utcNow()
         val hardEnd = if (to.isAfter(now)) now else to
@@ -187,7 +187,7 @@ class SupportActivityService(
 
         for (event in events) {
             when (event.eventType) {
-                // Zwei JOINs ohne LEAVE dazwischen (verpasstes LEAVE): das jüngere gewinnt.
+                // Two JOINs without a LEAVE in between (missed LEAVE): the newer one wins.
                 FiveMUserEventType.JOIN -> openJoin = event.timestamp
                 FiveMUserEventType.LEAVE -> {
                     openJoin?.let { total += overlapSeconds(it, event.timestamp, from, hardEnd) }
@@ -195,7 +195,7 @@ class SupportActivityService(
                 }
             }
         }
-        // Noch offene Session (Spieler ist online) bis jetzt bzw. Zeitraumende.
+        // Session still open (player online): count until now or the end of the period.
         openJoin?.let { total += overlapSeconds(it, hardEnd, from, hardEnd) }
         return total
     }
@@ -206,14 +206,14 @@ class SupportActivityService(
         return if (effectiveEnd.isAfter(effectiveStart)) Duration.between(effectiveStart, effectiveEnd).seconds else 0L
     }
 
-    /** Anteil einer Woche, der in `[from, to)` liegt — nur für die Ticket-Näherung vor dem Cutover. */
+    /** Share of a week inside `[from, to)`, only for the ticket approximation before the cutover. */
     private fun overlapFraction(record: SupportWeeklyRecord, from: LocalDateTime, to: LocalDateTime): Double {
         val weekSeconds = Duration.between(record.weekStart, record.weekEnd).seconds
         if (weekSeconds <= 0) return 0.0
         return overlapSeconds(record.weekStart, record.weekEnd, from, to).toDouble() / weekSeconds
     }
 
-    /** Live-Wert ohne Speichern, für die laufende Woche. */
+    /** Live value without saving, for the current week. */
     fun getLiveLastGameServerConnection(webUser: WebUser): LocalDateTime? {
         val fiveMUser = webUser.user.fiveMUser ?: return null
         return fiveMUserEventRepository
@@ -225,8 +225,8 @@ class SupportActivityService(
         if (utcNow().isBefore(record.weekEnd)) getLiveLastGameServerConnection(webUser) else record.lastGameServerConnection
 
     /**
-     * Letzter JOIN vor [before], wie [refreshLastGameServerConnection], aber nicht an eine Woche
-     * gebunden. Liegt [before] in der Zukunft (laufender Zeitraum), zählt der Live-Wert.
+     * Last JOIN before [before], like [refreshLastGameServerConnection] but not bound to a week. If
+     * [before] is in the future (current period), the live value counts.
      */
     fun getLastGameServerConnectionBefore(webUser: WebUser, before: LocalDateTime): LocalDateTime? {
         if (utcNow().isBefore(before)) return getLiveLastGameServerConnection(webUser)
@@ -251,7 +251,7 @@ class SupportActivityService(
             .distinct()
             .sortedDescending()
 
-    /** Wochenzähler (Fallback vor dem Cutover) **und** Tageszähler (Quelle der exakten Auswertung). */
+    /** Weekly counter (fallback before the cutover) **and** daily counter (source of the exact evaluation). */
     fun incrementTicketMessageCount(webUser: WebUser) {
         val record = getOrCreateCurrentWeekRecord(webUser)
         record.ticketMessageCount++

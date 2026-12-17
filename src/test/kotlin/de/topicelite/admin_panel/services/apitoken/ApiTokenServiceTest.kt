@@ -31,8 +31,8 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
- * Persönliche API-Tokens: Format, Hash, und vor allem die Prüfung je Anfrage — ein Token darf nie mehr
- * als sein Besitzer, Sperre/Team-Rolle/Rechteentzug wirken sofort (`docs/api.md`).
+ * Personal API tokens: format, hash, and above all the check per request. A token may never do more
+ * than its owner; a block, team role or revoked right takes effect at once (`docs/api.md`).
  */
 class ApiTokenServiceTest {
 
@@ -79,7 +79,7 @@ class ApiTokenServiceTest {
         return token
     }
 
-    // ── Format und Hash ──────────────────────────────────────────────────
+    // ── Format and hash ──────────────────────────────────────────────────
 
     @Test
     fun `erzeugter Token hat Praefix und 40 Zeichen Base62`() {
@@ -112,7 +112,7 @@ class ApiTokenServiceTest {
         verify(tokenRepository, never()).findByTokenHash(anyString())
     }
 
-    // ── Prüfung je Anfrage ───────────────────────────────────────────────
+    // ── Check per request ────────────────────────────────────────────────
 
     @Test
     fun `gueltiger Token liefert Besitzer und wirksame Scopes`() {
@@ -165,7 +165,7 @@ class ApiTokenServiceTest {
         storedToken(raw, owner(active = false))
         assertEquals("USER_INACTIVE", (service.authenticate(raw, IP) as ApiTokenService.AuthResult.Denied).code)
 
-        // Strenger als der Browser-Login: dort reicht das Admin-Flag, für Tokens nicht
+        // Stricter than the browser login: the admin flag is enough there, not for tokens
         val adminRaw = ApiTokenService.generateRaw()
         storedToken(adminRaw, owner(active = false, administrator = true))
         assertEquals("USER_INACTIVE", (service.authenticate(adminRaw, IP) as ApiTokenService.AuthResult.Denied).code)
@@ -221,7 +221,7 @@ class ApiTokenServiceTest {
         assertEquals(2, result.principal.scopes.size)
     }
 
-    // ── Erstellen ────────────────────────────────────────────────────────
+    // ── Create ───────────────────────────────────────────────────────────
 
     @Test
     fun `Erstellen speichert nur Hash und Praefix`() {
@@ -257,7 +257,7 @@ class ApiTokenServiceTest {
 
     @Test
     fun `hoechstens fuenf aktive Tokens`() {
-        // Kein any()-Matcher: der liefert null, und Kotlin prüft den Nicht-null-Parameter LocalDateTime
+        // No any() matcher: it returns null, and Kotlin checks the non-null parameter LocalDateTime
         val repo = mock(ApiTokenRepository::class.java) { invocation ->
             if (invocation.method.name == "countActive") 5L else RETURNS_DEFAULTS.answer(invocation)
         }
@@ -265,7 +265,7 @@ class ApiTokenServiceTest {
         assertFailsWith<ApiTokenException> { limited.create(owner(), "x", setOf(ApiTokenScope.DEPLOY_READ), 30, IP) }
     }
 
-    // ── Stufe 2: IP-Bindung und Scopes mit Befehlen ─────────────────────
+    // ── IP binding and scopes with commands ─────────────────────────────
 
     private fun consoleOwner() = WebUser(
         user = User().apply { username = "dev" },
@@ -343,7 +343,7 @@ class ApiTokenServiceTest {
         assertEquals(setOf(ApiTokenScope.DEPLOY_EDIT), result.principal.scopes)
     }
 
-    // ── Bearbeiten (Scopes und IP-Bindung, 18.11.2026) ──────────────────
+    // ── Edit (scopes and IP binding) ────────────────────────────────────
 
     private fun editable(raw: String = ApiTokenService.generateRaw(), owner: WebUser = owner()): ApiToken {
         val token = storedToken(raw, owner)
@@ -367,7 +367,7 @@ class ApiTokenServiceTest {
         assertEquals("deploy:edit", captor.value.newScopes)
         assertEquals(IP, captor.value.oldIps)
         assertEquals("198.51.100.4,203.0.113.7", captor.value.newIps)
-        // Ab der nächsten Anfrage: neue IP geht, Scopes wirken neu
+        // From the next request on: the new IP works, the new scopes apply
         val result = service.authenticate(raw, "198.51.100.4")
         assertIs<ApiTokenService.AuthResult.Ok>(result)
         assertEquals(setOf(ApiTokenScope.DEPLOY_EDIT), result.principal.scopes)

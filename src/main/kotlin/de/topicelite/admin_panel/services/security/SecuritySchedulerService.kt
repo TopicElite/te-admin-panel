@@ -39,8 +39,8 @@ class SecuritySchedulerService(
             return
         }
 
-        // `apikeystats` zuerst: kostenlos und aktuell. Das von Hand gepflegte `tokenExpiresAt`
-        // driftet, sobald jemand den Schlüssel verlängert und das Feld vergisst.
+        // `apikeystats` first: free and current. The manually maintained `tokenExpiresAt` drifts
+        // as soon as someone renews the key and forgets the field.
         val expiresAt = keyStatusService.get()?.effectiveExpiry ?: config.tokenExpiresAt
         if (expiresAt == null) {
             logger.debug("No token expiry date set")
@@ -84,7 +84,7 @@ class SecuritySchedulerService(
         }
     }
 
-    /** Je Tag meldet jede Stufe nur einmal; eine höhere Stufe darf erneut melden. */
+    /** Each stage alerts once per day; a higher stage may alert again. */
     private fun shouldSendNotification(severity: ExpirySeverity): Boolean {
         if (lastNotificationDate?.let(SystemTime::dateOf) != SystemTime.today()) return true
         return severity.priority > (lastNotificationSeverity?.priority ?: 0)

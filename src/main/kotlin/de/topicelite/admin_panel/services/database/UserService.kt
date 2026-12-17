@@ -91,8 +91,8 @@ class UserService(
     }
 
     /**
-     * Der Panel-Nutzer des Bots selbst (Ersteller automatischer Sanktionen und Importe); legt ihn beim ersten Mal an,
-     * gekennzeichnet als Bot. Der einzige Bot, den das Panel selbst anlegt.
+     * The panel user of the bot itself (author of automatic sanctions and imports); created on first use and
+     * marked as bot. The only bot the panel creates itself.
      */
     fun checkAndGetSelfUser(): User? {
         return try {
@@ -179,10 +179,9 @@ class UserService(
     }
 
     /**
-     * @param timestamp echter Zeitpunkt des Joins (bei nachgelieferten Ereignissen aus der
-     *   Warteschlange von te_bridge in der Vergangenheit)
-     * @param live `false` = nachgeliefert: kein SSE-Push, keine Beobachtungs-Meldung, und online
-     *   gesetzt wird nur, wenn danach kein Leave mehr verbucht ist
+     * @param timestamp real time of the join (in the past for events delivered late by the te_bridge queue)
+     * @param live `false` = delivered late: no SSE push, no observation message, and the player is set
+     *   online only if no leave was recorded afterwards
      */
     fun saveAPIPlayerJoinInformations(ids: PlayerIds, timestamp: LocalDateTime = utcNow(), live: Boolean = true): Boolean {
         if (ids.discordId == "") return false
@@ -231,8 +230,8 @@ class UserService(
     }
 
     /**
-     * Ein nachgeliefertes Join darf niemanden auf online setzen, für den danach schon ein Leave
-     * verbucht ist (etwa vom Spielerlisten-Abgleich).
+     * A late join must not set anyone online for whom a later leave is already recorded (e.g. from the
+     * player list sync).
      */
     private fun leftAfter(fiveMUser: FiveMUser, timestamp: LocalDateTime): Boolean =
         fiveMUser.events.any { it.eventType == FiveMUserEventType.LEAVE && it.timestamp.isAfter(timestamp) }
@@ -268,8 +267,8 @@ class UserService(
     }
 
     /**
-     * Autor eines txAdmin-Banns oder einer Verwarnung: txAdmin nennt nur den Admin-Namen. Die Zuordnung
-     * Name → Discord-ID stammt aus `admins.json` ([TxAdminAdminRepository]); unbekannte Namen geben `null`.
+     * Author of a txAdmin ban or warning: txAdmin only gives the admin name. The mapping name → Discord ID
+     * comes from `admins.json` ([TxAdminAdminRepository]); unknown names yield `null`.
      */
     fun getUserByTxAdminUserName(username: String?): User? {
         val discordId = username?.trim()?.takeIf { it.isNotEmpty() }

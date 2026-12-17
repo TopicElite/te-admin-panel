@@ -34,7 +34,7 @@ class FiveMCharacterEventService(
         return characterEventRepository.findByTimestampAfter(timestamp)
     }
 
-    /** `live = false`: nachgeliefertes Ereignis aus der Warteschlange von te_bridge — kein SSE-Push. */
+    /** `live = false`: late event from the te_bridge queue, no SSE push. */
     fun logCharacterJoin(fiveMUser: FiveMUser, charId: Int, playerName: String, playerId: String, timestamp: LocalDateTime = utcNow(), live: Boolean = true): FiveMCharacterEvent {
         val event = FiveMCharacterEvent(
             fiveMUser = fiveMUser,

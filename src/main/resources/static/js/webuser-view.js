@@ -1,7 +1,7 @@
 /* =============================================
-   WebUser View — Verfügbarkeit
-   Konfiguration via #webuserConfig data-Attribute
-   Tab-Navigation: switchViewTab ist im Template-Inline-Script definiert
+   WebUser view — availability
+   Configured via the data attributes of #webuserConfig
+   Tab navigation: switchViewTab is defined in the template's inline script
    ============================================= */
 
 const cfg        = document.getElementById('webuserConfig');

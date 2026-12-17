@@ -3,10 +3,10 @@ package de.topicelite.admin_panel.exceptions
 import de.topicelite.admin_panel.i18n.UiMessage
 
 /**
- * Zu viele manuelle CheaterStats-Prüfungen. Anders als bei den Sanktionen geht es hier nicht um
- * Missbrauch, sondern um **Geld**: jede Prüfung verbraucht Tokens des gekauften Kontingents.
+ * Too many manual CheaterStats checks. Unlike sanctions this is not about abuse but about **money**:
+ * every check spends tokens of the purchased quota.
  *
- * [userMessage] nennt Wartezeit bzw. Grenze und die Token-Kosten; die Nutzerakte zeigt sie in der
- * Sprache des Nutzers (`PanelMessages`).
+ * [userMessage] states the wait time or limit and the token cost; the user file shows it in the
+ * user's language (`PanelMessages`).
  */
 class CheaterStatsRateLimitExceededException(val userMessage: UiMessage) : RuntimeException(userMessage.toString())

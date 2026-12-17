@@ -19,16 +19,16 @@ import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData
 import org.springframework.stereotype.Component
 
 /**
- * `/mod timeout|timeout-remove|ban|unban <user>` — dieselben Aktionen wie auf der Nutzerseite,
- * direkt aus Discord. Im Befehl steht nur der User; Grund, Dauer, „Nachrichten löschen“,
- * Bann-Bestätigung und Beweise kommen über ein Modal ([DiscordSanctionModals]).
+ * `/mod timeout|timeout-remove|ban|unban <user>`: the same actions as on the user page, straight
+ * from Discord. The command only takes the user; reason, duration, "delete messages", ban
+ * confirmation and evidence come through a modal ([DiscordSanctionModals]).
  *
- * Berechtigt ist, wer die **Panel-Rechte** dafür hat (aktiver WebUser, Gruppe und Admin
- * eingerechnet) — Discord-Rollen spielen keine Rolle. Geprüft wird zweimal: schnell vor
- * `replyModal` (zwei DB-Abfragen) und beim Absenden erneut in [DiscordModerationService].
+ * Allowed for whoever has the **panel rights** (active WebUser, group and admin included); Discord
+ * roles do not matter. Checked twice: quickly before `replyModal` (two DB queries) and again on
+ * submit in [DiscordModerationService].
  *
- * Außerdem Einstieg für **alle** Modals mit Präfix `te_mod_` — auch die der Kontextmenüs
- * ([DiscordModerationContextListener]).
+ * Also the entry point for **all** modals with prefix `te_mod_`, including those of the context
+ * menus ([DiscordModerationContextListener]).
  */
 @BelongsToModule("discord-sanctions")
 @Component
@@ -51,7 +51,7 @@ class DiscordSanctionCommandListener(
         if (target.idLong == event.user.idLong) return event.replyEphemeral(bot.get("bot.mod.not-yourself"))
         val name = event.getOption("user")?.asMember?.effectiveName ?: target.name
 
-        // Erste Antwort ist das Modal (3-Sekunden-Regel); ausgeführt wird erst beim Absenden.
+        // The first reply is the modal (3-second rule); the action runs on submit.
         event.replyModal(modalFor(kind, target.discordId, name)).queue()
     }
 

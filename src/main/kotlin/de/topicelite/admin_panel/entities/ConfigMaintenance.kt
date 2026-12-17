@@ -12,10 +12,9 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Singleton-Konfiguration des Wartungsmodus (eine Zeile, `findFirst()`).
- * Ist [active] true, kommen nur Spieler auf den Server, die über
- * ConfigMaintenanceBypassRole oder ConfigMaintenanceBypassUser freigeschaltet sind —
- * alle anderen bleiben im Deferral-Bildschirm in der Warteschlange stehen.
+ * Singleton configuration of the maintenance mode (one row, `findFirst()`). While [active] is true, only
+ * players unlocked via ConfigMaintenanceBypassRole or ConfigMaintenanceBypassUser get onto the server;
+ * everyone else stays queued in the deferral screen.
  */
 @Entity
 @Table(name = "config_maintenance")

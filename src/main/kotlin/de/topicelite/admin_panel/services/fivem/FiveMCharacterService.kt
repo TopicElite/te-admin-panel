@@ -81,8 +81,7 @@ class FiveMCharacterService(
     }
 
     /**
-     * Inventar und Fahrzeuge eines Charakters über die Schema-Zuordnung. Ein leeres Inventar
-     * (`character.inventory`) fällt auf das erste Lager des Charakters zurück (ox_inventory).
+     * An empty inventory (`character.inventory`) falls back to the character's first stash (ox_inventory).
      */
     fun getInventoryAndVehicles(id: CharacterId): Pair<List<InventoryItem>, List<OwnedVehicle>> {
         val itemLabels = loadItemLabels()
@@ -94,8 +93,8 @@ class FiveMCharacterService(
     private fun isEmptyInventory(json: String?) = json.isNullOrBlank() || json == "[]" || json == "{}"
 
     /**
-     * Item-Name → Anzeigename über die Schema-Zuordnung (Entität `item`, ESX: Tabelle `items`); leer, wo die Items
-     * in Lua stehen (QBCore, Qbox, ox_inventory). Auch von [FiveMStashService] genutzt.
+     * Item name → label via the schema mapping (entity `item`); empty where items live in Lua (QBCore, Qbox,
+     * ox_inventory).
      */
     fun loadItemLabels(): Map<String, String> = items.labels().orEmpty()
 
@@ -125,7 +124,7 @@ class FiveMCharacterService(
         )
     }
 
-    /** Fahrzeuge des Charakters über die Schema-Zuordnung; `stored` 0/1/2 wie in `FiveMVehicleService`. */
+    /** `stored` 0/1/2 as in `FiveMVehicleService`. */
     private fun loadVehicles(identifier: String, itemLabels: Map<String, String>): List<OwnedVehicle> {
         val owned = vehicles.ownedBy(identifier).orEmpty()
         // qb-inventory: trunk and glovebox are stash rows named after the plate, not columns of the vehicle row
@@ -206,13 +205,13 @@ class FiveMCharacterService(
     fun isCharOnline(id: CharacterId): Boolean =
         fiveMUserRepository.existsByActiveChar(id.value)
 
-    /** Jobs aus der Schema-Zuordnung (ESX `jobs`); QBCore führt sie in Lua, dort leer. */
+    /** Empty where jobs live in Lua (QBCore). */
     fun getAllJobs(): List<FiveMJobInfo> = jobs.all().orEmpty().map { FiveMJobInfo(name = it.name, label = it.label) }
 
     fun getJobGrades(jobName: String): List<FiveMJobGradeInfo> =
         jobs.grades(jobName).orEmpty().map { FiveMJobGradeInfo(grade = it.grade, label = it.label) }
 
-    /** DB-Rückfall von [CharacterJobService]: nur wo Job und Rang einfache Spalten sind (ESX), sonst ohne Wirkung. */
+    /** Database fallback of [CharacterJobService]: only works where job and grade are plain columns (ESX). */
     fun setCharJob(id: CharacterId, jobName: String, grade: Int) {
         if (characters.updateJob(id, jobName, grade) == null) {
             logger.warn("[FiveMCharacterService] Job of {} not set directly: job/grade are not plain columns in this mapping", id)
@@ -220,8 +219,8 @@ class FiveMCharacterService(
     }
 
     /**
-     * @return Name des Items im Slot, wenn tatsächlich etwas geändert wurde — sonst `null`
-     *   (für die Notiz in der Nutzerakte, die nur echte Änderungen festhält).
+     * @return name of the item in the slot if something was actually changed, otherwise `null`
+     *   (the user note only records real changes).
      */
     fun removeCharInventoryItem(id: CharacterId, slot: Int, removeCount: Int): String? {
         val invJson = characters.inventory(id)
@@ -283,8 +282,8 @@ class FiveMCharacterService(
 }
 
 /**
- * Name des Items in [slot] eines Inventar-JSON (Array oder Objekt mit Slot-Schlüsseln, wie
- * `modifyInventoryJson`). `null`, wenn der Slot leer oder das JSON unlesbar ist.
+ * Name of the item in [slot] of an inventory JSON (array or object keyed by slot). `null` when the slot is
+ * empty or the JSON unreadable.
  */
 internal fun inventoryItemNameAtSlot(json: String?, slot: Int): String? {
     if (json.isNullOrBlank() || json == "null") return null

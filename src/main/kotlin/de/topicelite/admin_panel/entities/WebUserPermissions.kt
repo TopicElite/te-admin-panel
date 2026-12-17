@@ -30,14 +30,14 @@ data class WebUserPermissions(
     var canRevokeTempBan: Boolean = false,
     var canBan: Boolean = false,
     var canRevokeBan: Boolean = false,
-    /** Massen-Entbannung (`/bans/mass-unban`) — wirkt nur zusammen mit [canRevokeBan]. */
+    /** Mass unban (`/bans/mass-unban`); only effective together with [canRevokeBan]. */
     var canMassRevokeBan: Boolean = false,
-    /** Import-Bereich (`/import`): txAdmin, Discord, Anti-Cheat, Dateien; nur ein Admin vergibt es. */
+    /** Import area (`/import`): txAdmin, Discord, anti-cheat, files. Only an admin grants it. */
     var canImportData: Boolean = false,
-    /** Discord-Timeout vergeben (Panel → Discord, `DiscordSanctionService`). */
+    /** Issue a Discord timeout (panel to Discord, `DiscordSanctionService`). */
     var canDiscordTimeout: Boolean = false,
     var canRevokeDiscordTimeout: Boolean = false,
-    /** Vom Discord-Server bannen. */
+    /** Ban from the Discord server. */
     var canDiscordBan: Boolean = false,
     var canRevokeDiscordBan: Boolean = false,
     var canWhitelist: Boolean = false,
@@ -47,7 +47,7 @@ data class WebUserPermissions(
     var canDeleteUserNotes: Boolean = false,
     var canChangeObservation: Boolean = false,
     var canViewUserSanctionsActivity: Boolean = false,
-    //Analyse
+    // Analysis
     var canViewAndCreateAnalyzeNotes: Boolean = false,
     var canEditAnalyzeNotes: Boolean = false,
     var canDeleteAnalyzeNotes: Boolean = false,
@@ -63,9 +63,9 @@ data class WebUserPermissions(
     var canEditSupportActivity: Boolean = false,
     var canViewSupportRatings: Boolean = false,
     var canDeleteSupportRatings: Boolean = false,
-    /** `/support/reports`: Reports aus dem Spiel mit Spielerliste und Screenshots ansehen (`reports.md`). */
+    /** `/support/reports`: view in-game reports with player list and screenshots. */
     var canViewIngameReports: Boolean = false,
-    /** Report-Verbot eines Spielers setzen/aufheben (`reports.md`). */
+    /** Set or lift a player's report ban. */
     var canBlockReports: Boolean = false,
     var canManageFivemRights: Boolean = false,
     var canManageICMenuRights: Boolean = false,
@@ -83,21 +83,21 @@ data class WebUserPermissions(
     var canChangeJobForFiveMCharacter: Boolean = false,
     var canRemoveItemForFiveMCharacter: Boolean = false,
     var canChangePhoneNumberForFiveMCharacter: Boolean = false,
-    /** Bundle (`te_bundle`) an einen Charakter vergeben — Erstattung, online wie offline. */
+    /** Give a bundle (`te_bundle`) to a character as a refund, online or offline. */
     var canGiveBundleToFiveMCharacter: Boolean = false,
     var canTriggerAnticheatMedia: Boolean = false,
     var canKickFiveMPlayer: Boolean = false,
     var canStoreFiveMVehicle: Boolean = false,
     var canChangePlateForFiveMVehicle: Boolean = false,
-    /** Fahrzeug samt allem, was am Kennzeichen hängt, aus der Game-DB löschen (mit SQL-Backup). */
+    /** Delete a vehicle and everything tied to its plate from the game DB (with SQL backup). */
     var canDeleteFiveMVehicle: Boolean = false,
-    /** Lager (ox_inventory-Stashes) suchen und einsehen — auch Fraktions- und Firmenlager. */
+    /** Search and view stashes (ox_inventory), including faction and company stashes. */
     var canViewFiveMStashes: Boolean = false,
-    /** Items aus einem Lager entfernen; getrennt von `canRemoveItemForFiveMCharacter`. */
+    /** Remove items from a stash; separate from `canRemoveItemForFiveMCharacter`. */
     var canRemoveItemFromFiveMStash: Boolean = false,
-    /** Handy-Apps eines Charakters einsehen (LB-Phone: Kontakte, Nachrichten, Social, Wallet, Fotos). */
+    /** View a character's phone apps (LB-Phone: contacts, messages, social, wallet, photos). */
     var canViewFiveMPhoneApps: Boolean = false,
-    /** Handy-Apps eines Charakters bearbeiten — nur offline, mit SQL-Backup je Eingriff. */
+    /** Edit a character's phone apps; offline only, with an SQL backup per change. */
     var canEditFiveMPhoneApps: Boolean = false,
     var canManageGrafana: Boolean = false,
     var canDeleteFiveMCharacter: Boolean = false,
@@ -107,11 +107,8 @@ data class WebUserPermissions(
     var canViewSecurityConfig: Boolean = false,
     var canEditSecurityConfig: Boolean = false,
     /**
-     * Darf CheaterStats-Prüfungen **auslösen**.
-     *
-     * Bewusst getrennt vom Ansehen (`canViewUser`): Jeder Abruf kostet Tokens aus dem gekauften
-     * Kontingent — `acbans` und `ws` je 25. Die gespeicherten Ergebnisse sehen weiterhin alle,
-     * die eine Nutzerakte öffnen dürfen.
+     * May **trigger** CheaterStats checks. Separate from viewing (`canViewUser`) because every request
+     * costs tokens from the purchased quota; stored results stay visible to everyone who may open a user file.
      */
     var canRunCheaterStatsChecks: Boolean = false,
     var canViewSecurityWhitelist: Boolean = false,
@@ -123,7 +120,7 @@ data class WebUserPermissions(
     // Tickets
     var canManageTicketConfig: Boolean = false,
     var canViewTicketTranscripts: Boolean = false,
-    /** Ticket-Seite `/tickets/<nummer>` (Formular, Plane-Verknüpfung). Zusätzlich Rolle der Kategorie nötig. */
+    /** Ticket page `/tickets/<number>` (form, Plane link). Also needs the category's role. */
     var canViewTickets: Boolean = false,
 
     // Deploy-Workflow
@@ -132,8 +129,8 @@ data class WebUserPermissions(
     var canTransferDeployRequestsTest: Boolean = false,
     var canTransferDeployRequestsLive: Boolean = false,
     /**
-     * Persönliche API-Tokens unter `/profile/api-tokens` erstellen (`/api/v1/…`, Bearer). Ein Token kann nie
-     * mehr als sein Besitzer: jeder Scope hängt zusätzlich an seinem eigenen Recht. Vergibt nur ein Admin.
+     * Create personal API tokens under `/profile/api-tokens` (`/api/v1/…`, Bearer). A token can never do
+     * more than its owner: every scope also depends on its own right. Only an admin grants it.
      */
     var canUseApiTokens: Boolean = false,
 
@@ -142,75 +139,75 @@ data class WebUserPermissions(
     var canManageEmbedTemplates: Boolean = false,
     var canManageEmbedPermissions: Boolean = false,
 
-    // Item-/Shop-Verwaltung
+    // Item/shop management
     var canManageItems: Boolean = false,
     var canManageShops: Boolean = false,
     var canManageCrafting: Boolean = false,
     /**
-     * Raw-Lua eines Items sehen und ändern. Der Text geht ungeprüft 1:1 nach `ox_inventory/data/items.lua`
-     * (z. B. `server.export`) — deshalb getrennt von `canManageItems`. Ohne das Recht bleibt ein
-     * vorhandener Wert beim Speichern unverändert stehen.
+     * View and edit an item's raw Lua. The text goes unchecked 1:1 into `ox_inventory/data/items.lua`
+     * (e.g. `server.export`), hence separate from `canManageItems`. Without the right an existing value
+     * stays unchanged on save.
      *
-     * Gilt trotz des Namens auch für Raw-Lua von Shops und Ankauf-Shops und das Zusatz-Lua einer Shop-Zeile
-     * (`ShopCraftingService`), dazu für Raw-Lua in Skript-Modulen (Garagen): alles läuft im Server-Lua-State.
+     * Despite the name it also covers raw Lua of shops and sell shops, the extra Lua of a shop row
+     * (`ShopCraftingService`) and raw Lua in script modules (garages): all of it runs in the server Lua state.
      */
     var canEditItemRawLua: Boolean = false,
 
-    // Testserver
+    // Test server
     var canRestartTestServer: Boolean = false,
 
-    // txAdmin (/fivem/txadmin) — je Art des Servers (GameServerKind) ein Satz. Resources steuern gibt es nur für
-    // Testserver: auf Live-Servern laufen Resources ausschließlich über die Konsole. Details: docs/handbook/txadmin.md
-    // ── Testserver ──
-    /** FXServer starten, stoppen, neu starten. */
+    // txAdmin (/fivem/txadmin): one set per server kind (GameServerKind). Resource control exists only for
+    // test servers; on live servers resources are handled via the console only. See docs/handbook/txadmin.md
+    // ── Test server ──
+    /** Start, stop, restart FXServer. */
     var canControlTxAdminTest: Boolean = false,
-    /** Restart-Plan ändern. */
+    /** Change the restart schedule. */
     var canManageTxAdminScheduleTest: Boolean = false,
-    /** Resource-Liste mit Status ansehen. */
+    /** View the resource list with status. */
     var canViewTxAdminResourcesTest: Boolean = false,
-    /** Resources starten/stoppen/ensure/restart/refresh. */
+    /** Start/stop/ensure/restart/refresh resources. */
     var canManageTxAdminResourcesTest: Boolean = false,
-    /** Live-Konsole mitlesen. */
+    /** Read the live console. */
     var canViewTxAdminConsoleTest: Boolean = false,
-    /** Befehle in die Live-Konsole eingeben — beliebige Codeausführung, jeder Befehl wird protokolliert. */
+    /** Type commands into the live console: arbitrary code execution, every command is logged. */
     var canUseTxAdminConsoleTest: Boolean = false,
-    /** txAdmin-Logs (System, Aktionen, Server-Log) und Panel-Protokoll ansehen. */
+    /** View txAdmin logs (system, actions, server log) and the panel log. */
     var canViewTxAdminLogsTest: Boolean = false,
-    // ── Live-Server ──
-    /** FXServer starten, stoppen, neu starten. */
+    // ── Live server ──
+    /** Start, stop, restart FXServer. */
     var canControlTxAdminLive: Boolean = false,
-    /** Restart-Plan ändern. */
+    /** Change the restart schedule. */
     var canManageTxAdminScheduleLive: Boolean = false,
-    /** Resource-Liste mit Status ansehen. */
+    /** View the resource list with status. */
     var canViewTxAdminResourcesLive: Boolean = false,
-    /** Live-Konsole mitlesen. */
+    /** Read the live console. */
     var canViewTxAdminConsoleLive: Boolean = false,
-    /** Befehle in die Live-Konsole eingeben — beliebige Codeausführung, jeder Befehl wird protokolliert. */
+    /** Type commands into the live console: arbitrary code execution, every command is logged. */
     var canUseTxAdminConsoleLive: Boolean = false,
-    /** txAdmin-Logs (System, Aktionen, Server-Log) und Panel-Protokoll ansehen. */
+    /** View txAdmin logs (system, actions, server log) and the panel log. */
     var canViewTxAdminLogsLive: Boolean = false,
     /**
-     * Bereich „Configs" je Art des Servers: alle `.cfg` sehen und bearbeiten (auch `secrets.cfg`), neue anlegen,
-     * Zugriff je Datei vergeben, zurückrollen. Vergibt nur ein Admin. Siehe `docs/handbook/txadmin.md`.
+     * "Configs" area per server kind: view and edit all `.cfg` (including `secrets.cfg`), create new ones,
+     * grant access per file, roll back. Only an admin grants it. See `docs/handbook/txadmin.md`.
      */
     var canManageTxAdminConfigsTest: Boolean = false,
     var canManageTxAdminConfigsLive: Boolean = false,
 
-    // Wartungsmodus
+    // Maintenance mode
     var canManageMaintenance: Boolean = false,
 
-    // Dashboard: Quick Links pflegen (global oder je Tool-Gruppe)
+    // Dashboard: manage quick links (global or per tool group)
     var canManageQuickLinks: Boolean = false,
 
     // Twitch-Notify
     var canManageTwitchConfig: Boolean = false,
     var canManageTwitchStreamers: Boolean = false,
 
-    // Fraktionsverwaltung
+    // Faction management
     var canViewFactions: Boolean = false,
     var canManageFactions: Boolean = false,
 
-    // Discord-Community & Logs (Begrüßung/Verifizierung/Rollenvergabe bzw. Discord-Logs)
+    // Discord community & logs (welcome/verification/role assignment, Discord logs)
     var canManageDiscordCommunity: Boolean = false,
     var canManageDiscordLogs: Boolean = false,
 
@@ -240,10 +237,7 @@ data class WebUserPermissions(
         allRights = true
     }
 
-    /**
-     * Kopiert alle Boolean-Permissions von einem anderen WebUserPermissions-Objekt.
-     * Nutzt Kotlin Reflection, um alle Boolean-Properties automatisch zu kopieren.
-     */
+    /** Copies all Boolean rights and the module rights from [source]. */
     fun copyFrom(source: WebUserPermissions) {
         BOOLEAN_COLUMNS.forEach { prop ->
             val value = prop.getter.call(source) as? Boolean ?: false

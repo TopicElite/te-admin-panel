@@ -15,9 +15,8 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Laufender Zustand je Streamer inkl. Referenz auf die gepostete Discord-Nachricht.
- * Ohne persistierte [messageIdLong] liesse sich die Nachricht nach einem Panel-Neustart
- * weder editieren noch löschen.
+ * Current state per streamer, including the posted Discord message. Without a persisted [messageIdLong]
+ * the message could not be edited or deleted after a panel restart.
  */
 @Entity
 @Table(name = "twitch_stream_states")
@@ -28,13 +27,12 @@ class TwitchStreamState(
     @JdbcTypeCode(SqlTypes.VARCHAR)
     var status: TwitchStreamStatus = TwitchStreamStatus.OFFLINE,
 
-    /** null = aktuell nichts gepostet. */
+    /** null = nothing posted. */
     var messageIdLong: Long? = null,
 
     /**
-     * Channel der bestehenden Nachricht. Bewusst pro State gespeichert: wird der Channel in der
-     * Config gewechselt, liegt die alte Nachricht noch im alten Channel und muss dort auch
-     * editiert/gelöscht werden.
+     * Channel of the existing message, stored per state: after a config change the old message is still
+     * in the old channel and must be edited or deleted there.
      */
     var channelIdLong: Long? = null,
 
@@ -46,7 +44,7 @@ class TwitchStreamState(
     var thumbnailUrl: String = "",
 
     var startedAt: LocalDateTime? = null,
-    /** Gesetzt beim ersten Post einer Session — verhindert erneutes Pingen beim Repost. */
+    /** Set on the first post of a session; prevents pinging again on a repost. */
     var pingedAt: LocalDateTime? = null,
     var lastUpdatedAt: LocalDateTime? = null,
 

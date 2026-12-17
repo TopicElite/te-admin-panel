@@ -11,16 +11,15 @@ import java.time.LocalDateTime
 import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
-/** Anlass eines Antwortvorschlags (Plane-Status). */
+/** Reason for a reply suggestion (Plane state). */
 enum class PlaneTicketReplyKind { DEPLOYED, LIVE, REJECTED }
 
-/** OPEN = wartet im internen Thread, SENT = beim Spieler, AUTO = automatisch gesendet (Kanal gelöscht), DISCARDED = verworfen. */
+/** OPEN = waiting in the internal thread, SENT = with the player, AUTO = sent automatically (channel deleted), DISCARDED = discarded. */
 enum class PlaneTicketReplyStatus { OPEN, SENT, AUTO, DISCARDED }
 
 /**
- * Antwortvorschlag an den Spieler, den `TicketPlaneService` bei Deployed / Auf Dem Live / Ablehnung
- * in den internen Thread legt. Liegt in der DB, damit die Knöpfe einen Neustart überleben und
- * „Bearbeiten“ den aktuellen Text vorbelegen kann.
+ * Reply suggestion to the player that `TicketPlaneService` puts into the internal thread on deployed / live /
+ * rejected. Stored in the DB so the buttons survive a restart and "edit" can prefill the current text.
  */
 @Entity
 data class PlaneTicketReply(
@@ -30,7 +29,7 @@ data class PlaneTicketReply(
     var kind: PlaneTicketReplyKind = PlaneTicketReplyKind.DEPLOYED,
     @Column(length = Length.LONG32)
     var text: String = "",
-    /** Nachricht mit den Knöpfen im internen Thread (null bei AUTO). */
+    /** Message with the buttons in the internal thread (null for AUTO). */
     var threadId: Long? = null,
     var messageId: Long? = null,
     @JdbcTypeCode(SqlTypes.VARCHAR)

@@ -16,38 +16,38 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Ein aus dem Web-Panel vergebenes Bundle (`te_bundle`) — Erstattung an einen Charakter.
- * Speist die Liste „Vergebene Bundles" auf der Charakter-Detailseite.
+ * A bundle (`te_bundle`) given from the web panel, a refund to a character. Feeds the "given bundles" list
+ * on the character detail page.
  *
- * Eine Zeile entsteht **nur nach erfolgreicher Zustellung** (online per `te_staff`, offline direkt in
- * `users.inventory`). Abgelehnte Versuche stehen nur im Log.
+ * A row is created **only after successful delivery** (online via `te_staff`, offline directly into
+ * `users.inventory`). Rejected attempts are only in the log.
  *
- * [bundleId] ist dieselbe ID wie in den Metadaten des Items und im Loki-Log (`ic_admin_bundle`) —
- * darüber lässt sich die Entnahme im Spiel dieser Vergabe zuordnen.
+ * [bundleId] is the same ID as in the item metadata and in the Loki log (`ic_admin_bundle`), which links a
+ * withdrawal in game to this grant.
  *
- * [charName], [itemsJson] und [itemsSummary] sind ein **Schnappschuss**: Label und Name können sich
- * später ändern, der Eintrag soll zeigen, was damals vergeben wurde.
+ * [charName], [itemsJson] and [itemsSummary] are a **snapshot**: label and name may change later, the entry
+ * shows what was given back then.
  */
 @Entity
 @Table(indexes = [Index(columnList = "identifier")])
 data class CharBundleGrant(
     var bundleId: String = "",
-    /** ESX-Identifier des Charakters (`char{n}:{hash}`). */
+    /** ESX identifier of the character (`char{n}:{hash}`). */
     var identifier: String = "",
     var charName: String = "",
-    /** `[{name, count, label}]` — Inhalt des Bundles. */
+    /** `[{name, count, label}]`: content of the bundle. */
     @Column(length = Length.LONG32)
     var itemsJson: String = "[]",
-    /** Anzeigefertig: `2x Wasser, 1x Brot`. */
+    /** Display-ready: `2x water, 1x bread`. */
     @Column(length = Length.LONG32)
     var itemsSummary: String = "",
     @Column(length = Length.LONG32)
     var reason: String = "",
     @JdbcTypeCode(SqlTypes.VARCHAR)
     var delivery: BundleDelivery = BundleDelivery.ONLINE,
-    /** Belegter Inventar-Slot; online `null`, falls ox_inventory ihn nicht meldet. */
+    /** Occupied inventory slot; `null` online if ox_inventory does not report it. */
     var slot: Int? = null,
-    /** Wer vergeben hat — **`User`, nicht `WebUser`**, wie bei den anderen Aktions-Historien. */
+    /** Who gave it: **`User`, not `WebUser`**, like the other action histories. */
     @ManyToOne
     var createdBy: User? = null,
     var createdAt: LocalDateTime = utcNow(),

@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
-/** Log-Filter der Grafana-Gruppen: jede `{` außerhalb von Zeichenketten bekommt die Matcher der Gruppe. */
+/** Log filter of the Grafana groups: every `{` outside of strings gets the group's matchers. */
 class LokiQueryGuardTest {
 
     private val m = """job="fivem", category=~"(?:crime|economy)""""

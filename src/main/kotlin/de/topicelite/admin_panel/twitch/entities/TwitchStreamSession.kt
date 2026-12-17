@@ -14,15 +14,13 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Eine abgeschlossene oder laufende Stream-Session. Die **einzige** Quelle für alles Historische —
- * [TwitchStreamState] hält nur den Momentanzustand und setzt beim Offlinegehen `viewerCount` und
- * `startedAt` zurück.
+ * A finished or running stream session, the only source of historical data. [TwitchStreamState] holds
+ * only the current state and resets `viewerCount` and `startedAt` when going offline.
  *
- * Bewusst ein Aggregat je Session statt einer Zeile je Messpunkt: bei einem 2-Minuten-Takt wären
- * das ~30 Zeilen pro Streamer und Stunde, ohne dass eine der Auswertungen die Einzelwerte braucht.
+ * One aggregate per session instead of one row per sample: no report needs the individual values.
  *
- * Zuschauerzahlen lassen sich **nicht** nachträglich von Twitch holen (die Analytics-Endpunkte
- * verlangen einen Broadcaster-Token) — was hier nicht mitgeschrieben wurde, ist dauerhaft weg.
+ * Viewer counts cannot be fetched from Twitch afterwards (analytics needs a broadcaster token), so
+ * anything not recorded here is lost.
  */
 @Entity
 @Table(
@@ -35,19 +33,17 @@ class TwitchStreamSession(
     var streamer: TwitchStreamer = TwitchStreamer(),
 
     /**
-     * Startzeit aus Helix (`started_at`), nicht der Zeitpunkt unserer ersten Messung. Damit ist die
-     * Gesamtdauer auf die Sekunde genau, auch wenn wir den Stream erst später bemerkt haben —
-     * und sie dient zugleich als Identität: ein anderer `startedAt` ist ein anderer Stream.
+     * Start time from Helix (`started_at`), not our first sample, so the total duration is exact even if
+     * the stream was noticed late. Also the identity: a different `startedAt` is a different stream.
      */
     var startedAt: LocalDateTime = utcNow(),
 
-    /** null = läuft noch. */
+    /** null = still running. */
     var endedAt: LocalDateTime? = null,
 
     /**
-     * Zeitpunkt der letzten Messung. Beim Schliessen wird er zum [endedAt]: der Stream endete
-     * irgendwann zwischen dieser Messung und der ersten, die ihn nicht mehr sah — die letzte
-     * bestätigte Sichtung ist die belastbare Untergrenze.
+     * Time of the last sample; becomes [endedAt] on close. The stream ended between this sample and the
+     * first one that no longer saw it, so the last confirmed sighting is the reliable lower bound.
      */
     var lastSeenAt: LocalDateTime = utcNow(),
 
@@ -58,12 +54,12 @@ class TwitchStreamSession(
     var lastGame: String = "",
 
     /**
-     * Sekunden, in denen der Titel zur Whitelist passte — aufaddiert aus den Messabständen, nicht
-     * aus `startedAt`/`endedAt`, weil der Titel mitten im Stream wechseln kann.
+     * Seconds the title matched the whitelist, summed from sample gaps rather than `startedAt`/`endedAt`
+     * because the title can change mid-stream.
      */
     var matchedSeconds: Long = 0,
 
-    /** Hat die Session je gepasst? Zählt für „Streams mit unserem Titel". */
+    /** Whether the title ever matched; counts for streams with a matching title. */
     var matched: Boolean = false,
 
     var peakViewers: Int = 0,
@@ -77,7 +73,7 @@ class TwitchStreamSession(
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long? = null,
 ) {
-    /** Laufende Sessions zählen bis zur letzten Sichtung — nie bis „jetzt". */
+    /** Running sessions count up to the last sighting, never up to now. */
     val effectiveEnd: LocalDateTime get() = endedAt ?: lastSeenAt
 
     val running: Boolean get() = endedAt == null

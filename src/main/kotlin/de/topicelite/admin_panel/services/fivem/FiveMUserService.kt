@@ -208,8 +208,8 @@ class FiveMUserService(
     }
 
     /**
-     * Erstellt oder aktualisiert einen FiveMUser mit den übergebenen IDs.
-     * Wird verwendet, wenn ein User über Discord ID erstellt wird und die anderen IDs eingetragen werden sollen.
+     * Creates or updates a FiveMUser with the given ids, e.g. when a user created by Discord id gets
+     * their other ids.
      */
     fun createOrUpdateFiveMUserWithIds(
         user: de.topicelite.admin_panel.entities.User,
@@ -244,7 +244,7 @@ class FiveMUserService(
 
     fun countUsersWithAnySharedIds(): Long = fiveMUserRepository.countUsersWithAnySharedIds()
 
-    /** @param filter ID-Art (`license1`, `license2`, `steam`, `live`, `xbl`, `fivem`); leer = alle */
+    /** @param filter id kind (`license1`, `license2`, `steam`, `live`, `xbl`, `fivem`); blank = all */
     fun findUsersWithMultipleIdsPaginated(page: Int, size: Int, filter: String? = null): Pair<List<FiveMUser>, Long> =
         idLookup.usersWithMultipleIds(page, size, filter)
 
@@ -261,9 +261,8 @@ class FiveMUserService(
         idLookup.sharedWithUsers(FiveMIdKind.STEAM, fiveMUserRepository.findUsersWithSharedSteamIds())
 
     /**
-     * Findet alle User, deren FiveMUser eine der übergebenen IDs enthält.
-     * Die IDs werden mit Prefix erwartet (z.B. "steam:123", "license:abc").
-     * Hardware-IDs werden separat übergeben (z.B. "0:abc123...", "1:xyz789...").
+     * All users whose FiveMUser holds one of the given ids. Ids are expected with prefix
+     * (e.g. "steam:123", "license:abc"); hardware ids are passed separately (e.g. "0:abc123...").
      */
     fun findUsersByIds(ids: List<String>, hardwareIds: List<String> = emptyList()): Set<de.topicelite.admin_panel.entities.User> =
         idLookup.usersByIds(ids, hardwareIds)
@@ -271,17 +270,16 @@ class FiveMUserService(
     fun findSharedIdsForUser(fiveMUser: FiveMUser): Map<String, Map<String, List<FiveMUser>>> = idLookup.sharedIdsOf(fiveMUser)
 
     /**
-     * @param now echter Zeitpunkt des Leaves (bei nachgelieferten Ereignissen aus der Warteschlange
-     *   von te_bridge in der Vergangenheit) — Spielzeit und Charakter-Leave rechnen damit
-     * @param live `false` = nachgeliefert: kein SSE-Push
+     * @param now actual time of the leave (in the past for late events from the te_bridge queue);
+     *   playtime and character leave use it
+     * @param live `false` = delivered late: no SSE push
      */
     fun saveAPIPlayerDropInformation(playerDrop: PlayerDrop, now: LocalDateTime = utcNow(), live: Boolean = true): Boolean =
         sessions.drop(playerDrop, now, live)
 
     /**
-     * Gleicht die Spielerliste des Servers mit den im Panel als online geführten Spielern ab: wer fehlt,
-     * bekommt ein Leave, wer neu ist, ein Join, bei allen übrigen werden Server-ID, Name und Charakter
-     * nachgezogen.
+     * Reconciles the server's player list with the players the panel has online: missing ones get a
+     * leave, new ones a join, all others get server id, name and character updated.
      */
     fun syncActivePlayers(activePlayers: List<ActivePlayerList>) = sessions.sync(activePlayers)
 
@@ -319,7 +317,7 @@ class FiveMUserService(
         refusedBeforeRelog(id, source, discordId, "Änderung des Charakter Geburtstags durch einen Admin. Warte bitte 2 Minuten!")
             ?.let { return it }
         val old = charNameAndBirth(id)
-        // Format laut Schema-Zuordnung (ESX dd/MM/yyyy, QBCore yyyy-MM-dd)
+        // Format from the schema mapping (ESX dd/MM/yyyy, QBCore yyyy-MM-dd)
         val birthDateString = characters.updateDateOfBirth(id, birthDate)
             ?: return CharacterChangeResult.failed(UiMessage("user.char-change.birthdate-not-written"))
         val tinderRows = updateTinderBirthdate(id, birthDate)
@@ -332,8 +330,8 @@ class FiveMUserService(
     }
 
     /**
-     * Prüft die Kennung **vor** dem Relog — ein ungültiger Aufruf darf nichts auslösen — und schickt den
-     * Spieler dann in den Relog. `null` = weiter mit der Änderung.
+     * Checks the id **before** the relog (an invalid call must trigger nothing), then sends the player
+     * into the relog. `null` = continue with the change.
      */
     private fun refusedBeforeRelog(id: CharacterId, source: String?, discordId: DiscordId?, reason: String): CharacterChangeResult? {
         if (!validateIdentifier(id.value)) return CharacterChangeResult.failed(UiMessage("user.char-change.invalid-identifier"))
@@ -344,14 +342,14 @@ class FiveMUserService(
     }
 
     /**
-     * LB-Phone führt das Geburtsdatum im Tinder-Profil getrennt (eins je Nummer) — mitziehen, sonst
-     * zeigt die App weiter das alte Alter. `last_seen` trägt `ON UPDATE current_timestamp()`:
-     * Selbstzuweisung, sonst wirkte das Profil frisch aktiv.
+     * LB-Phone keeps the date of birth separately in the Tinder profile (one per number); update it,
+     * otherwise the app keeps showing the old age. `last_seen` has `ON UPDATE current_timestamp()`:
+     * self-assign, otherwise the profile would look freshly active.
      *
-     * @return geänderte Profile; negativ bei einem DB-Fehler
+     * @return changed profiles; negative on a database error
      */
     private fun updateTinderBirthdate(id: CharacterId, birthDate: LocalDate): Int {
-        // without LB-Phone (QBCore/Qbox, ESX without the phone) there is nothing to carry along — no failing statement
+        // Without LB-Phone there is nothing to update, so no failing statement
         if (!gameSchemas.primaryHasTable(TINDER_TABLE)) return 0
         val rows = fiveMMySQLService.onUpdatePreparedCount(
             """
@@ -365,16 +363,16 @@ class FiveMUserService(
         return rows
     }
 
-    /** Name („Vorname Nachname") und Geburtsdatum wie in `users` gespeichert — für die Notiz „alt → neu". */
+    /** Name and date of birth as stored, for the "old → new" note. */
     private fun charNameAndBirth(id: CharacterId): Pair<String, String?>? =
         characters.find(id)?.let { "${it.firstName} ${it.lastName}".trim() to it.dateOfBirth }
 
     /**
-     * Ändert eine Lizenz in **allen** Text-Spalten der Game-DB und im Panel ([CharacterLicenseChange]).
+     * Changes a license in **all** text columns of the game database and in the panel ([CharacterLicenseChange]).
      *
-     * @param oldLicense alte Lizenz, Hash mit oder ohne `license:`
-     * @param newLicense neue Lizenz, Hash mit oder ohne `license:`
-     * @param source FiveM-Server-ID des Spielers (optional), für den Kick vor dem Umschreiben
+     * @param oldLicense old license, hash with or without `license:`
+     * @param newLicense new license, hash with or without `license:`
+     * @param source FiveM server id of the player (optional), for the kick before rewriting
      */
     fun changeCharacterLicenses(
         oldLicense: String,
@@ -407,7 +405,7 @@ class FiveMUserService(
             ?.let(fiveMMySQLService::utc)
 
 
-    /** Geburtsdatum im Format der Zuordnung; nicht lesbar → heute (wie bisher), mit Warnung im Log. */
+    /** Unreadable date of birth → today, with a warning in the log. */
     private fun birthDateOf(c: GameCharacter): LocalDate {
         c.birthDate?.let { return it }
         if (!c.dateOfBirth.isNullOrBlank()) {
@@ -426,13 +424,13 @@ class FiveMUserService(
     }
 
     companion object {
-        /** Höchstens so viele Treffer liefert die Charaktersuche ohne Blättern. */
+        /** Maximum hits of the unpaged character search. */
         private const val SEARCH_LIMIT = 200
         /** LB-Phone's dating profile, which keeps its own copy of the date of birth. */
         private const val TINDER_TABLE = "phone_tinder_accounts"
         /** `yyyy-MM-dd HH:mm:ss`; MariaDB adds fractions to a TIMESTAMP(n) column, which the format does not know. */
         private const val LAST_SEEN_LENGTH = 19
-        /** Lizenz-Hash ohne Prefix — Filter vor dem LIKE-Muster in [getCharInformationByLicenses1]. */
+        /** License hash without prefix: filter before the LIKE pattern in [getCharInformationByLicenses1]. */
         private val HEX_ID = Regex("^[a-fA-F0-9]{1,64}$")
         /** 40 hex, not one repeated digit (placeholder licenses of test accounts). */
         private val REAL_LICENSE_HASH = Regex("^(?!([a-f0-9])\\1{39}$)[a-f0-9]{40}$")

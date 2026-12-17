@@ -4,11 +4,11 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.fasterxml.jackson.annotation.JsonProperty
 
 /**
- * Antwort-DTOs der CheaterStats-Endpunkte.
+ * Response DTOs of the CheaterStats endpoints.
  *
- * ⚠️ Kotlin-Data-Classes mit Pflichtfeldern brauchen einen Kotlin-fähigen Mapper
- * (`jacksonObjectMapper()`); ein nacktes `ObjectMapper()` scheitert nur bei Antworten mit Inhalt.
- * `ignoreUnknown` überall, weil CheaterStats Felder ohne Ankündigung ergänzt.
+ * Data classes with required fields need a Kotlin-aware mapper (`jacksonObjectMapper()`); a plain
+ * `ObjectMapper()` fails only on responses with content. `ignoreUnknown` everywhere because
+ * CheaterStats adds fields without notice.
  */
 
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -41,7 +41,7 @@ data class ThreadScoreResponse(
     val game: String? = null,
     val threadScore: Int? = null,
     val trustScore: Int? = null,
-    /** `low` | `medium` | `high` | `critical` — über `CheaterStatsRiskLevel.fromApi` lesen. */
+    /** `low` | `medium` | `high` | `critical`; read via `CheaterStatsRiskLevel.fromApi`. */
     val level: String? = null,
     val confidence: Int? = null,
 )
@@ -109,12 +109,12 @@ data class AcBanEntry(
     val reason: String? = null,
     val serverName: String? = null,
     val bannedAt: String? = null,
-    /** Rohdetails des Anticheats, oft selbst JSON; nur zur Anzeige. */
+    /** Raw anticheat details, often JSON themselves; display only. */
     val details: String? = null,
     val evidence: String? = null,
 )
 
-/** [customerGuilds] zählt die Cheat-Shops, in denen der Spieler als Kunde geführt wird. */
+/** [customerGuilds] counts the cheat shops listing the player as a customer. */
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class AcBansSummary(
     val riskScore: Double? = null,
@@ -144,10 +144,10 @@ data class WsPlayer(
     val discordId: String? = null,
     val totalBans: Int? = null,
     val activeBans: Int? = null,
-    /** Double, nicht Int — die API liefert Nachkommastellen (z. B. `74.5`). */
+    /** Double, not Int: the API returns decimals (e.g. `74.5`). */
     val threatScore: Double? = null,
     val riskLevel: String? = null,
-    /** Auf wie vielen **verschiedenen** Servern der Spieler gebannt ist. */
+    /** On how many **distinct** servers the player is banned. */
     val distinctServers: Int? = null,
     val distinctReasons: List<String> = emptyList(),
     val knownNames: List<String> = emptyList(),
@@ -163,15 +163,15 @@ data class WsBan(
     val bannedAt: String? = null,
     val expiresAt: String? = null,
     val serverName: String? = null,
-    /** Rohdetails des meldenden Anticheats, meist selbst JSON; nur zur Anzeige. */
+    /** Raw details of the reporting anticheat, usually JSON themselves; display only. */
     val details: String? = null,
     val evidence: String? = null,
     val playTimeMinutes: Int? = null,
 )
 
 /**
- * Alt-Account-Erkennung. Die API-Doku nennt nur `data` ohne Schema; echte Antworten tragen
- * [relatedAccounts]. [data] bleibt als Rückfallebene.
+ * Alt account detection. The API docs only name `data` without a schema; real responses carry
+ * [relatedAccounts]. [data] stays as a fallback.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class OceanResponse(
@@ -182,7 +182,7 @@ data class OceanResponse(
     val data: Map<String, Any?>? = null,
 )
 
-/** Ein verknüpftes Zweitkonto. Schema unbelegt, deshalb wird nur die Zahl ausgewertet. */
+/** A linked alt account. Schema undocumented, so only the count is evaluated. */
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class OceanRelatedAccount(
     val discordId: String? = null,

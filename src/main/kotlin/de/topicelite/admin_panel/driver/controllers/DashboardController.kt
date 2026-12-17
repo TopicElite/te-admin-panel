@@ -43,7 +43,7 @@ class DashboardController(
         model.addAttribute("bridgeRefusals", if (webUser.administrator) bridgeRefusalCards() else emptyList())
         // The immigration cards only make sense with the module on (off by default)
         model.addAttribute("immigrationActive", modules.isEnabled(PanelModules.IMMIGRATION))
-        // Counts werden per AJAX geladen für schnelleren Seitenaufbau
+        // Counts load via AJAX for a faster page build
         return "dashboard/view"
     }
 

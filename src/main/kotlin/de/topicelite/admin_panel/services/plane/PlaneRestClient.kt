@@ -11,8 +11,8 @@ private const val CONNECT_TIMEOUT_SECONDS = 3L
 private const val RESPONSE_TIMEOUT_SECONDS = 10L
 
 /**
- * HTTP-Client für Plane und den Discord-Login-Zusatz. ⚠️ Bodies immer als selbst serialisierten
- * JSON-String senden, nie als `Map`
+ * HTTP client for Plane and the Discord login add-on. ⚠️ Always send bodies as self-serialized JSON
+ * strings, never as a `Map`.
  */
 internal fun planeRestClient(): RestClient = RestClient.builder()
     .requestFactory(

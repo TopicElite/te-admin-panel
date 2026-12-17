@@ -1,10 +1,10 @@
 /* =============================================
-   Deploy-Formular — Datei-Browser + Pfad-Tags
-   Geteilt von deploy/create.html und deploy/edit.html (war dort 1:1 dupliziert).
+   Deploy form — file browser + path tags
+   Shared by deploy/create.html and deploy/edit.html.
 
-   Erwartet VOR dem Include ein kleines Config-Skript im Template:
+   Expects a small config script in the template BEFORE the include:
      window.DEPLOY_FORM_CONFIG = { csrfToken, csrfHeader, initialPaths }
-   initialPaths: vorbelegte Pfade (edit) oder [] (create).
+   initialPaths: prefilled paths (edit) or [] (create).
    ============================================= */
 (function () {
     const cfg = window.DEPLOY_FORM_CONFIG || {};
@@ -56,7 +56,7 @@
         if (sourceField) sourceField.hidden = mode === 'DELETE_ONLY';
     }
 
-    // Im Modus "nur löschen" zeigt der Baum das Ziel, sonst die Quelle
+    // In "delete only" mode the tree shows the target, otherwise the source
     function browseServer() {
         const select = currentMode() === 'DELETE_ONLY' ? targetSelect : sourceSelect;
         return select ? select.value : '';
@@ -73,7 +73,7 @@
     if (!pathsLocked) document.querySelectorAll('input[name="transferMode"]').forEach(radio => {
         radio.addEventListener('change', () => {
             applyModeUi();
-            // Pfade aus dem Baum der Quelle und dem des Ziels sind nicht austauschbar
+            // Paths from the source tree and the target tree are not interchangeable
             resetSelection();
         });
     });
@@ -121,7 +121,7 @@
 
     function renderBreadcrumb(path) {
         breadcrumbEl.textContent = '';
-        // Ordnernamen kommen vom Dateisystem — nur als Text einsetzen, nie als HTML
+        // Folder names come from the file system — insert as text only, never as HTML
         const addCrumb = (label, crumbPath) => {
             const el = document.createElement('span');
             el.className = 'crumb';
@@ -208,9 +208,9 @@
         filePathsInput.dispatchEvent(new Event('change'));
     }
 
-    // Der Fehler gehoert an das Feld, das ihn ausloest. filePaths ist ein type="hidden"
-    // und damit von der Constraint-Validierung ausgenommen — reportValidity() wuerde dort
-    // nichts anzeigen. Der Hinweis steht deshalb sichtbar unter der Pfadliste.
+    // The error belongs to the field that causes it. filePaths is type="hidden" and
+    // therefore exempt from constraint validation — reportValidity() would show
+    // nothing there. So the hint is shown below the path list.
     const pathsError = document.createElement('div');
     pathsError.className = 'field-error';
     pathsError.hidden = true;

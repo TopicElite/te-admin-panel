@@ -1,26 +1,24 @@
 /* =============================================
-   Dashboard — Stats Cards + SSE Live-Counter
-   Konfiguration via #dashboardConfig data-Attribute
+   Dashboard — stats cards + SSE live counter
+   Configured via the data attributes of #dashboardConfig
    ============================================= */
 
 function addLiveBadge(card) {
-    // NICHT an der Ueberschriftenebene festmachen. Die Ebene ist Struktur — genau
-    // ein <h1> je Seite, alles darunter <h2> — und sie hat sich schon einmal
-    // geaendert. Mit `h3` im Selektor lieferte querySelector danach null, die
-    // naechste Zeile warf, und weil dieser Aufruf mitten im await-Handler steht,
-    // blieb ALLES dahinter auf „laedt": Online-Spieler, Beobachtung, Analyse,
-    // Deploy, Changelog, Mehrfach- und geteilte IDs. Nur die zwei Einreise-Karten
-    // davor waren fertig.
+    // Do NOT tie this to the heading level. The level is structure (exactly one
+    // <h1> per page, everything below <h2>) and it has changed before: with only
+    // `h3` in the selector querySelector returned null, the next line threw, and
+    // since this call sits inside the await handler EVERY card after it stayed
+    // on "loading".
     const heading = card.querySelector('.card-content :is(h1, h2, h3, h4)');
-    // Und selbst wenn doch einmal keine da ist: eine fehlende Ueberschrift darf
-    // eine Karte kosten, nicht die Seite.
+    // And if there is none after all: a missing heading may cost one card,
+    // not the page.
     if (!heading) { return; }
 
     const badge = document.createElement('span');
     badge.className = 'live-badge';
     badge.innerHTML = '<span class="live-dot"></span>LIVE';
-    // Klasse statt drei Inline-Styles: ein Inline-`display` schlaegt jede Regel
-    // und ist von aussen nicht mehr zu korrigieren.
+    // A class instead of inline styles: an inline `display` beats every rule
+    // and cannot be corrected from outside.
     heading.classList.add('has-live-badge');
     heading.appendChild(badge);
 }
@@ -52,7 +50,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     const results = await Promise.allSettled(fetchPromises);
     let idx = 0;
 
-    // ── Row 1: Einreise Cards (live, 30s polling) ──
+    // ── Row 1: immigration cards (live, 30s polling) ──
     if (canWhitelist) {
         const immigrationRes  = results[idx++];
         const waitingCard  = document.getElementById('immigrationWaitingCard');
@@ -103,9 +101,9 @@ document.addEventListener('DOMContentLoaded', async function () {
         }, 30000);
     }
 
-    // ── Row 1: Duty-Modus (IC-Menü, live, 30s polling) ──
-    // Eigener Abruf ausserhalb von `results`, damit die Indizes der uebrigen Karten gleich bleiben.
-    // Getrennt vom Einreise-Dienst: das hier ist der Duty-Schalter im IC-Menue (te_staff).
+    // ── Row 1: duty mode (IC menu, live, 30s polling) ──
+    // Own request outside `results` so the indices of the other cards stay the same.
+    // Separate from the immigration service: this is the duty switch in the IC menu (te_staff).
     if (canViewUser) {
         const staffCard  = document.getElementById('staffDutyCard');
         const staffCount = document.getElementById('staffDutyCount');
@@ -234,7 +232,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         }
     }
 
-    // ── Deploy: Offene Anfragen ──
+    // ── Deploy: open requests ──
     if (canManageDeploy) {
         const deployCard       = document.getElementById('deployCard');
         const deployPending    = document.getElementById('deployPendingCount');

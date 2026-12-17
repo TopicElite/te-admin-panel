@@ -13,8 +13,8 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Punkt der Roadmap. Mit Ticket gehören Titel, Status und Bereichsmodul Plane (Felder `plane*`),
- * Freischaltung und Spielertexte dem Panel. Ohne Ticket führt das Panel alles selbst.
+ * Roadmap item. With a ticket, title, status and area module belong to Plane (fields `plane*`), while
+ * release and player texts belong to the panel. Without a ticket the panel manages everything itself.
  */
 @Entity
 data class RoadmapItem(

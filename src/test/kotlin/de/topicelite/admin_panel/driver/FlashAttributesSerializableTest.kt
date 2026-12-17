@@ -15,7 +15,7 @@ import kotlin.test.assertEquals
 /**
  * Flash attributes live in the JDBC session, so everything a controller hands to
  * `addFlashAttribute` must survive Java serialization. A value that does not ends in an error page
- * after the redirect (found 02.12.2026: a rejected Discord template save answered with 500).
+ * after the redirect (a rejected Discord template save would answer with 500).
  */
 class FlashAttributesSerializableTest {
 

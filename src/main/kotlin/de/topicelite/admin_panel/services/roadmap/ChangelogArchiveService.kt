@@ -18,10 +18,9 @@ import org.springframework.stereotype.Service
 import java.time.Duration
 
 /**
- * Übernimmt alte Posts aus dem Changelog-Kanal (über den vorhandenen Import) und fasst alle noch
- * keinem `changelog_post` zugeordneten Changelog-Nachrichten zu Posts zusammen. Ein langer
- * Changelog ging auf mehrere Nachrichten: Ein neuer Post beginnt bei einer Überschrift („# …“) oder
- * nach mehr als [GAP] Pause.
+ * Imports old posts from the changelog channel (via the existing import) and groups all changelog
+ * messages not yet assigned to a `changelog_post` into posts. A long changelog spans several messages:
+ * a new post starts at a heading ("# …") or after a pause longer than [GAP].
  */
 @Service
 class ChangelogArchiveService(

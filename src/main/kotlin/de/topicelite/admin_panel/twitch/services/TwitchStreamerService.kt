@@ -23,7 +23,7 @@ class TwitchStreamerService(
     @Transactional(readOnly = true)
     fun findById(id: Long): Optional<TwitchStreamer> = streamerRepository.findById(id)
 
-    /** Für Views, die `user` anfassen — siehe Kommentar am Repository (open-in-view ist aus). */
+    /** For views that touch `user` (open-in-view is off). */
     @Transactional(readOnly = true)
     fun findByIdWithUser(id: Long): Optional<TwitchStreamer> = streamerRepository.findByIdWithUser(id)
 
@@ -34,7 +34,7 @@ class TwitchStreamerService(
     @Transactional(readOnly = true)
     fun findByUser(user: User): List<TwitchStreamer> = streamerRepository.findByUser(user)
 
-    /** Maximal 20 Treffer — die Liste ist eine Auswahlhilfe, keine Benutzerverwaltung. */
+    /** At most 20 hits: a picker, not a user list. */
     @Transactional(readOnly = true)
     fun searchUsers(search: String): List<User> {
         val term = search.trim()

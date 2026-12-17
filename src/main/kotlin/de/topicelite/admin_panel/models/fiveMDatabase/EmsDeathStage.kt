@@ -1,14 +1,13 @@
 package de.topicelite.admin_panel.models.fiveMDatabase
 
 /**
- * Zustand „am Boden" eines Charakters aus `ina_bl_ambulance` (Game-DB, Tabelle `ems_deaths`).
+ * A character's "downed" state from the ambulance script (game DB, table `ems_deaths`).
  *
- * Solange ein Charakter liegt, hat er dort **eine** Zeile mit `outcome = 'open'`. Sie bleibt auch
- * beim Ausloggen offen (Schutz vor Combat-Log), `stage` hält die letzte Stufe.
+ * While a character is down it has **one** row with `outcome = 'open'`. It stays open on logout
+ * (protection against combat logging); `stage` holds the last stage.
  *
- * `users.is_dead` ist dafür **nicht** brauchbar: Die Spalte stammt aus der Sky-Zeit, und
- * `ina_bl_ambulance` räumt sie erst beim nächsten Login des Charakters auf. Am 20.11.2026 standen
- * auf Prod 139 Charaktere auf `is_dead = 1` bei null offenen Einträgen.
+ * `users.is_dead` is **not** usable for this: the ambulance script only clears it on the character's
+ * next login, so many characters keep `is_dead = 1` without being down.
  */
 object EmsDeathStage {
     const val TABLE = "ems_deaths"
@@ -22,7 +21,7 @@ object EmsDeathStage {
         "SELECT d.identifier, d.stage FROM $TABLE d WHERE d.outcome = 'open' AND d.identifier IN (" +
             List(count) { "?" }.joinToString(",") + ") ORDER BY d.id DESC"
 
-    /** Anzeigetext der Stufe; `null`, wenn der Charakter steht. Unbekannte Stufen gelten als „Am Boden". */
+    /** Display text of the stage; `null` while standing. Unknown stages count as downed. */
     fun label(stage: String?): String? = when (stage) {
         null, "" -> null
         "downed" -> "Am Boden"

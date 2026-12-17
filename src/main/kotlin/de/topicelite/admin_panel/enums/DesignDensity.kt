@@ -3,16 +3,14 @@ package de.topicelite.admin_panel.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Anzeigedichte des Panels, je WebUser waehlbar.
+ * Display density of the panel, chosen per WebUser.
  *
- * Der Enum-Name landet kleingeschrieben als `data-density` am `<html>`-Element und schaltet dort
- * die Zeilenhoehen- und Padding-Tokens um. [COMFORTABLE] ist der Default und entspricht exakt dem
- * heutigen Aussehen — wer nichts einstellt, sieht das Panel unveraendert.
+ * The lowercase enum name becomes `data-density` on the `<html>` element and switches the row height
+ * and padding tokens there. [COMFORTABLE] is the default.
  *
- * Gedacht ist die Einstellung fuer lange Tabellen: [COMPACT] bringt mehr Zeilen auf den Schirm,
- * ohne die Schriftgroesse anzutasten — Lesbarkeit soll nicht der Preis sein. Abstaende, die eine
- * Bedeutung tragen (Trennlinien, Abgrenzung von Karten), haengen deshalb bewusst nicht daran.
- * Texte: `design.density.<name>` und `….description`.
+ * Meant for long tables: [COMPACT] fits more rows on screen without touching the font size, so
+ * readability is not the price. Spacing that carries meaning (dividers, card separation) deliberately
+ * does not depend on it.
  */
 enum class DesignDensity : Translatable {
     COMFORTABLE,

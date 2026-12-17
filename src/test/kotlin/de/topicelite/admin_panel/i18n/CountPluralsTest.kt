@@ -4,7 +4,7 @@ import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Counters read "1 template" / "1 Vorlage", not "1 templates" (blackbox run 15.12.2026, NAM-003, NAM-006). */
+/** Counters read "1 template" / "1 Vorlage", not "1 templates". */
 class CountPluralsTest {
     private val messages = PanelMessages(PanelMessageSource())
 

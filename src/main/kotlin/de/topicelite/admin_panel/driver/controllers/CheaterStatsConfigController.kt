@@ -30,9 +30,9 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 /**
- * CheaterStats-Konfiguration (`/admin/config/cheaterstats` und darunter): Token, Ignorierliste, Policies je
- * Endpunkt und Stufe, Budgets, Verbrauch, API-Fehler. Lesen mit [SecurityConfigAccess.canView], jeder
- * POST nur mit `canEditSecurityConfig`.
+ * CheaterStats configuration (`/admin/config/cheaterstats` and below): token, ignore list, policies per
+ * endpoint and tier, budgets, usage, API errors. Reading needs [SecurityConfigAccess.canView], every
+ * POST `canEditSecurityConfig`.
  */
 @Controller
 class CheaterStatsConfigController(
@@ -53,12 +53,12 @@ class CheaterStatsConfigController(
         }
         model.addAttribute("user", webUser)
 
-        // getConfig() legt die Standardzeile an, damit die Policies an einer gespeicherten Config hängen.
+        // getConfig() creates the default row so the policies hang off a stored config.
         val config = policyService.getConfig()
         model.addAttribute("config", config)
         model.addAttribute("canEdit", webUser.permissions.canEditSecurityConfig)
 
-        // Ablaufdatum aus `apikeystats`; das Handfeld `tokenExpiresAt` gilt nur, wenn die API keines liefert.
+        // Expiry from `apikeystats`; the manual field `tokenExpiresAt` applies only when the API returns none.
         val keyStatus = keyStatusService.get()
         val effectiveExpiry = keyStatus?.effectiveExpiry ?: config.tokenExpiresAt
         model.addAttribute("tokenStatus", tokenStatus(effectiveExpiry))
@@ -66,7 +66,7 @@ class CheaterStatsConfigController(
         model.addAttribute("expiryFromApi", keyStatus?.effectiveExpiry != null)
         model.addAttribute("openErrorCount", cheaterStatsErrorService.countOpen())
 
-        // getPolicies() legt fehlende Zeilen an: ein neuer Endpunkt erscheint ohne Migration, auf DISABLED.
+        // getPolicies() creates missing rows: a new endpoint appears without a migration, set to DISABLED.
         val policies = policyService.getPolicies()
         model.addAttribute("policies", CheaterStatsEndpoint.entries.mapNotNull { policies[it] })
         model.addAttribute("checkModes", CheaterStatsCheckMode.entries)
@@ -79,7 +79,7 @@ class CheaterStatsConfigController(
         return "admin/cheaterstats-config"
     }
 
-    /** Fehlerhistorie der API — von hier aus meldet, wer den Token pflegt, einen Vorfall beim Anbieter. */
+    /** API error history — the token maintainer reports incidents to the provider from here. */
     @GetMapping("/admin/config/cheaterstats/errors")
     fun getCheaterStatsErrors(
         @RequestParam(defaultValue = "0") page: Int,
@@ -104,8 +104,8 @@ class CheaterStatsConfigController(
     }
 
     /**
-     * Speichert die Policy **eines** Endpunkts (ein Formular je Zeile). Automatische Stufen über dem
-     * Connect-Budget lehnt die Route ab — auch gegen einen direkten POST.
+     * Saves the policy of **one** endpoint (one form per row). Automatic tiers above the connect
+     * budget are rejected — also on a direct POST.
      */
     @PostMapping("/admin/config/cheaterstats/endpoint/{endpoint}")
     fun saveEndpointPolicy(
@@ -145,9 +145,9 @@ class CheaterStatsConfigController(
     }
 
     /**
-     * Speichert die Schwellen **einer** Folge eines Endpunkts. Gelesen wird, was der Endpunkt an
-     * Kennzahlen kennt ([CheaterStatsEndpoint.metrics]), nicht, was in [params] steht: ein fremdes
-     * Feld wird ignoriert, ein fehlendes leert seine Schwelle.
+     * Saves the thresholds of **one** consequence of an endpoint. Reads the metrics the endpoint knows
+     * ([CheaterStatsEndpoint.metrics]), not whatever is in [params]: an unknown field is ignored, a
+     * missing one clears its threshold.
      */
     @PostMapping("/admin/config/cheaterstats/endpoint/{endpoint}/stage/{stage}")
     fun saveEndpointStage(
@@ -170,7 +170,7 @@ class CheaterStatsConfigController(
         threshold.enabled = enabled ?: false
         policyService.saveThreshold(threshold)
 
-        // Scharf ohne Schwelle löst nie aus — das sagt die Seite sofort.
+        // Armed without a threshold never fires — the page says so right away.
         val armedWithoutThreshold = threshold.enabled && !threshold.hasAnyThreshold
         val key = if (armedWithoutThreshold) "cheaterstats.msg.stage-saved-no-threshold" else "cheaterstats.msg.stage-saved"
         return configPageWith(
@@ -180,7 +180,7 @@ class CheaterStatsConfigController(
         )
     }
 
-    /** Budgets und Ban-Logik — betrifft alle Endpunkte gemeinsam. Jeder Wert wird geklemmt. */
+    /** Budgets and ban logic — shared by all endpoints. Every value is clamped. */
     @PostMapping("/admin/config/cheaterstats/budgets")
     fun saveBudgets(
         @RequestParam connectTokenBudget: Int,
@@ -224,7 +224,7 @@ class CheaterStatsConfigController(
         val from = today.minusDays(USAGE_DAYS - 1)
         val rows = usageService.rowsBetween(from, today)
 
-        // Je Tag eine Zeile, neueste zuerst — gruppiert hier, damit das Template es nicht nachbaut.
+        // One row per day, newest first — grouped here so the template does not rebuild it.
         model.addAttribute("usageByDate", rows.groupBy { it.usageDate }.toSortedMap(compareByDescending { it }))
         model.addAttribute("ownSum30d", usageService.tokensUsedBetween(from, today))
         model.addAttribute("ownSumToday", usageService.tokensUsedToday())
@@ -235,7 +235,7 @@ class CheaterStatsConfigController(
         return "admin/cheaterstats-usage"
     }
 
-    /** Kontingent sofort neu abrufen — kostet 0 Tokens, darf deshalb ein einfacher Knopf sein. */
+    /** Refresh the quota now — costs 0 tokens, so a plain button is fine. */
     @PostMapping("/admin/config/cheaterstats/usage/refresh")
     fun refreshKeyStatus(authentication: Authentication, redirectAttributes: RedirectAttributes): String {
         val webUser = discordOAuth2Service.getWebUser(authentication)
@@ -267,8 +267,8 @@ class CheaterStatsConfigController(
     }
 
     /**
-     * Token-Ablauf und Auto-Ban. ⚠️ `ignoredServerIds` fasst diese Route nicht an: die Liste steht
-     * außerhalb des Formulars und hat eigene Routen — ein fehlender Parameter leerte sie sonst.
+     * Token expiry and auto-ban. ⚠️ This route does not touch `ignoredServerIds`: the list lives
+     * outside the form and has its own routes — a missing parameter would otherwise clear it.
      */
     @PostMapping("/admin/config/cheaterstats")
     fun postCheaterStatsConfig(
@@ -331,7 +331,7 @@ class CheaterStatsConfigController(
         return "redirect:/admin/config/cheaterstats"
     }
 
-    /** Kommagetrennte Eingabe zu einer Stichwortliste — leere Einträge fallen raus. */
+    /** Comma-separated input to a keyword list — empty entries are dropped. */
     private fun splitKeywords(raw: String?): MutableSet<String> =
         raw?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() }?.toMutableSet() ?: mutableSetOf()
 
@@ -341,16 +341,16 @@ class CheaterStatsConfigController(
         private const val MIN_CONNECT_CHECK_MS = 500
         private const val MAX_CONNECT_CHECK_MS = 30_000
 
-        /** Der Abstand wird im Connect-Pfad abgewartet; mehr ließe Prüfungen am Zeitbudget auslaufen. */
+        /** The delay is awaited in the connect path; more would let checks run out of the time budget. */
         private const val MAX_REQUEST_INTERVAL_MS = 5_000
 
-        /** Darüber wäre „automatisch beim Verbinden" faktisch abgeschaltet, ohne dass es der Modus zeigt. */
+        /** Above this, "automatic on connect" would effectively be off without the mode showing it. */
         private const val MAX_RECHECK_COOLDOWN_MINUTES = 1_440
 
         private const val CRITICAL_DAYS = 3L
         private const val WARNING_DAYS = 7L
 
-        /** Ampel des Token-Ablaufs: `EXPIRED`, `CRITICAL` (≤ 3 Tage), `WARNING` (≤ 7 Tage), `OK`, `NOT_SET`. */
+        /** Token expiry status: `EXPIRED`, `CRITICAL` (≤ 3 days), `WARNING` (≤ 7 days), `OK`, `NOT_SET`. */
         fun tokenStatus(expiry: LocalDateTime?, now: LocalDateTime = utcNow()): String {
             if (expiry == null) return "NOT_SET"
             val daysUntilExpiry = ChronoUnit.DAYS.between(now, expiry)

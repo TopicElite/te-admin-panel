@@ -21,7 +21,7 @@ data class StreamerCell(val text: String, val hint: String? = null)
 /**
  * What a script module adds to the Twitch pages (`TwitchController`), as a Spring bean. The core only asks
  * extensions of active modules ([StreamerExtensions]). Its card on the streamer page is a page slot
- * (`twitch.streamer`), its buttons on the overview `twitch.overview.actions` (`docs/modules.md`).
+ * (`twitch.streamer`), its buttons on the overview `twitch.overview.actions`.
  */
 interface StreamerExtension {
     /** Key of the module the extension belongs to. */

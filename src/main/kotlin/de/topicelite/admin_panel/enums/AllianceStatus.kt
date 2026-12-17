@@ -3,15 +3,15 @@ package de.topicelite.admin_panel.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Status eines Fraktions-Bündnisses.
+ * Status of a faction alliance.
  *
- * SUBMITTED = beantragt, noch nicht entschieden.
- * ACTIVE       = genehmigt und läuft.
- * ENDED     = regulär ausgelaufen / einvernehmlich beendet.
- * REVOKED  = vom Fraktionsteam aufgelöst (z. B. Verstoß gegen die Bedingungen).
+ * SUBMITTED = requested, not yet decided.
+ * ACTIVE    = approved and running.
+ * ENDED     = expired regularly or ended by mutual agreement.
+ * REVOKED   = dissolved by the faction team (e.g. a breach of the terms).
  *
- * SUBMITTED und ACTIVE gelten als „offen" — zwischen zwei Fraktionen darf davon nur eines
- * gleichzeitig existieren (`FactionAllianceRepository.existsOpenBetween`).
+ * SUBMITTED and ACTIVE count as "open": only one of them may exist between two factions at a time
+ * (`FactionAllianceRepository.existsOpenBetween`).
  */
 enum class AllianceStatus(val color: String) : Translatable {
     SUBMITTED("#3b82f6"),

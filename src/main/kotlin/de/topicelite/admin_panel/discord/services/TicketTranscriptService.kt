@@ -15,7 +15,7 @@ import java.net.URI
 import java.nio.file.Files
 import java.util.Base64
 
-/** Speichert das Transcript eines Tickets als HTML-Datei, wenn es gelöscht wird (`tickets.md`). */
+/** Stores a ticket's transcript as an HTML file when the ticket is deleted. */
 @Service
 class TicketTranscriptService(
     private val ticketRepository: TicketRepository,
@@ -66,7 +66,7 @@ class TicketTranscriptService(
         }
     }
 
-    /** Alle Nachrichten vom ersten an, seitenweise über Discords Verlaufs-API. */
+    /** All messages from the first on, paged via Discord's history API. */
     private fun fetchAll(channel: MessageChannel): List<Message> {
         val result = mutableListOf<Message>()
         var lastId = 0L
@@ -82,8 +82,8 @@ class TicketTranscriptService(
     }
 
     /**
-     * Nachrichten des internen Threads „🔒 Intern“. Fehlt der Thread oder ist er nicht lesbar,
-     * bleibt der Abschnitt leer — das Transcript des Kanals entsteht trotzdem.
+     * Messages of the internal thread "🔒 Intern". If the thread is missing or unreadable the section stays
+     * empty; the channel transcript is still created.
      */
     private fun loadThreadMessages(ticket: Ticket): List<Message> {
         val threadId = ticket.internalThreadId ?: return emptyList()
@@ -100,9 +100,9 @@ class TicketTranscriptService(
     }
 
     /**
-     * Anhang als `data:`-URI, damit das Transcript ohne die ablaufenden CDN-Adressen lesbar bleibt.
-     * Der Content-Type kommt ungeprüft vom CDN und landet in einem `src`/`href`-Attribut → nur
-     * schlichte MIME-Typen übernehmen, alles andere (Anführungszeichen, Leerzeichen …) verwerfen.
+     * Attachment as a `data:` URI so the transcript stays readable without the expiring CDN URLs. The
+     * content type comes unchecked from the CDN and lands in a `src`/`href` attribute, so only plain MIME
+     * types are taken over; anything else (quotes, spaces ...) is discarded.
      */
     private fun embedAsDataUri(url: String): String? {
         return try {

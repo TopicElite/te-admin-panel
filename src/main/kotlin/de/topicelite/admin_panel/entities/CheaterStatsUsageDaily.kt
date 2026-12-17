@@ -7,19 +7,15 @@ import org.hibernate.type.SqlTypes
 import java.time.LocalDate
 
 /**
- * Token-Verbrauch je **Tag, Endpunkt und Quelle**.
+ * Token usage per **day, endpoint and source**.
  *
- * Muster wie [TicketMessageDailyCount] und aus demselben Grund: Ein Log je Aufruf wäre bei jedem
- * Spieler-Connect eine Zeile — Zehntausende im Monat, ohne dass eine Auswertung die Einzelwerte
- * je bräuchte. Wochen und Monate brechen ohnehin auf Tagesgrenzen, damit ist der Tageszähler für
- * jede Auswertung exakt.
+ * Same pattern as [TicketMessageDailyCount] and for the same reason: a log per call would be one row per
+ * player connect, tens of thousands a month, and no evaluation needs single values. Weeks and months break
+ * on day boundaries anyway, so the daily counter is exact. "Who clicked" is kept on
+ * [CheaterStatsSnapshot.triggeredBy] of the single request.
  *
- * „Wer hat geklickt" geht dabei **nicht** verloren: das steht auf dem
- * [CheaterStatsSnapshot.triggeredBy] des einzelnen Abrufs.
- *
- * Die Aufschlüsselung nach [source] ist der eigentliche Erkenntnisgewinn — sie beantwortet, ob
- * das Kontingent vom automatischen Connect-Check oder von manuellen Panel-Prüfungen aufgebraucht
- * wird. Ohne diese Trennung sieht man nur, *dass* es leer ist.
+ * The split by [source] shows whether the quota is used up by the automatic connect check or by manual
+ * panel checks.
  */
 @Entity
 @Table(
@@ -44,11 +40,11 @@ class CheaterStatsUsageDaily(
     @Column(name = "call_count", nullable = false)
     var callCount: Int = 0,
 
-    /** Summe der Token-Kosten — **nicht** `callCount * tokenCost` rechnen, siehe Enum-KDoc. */
+    /** Sum of token costs; do **not** compute `callCount * tokenCost`, see the enum KDoc. */
     @Column(name = "token_cost", nullable = false)
     var tokenCost: Int = 0,
 
-    /** Fehlgeschlagene Aufrufe. Zählen mit, weil auch sie Kontingent kosten können. */
+    /** Failed calls. Counted because they may cost quota too. */
     @Column(name = "error_count", nullable = false)
     var errorCount: Int = 0,
 

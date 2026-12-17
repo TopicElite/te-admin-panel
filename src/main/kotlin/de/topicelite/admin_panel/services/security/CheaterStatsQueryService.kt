@@ -16,12 +16,11 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Führt **einen** CheaterStats-Endpunkt für **einen** Spieler aus: Budget prüfen → aufrufen →
- * Verbrauch buchen → parsen → Snapshot speichern (oder Fehler protokollieren). Ein neuer Endpunkt
- * braucht nur einen Zweig in [extractMetrics].
+ * Runs **one** CheaterStats endpoint for **one** player: check budget, call, record usage, parse,
+ * save snapshot (or record the error). A new endpoint only needs a branch in [extractMetrics].
  *
- * Der Verbrauch wird gebucht, sobald der Request raus ist, auch wenn das Parsen danach scheitert:
- * der Token ist beim Anbieter verbraucht, sonst erklärte die Statistik die Rechnung nicht.
+ * Usage is recorded as soon as the request is out, even if parsing fails afterwards: the token is
+ * spent at the provider, otherwise the statistics would not match the bill.
  */
 @Service
 class CheaterStatsQueryService(
@@ -34,29 +33,29 @@ class CheaterStatsQueryService(
 ) {
     private val logger = LoggerFactory.getLogger(CheaterStatsQueryService::class.java)
 
-    /** Kotlin-fähig, Pflicht (siehe [CheaterStatsApiResponse]). */
+    /** Kotlin module is mandatory (see [CheaterStatsApiResponse]). */
     private val mapper = jacksonObjectMapper()
 
     companion object {
         /**
-         * Wie lange ein Aufruf **ohne** wartenden Spieler in der Drossel anstehen darf
-         * (Panel-Knopf, Scheduler). Großzügiger als das Connect-Budget: hier ist die Auslassung
-         * der teurere Ausgang, nicht die Wartezeit.
+         * How long a call **without** a waiting player may queue in the throttle (panel button,
+         * scheduler). More generous than the connect budget: here skipping is the costlier
+         * outcome, not waiting.
          */
         const val MANUAL_THROTTLE_WAIT_MS = 15_000L
 
-        /** Quelle eines Abrufs beim Verbinden; dort wartet ein Spieler. */
+        /** Source of a call on connect; a player is waiting there. */
         const val SOURCE_CONNECT = "connect"
 
-        /** Längere Antworten werden gekappt, bevor sie in `raw_json` landen. */
+        /** Longer responses are truncated before they go into `raw_json`. */
         const val MAX_RAW_JSON = 60_000
 
-        /** Am Connect gilt das Zeitbudget des Spielers, sonst darf länger gewartet werden. */
+        /** On connect the player's time budget applies, otherwise longer waits are allowed. */
         fun maxThrottleWaitMs(config: CheaterStatsConfig, source: String): Long =
             if (source == SOURCE_CONNECT) config.connectCheckBudgetMs.toLong() else MANUAL_THROTTLE_WAIT_MS
     }
 
-    /** @return der gespeicherte Snapshot, oder `null` (Endpunkt aus, Budget erschöpft, Fehler) — kein Urteil über den Spieler. */
+    /** @return the saved snapshot, or `null` (endpoint off, budget exhausted, error), which is no verdict about the player. */
     @Transactional
     fun run(
         user: User,
@@ -98,7 +97,7 @@ class CheaterStatsQueryService(
             }
 
             is CheaterStatsCallResult.Rejected -> {
-                // Als Fehlaufruf buchen, nicht als Verbrauch.
+                // Recorded as a failed call, not as usage.
                 usageService.record(endpoint, source, 0, failed = true)
                 errorService.record(
                     endpoint = endpoint, type = result.type, httpStatus = result.httpStatus,
@@ -127,20 +126,20 @@ class CheaterStatsQueryService(
         }
     }
 
-    /** `apikeystats`: kostenlos, ohne Spielerbezug und Snapshot; ausgewertet im `CheaterStatsUsageScheduler`. */
+    /** `apikeystats`: free, no player and no snapshot; evaluated in `CheaterStatsUsageScheduler`. */
     fun fetchKeyStats(config: CheaterStatsConfig): CheaterStatsCallResult = apiClient.call(
         endpoint = CheaterStatsEndpoint.APIKEY_STATS,
         baseUrl = connection.baseUrl,
         apiToken = connection.apiToken,
         queryValue = null,
         minIntervalMs = config.minRequestIntervalMs.toLong(),
-        // Auf den Scheduler wartet niemand; er stellt sich hinten an statt vor einen Connect.
+        // Nobody waits for the scheduler; it queues behind connects instead of ahead of them.
         maxThrottleWaitMs = MANUAL_THROTTLE_WAIT_MS,
     )
 
     private fun buildExtraParams(endpoint: CheaterStatsEndpoint, keyword: String?): Map<String, String> =
         when (endpoint) {
-            // `game` ist bei threadscore Pflicht; wir fahren ausschließlich GTA.
+            // `game` is required for threadscore; only GTA applies here.
             CheaterStatsEndpoint.THREADSCORE -> mapOf("game" to "gta")
             CheaterStatsEndpoint.CHECK_MESSAGES -> keyword?.let { mapOf("keyword" to it) } ?: emptyMap()
             else -> emptyMap()
@@ -184,14 +183,14 @@ class CheaterStatsQueryService(
         return snapshotRepository.save(snapshot)
     }
 
-    /** Nur was Schwellen und Sortierung brauchen; der Rest bleibt im Roh-JSON, immun gegen Schemaänderungen. */
+    /** Only what thresholds and sorting need; the rest stays in the raw JSON, immune to schema changes. */
     private fun extractMetrics(endpoint: CheaterStatsEndpoint, raw: String, target: CheaterStatsSnapshot) {
         when (endpoint) {
             CheaterStatsEndpoint.CHECK_USER -> {
                 val r = mapper.readValue(raw, CheaterStatsApiResponse::class.java)
                 target.hitCount = r.data.size
                 target.found = r.data.isNotEmpty()
-                // Mit den derzeit gepflegten Stichwörtern, siehe `CheaterStatsSnapshot.flaggedServerCount`.
+                // Uses the keywords configured at this moment, see `CheaterStatsSnapshot.flaggedServerCount`.
                 val policy = policyService.getPolicy(CheaterStatsEndpoint.CHECK_USER)
                 target.flaggedServerCount = CheaterStatsSignalEvaluator.countFlaggedServers(
                     rolesPerServer = r.data.map { entry -> entry.roles.map { it.roleName } },
@@ -228,7 +227,7 @@ class CheaterStatsQueryService(
                 target.serversVisited = summary?.serversVisited
                 target.gameBans = summary?.gameBans ?: r.data?.steam?.banInfo?.numberOfGameBans
                 target.hwidCount = summary?.hwidCount ?: r.data?.uniqueHwids?.size
-                // Ohne verknüpften Steam-Account (meist) sagt `summary.vacBans` trotzdem etwas.
+                // Without a linked Steam account (the usual case) `summary.vacBans` still says something.
                 target.vacBanned = r.data?.steam?.banInfo?.vacBanned
                     ?: summary?.vacBans?.let { it > 0 }
             }
@@ -238,11 +237,11 @@ class CheaterStatsQueryService(
                 target.found = r.found == true
                 target.banCountTotal = r.total ?: r.player?.totalBans
                 target.banCountActive = r.active ?: r.player?.activeBans
-                // Runden statt abschneiden, damit 74.5 nicht unter eine Schwelle von 75 rutscht.
+                // Round instead of truncate so 74.5 does not slip under a threshold of 75.
                 target.threatScore = r.player?.threatScore?.let { Math.round(it).toInt() }
                 target.riskLevel = CheaterStatsRiskLevel.fromApi(r.player?.riskLevel)?.name
                 target.hitCount = r.bans.size
-                // Aussagekräftiger als die Ban-Zahl: fünf Bans auf fünf Servern sind ein Muster.
+                // More telling than the ban count: five bans on five servers are a pattern.
                 target.distinctServers = r.player?.distinctServers
             }
 

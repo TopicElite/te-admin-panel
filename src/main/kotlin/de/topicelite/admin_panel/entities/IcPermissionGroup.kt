@@ -16,10 +16,10 @@ data class IcPermissionGroup(
     @Column(nullable = false)
     var color: String = "#818cf8",
 
-    /** Mitglieder dieser Gruppe müssen on-duty sein um IC-Aktionen auszuführen */
+    /** Members of this group must be on duty to perform IC actions */
     var dutyRequired: Boolean = false,
 
-    // ── Spieler-Aktionen ────────────────────────────────────────────
+    // ── Player actions ──────────────────────────────────────────────
     var canRevive: Boolean = false,
     var canHeal: Boolean = false,
     var canFreeze: Boolean = false,
@@ -28,24 +28,24 @@ data class IcPermissionGroup(
     var canSpectate: Boolean = false,
     var canKill: Boolean = false,
 
-    /** Quick Menu → Teleport: Wegpunkt / Koordinaten / Zurück (Kopieren hängt an `canCopyvector`) */
+    /** Quick menu → teleport: waypoint / coordinates / back (copying depends on `canCopyvector`) */
     var canTeleport: Boolean = false,
-    /** Quick Menu → Spieler-IDs: Nametags über den Köpfen */
+    /** Quick menu → player IDs: name tags above heads */
     var canPlayerids: Boolean = false,
 
-    // ── Sanktionen ──────────────────────────────────────────────────
+    // ── Sanctions ───────────────────────────────────────────────────
     var canKick: Boolean = false,
     var canWarn: Boolean = false,
     var canBan: Boolean = false,
     var canAnnouncement: Boolean = false,
 
-    // ── Spieler-Modus ───────────────────────────────────────────────
+    // ── Player mode ─────────────────────────────────────────────────
     var canNoclip: Boolean = false,
     var canGodmode: Boolean = false,
     var canInvisible: Boolean = false,
     var canSuperjump: Boolean = false,
 
-    // ── Erweiterte Spieler-Aktionen ─────────────────────────────────
+    // ── Extended player actions ─────────────────────────────────────
     var canSendpm: Boolean = false,
     var canMarkplayer: Boolean = false,
     var canClothing: Boolean = false,
@@ -62,20 +62,20 @@ data class IcPermissionGroup(
     var canRepairvehicle: Boolean = false,
     var canStorevehicle: Boolean = false,
     var canDeletevehicledb: Boolean = false,
-    /** Staff Center → Fahrzeugliste: „Teleport" zu einem draußen stehenden Fahrzeug */
+    /** Staff center → vehicle list: "teleport" to a vehicle parked outside */
     var canVehicleteleport: Boolean = false,
-    /** Spieler-Aktionen: Dimension (Routing Bucket) eines Spielers setzen */
+    /** Player actions: set a player's dimension (routing bucket) */
     var canSetdimension: Boolean = false,
-    /** Spieler-Detail → Reiter „Troll", je Effektgruppe ein Recht */
+    /** Player detail → "troll" tab, one right per effect group */
     var canTrollvisual: Boolean = false,
     var canTrollphysical: Boolean = false,
     var canTrollcontrol: Boolean = false,
-    /** Reiter „Jobs": Ränge und Standorte eines Jobs ingame setzen (te_jobs) */
+    /** "Jobs" tab: set a job's ranks and locations in game (te_jobs) */
     var canEditjobs: Boolean = false,
-    /** Dev Tools → Welt: Blips, NPCs, Fahrstühle ingame setzen (te_world) */
+    /** Dev tools → world: set blips, NPCs, elevators in game (te_world) */
     var canEditworld: Boolean = false,
 
-    // ── Massen-Tools ────────────────────────────────────────────────
+    // ── Mass tools ──────────────────────────────────────────────────
     var canReviveall: Boolean = false,
     var canHealall: Boolean = false,
     var canArmorall: Boolean = false,

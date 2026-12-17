@@ -17,25 +17,23 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /**
- * Lager aus der Game-DB (ox_inventory, Entität `stash` der Schema-Zuordnung, gelesen über
- * [GameStashRepository]): suchen, ansehen, Items entfernen.
+ * Stashes from the game database (ox_inventory, schema entity `stash`): search, view, remove items.
  *
- * Eine Zeile ist über `(owner, name)` eindeutig. `owner` ist bei geteilten Lagern leer (`''` oder
- * `NULL`), bei persönlichen die Charakter-Kennung. Spielerinventare und Kofferräume stehen **nicht**
- * hier (`character.inventory`, `vehicle.trunk/glovebox`).
+ * A row is unique by `(owner, name)`. `owner` is blank (`''` or `NULL`) for shared stashes, the
+ * character id for personal ones. Player inventories and trunks are **not** here
+ * (`character.inventory`, `vehicle.trunk/glovebox`).
  *
- * ## Warum Entfernen über den FiveM-Server läuft
- * ox_inventory hält ein geöffnetes Lager im Speicher und schreibt es beim nächsten Speicherlauf
- * zurück. Ein `UPDATE` am Spiel vorbei wäre dann wieder weg — und anders als beim Kofferraum
- * (`stored = 1`) oder beim Spielerinventar (`active_char`) verrät **keine Spalte**, ob ein Lager
- * gerade geladen ist. Deshalb fragt [removeItem] zuerst den Server
- * ([FiveMApiService.stashRemoveItem]) und schreibt nur dann selbst, wenn das Lager nicht im
- * Speicher liegt oder der Server gar nicht läuft.
+ * ## Why removal goes through the FiveM server
+ * ox_inventory keeps an open stash in memory and writes it back on its next save, so an `UPDATE`
+ * behind the game's back would be lost. Unlike trunks (`stored = 1`) or player inventories
+ * (`active_char`), **no column** tells whether a stash is loaded. So [removeItem] asks the server
+ * first ([FiveMApiService.stashRemoveItem]) and writes itself only when the stash is not in memory
+ * or the server is not running.
  *
- * ## Die Ansicht ist der gespeicherte Stand
- * Gelesen wird immer die Tabelle. Ein Lager, das gerade benutzt wird, kann im Spiel schon anders
- * aussehen; nach einem Live-Entfernen zeigt die Seite das Item noch, bis ox_inventory gespeichert
- * hat. Die Lua-Seite prüft deshalb den Item-Namen im Slot gegen den Live-Stand.
+ * ## The view is the saved state
+ * The table is always what is read. A stash in use may already look different in game; after a live
+ * removal the page still shows the item until ox_inventory has saved. Hence the Lua side checks the
+ * item name in the slot against the live state.
  */
 @Service
 class FiveMStashService(
@@ -53,10 +51,10 @@ class FiveMStashService(
     }
 
     /**
-     * @param name Teil des Lagernamens
-     * @param ownerName Teil von „Vorname Nachname" des Besitzer-Charakters
-     * @param item **exakter** Item-Name; sucht im gespeicherten Inhalt
-     * @param linked [LINKED_CHAR] = nur Lager eines Charakters, [LINKED_NONE] = nur geteilte
+     * @param name part of the stash name
+     * @param ownerName part of "first last" of the owning character
+     * @param item **exact** item name; searches the saved content
+     * @param linked [LINKED_CHAR] = only character stashes, [LINKED_NONE] = only shared ones
      */
     fun searchPaged(
         page: Int, size: Int,
@@ -73,15 +71,13 @@ class FiveMStashService(
         return Pair(items, total)
     }
 
-    /** Alle Lager, die einem Charakter gehören — für die Charakterseite. */
     fun stashesOfOwner(id: CharacterId): List<StashListItem> = stashes.ownedBy(id.value).orEmpty().map(::listItem)
 
     /**
-     * Zu jedem Lagernamen: gibt es die geteilte Zeile, wie viele persönliche? Für die Links im Reiter
-     * „Standorte" der Job-Seite. Schlüssel ist der übergebene Name; die Spalte vergleicht ohne
-     * Groß-/Kleinschreibung, deshalb auch hier.
+     * Per stash name: is there a shared row, how many personal ones? Keyed by the given name; the
+     * column compares case-insensitively, so this does too.
      *
-     * @return `null`, wenn die Game-DB nicht erreichbar ist; Namen ohne Zeile fehlen in der Map
+     * @return `null` when the game database is unreachable; names without a row are missing from the map
      */
     fun presenceByNames(names: Collection<String>): Map<String, StashPresence>? {
         val wanted = names.filter { it.isNotBlank() }.distinct()
@@ -110,11 +106,11 @@ class FiveMStashService(
     }
 
     /**
-     * Entfernt [count] Stück aus [slot] — live über den FiveM-Server, wenn das Lager geladen ist,
-     * sonst direkt in der Tabelle.
+     * Removes [count] from [slot]: live via the FiveM server when the stash is loaded, otherwise
+     * directly in the table.
      *
-     * @param expectedItem Item-Name, den die Oberfläche in diesem Slot gezeigt hat. Liegt dort
-     *   inzwischen etwas anderes, wird nichts entfernt.
+     * @param expectedItem item name the UI showed in this slot; if something else is there now,
+     *   nothing is removed.
      */
     fun removeItem(name: String, owner: String, slot: Int, count: Int, expectedItem: String): StashRemoveResult {
         if (count < 1) return StashRemoveResult(false, UiMessage("fivem.stash.remove.count"))
@@ -135,12 +131,10 @@ class FiveMStashService(
     }
 
     /**
-     * Schreibt direkt in `ox_inventory.data`. Nur aufrufen, wenn das Lager **nicht** im Speicher
-     * von ox_inventory liegt.
+     * Writes `ox_inventory.data` directly. Only call when the stash is **not** in ox_inventory's memory.
      *
-     * Das `AND data = ?` ist die Absicherung gegen ein Lager, das zwischen Lesen und Schreiben
-     * geladen und gespeichert wurde: dann trifft das UPDATE keine Zeile und es wird nichts
-     * überschrieben.
+     * The `AND data = ?` guards against a stash loaded and saved between read and write: then the
+     * UPDATE hits no row and nothing is overwritten.
      */
     private fun removeInDatabase(
         name: String, owner: String, slot: Int, count: Int, expectedItem: String, serverDown: Boolean,
@@ -182,7 +176,7 @@ class FiveMStashService(
         lastUpdated = lastUpdatedOf(stash),
     )
 
-    /** Als Text gelesen (Wanduhr der Game-DB), dann nach UTC umgerechnet (`docs/configuration.md#time-zone`). */
+    /** Read as text (game database wall clock), then converted to UTC. */
     private fun lastUpdatedOf(stash: GameStash): LocalDateTime? =
         stash.lastUpdated?.let { runCatching { LocalDateTime.parse(it.take(19), LAST_UPDATED) }.getOrNull() }
             ?.let(fiveMMySQLService::utc)

@@ -9,16 +9,15 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * Benennt Ticket-Kanäle um und hält dabei Discords Grenze von [RENAMES_PER_WINDOW] Umbenennungen
- * je [RENAME_WINDOW] und Kanal ein: ist sie erreicht, läuft die Umbenennung verzögert. Gebaut von
- * [TicketService].
+ * Renames ticket channels within Discord's limit of [RENAMES_PER_WINDOW] renames per [RENAME_WINDOW]
+ * and channel: once reached, the rename is delayed. Built by [TicketService].
  */
 internal class TicketChannelRenamer(private val guild: () -> Guild) {
     private val logger = LoggerFactory.getLogger(TicketService::class.java)
     private val renameTimestamps = ConcurrentHashMap<Long, ArrayDeque<Instant>>()
     private val renameScheduler = Executors.newSingleThreadScheduledExecutor()
 
-    /** [onDelayed] bekommt die geschätzte Wartezeit in Sekunden, wenn die Grenze erreicht ist; ein Fehler landet mit [failure] im Log. */
+    /** [onDelayed] gets the estimated wait in seconds when the limit is reached; an error goes to the log with [failure]. */
     fun rename(channelId: Long, name: String, failure: String, onDelayed: ((Long) -> Unit)? = null) {
         schedule(channelId, {
             guild().getTextChannelById(channelId)?.manager
@@ -58,13 +57,13 @@ internal class TicketChannelRenamer(private val guild: () -> Guild) {
         private val CLAIMER_SUFFIX_FORBIDDEN = Regex("[^a-z0-9äöüß\\-_]")
         private val REPEATED_DASHES = Regex("-{2,}")
 
-        /** Kürzel des Bearbeiters für den Kanalnamen: der Teil nach einem Kürzel wie „TE | ", sonst die ersten fünf Zeichen. */
+        /** Handler tag for the channel name: the part after a prefix like "TE | ", otherwise the first five characters. */
         fun claimerSuffix(effectiveName: String): String {
             val afterPipe = effectiveName.substringAfter("| ", missingDelimiterValue = "")
             return if (afterPipe.isNotBlank()) afterPipe.trim() else effectiveName.take(5)
         }
 
-        /** Kanalname mit Kürzel; `null`, wenn vom Kürzel nichts Erlaubtes übrig bleibt. */
+        /** Channel name with tag; `null` when nothing allowed is left of the tag. */
         fun nameWithSuffix(baseName: String, suffix: String): String? {
             val cleanSuffix = suffix
                 .lowercase()

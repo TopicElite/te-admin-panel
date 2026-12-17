@@ -1,7 +1,7 @@
 /* =============================================
-   Deploy-Formular — Plane-Tickets und Schalter „Nur intern"
-   Geteilt von deploy/create.html und deploy/edit.html, nach deploy-form.js eingebunden.
-   Erwartet window.DEPLOY_FORM_CONFIG = { csrfToken, csrfHeader, initialTickets, planeEnabled }.
+   Deploy form — Plane tickets and the "Internal only" switch
+   Shared by deploy/create.html and deploy/edit.html, included after deploy-form.js.
+   Expects window.DEPLOY_FORM_CONFIG = { csrfToken, csrfHeader, initialTickets, planeEnabled }.
    ============================================= */
 (function () {
     const cfg = window.DEPLOY_FORM_CONFIG || {};
@@ -225,7 +225,7 @@
                 tickets.set(t.key, hit);
                 renderTickets();
             }
-        } catch (e) { /* Kürzel allein reicht */ }
+        } catch (e) { /* the short key alone is enough */ }
     });
 
     let suggestTimer = null;

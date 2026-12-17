@@ -24,12 +24,12 @@ import org.springframework.web.util.UriUtils
 import java.nio.charset.StandardCharsets
 
 /**
- * Jobs aus `te_jobs` (`/fivem/jobs`) — siehe `docs/jobs-world.md`.
+ * Jobs of `te_jobs` (`/fivem/jobs`), see `docs/jobs-world.md`.
  *
- * `canViewJobs` liest, `canManageJobs` schreibt. **Jede Schreibaktion wirkt sofort** auf dem
- * verbundenen FiveM-Server: kein Entwurf, kein Deploy. Ist der Server nicht erreichbar, wird nichts
- * geschrieben (kein DB-Fallback, Begründung in [FiveMJobService]). Läuft `te_jobs` auf dem Hauptserver nicht
- * ([ScriptResources]), zeigen die Seiten eine Hinweis-Karte statt Daten und schreiben nichts.
+ * `canViewJobs` reads, `canManageJobs` writes. **Every write takes effect immediately** on the
+ * connected FiveM server: no draft, no deploy. If the server is not reachable, nothing is
+ * written (no DB fallback, reason in [FiveMJobService]). If `te_jobs` does not run on the main server
+ * ([ScriptResources]), the pages show a notice card instead of data and write nothing.
  *
  * The game rules of te_jobs (card on `/fivem/jobs`, [JobRulesService]) are changed by owners and admins only.
  */
@@ -45,7 +45,7 @@ class JobController(
     private val messages: PanelMessages,
     private val servers: GameServerService,
 ) {
-    /** `te_jobs` läuft auf dem Hauptserver (laut letzter Meldung von te_bridge). */
+    /** `te_jobs` runs on the main server (as last reported by te_bridge). */
     private fun running() = scriptResources.state(JobsModule.KEY) == ResourceState.RUNNING
 
     private fun notRunning(ra: RedirectAttributes): String {
@@ -62,7 +62,7 @@ class JobController(
         return if (tab != null) "redirect:$base?tab=$tab" else "redirect:$base"
     }
 
-    /** Ergebnis eines Schreibaufrufs als Flash-Meldung; [okKey] mit [okArgs] ist die Erfolgsmeldung. */
+    /** Result of a write call as flash message; [okKey] with [okArgs] is the success message. */
     private fun flash(ra: RedirectAttributes, result: FiveMCallResult, okKey: String, vararg okArgs: Any?) {
         when (result) {
             FiveMCallResult.Ok -> ra.addFlashAttribute("success", messages.get(okKey, *okArgs))
@@ -71,7 +71,7 @@ class JobController(
         }
     }
 
-    /** Die Gründe kommen als Schlüssel aus `te_jobs`/`te_bridge` — hier lesbar machen; Unbekanntes bleibt wörtlich. */
+    /** Reasons arrive as keys from `te_jobs`/`te_bridge` and are made readable here; unknown ones stay verbatim. */
     private fun rejectText(reason: String): String {
         val arg = reason.substringAfter(':')
         return when {
@@ -104,7 +104,7 @@ class JobController(
         else -> messages.get("jobs.settings.type.faction-ban", r.factionBanTypeList.joinToString(", ") { messages.get(it.labelKey) })
     }
 
-    // ══════════════ Lesen ══════════════
+    // ══════════════ Read ══════════════
 
     @GetMapping("/fivem/jobs")
     fun list(model: Model, authentication: Authentication): String {
@@ -164,8 +164,8 @@ class JobController(
         // false = the inventory on the main server has no stashes (te_bridge): stash points are not available.
         model.addAttribute("stashesAvailable", DetectedIntegrations.stashSupport(DetectedIntegrations.read(servers.primary()?.integrations)))
         model.addAttribute("factions", factionService.findByJobName(name))
-        // Lager-Standorte → Lager-Ansicht (/fivem/stash). Nur mit dem Lager-Recht, und nur im Reiter
-        // Standorte: eine Abfrage auf ox_inventory für alle Lagernamen des Jobs.
+        // Stash locations → stash view (/fivem/stash). Only with the stash right and only on the
+        // locations tab: one query on ox_inventory for all stash names of the job.
         val canStashes = webUser.permissions.canViewFiveMStashes
         model.addAttribute("canStashes", canStashes)
         if (canStashes && tab == "points") {
@@ -175,11 +175,11 @@ class JobController(
         }
 
         model.addAttribute("memberTotal", job.membersByGrade.values.sum())
-        // Flotte, Fraktionsgaragen, Handy-Firma: Seiten-Stellen der Skript-Module (job.tabs, job.tab, job.stats, job.points …).
+        // Fleet, faction garages, phone company: page slots of the script modules (job.tabs, job.tab, job.stats, job.points …).
         return "fivem/job-detail"
     }
 
-    // ══════════════ Schreiben ══════════════
+    // ══════════════ Write ══════════════
 
     /**
      * Game rules of te_jobs (faction ban on/off, types, durations, dismiss on set, default job). Writes
@@ -226,7 +226,7 @@ class JobController(
         return "redirect:/fivem/jobs#rules"
     }
 
-    /** Neuer Job: ein einziger Startrang, den Rest pflegt man danach im Reiter „Ränge". */
+    /** New job: a single starting grade; the rest is maintained afterwards on the tab "Grades". */
     @PostMapping("/fivem/jobs")
     fun create(
         @RequestParam name: String,
@@ -238,8 +238,8 @@ class JobController(
         if (!webUser.permissions.has("canManageJobs")) return "redirect:/dashboard?NoPermission"
         if (!running()) return notRunning(ra)
 
-        // Nicht still umwandeln: das Formular schreibt beim Tippen klein, und wer die Route direkt
-        // aufruft, bekommt eine Ablehnung statt eines Namens, den er so nicht wollte.
+        // No silent conversion: the form lowercases while typing, and a direct call of the route
+        // gets a rejection instead of a name the caller did not ask for.
         val jobName = name.trim()
         if (!NAME.matches(jobName)) {
             ra.addFlashAttribute("error", messages.get("jobs.error.bad-name", jobName))
@@ -273,8 +273,8 @@ class JobController(
             return "redirect:/fivem/jobs"
         }
 
-        // Zeilen aus jobs.js: name|label|gehalt|boss|from. Zeilenposition = neue Rangnummer,
-        // from = bisherige (leer = neuer Rang). Umnummerieren der Spieler macht te_jobs (SaveJob).
+        // Lines from jobs.js: name|label|salary|boss|from. Line position = new grade number,
+        // from = previous one (empty = new grade). te_jobs renumbers the players (SaveJob).
         val rows = (gradesText ?: "").lines().map { it.trim() }.filter { it.isNotEmpty() }.map { it.split('|') }
         val grades = rows.map { p ->
             FiveMJobService.GradeForm(
@@ -338,10 +338,10 @@ class JobController(
                 menu = JobServices.parseFlag(servicesMenu), autoDuty = JobServices.parseFlag(servicesAutoDuty),
             )
         }
-        // Boss-Rechte pflegt der Reiter Ränge; hier bleiben sie, wie sie sind.
+        // Boss rights are maintained on the grades tab; here they stay as they are.
         val settings = JobSettings(type = type, bossGrades = job.settings.bossGrades, services = services)
         flash(ra, jobService.saveSettings(name, settings, actor(webUser)), "jobs.success.settings-saved")
-        // Felder der Skript-Module (Seiten-Stelle „job.settings“) speichern die Module selbst.
+        // Fields of the script modules (page slot "job.settings") are saved by the modules themselves.
         val params = request.parameterMap.mapValues { it.value.firstOrNull().orEmpty() }
         val saved = de.topicelite.admin_panel.modules.SlotFormSavedEvent("job.settings", name, params, webUser, job.label)
         events.publishEvent(saved)
@@ -350,8 +350,8 @@ class JobController(
     }
 
     /**
-     * Job löschen — Stufe 3: der getippte Job-Name wird HIER geprüft, nicht nur im Browser (`docs/architecture.md#conventions`).
-     * Belegung prüft te_jobs (`job_in_use`), die Fraktions-Verknüpfung das Panel.
+     * Deletes a job, level 3: the typed job name is checked HERE, not only in the browser
+     * (`docs/architecture.md#conventions`). te_jobs checks occupancy (`job_in_use`), the panel the faction link.
      */
     @PostMapping("/fivem/jobs/{name}/delete")
     fun delete(

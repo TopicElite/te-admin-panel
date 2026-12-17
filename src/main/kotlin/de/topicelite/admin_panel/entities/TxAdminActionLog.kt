@@ -18,12 +18,11 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Eine über das Panel ausgelöste txAdmin-Aktion (Server-Steuerung, Restart-Plan, Resource,
- * Konsolenbefehl). txAdmin selbst protokolliert nur den **Panel-Account** — wer dahinter saß, steht
- * ausschließlich hier.
+ * A txAdmin action triggered via the panel (server control, restart schedule, resource, console command).
+ * txAdmin itself only logs the **panel account**; who was behind it is recorded only here.
  *
- * Geschrieben wird **auch bei Fehlschlag** ([success] = false): Ein abgelehnter Stopp-Versuch auf
- * Prod gehört genauso ins Protokoll wie ein gelungener.
+ * Written **on failure too** ([success] = false): a rejected stop attempt belongs in the log as much as a
+ * successful one.
  */
 @Entity
 @Table(indexes = [Index(columnList = "server_id,createdAt")])
@@ -35,14 +34,14 @@ data class TxAdminActionLog(
     var serverName: String? = server?.name,
     @JdbcTypeCode(SqlTypes.VARCHAR)
     var action: TxAdminActionType = TxAdminActionType.SERVER_RESTART,
-    /** Resource-Name, Konsolenbefehl oder Uhrzeit — je nach [action]. */
+    /** Resource name, console command or time, depending on [action]. */
     @Column(length = Length.LONG32)
     var target: String? = null,
     var success: Boolean = false,
-    /** Antwort von txAdmin bzw. Fehlermeldung. */
+    /** Response from txAdmin or error message. */
     @Column(length = Length.LONG32)
     var message: String = "",
-    /** Wer ausgelöst hat — **`User`, nicht `WebUser`**, wie bei den anderen Aktions-Historien. */
+    /** Who triggered it: **`User`, not `WebUser`**, like the other action histories. */
     @ManyToOne
     var createdBy: User? = null,
     var createdAt: LocalDateTime = utcNow(),

@@ -1,10 +1,10 @@
 /* =============================================
-   Datei-Auswahl (fragments/file-input.html :: picker)
+   File picker (fragments/file-input.html :: picker)
 
-   Das echte <input type="file"> ist nur visuell versteckt; der Knopf ist sein
-   <label>. Diese Datei zeigt den gewählten Dateinamen neben dem Knopf und nimmt
-   Dateien per Drag-and-Drop auf dem ganzen Feld an. Nur delegierte Listener am
-   document — kein Inline-Handler (CSP, docs/security.md).
+   The real <input type="file"> is only visually hidden; the button is its
+   <label>. This file shows the chosen file name next to the button and accepts
+   files by drag and drop on the whole field. Only delegated listeners on
+   document — no inline handlers (CSP, docs/security.md).
    ============================================= */
 (function () {
     function showName(input) {
@@ -20,7 +20,7 @@
         if (event.target.matches && event.target.matches('.te-file__input')) showName(event.target);
     });
 
-    // Formular zurückgesetzt: Anzeige mitziehen.
+    // Form reset: update the display too.
     document.addEventListener('reset', function (event) {
         setTimeout(function () {
             event.target.querySelectorAll('.te-file__input').forEach(showName);
@@ -60,8 +60,8 @@
         input.dispatchEvent(new Event('change', { bubbles: true }));
     });
 
-    // Vorschau (fragments/file-input.html :: thumb): Bild fehlt → nur der Platzhalter bleibt.
-    // typeof statt window.TEActions: actions.js legt TEActions mit `const` an, das hängt nicht an window.
+    // Preview (fragments/file-input.html :: thumb): image missing → only the placeholder stays.
+    // typeof instead of window.TEActions: actions.js declares TEActions with `const`, which is not on window.
     if (typeof TEActions !== 'undefined') {
         TEActions.register({
             teThumbMissing: function (img) { img.hidden = true; }

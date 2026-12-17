@@ -17,7 +17,7 @@ import net.dv8tion.jda.api.components.thumbnail.Thumbnail
 import net.dv8tion.jda.api.entities.emoji.Emoji
 import org.springframework.stereotype.Component
 
-/** Ein Button der Community-Nachricht (Verifizieren oder Rollen-Button). */
+/** A button of the community message (verify or role button). */
 data class CommunityButtonSpec(
     val customId: String,
     val label: String,
@@ -26,9 +26,9 @@ data class CommunityButtonSpec(
 )
 
 /**
- * Baut aus einem [DiscordMessageDesign] die Components-V2-Nachricht für Begrüßung, Verifizierung
- * und Rollen-Panels. ⚠️ Die Admin-Vorschau (`static/js/discord-preview.js`) bildet genau dieses
- * Layout nach — Änderungen dort mitziehen.
+ * Builds the Components V2 message for welcome, verification and role panels from a
+ * [DiscordMessageDesign]. ⚠️ The admin preview (`static/js/discord-preview.js`) mirrors exactly this
+ * layout; keep both in sync.
  */
 @Component
 class DiscordCommunityMessageBuilder(
@@ -44,8 +44,8 @@ class DiscordCommunityMessageBuilder(
         val title = placeholderService.apply(design.title, ctx).trim()
         val description = placeholderService.apply(design.description, ctx).trim()
         val footer = placeholderService.apply(design.footerText, ctx).trim()
-        // Ungültige URLs (z. B. leerer Avatar im Server-Kontext) lässt Discord die ganze Nachricht
-        // ablehnen — deshalb nur http(s) durchlassen und den Rest still weglassen.
+        // Discord rejects the whole message for an invalid URL (e.g. an empty avatar in server context),
+        // so only http(s) passes and everything else is silently dropped.
         val thumbnailUrl = placeholderService.apply(design.thumbnailUrl, ctx).trim().takeIf { isHttpUrl(it) }
         val imageUrl = placeholderService.apply(design.imageUrl, ctx).trim().takeIf { isHttpUrl(it) }
 
@@ -86,7 +86,7 @@ class DiscordCommunityMessageBuilder(
             if (design.showContainer) {
                 result.add(Container.of(children).withAccentColor(parseColor(design.accentColor) ?: DEFAULT_ACCENT))
             } else {
-                // Alle hier verwendeten Bausteine sind auch auf oberster Ebene erlaubt.
+                // Every component used here is also allowed at the top level.
                 result.addAll(children.filterIsInstance<MessageTopLevelComponent>())
             }
         }
@@ -94,9 +94,9 @@ class DiscordCommunityMessageBuilder(
     }
 
     /**
-     * Prüft ein Design vor dem Speichern/Senden. Liefert Fehlermeldungen fürs Panel,
-     * leere Liste = in Ordnung. Platzhalter werden nicht aufgelöst — die Grenzen gelten
-     * für den Rohtext (Platzhalter verlängern ihn nur geringfügig).
+     * Validates a design before saving/sending. Returns error messages for the panel, an empty list
+     * means valid. Placeholders are not resolved: the limits apply to the raw text (placeholders
+     * only lengthen it slightly).
      */
     fun validate(design: DiscordMessageDesign, buttonCount: Int): List<UiMessage> {
         val errors = mutableListOf<UiMessage>()
@@ -129,7 +129,7 @@ class DiscordCommunityMessageBuilder(
         return errors
     }
 
-    /** Zählt die Bausteine so, wie Discord sie zählt (verschachtelte inklusive). */
+    /** Counts components the way Discord does (nested ones included). */
     private fun countComponents(design: DiscordMessageDesign, buttonCount: Int): Int {
         var count = 0
         if (design.content.isNotBlank()) count++
@@ -147,8 +147,8 @@ class DiscordCommunityMessageBuilder(
     }
 
     /**
-     * Buttons als einfache Reihen (je 5) für ephemere Antworten ohne Components V2 — z. B. die
-     * Ausweich-Nachrichten der Dialog-Modi („Als Buttons anzeigen“, Regeln ohne Fenster).
+     * Buttons as plain rows (5 each) for ephemeral replies without Components V2, e.g. the
+     * fallback messages of the dialog modes ("Show as buttons", rules without modal).
      */
     fun buttonRows(buttons: List<CommunityButtonSpec>): List<ActionRow> =
         buttons.map { toJdaButton(it) }.chunked(BUTTONS_PER_ROW).map { ActionRow.of(it) }
@@ -157,7 +157,7 @@ class DiscordCommunityMessageBuilder(
         val emoji = spec.emoji.trim().takeIf { it.isNotEmpty() }
             ?.let { runCatching { Emoji.fromFormatted(it) }.getOrNull() }
         val label = spec.label.trim().take(MAX_BUTTON_LABEL).ifBlank { null }
-        // Discord verlangt Beschriftung oder Emoji — notfalls ein neutraler Punkt.
+        // Discord requires a label or an emoji; fall back to a neutral dot.
         return Button.of(spec.style.toJda(), spec.customId, label ?: if (emoji == null) "•" else null, emoji)
     }
 
@@ -170,7 +170,7 @@ class DiscordCommunityMessageBuilder(
         private const val AVATAR_TOKEN = "{user_avatar}"
         private val COLOR_REGEX = Regex("^#[0-9a-fA-F]{6}$")
 
-        /** `#RRGGBB` → Int, sonst `null`. */
+        /** `#RRGGBB` → Int, otherwise `null`. */
         fun parseColor(hex: String?): Int? {
             val value = hex?.trim() ?: return null
             if (!COLOR_REGEX.matches(value)) return null
@@ -180,7 +180,7 @@ class DiscordCommunityMessageBuilder(
         fun isHttpUrl(url: String): Boolean =
             url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true)
 
-        /** Erlaubt: leer, http(s) oder der Avatar-Platzhalter. */
+        /** Allowed: empty, http(s) or the avatar placeholder. */
         fun isAllowedUrl(url: String): Boolean {
             val value = url.trim()
             return value.isEmpty() || value == AVATAR_TOKEN || isHttpUrl(value)

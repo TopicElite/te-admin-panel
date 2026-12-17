@@ -3,7 +3,7 @@ package de.topicelite.admin_panel.discord.services
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Verteilung der Beweis-Dateien auf Nachrichten (Anzahl- und Größengrenze je Nachricht). */
+/** Spreading evidence files over messages (count and size limit per message). */
 class DiscordModerationChunkFilesTest {
 
     private fun file(name: String, size: Int) = name to ByteArray(size)

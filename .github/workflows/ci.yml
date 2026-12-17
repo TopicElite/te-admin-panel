@@ -1,11 +1,8 @@
 name: CI
 
-# Verifikations-Netz fuer gepushten Code.
+# Compile and test check for every push.
 #
-# Hintergrund: Lokal wird bewusst nicht gebaut (dauert zu lange). Dieser Workflow
-# ist deshalb die Compile- und Testpruefung fuer jeden Push.
-#
-# Bewusst nur bauen + testen: kein Deploy, kein Push in die Registry.
+# Build and test only: no deploy, no push to a registry.
 
 on:
   push:
@@ -26,8 +23,8 @@ on:
   pull_request:
   workflow_dispatch:
 
-# A newer push to the same branch replaces a run that is still waiting or building: there is only
-# one self-hosted runner for the long build, and the newer commit contains the older one.
+# A newer push to the same branch replaces a run that is still waiting or building: the newer commit
+# contains the older one.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -89,6 +86,10 @@ jobs:
       - name: node --test
         run: node --test src/test/js/*.test.js
 
+      # Code comments in English only, language files excepted (scripts/ci/check-comment-language.mjs).
+      - name: Comment language
+        run: node scripts/ci/check-comment-language.mjs
+
 
   lua:
     name: Lua (luacheck)
@@ -96,14 +97,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Statische Pruefung der te_-Resources dieses Repos (.luacheckrc im Repo-Wurzelordner, include_files).
-      # Ein FXServer laeuft in der CI nicht.
-      # Dasselbe Image wie lokal (docs/bridge-api.md -> Checks).
+      # Static check of the te_ resources of this repository (.luacheckrc in the repository root, include_files).
+      # No FXServer runs in CI. Same image as locally (docs/bridge-api.md -> Checks).
       - name: luacheck
         run: docker run --rm -v "$GITHUB_WORKSPACE":/code -w /code pipelinecomponents/luacheck:latest luacheck .
 
-      # Doppelt kodierte Texte (UTF-8 als Latin-1/CP1252 gelesen und wieder gespeichert: "Ã¼" statt "ü", "â€“" statt "–")
-      # in den Resources und Sprachdateien. 15.12.2026: 117 Zeilen in te_staff/locales/de.lua waren so kaputt.
+      # Double-encoded text (UTF-8 read as Latin-1/CP1252 and saved again: "Ã¼" instead of "ü", "â€“" instead of "–")
+      # in the resources and language files.
       - name: Kodierung der Texte
         run: |
           if git grep -n -I -E 'Ã¤|Ã¶|Ã¼|Ã„|Ã–|Ãœ|ÃŸ|Ã©|â€|â‰' -- ':(glob)te_*/**' ':(glob)src/main/resources/**/*.properties'; then
@@ -115,7 +115,7 @@ jobs:
       - name: te_bridge_min
         run: scripts/ci/check-bridge-min.sh
 
-      # Lua-Tests ohne FXServer: dieselbe lua5.3 aus dem luacheck-Image (src/test/lua/, je Datei ein Lauf).
+      # Lua tests without FXServer: the same lua5.3 from the luacheck image (src/test/lua/, one run per file).
       - name: Lua-Tests
         run: |
           for f in src/test/lua/*_test.lua; do

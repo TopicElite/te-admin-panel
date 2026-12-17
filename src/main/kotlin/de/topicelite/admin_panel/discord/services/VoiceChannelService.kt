@@ -32,7 +32,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/** Die zwei Warteräume: Info-Kanal, Ping-Rolle und ob es Support ist (Name des Gesprächskanals: [label]). */
+/** The two waiting rooms: info channel, ping role and whether it is support (name of the talk channel: [label]). */
 private enum class WaitRoom(
     val infoEvent: ChannelBindingEvent,
     val ping: RoleBindingPurpose,
@@ -45,7 +45,7 @@ private enum class WaitRoom(
     fun label(bot: BotTexts): String = bot.get(if (isSupport) "bot.support.voice.room.support" else "bot.support.voice.room.analysis")
 }
 
-/** Temporäre Voice-Support-Kanäle, Warteraum-Erinnerung und `/voice open|close`. */
+/** Temporary voice support channels, waiting room reminder and `/voice open|close`. */
 @Service
 class VoiceChannelService (
     private val temporaryVoiceChannelRepository: TemporaryVoiceChannelRepository,
@@ -64,8 +64,8 @@ class VoiceChannelService (
 
     private val logger = org.slf4j.LoggerFactory.getLogger(VoiceChannelListener::class.java)
     private val waitReminderScheduler = Executors.newSingleThreadScheduledExecutor()
-    // memberId -> Temp-Channel des LETZTEN Warteraum-Joins. Wer raus- und wieder reingeht,
-    // bekommt einen neuen Channel; der alte Timer erkennt das hier und bleibt still.
+    // memberId -> temp channel of the LAST waiting room join. Leaving and rejoining gets a new channel;
+    // the old timer notices that here and stays silent.
     private val pendingWaitReminders = ConcurrentHashMap<DiscordId, Long>()
 
     fun getByChannelIdLong(channelId: Long) = temporaryVoiceChannelRepository.findByChannelId(channelId)
@@ -99,14 +99,14 @@ class VoiceChannelService (
     }
 
     fun checkVoiceChannels() {
-        // Eine Instanz, die nicht sendet, löscht auch keine Kanäle
+        // An instance that does not send does not delete channels either
         if (!discordGateway.sendsToDiscord()) return
         getAll().forEach { temporaryVoiceChannel ->
             checkVoiceChannel(temporaryVoiceChannel)
         }
     }
 
-    /** Ein verschwundener oder leerer Gesprächskanal ist beendet: Zähler hoch, Kanal und Zeile weg. */
+    /** A vanished or empty talk channel is finished: counter up, channel and row gone. */
     fun checkVoiceChannel(temporaryVoiceChannel: TemporaryVoiceChannel) {
         val voiceChannel = guild.getVoiceChannelById(temporaryVoiceChannel.channelId)
         if (voiceChannel != null && voiceChannel.members.isNotEmpty()) return
@@ -145,8 +145,8 @@ class VoiceChannelService (
     }
 
     /**
-     * Bewusst `submit(false)` statt `queue()`: nach einer Channel-Sperre hielte JDAs Ratelimit-Speicher
-     * jeden weiteren Versuch bis zum angekündigten Ende fest (Warum: `TicketOpening.createChannel`).
+     * Deliberately `submit(false)` instead of `queue()`: after a channel block, JDA's rate limit store would
+     * hold every further attempt until the announced end (see `TicketOpening.createChannel`).
      */
     private fun createTempVoiceChannel(name: String, category: Category, onCreated: (VoiceChannel) -> Unit) {
         guild.createVoiceChannel(name, category).setPosition(1).submit(false)
@@ -163,9 +163,9 @@ class VoiceChannelService (
     }
 
     /**
-     * Pingt das Team nach [waitReminderDelay] erneut, wenn der User dann **noch im Warteraum** sitzt.
-     * Wurde er inzwischen gemovt, ist gegangen oder hat den Warteraum neu betreten, passiert nichts.
-     * Timer leben nur im Speicher — ein Neustart verwirft offene Erinnerungen.
+     * Pings the team again after [waitReminderDelay] if the user is **still in the waiting room**. If they
+     * were moved, left or rejoined the waiting room meanwhile, nothing happens. Timers live only in memory;
+     * a restart drops pending reminders.
      */
     private fun scheduleWaitReminder(memberId: DiscordId, waitChannelIdLong: Long, tempChannelIdLong: Long, mentionRole: RoleBindingPurpose, channelName: String) {
         pendingWaitReminders[memberId] = tempChannelIdLong
@@ -185,7 +185,7 @@ class VoiceChannelService (
     }
 
     fun chooseVoiceChannelCommandFunction(event: SlashCommandInteractionEvent) {
-        // Nur ein Kanal, den der Bot sieht: an einem verschleierten werfen Rechte und `manager` sofort.
+        // Only a channel the bot can see: on a hidden one, permissions and `manager` throw right away.
         val voiceChannel = event.attachedGuildChannel() as? VoiceChannel
             ?: return event.replyEphemeral(bot.get("bot.support.voice.channel-not-visible"))
         if (getByChannelIdLong(voiceChannel.idLong) == null) return event.replyEphemeral(bot.get("bot.support.voice.not-support-channel"))
@@ -231,7 +231,7 @@ class VoiceChannelService (
         return true
     }
 
-    /** Wartet jemand so lange im Warteraum, wird das Team ein zweites Mal gepingt (setting, default 5 minutes). */
+    /** If someone waits this long in the waiting room, the team is pinged a second time (setting, default 5 minutes). */
     private fun waitReminderDelay(): Duration =
         Duration.ofMinutes(settings.get(HouseRuleSettings.VOICE_WAIT_REMINDER_MINUTES).toLong())
 }

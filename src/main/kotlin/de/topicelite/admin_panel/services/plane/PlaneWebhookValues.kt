@@ -1,6 +1,6 @@
 package de.topicelite.admin_panel.services.plane
 
-/** `old_value`/`new_value` eines Plane-Webhooks kommen als Text, Zahl, UUID oder Liste. */
+/** `old_value`/`new_value` of a Plane webhook arrive as text, number, UUID or list. */
 internal object PlaneWebhookValues {
 
     private const val UUID_LENGTH = 36

@@ -1,22 +1,19 @@
 package de.topicelite.admin_panel.utils
 
 /**
- * Prueft den zur Bestaetigung eingetippten Namen gegen den echten.
+ * Checks the name typed for confirmation against the real one.
  *
- * Warum serverseitig: die Sperre im Browser (deaktivierter Knopf, bis die Eingabe passt) ist
- * Bequemlichkeit. Wer die Route direkt aufruft — versehentlich aus einem Skript, einem alten
- * Lesezeichen oder einem doppelt abgeschickten Formular — umgeht sie muehelos. Ohne diese Pruefung
- * waere die dritte Stufe eine Attrappe.
+ * Why on the server: the lock in the browser (button disabled until the input matches) is only
+ * convenience. Calling the route directly (a script, an old bookmark, a form sent twice) bypasses it.
+ * Without this check the third stage would be a dummy.
  *
- * Gross-/Kleinschreibung und umgebende Leerzeichen werden ignoriert, mehrere Leerzeichen im Inneren
- * zaehlen als eins: das alles ist kein Schutz, sondern nur eine Huerde fuer den, der ohnehin richtig
- * liegt. Das Innere ist wichtig — ein Vorname mit Leerzeichen am Ende ("Olaf ") ergibt
- * "Olaf  Krombacher", die Seite zeigt aber nur EIN Leerzeichen (HTML fasst sie zusammen). Ohne die
- * Normalisierung war so ein Charakter nicht loeschbar. Gegenstueck im Browser: `teNormalizeConfirm`
- * in static/js/te-dialog.js.
+ * Case and surrounding whitespace are ignored, and runs of whitespace inside count as one: none of that
+ * is protection, only a hurdle for someone who is right anyway. The inside matters: a first name with a
+ * trailing space ("Olaf ") gives "Olaf  Krombacher", but the page shows only ONE space (HTML collapses
+ * them), so without normalizing such a character could not be deleted. Browser counterpart:
+ * `teNormalizeConfirm` in static/js/te-dialog.js.
  *
- * Identisch zur Pruefung in FiveMCharacterDeleteService, die dieselbe Aufgabe fuer das Loeschen
- * eines Charakters erledigt.
+ * Same as the check in FiveMCharacterDeleteService, which does this for deleting a character.
  */
 object ConfirmName {
 
@@ -30,9 +27,8 @@ object ConfirmName {
     private val WHITESPACE = Regex("\\s+")
 
     /**
-     * Die Meldung landet bei FiveMCharacterDeleteService per URLEncoder in der Redirect-URL und
-     * wird dort auf 400 Zeichen gekappt — sie bleibt deshalb bewusst kurz und nennt trotzdem den
-     * erwarteten Namen, sonst raet der Nutzer.
+     * The message ends up URL-encoded in a redirect URL and is cut to 400 characters there, so it stays
+     * short but still names the expected name, otherwise the user has to guess.
      */
     fun mismatch(expected: String): String =
         "Bestätigungsname stimmt nicht überein (erwartet: \"$expected\")."

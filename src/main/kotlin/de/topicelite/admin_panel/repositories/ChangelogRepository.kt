@@ -5,12 +5,12 @@ import org.springframework.data.repository.CrudRepository
 
 interface ChangelogRepository : CrudRepository<Changelog, Long> {
 
-    /** Volle Liste für die Changelog-Ansicht — neueste zuerst; bei gleicher Zeit (Release-Notes eines Starts) die höhere id. */
+    /** Full list for the changelog page, newest first; on equal time (release notes of one start) the higher id first. */
     fun findAllByOrderByCreatedAtDescIdDesc(): List<Changelog>
 
-    /** Die vom WebUser noch nicht gesehenen Einträge (id > lastSeenChangelogId), neueste zuerst. */
+    /** Entries the web user has not seen yet (id > lastSeenChangelogId), newest first. */
     fun findByIdGreaterThanOrderByIdDesc(id: Long): List<Changelog>
 
-    /** Höchste id — zum „alles gesehen"-Markieren. Null, solange es keinen Eintrag gibt. */
+    /** Highest id, for marking everything as seen. Null while there is no entry. */
     fun findTopByOrderByIdDesc(): Changelog?
 }

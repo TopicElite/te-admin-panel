@@ -3,7 +3,7 @@ package de.topicelite.admin_panel.settings
 import de.topicelite.admin_panel.modules.PanelModules
 
 /**
- * Limits and retention (tab "Betrieb"). The inventory and fleet limits mirror values of game resources
+ * Limits and retention (tab "Operations"). The inventory and fleet limits mirror values of game resources
  * that the panel cannot read while it writes offline into the game database. Public docs: `docs/configuration.md`.
  */
 object OperationsSettings {

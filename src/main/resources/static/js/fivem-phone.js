@@ -1,5 +1,5 @@
-// Handy-Apps eines Charakters (fivem/phone.html). Füllt die Dialoge aus den data-Attributen des
-// angeklickten Knopfs — ein delegierter Listener statt onclick, die Werte kommen nie per Inline-Thymeleaf.
+// Phone apps of a character (fivem/phone.html). Fills the dialogs from the data attributes of the
+// clicked button — one delegated listener instead of onclick, values never come via inline Thymeleaf.
 
 (function () {
     function setVal(id, value) {
@@ -12,7 +12,7 @@
         if (el) el.checked = value === 'true';
     }
 
-    // Beim Einblenden den Ausgangswert wiederherstellen: '' würde ein Inline-display:flex mit löschen.
+    // Restore the original value when showing: '' would also wipe an inline display:flex.
     function show(id, visible) {
         const el = document.getElementById(id);
         if (el) el.style.display = visible ? (el.dataset.shownDisplay || '') : 'none';
@@ -45,7 +45,7 @@
         setVal('phoneAccountBio', btn.dataset.bio);
         setChecked('phoneAccountVerified', btn.dataset.verified);
         setChecked('phoneAccountPrivate', btn.dataset.private);
-        // Nicht jede App kennt jedes Feld — ausgeblendete Felder schickt der Server ohnehin nicht weiter.
+        // Not every app knows every field — the server does not pass hidden fields on anyway.
         const hasDisplay = btn.dataset.hasDisplay === 'true';
         show('phoneAccountDisplayGroup', hasDisplay);
         document.getElementById('phoneAccountDisplay').required = hasDisplay;

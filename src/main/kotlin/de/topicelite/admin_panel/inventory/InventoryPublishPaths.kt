@@ -6,8 +6,8 @@ import de.topicelite.admin_panel.services.deploy.DeployRoute
 import org.springframework.stereotype.Service
 
 /**
- * The files of a deploy request from „Veröffentlichen“ (browser and `/api/v1/inventory/publish`). Items: the item
- * file, unless the target takes its items over the database route (they go through „Items in the game DB“
+ * The files of a deploy request from "Publish" (browser and `/api/v1/inventory/publish`). Items: the item
+ * file, unless the target takes its items over the database route (they go through "Items in the game database"
  * instead), plus the own files of the extensions that are on at the target. Every other area: its file, if the
  * source server has a path for it ([ItemFilePaths]). An empty list means: create no request.
  */

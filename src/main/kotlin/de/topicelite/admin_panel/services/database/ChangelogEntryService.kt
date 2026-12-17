@@ -17,9 +17,9 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Changelog-Zeilen (`changelog_entry`). Das Formular legt je Anfrage genau eine Zeile an, das
- * Overlay „Changelog senden“ liest nur noch hier. Anfragen ohne Zeile (Altdaten, per SQL angelegte
- * Pseudo-Anfragen) bekommen ihre Zeile beim Öffnen des Overlays nachgezogen.
+ * Changelog lines (`changelog_entry`). The form creates exactly one line per request; the
+ * "Send changelog" overlay reads only from here. Requests without a line (old data, requests created
+ * via SQL) get theirs backfilled when the overlay opens.
  */
 @Service
 @Transactional
@@ -69,7 +69,7 @@ class ChangelogEntryService(
         repository.save(entryFrom(request))
     }
 
-    /** Hält die Zeile einer Anfrage beim Bearbeiten gleich, solange sie die einzige und noch nicht gesendet ist. */
+    /** Keeps a request's line in sync on edit, as long as it is the only one and not yet sent. */
     fun syncFromRequest(request: DeployRequest) {
         val entries = forRequest(request)
         if (entries.isEmpty()) {
@@ -100,7 +100,7 @@ class ChangelogEntryService(
         repository.deleteAll(repository.findByDeployRequestId(requestId).filter { it.status != ChangelogEntryStatus.PUBLISHED })
     }
 
-    /** Legt für alle Anfragen ohne Zeile eine an. Gibt die Anzahl zurück. */
+    /** Creates a line for every request without one; returns the count. */
     fun backfill(): Int {
         val linked = repository.findLinkedRequestIds().toHashSet()
         val missing = deployRequestRepository.findAll().filter { it.id !in linked && it.changelogMessage.isNotBlank() }
@@ -112,7 +112,7 @@ class ChangelogEntryService(
 
     fun countReady(): Long = repository.countByStatus(ChangelogEntryStatus.READY)
 
-    /** IDs der Zeilen, deren Text (ohne Satzzeichen, Groß/Klein) schon in einer anderen bereiten Zeile steht. */
+    /** IDs of lines whose text (ignoring punctuation and case) already appears in another ready line. */
     fun duplicates(entries: List<ChangelogEntry>): Set<Long> =
         entries.filter { it.visibility == ChangelogVisibility.PUBLIC }
             .groupBy { normalize(it.text) }
@@ -132,7 +132,7 @@ class ChangelogEntryService(
         return saved
     }
 
-    /** Hat die Anfrage nur diese eine Zeile, zieht sie Text und Einordnung mit. */
+    /** If the request has only this one line, the request takes over its text and classification. */
     private fun copyToRequestIfOnlyEntry(entry: ChangelogEntry) {
         val reqId = entry.deployRequestId ?: return
         if (repository.findByDeployRequestId(reqId).size != 1) return
@@ -167,8 +167,8 @@ class ChangelogEntryService(
     }
 
     /**
-     * Nach erfolgreichem Discord-Versand: Zeilen als gesendet markieren, den Post festhalten und die
-     * Anfragen, deren Zeilen nun alle raus sind, auf PUBLISHED setzen. Gibt die Tickets der Zeilen zurück.
+     * After a successful Discord post: marks the lines as sent, records the post and sets requests whose
+     * lines are now all out to PUBLISHED. Returns the tickets of the lines.
      */
     fun markPublished(entryIds: List<Long>, sentEmbedIds: List<Long>, firstMessageId: Long, by: String): Set<String> {
         val entries = repository.findAllById(entryIds).filter { it.status == ChangelogEntryStatus.READY }

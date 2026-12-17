@@ -1,14 +1,14 @@
 package de.topicelite.admin_panel.models.fiveMDatabase
 
-/** Ein Item in der Auswahl „Bundle vergeben" (Quelle: `ItemDefinition`, ohne `te_bundle`). */
+/** An item in the "grant bundle" selection (source: `ItemDefinition`, without `te_bundle`). */
 data class BundleItemOption(
     val name: String,
     val label: String,
-    /** Stückgewicht in Gramm — nur zur Anzeige der Summe im Modal. */
+    /** Weight per piece in grams; only for showing the total in the modal. */
     val weight: Int,
 )
 
-/** Ergebnis einer Bundle-Vergabe. [message] übersetzt der Controller und gibt sie als Flash-Attribut in die UI. */
+/** Result of a bundle grant. The controller translates [message] and passes it to the UI as a flash attribute. */
 data class BundleGrantResult(
     val success: Boolean,
     val message: de.topicelite.admin_panel.i18n.UiMessage,

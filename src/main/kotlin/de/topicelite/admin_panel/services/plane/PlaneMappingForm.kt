@@ -18,7 +18,7 @@ import org.springframework.ui.Model
 import org.springframework.util.MultiValueMap
 
 /**
- * The mapping tables on Settings → Integrationen → Plane. Projects and states are read from Plane and the
+ * The mapping tables on Settings → Integrations → Plane. Projects and states are read from Plane and the
  * tags from the bound bug forum, so they are chosen instead of typed. Stored values that Plane or Discord no
  * longer know stay listed, so a save never drops them silently.
  */

@@ -12,8 +12,8 @@ interface TicketMessageDailyCountRepository : JpaRepository<TicketMessageDailyCo
     fun findByWebUserAndDate(webUser: WebUser, date: LocalDate): Optional<TicketMessageDailyCount>
 
     /**
-     * Summe je WebUser über `[from, toExclusive)` — **eine** Query für alle User (kein N+1).
-     * Rückgabe: Zeilen aus `[webUserId, summe]`.
+     * Sum per web user over `[from, toExclusive)`, **one** query for all users (no N+1).
+     * Returns rows of `[webUserId, sum]`.
      */
     @Query(
         """
@@ -25,7 +25,7 @@ interface TicketMessageDailyCountRepository : JpaRepository<TicketMessageDailyCo
     )
     fun sumGroupedByWebUser(from: LocalDate, toExclusive: LocalDate): List<Array<Any>>
 
-    /** Ältester erfasster Tag = ab wann exakte Daten vorliegen (null = Tabelle noch leer). */
+    /** Oldest recorded day = from when exact data exists (null = table still empty). */
     @Query("SELECT MIN(t.date) FROM TicketMessageDailyCount t")
     fun findCutover(): LocalDate?
 }

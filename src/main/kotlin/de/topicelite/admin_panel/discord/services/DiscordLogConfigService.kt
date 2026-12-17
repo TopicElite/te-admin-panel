@@ -11,21 +11,21 @@ import org.springframework.stereotype.Service
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
-/** Eine Zeile der Ereignis-Tabelle auf `/admin/discord/logs` (fehlende DB-Zeile = Enum-Vorgaben). */
+/** A row of the event table on `/admin/discord/logs` (missing DB row = enum defaults). */
 data class DiscordLogEventRow(
     val type: DiscordLogEventType,
     val enabled: Boolean,
-    /** 0 = Standard-Kanal. */
+    /** 0 = default channel. */
     val channelId: Long,
     val includeOwnBot: Boolean,
 )
 
-/** Wohin ein Ereignis geht: tatsächlicher Kanal (Standard schon aufgelöst) + Bot-Filter. */
+/** Where an event goes: actual channel (default already resolved) + bot filter. */
 data class DiscordLogTarget(val channelId: Long, val includeOwnBot: Boolean)
 
 /**
- * Unveränderlicher Stand der Log-Konfiguration für die Laufzeit (Listener, Dispatcher, Cache).
- * [targets] enthält nur aktive Ereignisse mit auflösbarem Kanal.
+ * Immutable state of the log configuration at runtime (listeners, dispatcher, cache).
+ * [targets] holds only enabled events with a resolvable channel.
  */
 data class DiscordLogSnapshot(
     val enabled: Boolean,
@@ -39,21 +39,21 @@ data class DiscordLogSnapshot(
     val resolveDeleteActor: Boolean,
     val targets: Map<DiscordLogEventType, DiscordLogTarget>,
 ) {
-    /** `null`, wenn Logs aus sind, das Ereignis aus ist oder kein Kanal (auch kein Standard) gesetzt ist. */
+    /** `null` if logs are off, the event is off or no channel (not even a default) is set. */
     fun target(type: DiscordLogEventType): DiscordLogTarget? {
         if (!enabled) return null
         val target = targets[type] ?: return null
         return if (target.channelId != 0L) target else null
     }
 
-    /** Alle Kanäle, in die geloggt wird — deren Nachrichten werden nie gecacht/geloggt (keine Schleife). */
+    /** All channels logged into; their messages are never cached or logged (no loop). */
     val logChannelIds: Set<Long> = buildSet {
         if (defaultChannelId != 0L) add(defaultChannelId)
         targets.values.forEach { if (it.channelId != 0L) add(it.channelId) }
     }
 
     companion object {
-        /** Rückfall bei DB-Fehlern: loggt nichts, cacht nichts. */
+        /** Fallback on DB errors: logs nothing, caches nothing. */
         val DISABLED = DiscordLogSnapshot(
             enabled = false,
             defaultChannelId = 0L,
@@ -70,9 +70,9 @@ data class DiscordLogSnapshot(
 }
 
 /**
- * Konfiguration der Discord-Logs. Die Laufzeit liest **nur** [snapshot], so trifft kein
- * Gateway-Event die DB. [save] und [saveEventRows] sind bewusst **nicht** `@Transactional`: erst
- * nach dem Commit wird der Snapshot verworfen, sonst hielte ein paralleler Neuaufbau den alten Stand fest.
+ * Configuration of the Discord logs. The runtime reads **only** [snapshot], so no gateway event
+ * hits the DB. [save] and [saveEventRows] are deliberately **not** `@Transactional`: the snapshot is
+ * dropped only after the commit, otherwise a concurrent rebuild would pin the old state.
  */
 @Service
 class DiscordLogConfigService(
@@ -82,13 +82,13 @@ class DiscordLogConfigService(
 
     private val logger = logger()
 
-    /** Snapshot + Generation, unter der er gebaut wurde; [expiresAt] nur beim Fehler-Rückfall gesetzt. */
+    /** Snapshot + the generation it was built under; [expiresAt] set only for the error fallback. */
     private class CachedSnapshot(val generation: Long, val snapshot: DiscordLogSnapshot, val expiresAt: Long = Long.MAX_VALUE)
 
     private val cache = AtomicReference<CachedSnapshot?>(null)
     private val generation = AtomicLong(0)
 
-    /** findOrCreate — legt beim ersten Aufruf die Zeile mit den Vorgaben an (Logs aus). */
+    /** findOrCreate: creates the row with defaults (logs off) on first call. */
     fun get(): DiscordLogConfig = repository.findFirst() ?: repository.save(DiscordLogConfig())
 
     fun save(config: DiscordLogConfig, editorName: String): DiscordLogConfig {
@@ -101,17 +101,17 @@ class DiscordLogConfigService(
         config.updatedBy = editorName.take(100)
         val saved = repository.save(config)
         invalidate()
-        snapshot() // gleich hier im HTTP-Thread neu aufbauen, nicht erst beim nächsten Event
+        snapshot() // rebuild right here on the HTTP thread, not on the next event
         return saved
     }
 
-    /** Alle Ereignisse in Enum-Reihenfolge; fehlende Zeilen mit Vorgaben, unbekannte DB-Schlüssel ignoriert. */
+    /** All events in enum order; missing rows get defaults, unknown DB keys are ignored. */
     fun eventRows(): List<DiscordLogEventRow> {
         val stored = eventSettingRepository.findAll().associateBy { it.eventKey }
         return DiscordLogEventType.entries.map { type -> rowFor(type, stored[type.name]) }
     }
 
-    /** Upsert je `eventKey = type.name`. */
+    /** Upsert per `eventKey = type.name`. */
     fun saveEventRows(rows: List<DiscordLogEventRow>) {
         val stored = eventSettingRepository.findAll().associateBy { it.eventKey }
         val toSave = rows.map { row ->
@@ -127,8 +127,8 @@ class DiscordLogConfigService(
     }
 
     /**
-     * Aktueller Stand für die Laufzeit. Thread-sicher, baut bei Bedarf neu auf und wirft nie —
-     * bei einem DB-Fehler kommt [DiscordLogSnapshot.DISABLED] (neuer Versuch nach einer Minute).
+     * Current state for the runtime. Thread-safe, rebuilds on demand and never throws; on a DB
+     * error it returns [DiscordLogSnapshot.DISABLED] (retried after one minute).
      */
     fun snapshot(): DiscordLogSnapshot {
         val gen = generation.get()
@@ -138,8 +138,8 @@ class DiscordLogConfigService(
         }
         return try {
             val built = build()
-            // Generation von VOR dem Lesen merken: wurde inzwischen gespeichert, passt sie nicht
-            // mehr und der nächste Aufruf baut erneut — ein veralteter Stand bleibt nie hängen.
+            // Capture the generation BEFORE reading: if a save happened meanwhile it no longer matches
+            // and the next call rebuilds, so a stale state never sticks.
             cache.set(CachedSnapshot(gen, built))
             built
         } catch (e: Exception) {
@@ -149,14 +149,14 @@ class DiscordLogConfigService(
         }
     }
 
-    /** Verwirft den Snapshot; der nächste [snapshot]-Aufruf liest neu aus der DB. */
+    /** Drops the snapshot; the next [snapshot] call reads from the DB again. */
     fun invalidate() {
         generation.incrementAndGet()
         cache.set(null)
     }
 
     private fun build(): DiscordLogSnapshot {
-        // Nur lesen, nichts anlegen: ohne Zeile gelten die Vorgaben (= Logs aus)
+        // Read only, create nothing: without a row the defaults apply (= logs off).
         val config = repository.findFirst() ?: DiscordLogConfig()
         val stored = eventSettingRepository.findAll().associateBy { it.eventKey }
         val targets = buildMap {

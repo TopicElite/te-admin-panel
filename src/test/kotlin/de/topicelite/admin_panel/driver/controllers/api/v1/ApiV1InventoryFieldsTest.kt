@@ -15,7 +15,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** JSON → dieselben Formulare wie im Browser: strenge Typen, Zeilen ohne Trennzeichen, Raw-Lua nur mit Recht. */
+/** JSON → the same forms as in the browser: strict types, lines without separators, raw Lua only with the right. */
 class ApiV1InventoryFieldsTest {
 
     private fun principal(p: WebUserPermissions, admin: Boolean = false) = ApiPrincipal(
@@ -51,7 +51,7 @@ class ApiV1InventoryFieldsTest {
         assertEquals(250, f.weight)
         assertTrue(f.stackable)
         assertEquals("Brot", f.label)
-        // Ohne Recht fehlt rawLua in den Werten → der Service lässt den gespeicherten Wert stehen
+        // Without the right rawLua is missing from the values → the service keeps the stored value
         assertNull(f.rawLua)
         assertFalse("rawLua" in ApiV1InventoryFields.itemValues(item, withRawLua = false))
         assertEquals("consume = 0", ApiV1InventoryFields.itemValues(item, withRawLua = true)["rawLua"])
@@ -124,7 +124,7 @@ class ApiV1InventoryFieldsTest {
         val changed = ApiV1InventoryFields.shopForm(ApiV1InventoryFields.shopValues(shop, rows, false) +
             ("items" to listOf(mapOf("item" to "radio", "price" to 50, "extraLua" to "os.execute('x')"))))
         assertEquals(403, error { ApiV1InventoryFields.requireExtraLuaRight(noRaw, changed.itemsText, rows.mapNotNull { it.extraLua }) }.status)
-        // Dasselbe Zusatz-Lua zweimal, vorher nur einmal → die zweite Zeile ist neu
+        // The same extra Lua twice, only once before → the second line is new
         val doubled = ApiV1InventoryFields.shopItemsText(mapOf("items" to listOf(
             mapOf("item" to "radio", "price" to 50, "extraLua" to "license = 'x'"),
             mapOf("item" to "phone", "price" to 50, "extraLua" to "license = 'x'"),

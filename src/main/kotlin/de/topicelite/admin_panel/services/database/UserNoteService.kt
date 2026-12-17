@@ -42,7 +42,7 @@ class UserNoteService(
         return userNoteRepository.findByAffectedUserAndNoteStartingWithAndDeletedFalse(affectedUser, noteStartingWith)
     }
 
-    /** Import-Bereich (`ImportWriter`): eine Notiz aus einem anderen System mit ihrer ursprünglichen Zeit. */
+    /** Import (`ImportWriter`): a note from another system with its original time. */
     fun createImported(affected: User, from: User, text: String, at: LocalDateTime): UserNote =
         save(UserNote(affectedUser = affected, fromUser = from, note = text, timeStamp = at))
 
@@ -63,8 +63,8 @@ class UserNoteService(
     }
 
     /**
-     * Nimmt ein [softDelete] zurück. Möglich, weil nie wirklich gelöscht wird — die Zeile
-     * trägt nur drei Markierungen, die hier fallen. Die Envers-Historie behält beide Schritte.
+     * Reverts a [softDelete]: the row is never really deleted, only its three markers are cleared.
+     * The Envers history keeps both steps.
      */
     fun restore(noteId: Long) {
         val note = getById(noteId)

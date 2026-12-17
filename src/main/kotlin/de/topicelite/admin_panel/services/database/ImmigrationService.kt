@@ -24,9 +24,9 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.temporal.ChronoUnit
 
 /**
- * Einreise mit jedem Einreise-Skript: Status über die Schema-Zuordnung (Entität `immigration`), Ereignisse über
- * te_bridge (Bereich `immigration`: Exports `immigrationStarted`/`immigrationCompleted`/`immigrationOfficerDuty`,
- * Einreisen aus dem Panel über den Anbieter). Ohne Zuordnung bleibt nur die Live-Liste von te_bridge.
+ * Immigration with any immigration script: status via the schema mapping (entity `immigration`), events via
+ * te_bridge (area `immigration`: exports `immigrationStarted`/`immigrationCompleted`/`immigrationOfficerDuty`,
+ * admissions from the panel via the provider). Without a mapping only the te_bridge live list remains.
  */
 @Service
 @Transactional
@@ -50,18 +50,18 @@ class ImmigrationService(
 
     private val logger = LoggerFactory.getLogger(ImmigrationService::class.java)
 
-    /** `license:<hash>` des Spielers hinter einer Charakter-Kennung (Format des Servers, sonst Charakter-Zeile); leer, wenn unbekannt. */
+    /** `license:<hash>` of the player behind a character identifier (server format, else character row); empty if unknown. */
     private fun licenseIdOf(identifier: String): String =
         characterIds.playerLicenseHash(identifier)?.let { LicenseIds.PREFIX + it }.orEmpty()
 
     data class PendingChar(
-        val charIdentifier: String,   // Charakter-Kennung im Format des Servers
+        val charIdentifier: String,   // character identifier in the server's format
         val licenseId: String,        // "license:hash"
         val firstName: String,
         val lastName: String,
-        val activeId: String?,        // FiveM Server-ID falls online
-        val discordIdLong: Long?,     // Discord-ID falls verknüpfbar
-        val waitingSeconds: Long? = null, // Wartezeit laut te_bridge (nur Live-Liste)
+        val activeId: String?,        // FiveM server ID if online
+        val discordIdLong: Long?,     // Discord ID if linkable
+        val waitingSeconds: Long? = null, // waiting time per te_bridge (live list only)
     )
 
     data class LiveInfo(
@@ -69,7 +69,7 @@ class ImmigrationService(
         val duty: Int,
     )
 
-    /** [errorCode]: Code aus te_bridge (`not_supported`, `target_offline` …) oder Text des Skripts; Texte in `immigration.error.*`. */
+    /** [errorCode]: te_bridge code (`not_supported`, `target_offline` …) or the script's text; texts in `immigration.error.*`. */
     data class ImmigrationProcessResult(
         val success: Boolean,
         val errorCode: String?,
@@ -80,8 +80,8 @@ class ImmigrationService(
     private data class OnlinePlayer(val discordIdLong: Long?, val activeId: String?, val activeChar: String?)
 
     /**
-     * Wartende Spieler -- bevorzugt live aus te_bridge (Liste des Einreise-Skripts über seinen Anbieter, sonst
-     * aus `immigrationStarted`). Nur wenn der FiveM-Server die nicht liefert, Rückfall auf die DB.
+     * Waiting players, preferably live from te_bridge (the script's list via its provider, else from
+     * `immigrationStarted`). Falls back to the DB only if the FiveM server does not deliver it.
      */
     fun getPendingChars(): List<PendingChar> {
         val live = fiveMApiService.fetchImmigrationWaiting() ?: return getPendingCharsFromDatabase()
@@ -119,9 +119,9 @@ class ImmigrationService(
     }
 
     /**
-     * Rückfall: Charaktere mit Status `waiting` laut Zuordnung (`immigration`), abgeglichen mit der Panel-DB:
-     * nur online und nur der gerade gespielte Charakter — sonst stünde ein Spieler mit mehreren nicht
-     * eingereisten Charakteren mehrfach in der Liste, obwohl nur einer einreisen kann. Ohne Zuordnung leer.
+     * Fallback: characters with status `waiting` per mapping (`immigration`), matched against the panel DB:
+     * only online and only the character currently played, otherwise a player with several waiting
+     * characters would be listed several times although only one can be admitted. Empty without a mapping.
      */
     private fun getPendingCharsFromDatabase(): List<PendingChar> {
         val waiting = immigrations.waitingCharacters().orEmpty()
@@ -152,18 +152,18 @@ class ImmigrationService(
             .mapNotNull { it.webUser }
     }
 
-    /** Wartende Spieler + Beamte im Dienst, aus denselben Quellen wie die Tabellen der Einreise-Seite. */
+    /** Waiting players + officers on duty, from the same sources as the tables of the immigration page. */
     fun getLiveInfo(): LiveInfo = LiveInfo(
         immigration = getPendingChars().size,
         duty = getOnDutyAdmins().size,
     )
 
     /**
-     * Lässt einen Spieler über te_bridge einreisen (Anbieter des Bereichs `immigration`).
+     * Admits a player via te_bridge (provider of the `immigration` area).
      *
-     * Das Log schreibt hier **nicht** das Panel: das Einreise-Skript meldet jede Einreise -- auch die aus dem
-     * Panel -- selbst (`immigrationCompleted` → [recordAdmission]); te_bridge kennzeichnet sie als `panel`. Ein
-     * zusätzlicher Panel-Eintrag hätte jede Panel-Einreise doppelt gezählt (`getImmigrationCount`).
+     * The panel does **not** write the log here: the immigration script reports every admission itself, also
+     * those from the panel (`immigrationCompleted` → [recordAdmission]); te_bridge marks them as `panel`. An extra
+     * panel entry would count each panel admission twice (`getImmigrationCount`).
      */
     fun triggerImmigration(webUser: WebUser, targetSrc: String, note: String): ImmigrationProcessResult {
         val officerSrc = webUser.user.fiveMUser?.activeId
@@ -180,8 +180,8 @@ class ImmigrationService(
     }
 
     /**
-     * Speichert eine Einreise, die te_bridge meldet (`POST /api/fivem/immigration/completed`) -- für Einreisen im
-     * Spiel **und** aus dem Panel. [source] `panel` | `ingame`. Ohne bekannten Beamten wird nichts gespeichert.
+     * Stores an admission reported by te_bridge (`POST /api/fivem/immigration/completed`), for admissions in game
+     * **and** from the panel. [source] `panel` | `ingame`. Nothing is stored without a known officer.
      */
     fun recordAdmission(
         officerDiscordId: DiscordId,
@@ -215,12 +215,12 @@ class ImmigrationService(
         userRepository.findByDiscordIdLong(discordId.value).orElse(null)
             ?.let { webUserRepository.findByUser(it).orElse(null) }
 
-    /** Über die Lizenz, gemeldet oder aus der Charakter-Kennung. */
+    /** By the license, reported or taken from the character identifier. */
     private fun playerOf(license: String, character: String): User? =
         (LicenseIds.identifierOf(license) ?: licenseIdOf(character)).takeIf { it.isNotEmpty() }
             ?.let { fiveMUserRepository.findUsersByLicense1Id(it).firstOrNull()?.user }
 
-    /** Name aus der Game-DB (Zuordnung); leer, wenn unbekannt. */
+    /** Name from the game DB (mapping); empty if unknown. */
     private fun storedNameOf(character: String): String =
         CharacterId.parse(character)?.let(characters::find)
             ?.let { "${it.firstName} ${it.lastName}".trim() }.orEmpty()
@@ -230,13 +230,12 @@ class ImmigrationService(
     }
 
     /**
-     * Gleicht die offenen Einreise-Dienst-Sessions mit der **vollständigen** Liste ab, wer gerade im
-     * Einreise-Dienst ist: Wer fehlt, dessen Session endet; wer neu ist, bekommt eine. te_bridge schickt die
-     * Liste bei jeder Änderung und zusätzlich regelmäßig -- dadurch heilt sich ein verlorener Request, ein
-     * Panel-Neustart oder der Wochen-Rollover von selbst.
+     * Syncs the open immigration duty sessions with the **complete** list of who is on duty: missing ones end,
+     * new ones start. te_bridge sends the list on every change and periodically, so a lost request, a panel
+     * restart or the weekly rollover heals itself.
      *
-     * Die Liste ist die **einzige** Quelle des Einreise-Dienstes (es gibt keine Einzelmeldungen) und
-     * läuft deshalb durch die Warteschlange von te_bridge; [at] ist ihr Zeitpunkt in FiveM.
+     * The list is the **only** source of immigration duty (there are no single events) and therefore goes
+     * through the te_bridge queue; [at] is its time in FiveM.
      */
     fun syncDuty(discordIds: Collection<DiscordId>, at: LocalDateTime = utcNow()) {
         val onDuty = discordIds.toSet().mapNotNull { webUserOf(it) }.associateBy { it.id }
@@ -269,7 +268,7 @@ class ImmigrationService(
         return immigrationDutySessionRepository.findByWebUserAndStartedAtBetween(webUser, from, to).size
     }
 
-    /** Eingereiste Spieler im Zeitraum, aus dem `ImmigrationLog` (Panel und Spiel). */
+    /** Admitted players in the period, from the `ImmigrationLog` (panel and game). */
     fun getImmigrationCount(webUser: WebUser, from: LocalDateTime, to: LocalDateTime): Int {
         return immigrationLogRepository.countByPerformedByAndTimestampBetween(webUser, from, to)
     }

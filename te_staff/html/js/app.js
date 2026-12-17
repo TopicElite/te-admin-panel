@@ -2926,7 +2926,7 @@ const app = createApp({
                         showToast(data.message || t('js.error'), 'error');
                     } else {
                         // Menu closed (e.g. key binding without duty): as an in-game notice.
-                        // A separate toast outside Vue used to show up twice with the menu open.
+                        // Not a separate toast outside Vue: it would show up twice with the menu open.
                         hudNotify({ title: 'Staff', text: data.message || t('js.error'), kind: 'error', duration: 4000 });
                     }
                     // A toast alone is not enough for the inventory overlay: it would then
@@ -3249,8 +3249,8 @@ const app = createApp({
                     replyToId: replyTo ? replyTo.id : null,
                 })
             }).then(() => {
-                // Clear only NOW. Clearing used to follow the fetch directly: if sending
-                // failed the message was gone and the wording lost. The comparison makes
+                // Clear only NOW: if sending fails the message and its wording must stay.
+                // The comparison makes
                 // sure no newly typed text is cleared with it.
                 if (state.teamchat.input === raw) state.teamchat.input = '';
                 if (state.teamchat.replyTo === replyTo) state.teamchat.replyTo = null;

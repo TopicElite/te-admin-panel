@@ -141,7 +141,7 @@
                     </a>
                 </div>
 
-                <!-- Row 2: Beobachtung -->
+                <!-- Row 2: observation -->
                 <div th:if="${webUser != null and webUser.permissions.canViewUser}" class="dashboard-cards">
                     <!-- Observation Card -->
                     <a id="observationCard" href="/users?observation=true" class="dashboard-card observation loading">
@@ -172,7 +172,7 @@
                     </a>
                 </div>
 
-                <!-- Row 3: Deploy-Anfragen -->
+                <!-- Row 3: deploy requests -->
                 <div th:if="${webUser != null and webUser.permissions.canManageDeployRequests}" class="dashboard-cards">
                     <a id="deployCard" href="/deploy" class="dashboard-card warning loading">
                         <div class="card-header-row">

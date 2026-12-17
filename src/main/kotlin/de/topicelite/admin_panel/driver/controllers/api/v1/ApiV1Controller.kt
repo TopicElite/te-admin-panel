@@ -37,14 +37,15 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * Persönliche API-Tokens, Deploy-Teil (`docs/api.md`): eigene Identität, Deploy-Anfrage
- * anlegen, eigene Anfragen lesen, eigene offene ändern/zurückziehen, Dateibaum auf Dev. Anmeldung und Scopes prüft `SecurityConfig.apiSecurityFilterChain` —
- * dieser Controller bekommt nur Anfragen mit gültigem Token und passendem Scope.
+ * Personal API tokens, deploy part (`docs/api.md`): own identity, create a deploy request, read own
+ * requests, edit/withdraw own pending ones, file tree on the test server. Authentication and scopes are
+ * checked by `SecurityConfig.apiSecurityFilterChain` — this controller only gets requests with a valid
+ * token and matching scope.
  *
- * ⚠️ Kein `DiscordOAuth2Service.getWebUser`: der kennt nur Browser-Sitzungen. Der Besitzer kommt aus
- * [ApiPrincipal] und wird hier frisch geladen.
+ * ⚠️ No `DiscordOAuth2Service.getWebUser`: it only knows browser sessions. The owner comes from
+ * [ApiPrincipal] and is loaded fresh here.
  *
- * Bewusst **nicht** vorhanden: Freigeben, Transfer, Abhaken, Rollback, Changelog senden.
+ * Deliberately **absent**: approve, transfer, check off, rollback, send changelog.
  */
 @RestController
 @RequestMapping("/api/v1")
@@ -79,7 +80,7 @@ class ApiV1Controller(
         )
     }
 
-    /** Neuerungen der API nach [since] (`ApiChanges`). Ohne `since` alle. */
+    /** API changes after [since] (`ApiChanges`). Without `since`, all. */
     @GetMapping("/changes")
     fun changes(authentication: Authentication, @RequestParam(required = false, defaultValue = "0") since: Int): Map<String, Any?> {
         principal(authentication)
@@ -163,7 +164,7 @@ class ApiV1Controller(
     fun get(authentication: Authentication, @PathVariable id: Long): Map<String, Any?> {
         val principal = principal(authentication)
         val request = deployRequestRepository.findById(id).orElse(null)
-        // Fremde Anfrage = 404, nicht 403: sonst verriete die Antwort, dass es die ID gibt
+        // Foreign request = 404, not 403: otherwise the answer would reveal that the ID exists
         if (request == null || request.createdBy.id != principal.webUserId) {
             throw ApiRequestException(404, "NOT_FOUND", "Keine eigene Deploy-Anfrage mit dieser ID.")
         }
@@ -171,9 +172,9 @@ class ApiV1Controller(
     }
 
     /**
-     * Eigene **PENDING**-Anfrage ändern (`deploy:edit`). Nur gesendete Felder ändern sich. Wie im Browser über
-     * `findOwnedPending` → `updateRequest` → `PlaneDeploySyncService.onEdited`. Admins bearbeiten im Browser
-     * auch fremde Anfragen, über die API bewusst nicht.
+     * Edits an own **PENDING** request (`deploy:edit`). Only sent fields change. As in the browser via
+     * `findOwnedPending` → `updateRequest` → `PlaneDeploySyncService.onEdited`. Admins may edit foreign
+     * requests in the browser, deliberately not via the API.
      */
     @PatchMapping("/deploy-requests/{id}")
     fun edit(
@@ -212,7 +213,7 @@ class ApiV1Controller(
         dto(saved)
     }
 
-    /** Eigene **PENDING**-Anfrage zurückziehen (`deploy:edit`), wie „Zurückziehen“ im Browser. */
+    /** Withdraws an own **PENDING** request (`deploy:edit`), like "Withdraw" in the browser. */
     @DeleteMapping("/deploy-requests/{id}")
     fun withdraw(authentication: Authentication, @PathVariable id: Long, request: HttpServletRequest): Map<String, Any?> =
         ApiV1.logged(request) {
@@ -241,8 +242,8 @@ class ApiV1Controller(
     }
 
     /**
-     * Ordner unter `resources/` auf einem Testserver (`deploy:browse`), wie der Datei-Browser beim Anlegen.
-     * Ohne `server` der voreingestellte Quellserver. Jeder Aufruf kann ein SSH-Aufruf sein, daher eigenes Limit.
+     * Folders under `resources/` on a test server (`deploy:browse`), like the file browser when creating.
+     * Without `server` the default source server. Every call may be an SSH call, hence its own limit.
      */
     @GetMapping("/dev-files")
     fun devFiles(
@@ -274,7 +275,7 @@ class ApiV1Controller(
     private fun ownPending(principal: ApiPrincipal, id: Long): DeployRequest {
         deployRequestService.findOwnedPending(id, ApiV1.owner(webUserRepository, principal))?.let { return it }
         val other = deployRequestRepository.findById(id).orElse(null)
-        // Fremde Anfrage = 404 wie beim Lesen; eigene, aber schon freigegebene = 409
+        // Foreign request = 404 as when reading; own but already approved = 409
         if (other == null || other.createdBy.id != principal.webUserId) {
             throw ApiRequestException(404, "NOT_FOUND", "Keine eigene Deploy-Anfrage mit dieser ID.")
         }

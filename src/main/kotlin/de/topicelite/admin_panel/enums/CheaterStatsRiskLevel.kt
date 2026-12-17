@@ -1,14 +1,13 @@
 package de.topicelite.admin_panel.enums
 
 /**
- * Risiko-Einstufung, wie CheaterStats sie in `threadscore.level` und `summary.riskLevel` liefert.
+ * Risk level as CheaterStats returns it in `threadscore.level` and `summary.riskLevel`.
  *
- * Die Reihenfolge der Werte **ist** die Rangfolge — Vergleiche laufen über `ordinal`. Wer hier
- * einen Wert einschiebt, verschiebt damit die Bedeutung jeder konfigurierten Schwelle. Neue
- * Stufen deshalb nur am Ende anhängen oder alle Policies mit anpassen.
+ * The order of the values **is** the ranking: comparisons use `ordinal`. Inserting a value shifts the
+ * meaning of every configured threshold, so append new levels at the end or adjust all policies.
  */
 enum class CheaterStatsRiskLevel(
-    /** Deutsch, steht im Treffer-Text (Discord-Meldung, Bann-Grund); auf Seiten [labelKey]. */
+    /** German; appears in the hit text (Discord message, ban reason). Pages use [labelKey]. */
     val displayName: String,
     val color: String,
 ) : de.topicelite.admin_panel.i18n.Translatable {
@@ -20,16 +19,15 @@ enum class CheaterStatsRiskLevel(
 
     override val labelKey: String get() = "cheaterstats.risk." + name.lowercase()
 
-    /** `true`, wenn diese Stufe mindestens so hoch ist wie [other]. */
     fun atLeast(other: CheaterStatsRiskLevel): Boolean = this.ordinal >= other.ordinal
 
     companion object {
         /**
-         * Liest den Wert der API, unabhängig von Schreibweise (`high`, `HIGH`, `High`).
+         * Reads the API value case-insensitively (`high`, `HIGH`, `High`).
          *
-         * Gibt bei einem **unbekannten** Wert `null` zurück statt auf [LOW] zu fallen: Ein neuer
-         * Wert von CheaterStats würde sonst still als „harmlos" durchgehen. `null` heißt „keine
-         * Aussage" und löst damit auch keine Schwelle aus.
+         * Returns `null` for an **unknown** value instead of falling back to [LOW]; otherwise a new
+         * CheaterStats value would silently pass as harmless. `null` means "no statement" and
+         * triggers no threshold.
          */
         fun fromApi(raw: String?): CheaterStatsRiskLevel? {
             val value = raw?.trim()?.uppercase() ?: return null

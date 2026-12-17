@@ -3,7 +3,7 @@ package de.topicelite.admin_panel.enums
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Das Ankauf-Skript zahlt nur bei exakt `'black'` Schwarzgeld aus — alles andere ist Bargeld. */
+/** The sell script pays dirty money only for exactly `'black'`; anything else is cash. */
 class SellCurrencyTest {
 
     @Test

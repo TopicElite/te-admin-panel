@@ -46,7 +46,7 @@ import de.topicelite.admin_panel.settings.AuditActor
 
 /**
  * `/settings`: settings of the register ([SettingsRegistry]) in one tab per [SettingCategory], plus
- * the module switches and the audit log. Administrators only, like the admin pages; the tab "Anmeldung"
+ * the module switches and the audit log. Administrators only, like the admin pages; the tab "Login"
  * (login provider) only owners may change. Built entirely
  * from the registers — a new setting or category needs no change here. Docs: `docs/configuration.md`.
  */

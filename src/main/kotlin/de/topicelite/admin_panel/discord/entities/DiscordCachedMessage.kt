@@ -14,17 +14,15 @@ import java.time.LocalDateTime
 import org.hibernate.Length
 
 /**
- * Zwischenspeicher für Discord-Nachrichten, damit Bearbeiten- und Löschen-Logs den Inhalt zeigen
- * können — JDA liefert bei Update/Delete nur die neue Fassung bzw. nur die ID.
+ * Cache of Discord messages so that edit and delete logs can show the content: on update JDA delivers only the new
+ * version, on delete only the id.
  *
- * **Natürliche ID:** `messageId` ist die Discord-Snowflake, nicht generiert, keine Sequence.
- * Geschrieben wird nur gepuffert vom [de.topicelite.admin_panel.discord.services.DiscordMessageCacheService];
- * die Aufbewahrung (1–30 Tage) räumt dessen nächtlicher Job ab. Inhalte erscheinen nur in den
- * Log-Kanälen, nie im Panel.
+ * **Natural id:** `messageId` is the Discord snowflake, not generated. Writes are buffered by
+ * [de.topicelite.admin_panel.discord.services.DiscordMessageCacheService], whose nightly job enforces the retention
+ * (1–30 days). Content shows only in the log channels, never in the panel.
  *
- * **[Persistable]:** Bei vorgegebener ID hielte Spring Data jede Zeile für bestehend und
- * schickte vor jedem Insert ein SELECT (`merge`). Neue Objekte melden sich deshalb als neu;
- * geladene/gespeicherte nicht mehr, damit Bearbeitungen als UPDATE laufen.
+ * **[Persistable]:** with an assigned id Spring Data would treat every row as existing and SELECT before each
+ * insert (`merge`). New objects therefore report as new, loaded or saved ones no longer, so edits run as UPDATE.
  */
 @Entity
 @Table(
@@ -45,15 +43,15 @@ class DiscordCachedMessage(
     @Column(name = "author_name", length = 100)
     var authorName: String = "",
 
-    /** Bis 4000 Zeichen (Nitro-Limit). */
+    /** Up to 4000 characters (Nitro limit). */
     @Column(length = Length.LONG32)
     var content: String = "",
 
-    /** Je Anhang eine Zeile `dateiname|url` — CDN-Links laufen ab, geloggt wird nur der Name. */
+    /** One line `filename|url` per attachment; CDN links expire, only the name is logged. */
     @Column(length = Length.LONG32)
     var attachments: String = "",
 
-    /** UTC; Grundlage der Aufbewahrungsfrist. */
+    /** UTC; basis of the retention period. */
     @Column(name = "created_at")
     var createdAt: LocalDateTime = utcNow(),
 
@@ -73,11 +71,11 @@ class DiscordCachedMessage(
         isNewEntry = false
     }
 
-    /** Losgelöste Kopie — Lookups geben nie das Objekt aus dem Schreibpuffer heraus. */
+    /** Detached copy: lookups never hand out the object from the write buffer. */
     fun copy(): DiscordCachedMessage =
         DiscordCachedMessage(messageId, channelId, authorId, authorName, content, attachments, createdAt, editedAt)
 
-    /** Nur die Dateinamen der Anhänge (die URLs sind signiert und verfallen). */
+    /** Attachment file names only (the URLs are signed and expire). */
     fun attachmentNames(): List<String> =
         attachments.lines().filter { it.isNotBlank() }.map { it.substringBefore('|') }
 }

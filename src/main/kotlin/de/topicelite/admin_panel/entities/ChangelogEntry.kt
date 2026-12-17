@@ -18,9 +18,9 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Eine Changelog-Zeile, gelöst von der Deploy-Anfrage (Konzept Stufe 2). Eine Anfrage hat 0 bis n
- * Zeilen, eine Zeile kann auch ohne Anfrage existieren. Die Anfrage-ID steht als Zahl, nicht als
- * Fremdschlüssel: zurückgezogene Anfragen werden gelöscht, ihre Zeilen räumt der Dienst mit weg.
+ * A changelog line, decoupled from the deploy request. A request has 0 to n lines, and a line may exist
+ * without a request. The request ID is a plain number, not a foreign key: withdrawn requests are deleted and
+ * the service removes their lines too.
  */
 @Entity
 @Table(indexes = [Index(columnList = "status"), Index(columnList = "deployRequestId")])

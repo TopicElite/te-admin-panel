@@ -1,34 +1,32 @@
 package de.topicelite.admin_panel.enums
 
 /**
- * Die Endpunkte der CheaterStats-API v2 samt ihrer Token-Kosten.
+ * The endpoints of the CheaterStats API v2 with their token costs.
  *
- * Doku: https://docs.cheaterstats.cc/docs — die Preise stehen dort und werden hier gespiegelt,
- * damit das Panel den Verbrauch **vor** dem Aufruf kennt (Budget-Prüfung) und ihn **nach** dem
- * Aufruf mitschreiben kann.
+ * Docs: https://docs.cheaterstats.cc/docs. The prices are mirrored here so the panel knows the cost
+ * **before** a call (budget check) and can record it **after** the call.
  *
- * ⚠️ [tokenCost] ist eine Kopie einer fremden Preisliste. Ändert CheaterStats die Preise, stimmt
- * die Zahl hier still nicht mehr. Deshalb wird auf jedem Snapshot der Preis **zum Abrufzeitpunkt**
- * mitgeschrieben, statt ihn später aus dem Enum nachzuschlagen — sonst würde eine Preisänderung
- * rückwirkend die gesamte Verbrauchshistorie verfälschen. Die Gegenprobe liefert `apikeystats`
- * (kostenlos): weicht unsere Summe von `tokensUsed` ab, stimmt entweder die Preisliste nicht mehr
- * oder es benutzt noch jemand denselben Key.
+ * ⚠️ [tokenCost] copies a third-party price list; if CheaterStats changes its prices, this number is
+ * silently wrong. That is why every snapshot records the price **at call time** instead of looking it up
+ * later, otherwise a price change would rewrite the whole usage history. `apikeystats` (free) is the
+ * cross-check: if our sum differs from `tokensUsed`, either the price list is stale or someone else
+ * uses the same key.
  */
 enum class CheaterStatsEndpoint(
     val displayName: String,
-    /** Pfad relativ zur Basis-URL, ohne führenden Schrägstrich. */
+    /** Path relative to the base URL, without a leading slash. */
     val path: String,
-    /** Name des Query-Parameters, der die gesuchte Identität trägt. */
+    /** Name of the query parameter carrying the identity looked up. */
     val queryParam: String,
     val tokenCost: Int,
-    /** false = liefert nie ein Ban-Signal (reine Verwaltungsabfrage). */
+    /** false = never yields a ban signal (administrative query only). */
     val supportsBanSignal: Boolean = true,
     /**
-     * Welche Kennzahlen dieser Endpunkt liefert und die deshalb als Schwelle einstellbar sind.
+     * The metrics this endpoint returns, and therefore the ones configurable as thresholds.
      *
-     * ⚠️ Diese Liste **muss** zum passenden Zweig in `CheaterStatsSignalEvaluator.match` passen.
-     * Sie steuert, was die Konfigurationsseite anbietet; eine Kennzahl, die hier steht, aber dort
-     * fehlt, wäre ein Feld ohne Wirkung — genau der Zustand, in dem `checkUser` bis v1.55.0 war.
+     * ⚠️ This list **must** match the corresponding branch in `CheaterStatsSignalEvaluator.match`.
+     * It drives what the configuration page offers; a metric listed here but missing there would be
+     * a field without effect.
      */
     val metrics: List<CheaterStatsMetric> = emptyList(),
 ) : de.topicelite.admin_panel.i18n.Translatable {
@@ -77,15 +75,11 @@ enum class CheaterStatsEndpoint(
     APIKEY_STATS("Kontingent-Status", "apikeystats", "", 0, supportsBanSignal = false),
     ;
 
-    /** Kostet der Endpunkt Tokens? `apikeystats` ist der einzige kostenlose. */
+    /** `apikeystats` is the only free endpoint. */
     val isFree: Boolean get() = tokenCost == 0
 
-    /** Lässt sich für diesen Endpunkt überhaupt eine Schwelle einstellen? */
     val isConfigurable: Boolean get() = metrics.isNotEmpty()
 
-    /**
-     * Name auf umgestellten Seiten (`user.cs.endpoint.*`, Nutzerakte). [displayName] bleibt deutsch,
-     * weil er in Ban-Gründen, Discord-Meldungen und gespeicherten Fehlern steht.
-     */
+    /** [displayName] stays German because it appears in ban reasons, Discord messages and stored errors. */
     override val labelKey: String get() = "user.cs.endpoint." + name.lowercase().replace('_', '-')
 }

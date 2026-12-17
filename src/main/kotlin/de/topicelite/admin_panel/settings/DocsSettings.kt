@@ -1,7 +1,7 @@
 package de.topicelite.admin_panel.settings
 
 /**
- * Address of the documentation website (tab "Betrieb"). The panel shows the user guide itself under `/docs`
+ * Address of the documentation website (tab "Operations"). The panel shows the user guide itself under `/docs`
  * and links the other two parts of the documentation, Administration and Development, to this website.
  * Public docs: `docs/configuration.md`.
  */

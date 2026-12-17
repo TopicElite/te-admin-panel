@@ -1,11 +1,11 @@
 /* =============================================
-   Massen-Entbannung (/bans/mass-unban)
+   Mass unban (/bans/mass-unban)
 
-   - Auswahl in der Vorschau (und bei den Nachzüglern): zählt die Panel-Banns der
-     angehakten Zeilen (data-bans) und setzt daraus Knopftext und die Zahl, die im
-     Bestätigungsdialog eingetippt werden muss (data-te-expect, te-dialog.js).
-     Die verbindliche Prüfung macht der Server (BanMassRevokeService).
-   - Detailseite: solange die Aktion läuft, alle 4 s neu laden (data-mr-running).
+   - Selection in the preview (and among the stragglers): counts the panel bans of the
+     ticked rows (data-bans) and derives the button text and the number that has to be
+     typed in the confirmation dialog (data-te-expect, te-dialog.js).
+     The binding check happens on the server (BanMassRevokeService).
+   - Detail page: reload every 4 s while the action runs (data-mr-running).
    ============================================= */
 (function () {
     function initSelect(form) {

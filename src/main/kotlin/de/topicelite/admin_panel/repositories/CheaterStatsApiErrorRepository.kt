@@ -14,11 +14,11 @@ import java.time.LocalDateTime
 interface CheaterStatsApiErrorRepository : JpaRepository<CheaterStatsApiError, Long> {
 
     /**
-     * Die offene Zeile für ein Fehlerbild innerhalb des Dedup-Fensters.
+     * The open row for an error pattern within the dedup window.
      *
-     * `httpStatus` ist bei Timeouts `null`, deshalb `(:httpStatus IS NULL AND e.httpStatus IS NULL)`
-     * statt `=` — ein `= NULL` träfe in SQL nie zu und würde für jeden Timeout eine neue Zeile
-     * anlegen, also genau die Zeilenflut erzeugen, die die Zusammenfassung verhindern soll.
+     * `httpStatus` is `null` on timeouts, hence `(:httpStatus IS NULL AND e.httpStatus IS NULL)` instead of
+     * `=`: `= NULL` never matches in SQL and would create a new row for every timeout, the very flood the
+     * grouping is meant to prevent.
      */
     @Query(
         """
@@ -39,10 +39,10 @@ interface CheaterStatsApiErrorRepository : JpaRepository<CheaterStatsApiError, L
     ): CheaterStatsApiError?
 
     /**
-     * Zählt einen bestehenden Fehler hoch, ohne ihn vorher zu laden.
+     * Increments an existing error without loading it first.
      *
-     * Bewusst als UPDATE und nicht als Lesen-Ändern-Speichern: der Zähler läuft im Connect-Pfad
-     * und zwei gleichzeitige Connects würden sich sonst gegenseitig überschreiben.
+     * Deliberately an UPDATE, not read-modify-write: the counter runs in the connect path, and two concurrent
+     * connects would otherwise overwrite each other.
      */
     @Modifying
     @Query(
@@ -68,7 +68,7 @@ interface CheaterStatsApiErrorRepository : JpaRepository<CheaterStatsApiError, L
     )
     fun findAllPaged(pageable: Pageable): Page<CheaterStatsApiError>
 
-    /** Für das Warn-Badge in der Navigation bzw. auf der Config-Seite. */
+    /** For the warning badge in the navigation and on the config page. */
     fun countByAcknowledgedAtIsNull(): Long
 
     fun deleteByLastOccurredAtBefore(cutoff: LocalDateTime): Long

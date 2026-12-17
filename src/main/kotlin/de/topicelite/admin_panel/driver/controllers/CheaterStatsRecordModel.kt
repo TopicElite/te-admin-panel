@@ -11,9 +11,9 @@ import de.topicelite.admin_panel.services.security.CheaterStatsPresentationServi
 import org.springframework.ui.Model
 
 /**
- * Model-Attribute des CheaterStats-Blocks der Akte (`user/view.html`, `fragments/cheaterstats.html`) —
- * beim Seitenaufbau und nach einer AJAX-Prüfung. Die Namen müssen den `th:with`-Variablen der
- * parameterlosen Fragmente entsprechen
+ * Model attributes of the record's CheaterStats block (`user/view.html`, `fragments/cheaterstats.html`) —
+ * on page load and after an AJAX check. The names must match the `th:with` variables of the
+ * parameterless fragments.
  */
 class CheaterStatsRecordModel(
     private val entryRepository: CheaterStatsEntryRepository,
@@ -22,7 +22,7 @@ class CheaterStatsRecordModel(
     private val presentationService: CheaterStatsPresentationService,
 ) {
 
-    /** Alle Karten des Security-Reiters beim Seitenaufbau. */
+    /** All cards of the security tab on page load. */
     fun addSecurityTab(model: Model, user: User, webUser: WebUser) {
         val entries = entryRepository.findByUserOrderByDetectedAtDesc(user)
         model.addAttribute("cheaterStatsEntries", entries)
@@ -31,8 +31,8 @@ class CheaterStatsRecordModel(
         val policies = policyService.getPolicies()
         model.addAttribute("csSnapshots", snapshots)
         model.addAttribute("csPolicies", policies)
-        // `CHECK_USER` hat einen eigenen Reiter („Server-Einträge") — er darf hier NICHT
-        // mitlaufen, sonst steht dieselbe Abfrage zweimal auf der Seite.
+        // `CHECK_USER` has its own tab ("Server entries") — it must NOT run here too,
+        // otherwise the same query appears twice on the page.
         model.addAttribute(
             "csOtherEndpoints",
             CheaterStatsEndpoint.entries.filter {
@@ -53,7 +53,7 @@ class CheaterStatsRecordModel(
         model.addAttribute("cheaterStatsLastChecked", lastChecked(snapshots, entries.maxOfOrNull { it.lastChecked }))
     }
 
-    /** Fragment `serverPane` (Endpunkt `CHECK_USER`) nach einer Prüfung; ohne User der leere Stand. */
+    /** Fragment `serverPane` (endpoint `CHECK_USER`) after a check; without a user the empty state. */
     fun addServerPane(model: Model, user: User?) {
         val snapshots = user?.let { latestSnapshots(it) } ?: emptyMap()
         val entries = user?.let { entryRepository.findByUserOrderByDetectedAtDesc(it) } ?: emptyList()
@@ -69,7 +69,7 @@ class CheaterStatsRecordModel(
         )
     }
 
-    /** Fragment `endpointCard` eines anderen Endpunkts nach einer Prüfung. */
+    /** Fragment `endpointCard` of another endpoint after a check. */
     fun addEndpointCard(model: Model, user: User?, endpoint: CheaterStatsEndpoint) {
         val snapshots = user?.let { latestSnapshots(it) } ?: emptyMap()
         val policy = policyService.getPolicy(endpoint)
@@ -79,15 +79,15 @@ class CheaterStatsRecordModel(
         model.addAttribute("csCard", presentationService.buildCard(endpoint, snapshots[endpoint], policy))
     }
 
-    /** Je Endpunkt der zuletzt gespeicherte Snapshot — eine Query, nicht eine je Endpunkt (sortiert `fetchedAt DESC`). */
+    /** Latest stored snapshot per endpoint — one query, not one per endpoint (sorted `fetchedAt DESC`). */
     private fun latestSnapshots(user: User): Map<CheaterStatsEndpoint, CheaterStatsSnapshot> =
         snapshotRepository.findByUserOrderedForCards(user)
             .groupBy { it.endpoint }
             .mapValues { (_, list) -> list.first() }
 
     /**
-     * „Zuletzt geprüft" bevorzugt aus dem Snapshot: der entsteht auch bei sauberem Ergebnis, die
-     * Treffer-Einträge nur bei Treffern.
+     * "Last checked" preferably from the snapshot: it is created for clean results too, hit entries
+     * only for hits.
      */
     private fun lastChecked(snapshots: Map<CheaterStatsEndpoint, CheaterStatsSnapshot>, lastEntry: java.time.LocalDateTime?) =
         snapshots[CheaterStatsEndpoint.CHECK_USER]?.fetchedAt ?: lastEntry

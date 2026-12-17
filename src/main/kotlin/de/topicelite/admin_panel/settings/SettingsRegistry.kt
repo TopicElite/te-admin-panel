@@ -62,7 +62,7 @@ object DiscordSettings {
 }
 
 /**
- * Login providers (tab "Anmeldung"). Discord OAuth2 of the panel's own Discord application; without
+ * Login providers (tab "Login"). Discord OAuth2 of the panel's own Discord application; without
  * both values the panel starts in setup mode (`docs/owner-and-permissions.md`). Only owners change them.
  */
 object LoginSettings {

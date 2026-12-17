@@ -8,10 +8,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Die Design-Defaults SIND das bisherige Aussehen des Panels (Pure Black, harte Kanten,
- * Akzent des Panels, komfortable Dichte). Ein geaenderter Default wuerde das Erscheinungsbild aller
- * Bestandsnutzer ohne deren Zutun umstellen — und muesste zusaetzlich die SQL-Defaults in den
- * `columnDefinition`s von WebUser sowie die `:root`-Werte in main.css nachziehen.
+ * The design defaults ARE the panel's standard look (pure black, hard edges, panel accent,
+ * comfortable density). A changed default would switch the look of all existing users without
+ * their doing, and would also need the SQL defaults in the `columnDefinition`s of WebUser and the
+ * `:root` values in main.css to follow.
  */
 class DesignPreferenceTest {
 
@@ -26,8 +26,8 @@ class DesignPreferenceTest {
 
     @Test
     fun `Enum-Namen passen zu den data-Attribut-Selektoren im CSS`() {
-        // Das Inline-Skript der Head-Fragmente setzt name().lowercase() als data-Attribut;
-        // main.css selektiert exakt diese Strings. Umbenennen bricht die Kopplung still.
+        // The inline script of the head fragments sets name().lowercase() as a data attribute;
+        // main.css selects exactly these strings. Renaming silently breaks the coupling.
         assertEquals("pure_black", DesignTheme.PURE_BLACK.name.lowercase())
         assertEquals("rounded", DesignCorners.ROUNDED.name.lowercase())
         assertEquals("panel", DesignAccent.PANEL.name.lowercase())

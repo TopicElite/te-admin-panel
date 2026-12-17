@@ -1,10 +1,10 @@
 /*
- * Wandelt <textarea class="lua-editor"> in einen CodeMirror-Lua-Editor (Syntax-Highlighting).
- * CodeMirror.fromTextArea synchronisiert den Inhalt beim Absenden automatisch zurück ins Textarea,
- * daher funktioniert der normale Form-POST unverändert.
+ * Turns <textarea class="lua-editor"> into a CodeMirror Lua editor (syntax highlighting).
+ * CodeMirror.fromTextArea syncs the content back into the textarea on submit,
+ * so the normal form POST works unchanged.
  */
 (function () {
-    // Styles liegen in admin.css (render-blockend im Head).
+    // Styles live in admin.css (render-blocking in the head).
     function initAll() {
         if (typeof CodeMirror === 'undefined') return;
         document.querySelectorAll('textarea.lua-editor').forEach(function (ta) {
@@ -22,7 +22,7 @@
             cm.setSize(null, (ta.rows ? ta.rows * 18 : 140));
             ta._cm = cm;
         });
-        // In eingeklappten <details> gerenderte Editoren müssen beim Öffnen neu berechnet werden.
+        // Editors rendered inside collapsed <details> must be refreshed when opened.
         document.querySelectorAll('details').forEach(function (d) {
             d.addEventListener('toggle', function () {
                 if (!d.open) return;

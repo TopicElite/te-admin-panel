@@ -6,8 +6,8 @@ import org.springframework.stereotype.Component
 import org.springframework.web.servlet.HandlerInterceptor
 
 /**
- * Answers every route of a switched-off module with 404, as if it did not exist (security measure
- * S11). Registered for all paths in `WebConfig`, including `/api/v1/…`, which the session
+ * Answers every route of a switched-off module with 404, as if it did not exist.
+ * Registered for all paths in `WebConfig`, including `/api/v1/…`, which the session
  * interceptor leaves out.
  *
  * Bridge routes ([BRIDGE_PREFIXES], called by te_bridge, signed with the server's bridge key) answer **204** instead:

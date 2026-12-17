@@ -12,9 +12,8 @@ import java.time.LocalDateTime
 interface FactionWarnRepository : JpaRepository<FactionWarn, Long> {
 
     /**
-     * **Aufsteigend** — das ist die Grundlage der laufenden Warn-Nummer („2. Fraktionswarn").
-     * Die Nummer wird nicht gespeichert, sondern in `FactionWarnService.getWarns()` aus der
-     * Position in dieser Liste berechnet; die Anzeige dreht danach um.
+     * **Ascending**: the basis of the running warn number ("2nd faction warn"). The number is not stored but
+     * computed in `FactionWarnService.getWarns()` from the position in this list; the display reverses it afterwards.
      */
     @Query(
         """
@@ -28,9 +27,9 @@ interface FactionWarnRepository : JpaRepository<FactionWarn, Long> {
     fun findByFactionOrderByIssuedAtAsc(@Param("faction") faction: Faction): List<FactionWarn>
 
     /**
-     * Aktiv = nicht aufgehoben UND noch nicht abgelaufen. `:now` wird bewusst übergeben statt
-     * `CURRENT_TIMESTAMP` zu nutzen — die App speichert durchgängig UTC, der
-     * DB-Server läuft auf UTC. Muster: `UserTempBanRepository.findActiveTempBans`.
+     * Active = not revoked AND not expired yet. `:now` is passed in instead of using `CURRENT_TIMESTAMP`:
+     * the app stores UTC throughout, independent of the database server's clock. Same pattern as
+     * `UserTempBanRepository.findActiveTempBans`.
      */
     @Query(
         """
@@ -41,7 +40,7 @@ interface FactionWarnRepository : JpaRepository<FactionWarn, Long> {
     )
     fun findActiveWarns(@Param("faction") faction: Faction, @Param("now") now: LocalDateTime): List<FactionWarn>
 
-    /** Zähler für die Übersichtsliste — EINE Query für alle Fraktionen statt je Zeile eine. */
+    /** Counts for the overview list, ONE query for all factions instead of one per row. */
     @Query(
         """
         SELECT w.faction.id, COUNT(w) FROM FactionWarn w
@@ -51,7 +50,7 @@ interface FactionWarnRepository : JpaRepository<FactionWarn, Long> {
     )
     fun countActiveGroupedByFaction(@Param("now") now: LocalDateTime): List<Array<Any>>
 
-    /** Gesamtzahl der zählenden (= nicht aufgehobenen) Warns je Fraktion, inkl. abgelaufener. */
+    /** Total of counting (= not revoked) warns per faction, expired ones included. */
     @Query(
         """
         SELECT w.faction.id, COUNT(w) FROM FactionWarn w

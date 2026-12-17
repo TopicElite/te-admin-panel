@@ -11,11 +11,11 @@ import java.time.LocalDateTime
 import jakarta.persistence.GenerationType
 
 /**
- * „Regeln akzeptiert am“: eine Zeile je Discord-Konto, geschrieben vom Regel-Fenster der
- * Verifizierung (bzw. dessen Ausweich-Nachricht). Erneutes Bestätigen überschreibt [acceptedAt].
+ * "Rules accepted at": one row per Discord account, written by the rules dialog of the verification (or its
+ * fallback message). Confirming again overwrites [acceptedAt].
  *
- * Bewusst eigene Tabelle statt Spalte an `User`: Neue Discord-Mitglieder haben oft noch keinen
- * `User`, und die Verifizierung soll keine Spieler-Entity anfassen.
+ * A table of its own instead of a column on `User`: new Discord members often have no `User` yet, and the
+ * verification must not touch a player entity.
  */
 @Entity
 @Table(
@@ -29,7 +29,7 @@ class DiscordRulesAcceptance(
     /** UTC (`time/SystemTime`). */
     var acceptedAt: LocalDateTime = utcNow(),
 
-    /** `true` = über die Ausweich-Nachricht („Formular lädt nicht?“), sonst über das Fenster. */
+    /** `true` = through the fallback message ("Form not loading?"), otherwise through the dialog. */
     @Column(nullable = false)
     var viaFallback: Boolean = false,
 

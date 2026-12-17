@@ -26,8 +26,8 @@ import java.time.Duration
 import java.time.LocalDateTime
 
 /**
- * Fachlogik der Support-Bewertungen: Anfragen anlegen, Sterne und Rezension speichern, Auswertung.
- * Discord-Seite (Thread, Buttons): `SupportRatingDiscordService`.
+ * Domain logic of support ratings: create requests, store stars and review, evaluation. Discord side
+ * (thread, buttons): `SupportRatingDiscordService`.
  */
 @Service
 @Transactional
@@ -57,10 +57,10 @@ class SupportRatingService(
         private val FILTER_MAX: LocalDateTime = LocalDateTime.of(2999, 1, 1, 0, 0)
 
         /**
-         * Welche Erinnerungsstufe (1–3) ist [now] fällig? `null`, wenn keine neue ansteht.
+         * Which reminder stage (1–3) is due at [now]? `null` if no new one is due.
          *
-         * Liefert bewusst nur die **jüngste** fällige Stufe: war das Panel länger aus, wird nicht
-         * jede verpasste Erinnerung nachgeholt, sondern genau eine.
+         * Deliberately returns only the **latest** due stage: if the panel was down for a while, it sends
+         * exactly one reminder instead of catching up on every missed one.
          */
         fun dueReminderStage(createdAt: LocalDateTime, remindersSent: Int, now: LocalDateTime, expiryHours: Long = DEFAULT_EXPIRY_HOURS): Int? {
             val hours = Duration.between(createdAt, now).toHours()
@@ -80,13 +80,13 @@ class SupportRatingService(
     fun findById(id: Long): SupportRating? = supportRatingRepository.findById(id).orElse(null)
 
     /**
-     * Legt die Anfrage für (Kanal, Spieler) an — oder liefert `null`, wenn es sie schon gibt oder
-     * kein Teamler im Kanal war. Die Zeile entsteht **vor** dem Thread, damit ein zweites
-     * Verlassen desselben Kanals keinen zweiten Thread auslöst.
+     * Creates the request for (channel, player), or returns `null` if it already exists or no staff
+     * member was in the channel. The row is created **before** the thread, so leaving the same channel
+     * a second time does not trigger a second thread.
      */
     fun createRequest(channelIdLong: Long, player: DiscordId, playerName: String): SupportRating? {
         val participants = voiceSupportParticipantRepository.findByChannelIdLong(channelIdLong)
-        // Wer selbst als Supporter im Kanal war, bewertet nicht.
+        // Someone who was in the channel as a supporter does not rate.
         if (participants.any { it.discordIdLong == player.value && it.isSupporter }) return null
         if (participants.none { it.isSupporter && it.discordIdLong != player.value }) return null
         if (supportRatingRepository.existsByChannelIdLongAndPlayerDiscordIdLong(channelIdLong, player.value)) return null
@@ -102,13 +102,13 @@ class SupportRatingService(
     }
 
     /**
-     * Discord-IDs der Teamler, die mit dem Spieler im Kanal waren. Sobald bewertet wurde, gilt der
-     * festgehaltene Stand; davor der aktuelle aus `voice_support_participant`.
+     * Discord IDs of the staff members who were in the channel with the player. Once rated, the recorded
+     * state counts; before that the current one from `voice_support_participant`.
      */
     fun getSupporterDiscordIds(rating: SupportRating): List<Long> {
         val fixed = supportRatingSupporterRepository.findByRatingIn(listOf(rating)).map { it.supporterDiscordIdLong }
         if (fixed.isNotEmpty()) return fixed
-        // Beim Ticket steht der Bearbeiter schon beim Anlegen fest (oder es ist eine Team-Bewertung).
+        // For tickets the assignee is fixed at creation (or it is a team rating).
         if (rating.source == SupportRatingSource.TICKET) return emptyList()
         return voiceSupportParticipantRepository.findByChannelIdLong(rating.channelIdLong)
             .filter { it.isSupporter && it.discordIdLong != rating.playerDiscordIdLong }
@@ -117,10 +117,9 @@ class SupportRatingService(
     }
 
     /**
-     * Anfrage zu einem geschlossenen Ticket. [supporter] ist der Teamler, dem das
-     * Ticket zugewiesen war — `null` bei einer Team-Bewertung, dann wird niemand eingetragen.
-     * Liefert `null`, wenn es für (Ticket-Kanal, Spieler) schon eine Anfrage gibt (Reopen + erneutes
-     * Schließen fragt nicht doppelt).
+     * Request for a closed ticket. [supporter] is the staff member the ticket was assigned to, `null`
+     * for a team rating, in which case nobody is recorded. Returns `null` if a request for (ticket
+     * channel, player) already exists (reopening and closing again does not ask twice).
      */
     fun createTicketRequest(
         ticketId: Long,
@@ -167,7 +166,7 @@ class SupportRatingService(
         supportRatingRepository.save(rating)
     }
 
-    /** Speichert die Sterne. Beim ersten Mal werden die beteiligten Teamler festgehalten. */
+    /** Stores the stars. The first time, the participating staff members are recorded. */
     fun rate(id: Long, stars: Int): SupportRating? {
         require(stars in MIN_STARS..MAX_STARS) { "Stars must be between 1 and 5." }
         val rating = findById(id) ?: return null
@@ -187,9 +186,9 @@ class SupportRatingService(
     }
 
     /**
-     * Speichert das abgeschickte Bewertungs-Formular: Sterne (wie [rate], inkl. Festhalten der
-     * Teamler), „Problem gelöst?", Stichworte und Rezension. `null`, wenn die Bewertung schon
-     * abgeschlossen oder gelöscht ist. Eine leere Rezension löscht eine frühere.
+     * Stores the submitted rating form: stars (like [rate], including recording the staff members),
+     * "problem solved?", tags and review. `null` if the rating is already closed or deleted. An empty
+     * review deletes an earlier one.
      */
     fun submitDetails(
         id: Long,
@@ -205,7 +204,7 @@ class SupportRatingService(
         return supportRatingRepository.save(rated)
     }
 
-    /** „Nicht bewerten": schließt die Anfrage. Bereits vergebene Sterne bleiben unberührt. */
+    /** "Do not rate": closes the request. Stars already given stay untouched. */
     fun decline(id: Long): SupportRating? {
         val rating = findById(id) ?: return null
         if (rating.status == SupportRatingStatus.OPEN) rating.status = SupportRatingStatus.DECLINED
@@ -213,7 +212,7 @@ class SupportRatingService(
         return supportRatingRepository.save(rating)
     }
 
-    /** Thread ist weg (Frist, „Fertig", von Hand gelöscht, nie erstellt). Ohne Sterne = abgelaufen. */
+    /** Thread is gone (deadline, "done", deleted by hand, never created). Without stars = expired. */
     fun markThreadClosed(id: Long) {
         val rating = findById(id) ?: return
         if (rating.status == SupportRatingStatus.OPEN) rating.status = SupportRatingStatus.EXPIRED
@@ -231,8 +230,8 @@ class SupportRatingService(
         supportRatingRepository.findByThreadClosedAtIsNullAndThreadIdLongIsNotNull()
 
     /**
-     * Soft-Delete. Liefert die Bewertung zurück, damit der Aufrufer einen noch offenen Thread
-     * mitlöschen kann; `null`, wenn es sie nicht gibt oder sie schon gelöscht ist.
+     * Soft delete. Returns the rating so the caller can delete a still open thread too; `null` if it does
+     * not exist or is already deleted.
      */
     fun softDelete(id: Long, actor: User): SupportRating? {
         val rating = findById(id) ?: return null
@@ -248,7 +247,7 @@ class SupportRatingService(
         return saved
     }
 
-    /** Die Filter-Parameter der drei Abfragen; `any…` schaltet einen Filter ab. */
+    /** Filter parameters of the three queries; `any…` disables a filter. */
     private class RatingQuery(filter: SupportRatingFilter) {
         val starsMin = filter.stars ?: MIN_STARS
         val starsMax = filter.stars ?: MAX_STARS
@@ -290,13 +289,13 @@ class SupportRatingService(
         )
     }
 
-    /** Häufigste zuerst, bei Gleichstand in Enum-Reihenfolge. */
+    /** Most frequent first, ties in enum order. */
     private fun tagCounts(tags: List<SupportRatingTag>): List<SupportRatingTagCount> =
         tags.groupingBy { it }.eachCount()
             .map { (tag, count) -> SupportRatingTagCount(tag, count) }
             .sortedWith(compareByDescending<SupportRatingTagCount> { it.count }.thenBy { it.tag.ordinal })
 
-    /** Reichert Bewertungen um Teamler-Namen und die Info an, ob der Spieler eine Akte hat. */
+    /** Enriches ratings with staff names and whether the player has a user record. */
     fun toRows(ratings: List<SupportRating>): List<SupportRatingRow> {
         if (ratings.isEmpty()) return emptyList()
         val supporterIdsByRating = supportRatingSupporterRepository.findByRatingIn(ratings)
@@ -322,9 +321,9 @@ class SupportRatingService(
     }
 
     /**
-     * Ø Sterne je WebUser im Zeitraum `[from, to)`, gezählt nach dem Zeitpunkt des Supports.
-     * Eine Sammel-Query für den ganzen Team-Bestand — dieselbe Methode für die Übersicht und den
-     * Support-Tab beim WebUser, damit beide nie auseinanderlaufen.
+     * Average stars per WebUser in the period `[from, to)`, counted by the time of support. One aggregate
+     * query for the whole team; the same method serves the overview and the WebUser support tab so the
+     * two never diverge.
      */
     fun getRatingAverageGrouped(webUsers: List<WebUser>, from: LocalDateTime, to: LocalDateTime): Map<Long, RatingAverage> {
         val webUserIdByDiscordId = webUserIdsByDiscordId(webUsers)

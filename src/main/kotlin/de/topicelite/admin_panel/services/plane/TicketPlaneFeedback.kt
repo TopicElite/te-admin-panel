@@ -31,9 +31,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * Rückkanal Plane → Ticket: Status, Zuweisungen und Kommentare als Zeile in den internen Thread, bei
- * Deployed / Auf Dem Live / Ablehnung ein Antwortvorschlag. Alles läuft auf dem eigenen Thread
- * `ticket-plane`, deshalb sind `complete()`-Aufrufe erlaubt.
+ * Back channel Plane → ticket: state, assignments and comments as a line in the internal thread, plus a
+ * reply proposal on Deployed / live / rejection. Everything runs on the dedicated `ticket-plane` thread,
+ * so `complete()` calls are allowed.
  */
 internal class TicketPlaneFeedback(
     private val planeConfig: PlaneConfig,
@@ -49,7 +49,7 @@ internal class TicketPlaneFeedback(
     private val bot: BotTexts,
 ) {
     private companion object {
-        /** Plane meldet eine Zuweisung zweimal (`assignees`/`assignee_ids`). */
+        /** Plane reports an assignment twice (`assignees`/`assignee_ids`). */
         const val ASSIGNMENT_DEDUP_MILLIS = 2 * 60 * 1000L
         const val COMMENT_QUOTE_MAX = 1500
         val STATE_FIELDS = setOf("state", "state_id")
@@ -60,7 +60,7 @@ internal class TicketPlaneFeedback(
         Thread(r, "ticket-plane").apply { isDaemon = true }
     }
 
-    /** Arbeitselement → letzter Akteur, solange eine Statusprüfung ansteht. */
+    /** Work item → last actor, while a state check is pending. */
     private val pendingStateChecks = ConcurrentHashMap<String, String>()
 
     private val recentAssignments = ConcurrentHashMap<String, Long>()
@@ -92,7 +92,7 @@ internal class TicketPlaneFeedback(
         }
     }
 
-    /** Plane schickt `state` und `state_id` getrennt; die erste Meldung plant die Prüfung. */
+    /** Plane sends `state` and `state_id` separately; the first one schedules the check. */
     private fun scheduleStateCheck(issueId: String, actor: String) {
         if (pendingStateChecks.put(issueId, actor) == null) {
             executor.schedule(Runnable { safe { runStateCheck(issueId) } }, TicketPlaneService.STATE_DEBOUNCE_S, TimeUnit.SECONDS)
@@ -118,7 +118,7 @@ internal class TicketPlaneFeedback(
         }
     }
 
-    /** Nach dem Sammeln den aktuellen Status lesen; kurze Zwischenstände gehen bewusst unter. */
+    /** Reads the current state after collecting; short intermediate states are dropped on purpose. */
     private fun runStateCheck(issueId: String) {
         val actor = pendingStateChecks.remove(issueId) ?: bot.get("bot.plane.unknown-actor")
         val links = linkRepository.findAllByPlaneIssueIdAndResolvedAtIsNull(issueId)
@@ -163,7 +163,7 @@ internal class TicketPlaneFeedback(
         }
     }
 
-    /** Kanal gelöscht: der Spieler hört nur noch „Auf Dem Live“, automatisch und einmal. */
+    /** Channel deleted: the player only hears about going live, automatically and once. */
     private fun notifyLiveAfterDeletion(link: PlaneTicketLink, ticket: Ticket) {
         val alreadySent = replyRepository.findAllByLinkIdOrderByCreatedAtAsc(link.id!!)
             .any { it.kind == PlaneTicketReplyKind.LIVE && it.status == PlaneTicketReplyStatus.AUTO }

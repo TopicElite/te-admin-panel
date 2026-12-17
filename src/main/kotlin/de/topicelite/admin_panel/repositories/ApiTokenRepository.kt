@@ -19,7 +19,7 @@ interface ApiTokenRepository : JpaRepository<ApiToken, Long> {
     @Query("SELECT COUNT(t) FROM ApiToken t WHERE t.owner.id = :ownerId AND t.revokedAt IS NULL AND t.expiresAt > :now")
     fun countActive(@Param("ownerId") ownerId: Long, @Param("now") now: LocalDateTime): Long
 
-    /** IDs der noch nicht widerrufenen Tokens — für das Protokoll vor [revokeAllForOwner]. */
+    /** IDs of the tokens not revoked yet, for the audit log before [revokeAllForOwner]. */
     @Query("SELECT t.id FROM ApiToken t WHERE t.owner.id = :ownerId AND t.revokedAt IS NULL")
     fun findUnrevokedIds(@Param("ownerId") ownerId: Long): List<Long>
 
@@ -27,7 +27,7 @@ interface ApiTokenRepository : JpaRepository<ApiToken, Long> {
     @Query("UPDATE ApiToken t SET t.revokedAt = :now, t.revokeReason = :reason WHERE t.owner.id = :ownerId AND t.revokedAt IS NULL")
     fun revokeAllForOwner(@Param("ownerId") ownerId: Long, @Param("reason") reason: String, @Param("now") now: LocalDateTime): Int
 
-    /** Isoliertes UPDATE: das geladene Entity bleibt unberührt (kein Dirty Checking auf owner/scopes). */
+    /** Isolated UPDATE: the loaded entity stays untouched (no dirty checking on owner/scopes). */
     @Modifying
     @Query("UPDATE ApiToken t SET t.lastUsedAt = :at, t.lastUsedIp = :ip WHERE t.id = :id")
     fun touch(@Param("id") id: Long, @Param("at") at: LocalDateTime, @Param("ip") ip: String?): Int

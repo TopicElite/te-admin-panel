@@ -1,34 +1,34 @@
 /* =============================================
-   Delegierte Seiten-Aktionen — ersetzt Inline-Handler (onclick= & Co.)
+   Delegated page actions — replace inline handlers (onclick= and friends)
 
-   Die Content-Security-Policy erlaubt Skripte nur aus Dateien und aus
-   <script>-Blöcken mit der Nonce der Anfrage; ein onclick="…" im Markup
-   läuft dann nicht mehr (docs/security.md). Statt eines Handlers trägt das
-   Element den NAMEN einer Aktion, die Seite registriert die Aktion einmal:
+   The Content Security Policy allows scripts only from files and from
+   <script> blocks carrying the request nonce; an onclick="…" in the markup
+   does not run (docs/security.md). Instead of a handler the element carries
+   the NAME of an action, and the page registers the action once:
 
      <button data-action="openCreate">            → click
      <select data-action-change="applyTemplate">  → change
      <input  data-action-input="filter">          → input
      <input  data-action-keyup="filter">          → keyup
      <form   data-action-submit="save">           → submit
-     <img    data-action-error="hideImage">       → error (Bild lädt nicht)
+     <img    data-action-error="hideImage">       → error (image fails to load)
 
      TEActions.register({
          openCreate() { … },
          filter(el) { filterTable(el.value); },
      });
 
-   Ein Handler bekommt (element, event): `element` ist das Element mit dem
-   data-Attribut (nicht das angeklickte Kind), Werte stehen in seinen
-   data-Attributen. Registriert wird in der Datei der Seite bzw. in ihrem
-   Nonce-Skriptblock, nie in einer geteilten Datei, die zwei Seiten laden —
-   doppelte Namen meldet register() in der Konsole.
+   A handler receives (element, event): `element` is the element with the
+   data attribute (not the clicked child), values live in its data
+   attributes. Register in the page's own file or its nonce script block,
+   never in a shared file loaded by two pages — register() logs duplicate
+   names to the console.
 
-   Mitgeliefert: `submitForm` (schickt das Formular des Elements ab, wie
-   früher onchange="this.form.submit()") und `hideImage` (blendet ein Bild
-   aus, das nicht lädt). Modals öffnen/schließen weiter über
-   data-open-modal / data-close-modal (modal.js), Rückfragen über
-   data-te-confirm (te-dialog.js).
+   Built in: `submitForm` (submits the element's form, like
+   onchange="this.form.submit()") and `hideImage` (hides an image that
+   fails to load). Modals still open/close via data-open-modal /
+   data-close-modal (modal.js), confirmations via data-te-confirm
+   (te-dialog.js).
    ============================================= */
 const TEActions = (function () {
     const handlers = Object.create(null);
@@ -59,15 +59,15 @@ const TEActions = (function () {
         });
     });
 
-    // `error` blubbert nicht: Capture-Phase am document erreicht jedes Bild. Ist die Aktion noch
-    // nicht registriert (Seitenskript lädt später), übernimmt der Nachlauf bei `load`.
+    // `error` does not bubble: the capture phase on document reaches every image. If the action is
+    // not registered yet (page script loads later), the pass on `load` takes over.
     document.addEventListener('error', function (event) {
         const el = event.target;
         const name = el && el.dataset ? el.dataset.actionError : null;
         if (name && handlers[name]) run(name, el, event);
     }, true);
 
-    // Bilder, die schon vor diesem Skript gescheitert sind, haben ihr `error` verpasst.
+    // Images that failed before this script ran have missed their `error`.
     window.addEventListener('load', function () {
         document.querySelectorAll('img[data-action-error]').forEach(function (img) {
             if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) run(img.dataset.actionError, img, null);

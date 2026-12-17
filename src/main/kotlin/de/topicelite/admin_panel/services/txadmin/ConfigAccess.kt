@@ -10,15 +10,15 @@ import de.topicelite.admin_panel.repositories.TxAdminConfigFileRepository
 import net.dv8tion.jda.api.entities.Guild
 
 /**
- * Wer welche Config-Datei sehen (= bearbeiten) darf: Verwalter (`canManageTxAdminConfigs…` je
- * Server-Art) alles, sonst die eigene Tool-Gruppe oder eine Discord-Rolle der Datei (live aus dem
- * Member-Cache des Bots). Kein Bean, der [TxAdminConfigService] baut ihn.
+ * Who may see (and so edit) which config file: managers (`canManageTxAdminConfigs…` per server kind)
+ * all of them, others through their tool group or a Discord role of the file (live from the bot's member
+ * cache). Not a bean; [TxAdminConfigService] builds it.
  */
 internal class ConfigAccess(
     private val fileRepository: TxAdminConfigFileRepository,
     private val discordGateway: DiscordGateway,
 ) {
-    /** Wirft `DiscordUnavailableException`, solange der Bot nicht verbunden ist. */
+    /** Throws `DiscordUnavailableException` while the bot is not connected. */
     private val guild: Guild get() = discordGateway.requireGuild()
 
     private data class Shares(val groupIds: Set<Long>, val roleIds: Set<Long>)
@@ -46,7 +46,7 @@ internal class ConfigAccess(
         return fileRepository.findAllByServerId(server.id!!).any { canAccess(webUser, it, roles) }
     }
 
-    /** Läuft auf jeder Seite, deshalb nur gegen einen Zwischenspeicher aller Freigaben, kein DB-Zugriff je Seite. */
+    /** Runs on every page, so it reads a cache of all shares instead of the database. */
     fun navVisible(webUser: WebUser): Boolean {
         if (GameServerKind.entries.any { TxAdminRights.of(webUser.permissions, it).manageConfigs }) return true
         val s = shares()
@@ -55,7 +55,7 @@ internal class ConfigAccess(
         return s.roleIds.isNotEmpty() && roleIds(webUser).any { it in s.roleIds }
     }
 
-    /** Nach jeder Änderung an Freigaben. */
+    /** Call after every change to the shares. */
     fun forgetShares() {
         shares = null
     }
@@ -64,11 +64,11 @@ internal class ConfigAccess(
         Shares(all.flatMap { f -> f.groups.mapNotNull { it.id } }.toSet(), all.flatMap { it.discordRoleIds }.toSet())
     }.also { shares = it }
 
-    /** Nur Rollen, die es in der Guild gibt — eine freie ID aus dem Formular wäre sonst eine stille Freigabe. */
+    /** Only roles that exist in the guild; a free ID from the form would otherwise be a silent share. */
     fun existingRoles(roleIds: List<Long>): MutableSet<Long> =
         roleIds.distinct().filter { guild.getRoleById(it) != null && it != guild.idLong }.toMutableSet()
 
-    /** Rollennamen für die Liste; ohne Bot bleiben die Configs nutzbar, nur die Namen fehlen. */
+    /** Role names for the list; without the bot the configs stay usable, only the names are missing. */
     fun roleMessages(ids: Set<Long>): List<UiMessage> {
         val connected = discordGateway.guild() ?: return ids.sorted().map { UiMessage("txadmin.config.role-unknown", it.toString()) }
         return ids.map { id ->
@@ -77,7 +77,7 @@ internal class ConfigAccess(
         }.sortedBy { it.first }.map { it.second }
     }
 
-    /** Rollennamen fürs Protokoll (deutsch, gespeichert in `tx_admin_action_log`). */
+    /** Role names for the action log (German, stored in `tx_admin_action_log`). */
     fun roleNames(ids: Set<Long>): List<String> {
         val connected = discordGateway.guild() ?: return ids.map { "Rolle $it" }.sorted()
         return ids.map { id -> connected.getRoleById(id)?.name ?: "Rolle $id (gelöscht)" }.sorted()

@@ -1,24 +1,20 @@
 package de.topicelite.admin_panel.enums
 
 /**
- * Warum ein CheaterStats-Aufruf schiefgegangen ist.
+ * Why a CheaterStats call failed.
  *
- * Die Unterscheidung ist keine Kosmetik, sondern entscheidet über das Verhalten am Connect:
- * Nur bei [SERVER_ERROR], [TIMEOUT] und [CONNECT_FAILED] ist die API **wirklich weg** — dort
- * darf der Fallback (`CheckUserFallback` in `services/security/`) greifen und einen neuen
- * Spieler abweisen. Alles andere ist **unser** Fehler (Token, Kontingent, Ratelimit, Schema) und
- * muss fail-open bleiben; sonst sperrt eine vergessene Token-Verlängerung den halben Server aus.
- *
- * Bis v1.49.5 gab es diese Unterscheidung nicht: der `checkUser`-Aufruf fing jede Exception zu
- * einem einzigen `Unavailable`, und ein HTTP 401 sah für den Connect-Pfad exakt aus wie ein
- * abgestürzter Host.
+ * The distinction decides the behaviour on connect: only for [SERVER_ERROR], [TIMEOUT] and
+ * [CONNECT_FAILED] is the API **really gone**, so the fallback (`CheckUserFallback` in
+ * `services/security/`) may kick in and reject a new player. Everything else is **our** fault
+ * (token, quota, rate limit, schema) and must stay fail-open; otherwise a forgotten token renewal
+ * locks out half the server.
  */
 enum class CheaterStatsErrorType(
-    /** Deutsch, steht in der Discord-Meldung und im gespeicherten Kontingent-Fehler; auf Seiten [labelKey]. */
+    /** German; appears in the Discord message and the stored quota error. Pages use [labelKey]. */
     val displayName: String,
-    /** true = die API ist nicht erreichbar, der Cache-Fallback ist zulässig. */
+    /** true = the API is unreachable, the cache fallback is allowed. */
     val allowsFallback: Boolean,
-    /** Was das Team tun muss — steht so in der Discord-Meldung und auf der Fehler-Seite. */
+    /** What the team has to do; shown in the Discord message and on the error page. */
     val hint: String,
 ) : de.topicelite.admin_panel.i18n.Translatable {
     UNAUTHORIZED("Token ungültig", false, "API-Token in der CheaterStats-Konfiguration prüfen."),
@@ -32,37 +28,33 @@ enum class CheaterStatsErrorType(
     PARSE_ERROR("Antwort nicht lesbar", false, "Antwortformat hat sich geändert — an CheaterStats melden."),
     ;
 
-    /** Name und Hinweis auf der Fehler-Seite: `cheaterstats.error-type.<wert>` und `….hint`. */
+    /** Name and hint on the error page: `cheaterstats.error-type.<value>` and `….hint`. */
     override val labelKey: String get() = "cheaterstats.error-type." + name.lowercase().replace('_', '-')
     val hintKey: String get() = "$labelKey.hint"
 
     companion object {
 
         /**
-         * Woran ein 429 als **Kontingent**-Problem zu erkennen ist. Beides kommt vor:
+         * How a 429 is recognised as a **quota** problem. Both variants occur:
          * `{"error":"Token limit exceeded","message":"Insufficient tokens. Required: 25, Available: 2"}`.
          */
         private val TOKEN_LIMIT_MARKERS = listOf("token limit exceeded", "insufficient tokens")
 
         /**
-         * Ordnet einen HTTP-Statuscode zu. `402` und `429` bekommen eigene Typen, weil beide
-         * fachlich „wir haben ein Kontingentproblem" heißen und nicht mit einem echten Ausfall
-         * verwechselt werden dürfen.
+         * Maps an HTTP status code. `402` and `429` get their own types because both mean
+         * "we have a quota problem" and must not be confused with a real outage.
          *
-         * ## ⚠️ 429 heißt bei CheaterStats **zweierlei**
-         * Der Anbieter benutzt denselben Statuscode für zwei völlig verschiedene Lagen, und nur
-         * der Antwort-Body unterscheidet sie:
+         * ## ⚠️ 429 means **two things** at CheaterStats
+         * The provider uses the same status code for two very different situations; only the
+         * response body tells them apart:
          *
-         * | Body | Bedeutung | Was hilft |
+         * | Body | Meaning | Remedy |
          * |---|---|---|
-         * | `"Token limit exceeded"` / `"Insufficient tokens"` | Kontingent leer | Tokens nachkaufen |
-         * | `"Too Many Requests"` + `retry_after_seconds` | echtes Ratelimit | langsamer senden |
+         * | `"Token limit exceeded"` / `"Insufficient tokens"` | quota empty | buy tokens |
+         * | `"Too Many Requests"` + `retry_after_seconds` | real rate limit | send slower |
          *
-         * Ohne [responseBody] landet beides auf [RATE_LIMITED] — mit dem Hinweis „läuft
-         * kurzzeitig gedrosselt", der bei einem leeren Kontingent schlicht falsch ist und
-         * niemanden zum Nachkaufen bewegt. Auf Prod standen deshalb am 29./30.08.2026 **2.686**
-         * Vorfälle unter „Zu viele Anfragen", obwohl das Kontingent aufgebraucht war; erst der
-         * Plan-Wechsel hat es beendet, nicht langsameres Senden.
+         * Without [responseBody] both end up as [RATE_LIMITED], whose "briefly throttled" hint is
+         * simply wrong for an empty quota and prompts nobody to buy more.
          */
         fun fromHttpStatus(status: Int, responseBody: String? = null): CheaterStatsErrorType = when (status) {
             401 -> UNAUTHORIZED
@@ -73,7 +65,7 @@ enum class CheaterStatsErrorType(
             else -> CLIENT_ERROR
         }
 
-        /** Sagt der Body, dass das **Kontingent** und nicht der Sendetakt das Problem ist? */
+        /** Whether the body says the **quota**, not the send rate, is the problem. */
         private fun isTokenLimit(responseBody: String?): Boolean {
             val body = responseBody?.lowercase() ?: return false
             return TOKEN_LIMIT_MARKERS.any { it in body }

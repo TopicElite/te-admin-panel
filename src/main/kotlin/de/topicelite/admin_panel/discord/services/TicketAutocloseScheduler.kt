@@ -19,10 +19,10 @@ import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import java.time.Duration
 
-/** Minuten vor dem Schließen, zu denen erinnert wird (je ±1 Minute, der Takt ist eine Minute). */
+/** Minutes before closing at which a reminder is sent (±1 minute each, the tick is one minute). */
 private val REMINDER_MINUTES = listOf(360L, 180L, 120L, 60L, 30L, 15L, 5L)
 
-/** Ab hier kommt die dringende Erinnerung. */
+/** From here on the urgent reminder is sent. */
 private const val URGENT_MINUTES = 30L
 
 private const val CHECK_INTERVAL_MS = 60_000L
@@ -42,7 +42,7 @@ class TicketAutocloseScheduler(
     private val logger = logger()
 
     /**
-     * Nur die sendende Instanz — zwei mit demselben Bot würden sonst doppelt erinnern und schließen.
+     * Only the sending instance; two with the same bot would otherwise remind and close twice.
      * Runs every full hour (system time zone) and sends only in the hour of the setting
      * `tickets.autoclose.reminder-hour` (default 19), so a changed hour applies without rescheduling.
      */
@@ -78,7 +78,7 @@ class TicketAutocloseScheduler(
         }
     }
 
-    /** Löscht die vorige Erinnerung und merkt sich die neue. */
+    /** Deletes the previous reminder and remembers the new one. */
     private fun replaceReminder(ticket: Ticket, channel: TextChannel, kind: DiscordMessageKind, value: Pair<String, String>) {
         ticket.autoCloseReminderMessageId?.let { channel.deleteMessageById(it).queue(null) { } }
         val values = mapOf("player.mention" to "<@${ticket.openedBy.discordIdLong}>", value)

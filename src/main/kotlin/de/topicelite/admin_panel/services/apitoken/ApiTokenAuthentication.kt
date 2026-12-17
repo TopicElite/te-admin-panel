@@ -6,7 +6,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority
 import de.topicelite.admin_panel.entities.WebUserPermissions
 import java.time.LocalDateTime
 
-/** Wer hinter einer `/api/v1`-Anfrage steht. Nur in der API-Kette gesetzt, nie in einer Session. */
+/** Who is behind an `/api/v1` request. Set only in the API chain, never in a session. */
 data class ApiPrincipal(
     val tokenId: Long,
     val tokenName: String,
@@ -15,15 +15,15 @@ data class ApiPrincipal(
     val username: String,
     val scopes: Set<ApiTokenScope>,
     val expiresAt: LocalDateTime,
-    /** Effektive Rechte des Besitzers **zum Zeitpunkt dieser Anfrage** (Kopie, nie speichern). */
+    /** Effective rights of the owner **at the time of this request** (a copy, never store it). */
     val permissions: WebUserPermissions,
     val administrator: Boolean,
 )
 
 /**
- * Authentifizierung über einen persönlichen API-Token. Authorities = **wirksame** Scopes (`SCOPE_<key>`),
- * also schon geschnitten mit den aktuellen Rechten des Besitzers. Bewusst kein `OAuth2AuthenticationToken`:
- * `DiscordOAuth2Service.getWebUser` wirft für diese Klasse, ein Token kommt so an keinem Browser-Controller vorbei.
+ * Authentication by a personal API token. Authorities = **effective** scopes (`SCOPE_<key>`), already
+ * intersected with the owner's current rights. Deliberately not an `OAuth2AuthenticationToken`:
+ * `DiscordOAuth2Service.getWebUser` throws for this class, so a token gets past no browser controller.
  */
 class ApiTokenAuthentication(private val apiPrincipal: ApiPrincipal) :
     AbstractAuthenticationToken(apiPrincipal.scopes.map { SimpleGrantedAuthority(it.authority) }) {

@@ -1,6 +1,6 @@
 -- Player commands of te_staff (te_staff/server/core/log.lua, RegisterPlayerCommand → TE.command of
 -- te_bridge/imports/lib.lua) outside of FiveM: English name plus the name of the language, and the whole rest of the
--- line arrives as one text (found 08.12.2026 with ox_lib: `/report Two words` arrived as "Two").
+-- line arrives as one text (with ox_lib, `/report Two words` must not arrive as "Two").
 -- Start from the repository root: lua5.3 src/test/lua/player_command_test.lua
 
 local failures = 0

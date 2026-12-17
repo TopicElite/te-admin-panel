@@ -8,8 +8,8 @@ data class TeamRoleView(val id: Long, val displayName: String, val color: String
 
 /**
  * Turns stored team role IDs (`WebUser.discordRoles`) into badges. The hierarchy is the role
- * position in Discord (highest first), the colour the role colour; there is no list of ranks in the
- * code any more. Without bot, or for a role deleted in Discord, the badge shows the ID in grey.
+ * position in Discord (highest first), the colour the role colour. Without bot, or for a role
+ * deleted in Discord, the badge shows the ID in grey.
  *
  * Used from templates as `${@discordTeamRoles.of(wu.discordRoles)}`.
  */

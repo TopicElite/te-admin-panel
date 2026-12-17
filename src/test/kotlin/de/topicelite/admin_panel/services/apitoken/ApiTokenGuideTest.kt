@@ -7,7 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Die KI-Anleitung: alle Platzhalter ersetzt, jeder Scope in der Tabelle, kein Token. */
+/** The AI guide: all placeholders replaced, every scope in the table, no token. */
 class ApiTokenGuideTest {
 
     private val rendered = ApiTokenGuide.render(

@@ -9,31 +9,30 @@ import java.time.LocalDateTime
 import jakarta.persistence.GenerationType
 
 /**
- * Verknuepft ein Plane-Arbeitselement mit dem Discord-Thread, aus dem es entstand.
+ * Links a Plane work item to the Discord thread it came from.
  *
- * Ohne diese Zuordnung ist kein Rueckkanal moeglich: der Plane-Webhook liefert nur
- * die Arbeitselement-ID, und eine Thread-Antwort kennt nur die Thread-ID. Beide
- * Richtungen brauchen die jeweils andere Haelfte.
+ * Without this mapping there is no back channel: the Plane webhook only delivers the work item ID, and a
+ * thread reply only knows the thread ID. Each direction needs the other half.
  *
- * Bewusst eine eigene Tabelle statt eines Feldes am Ticket: Bugmeldungen haben mit
- * dem Ticket-System nichts zu tun.
+ * Deliberately its own table instead of a field on the ticket: bug reports are unrelated to the ticket
+ * system.
  */
 @Entity
 data class PlaneBugLink(
 
-    /** UUID des Arbeitselements in Plane. */
+    /** UUID of the work item in Plane. */
     @Column(unique = true, length = 36)
     var planeIssueId: String,
 
-    /** UUID des Plane-Projekts — fuer API-Aufrufe, die den Projektpfad brauchen. */
+    /** UUID of the Plane project, for API calls that need the project path. */
     @Column(length = 36)
     var planeProjectId: String,
 
-    /** Discord-Forenbeitrag (Thread). */
+    /** Discord forum post (thread). */
     @Column(unique = true)
     var discordThreadIdLong: Long,
 
-    /** Discord-ID der Person, die gemeldet hat — fuer Erwaehnungen im Thread. */
+    /** Discord ID of the reporter, for mentions in the thread. */
     var reporterDiscordIdLong: Long,
 
     var createdAt: LocalDateTime = utcNow(),

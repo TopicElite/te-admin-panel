@@ -17,15 +17,15 @@ import net.dv8tion.jda.api.requests.ErrorResponse
 import org.slf4j.LoggerFactory
 import java.time.LocalDateTime
 
-/** Speichert eine übernommene Nachricht (in [SentEmbedService.record]). */
+/** Stores an imported message (in [SentEmbedService.record]). */
 internal fun interface SentEmbedRecorder {
     fun record(message: Message, channel: GuildMessageChannel, payload: EmbedPayloadDto, source: SentEmbedSource, createdAt: LocalDateTime)
 }
 
 /**
- * Import älterer **eigener** Bot-Posts: per Nachrichten-Link oder Kanal-Scan. Webhook- und fremde
- * Nachrichten, die Ticket-Panel-Nachricht und Nachrichten, die der Builder nicht abbilden kann,
- * werden nie angeboten. Gebaut von [SentEmbedService].
+ * Import of older **own** bot posts, by message link or channel scan. Webhook and foreign messages,
+ * the ticket panel message and messages the builder cannot represent are never offered.
+ * Built by [SentEmbedService].
  */
 internal class SentEmbedImporter(
     private val discordGateway: DiscordGateway,
@@ -117,7 +117,7 @@ internal class SentEmbedImporter(
         Outcome.Fail(400, UiMessage("embed.error.read-failed", e.message.orEmpty()))
     }
 
-    /** Die letzten [max] Nachrichten in Schritten von [HISTORY_PAGE]; scheitert ein späterer Schritt, gilt das bisher Gelesene. */
+    /** The last [max] messages in steps of [HISTORY_PAGE]; if a later step fails, what was read so far counts. */
     private fun recentMessages(channel: GuildMessageChannel, max: Int): Outcome<List<Message>> {
         val messages = mutableListOf<Message>()
         try {
@@ -146,7 +146,7 @@ internal class SentEmbedImporter(
     )
 
     private companion object {
-        /** Discords Höchstzahl je Abruf des Nachrichtenverlaufs. */
+        /** Discord's maximum per message history fetch. */
         const val HISTORY_PAGE = 100
     }
 }

@@ -22,7 +22,7 @@ import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
-/** Wartungsmodus: Zustand, Ausnahmen (Discord-Rollen und einzelne Nutzer), Abgleich mit dem FiveM-Server. */
+/** Maintenance mode: state, exemptions (Discord roles and single users), sync with the FiveM server. */
 @Service
 @Transactional
 class MaintenanceService(
@@ -35,7 +35,7 @@ class MaintenanceService(
     private val discordGateway: DiscordGateway,
     private val templates: DiscordTemplateService,
 ) {
-    /** Wirft `DiscordUnavailableException`, solange der Bot nicht verbunden ist. */
+    /** Throws `DiscordUnavailableException` while the bot is not connected. */
     private val guild: Guild get() = discordGateway.requireGuild()
 
     private val logger = LoggerFactory.getLogger(MaintenanceService::class.java)
@@ -71,7 +71,7 @@ class MaintenanceService(
         return saved
     }
 
-    /** Der FiveM-Server holt sich die Liste der zu kickenden Spieler selbst über [resolveKickCandidates]. */
+    /** The FiveM server fetches the list of players to kick itself via [resolveKickCandidates]. */
     fun kickNonBypassedPlayers(): Boolean {
         val config = findOrCreate()
         val reason = templates.gameText(GameTextKind.KICK_MAINTENANCE, mapOf("maintenance.title" to config.title, "maintenance.message" to config.message))
@@ -83,7 +83,7 @@ class MaintenanceService(
         if (!ok) logger.warn("Could not push maintenance state to the FiveM server (server offline?)")
     }
 
-    /** Darf der Spieler trotz Wartung verbinden? [member] ist bereits geladen, es gibt keinen weiteren JDA-Aufruf. */
+    /** May the player connect despite maintenance? [member] is already loaded, so no further JDA call. */
     @Transactional(readOnly = true)
     fun isBypassed(member: DiscordMemberDto?, user: User?): Boolean {
         val userId = user?.id
@@ -94,7 +94,7 @@ class MaintenanceService(
         return bypassRoleRepository.findAll().any { roleIds.contains(it.discordRoleId) }
     }
 
-    /** Die Online-Spieler ohne Ausnahme, also die, die beim Kick fliegen. Rollen löst JDA gebündelt auf. */
+    /** Online players without an exemption, i.e. those the kick removes. JDA resolves roles in one batch. */
     @Transactional(readOnly = true)
     fun resolveKickCandidates(discordIds: List<Long>): List<Long> {
         if (discordIds.isEmpty()) return emptyList()

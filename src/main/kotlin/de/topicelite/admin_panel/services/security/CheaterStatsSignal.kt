@@ -9,12 +9,12 @@ import de.topicelite.admin_panel.enums.CheaterStatsEndpoint
 import de.topicelite.admin_panel.enums.CheaterStatsRiskLevel
 
 /**
- * Das Urteil **eines** Endpunkts über einen Spieler.
+ * The verdict of **one** endpoint about a player.
  *
- * [stage] ist die **härteste** Folge, deren Schwellen gerissen wurden; `null` heißt „kein
- * Treffer". [label] ist menschenlesbar („3 Server-Einträge (Schwelle 1)"), weil es in Ban-Grund
- * und Discord-Meldung landet. [reasonsByStage] hält fest, was **jede** Stufe gesehen hat, damit
- * die Nutzerakte „hat ausgelöst" von „war knapp davor" unterscheiden kann.
+ * [stage] is the **harshest** stage whose thresholds were crossed; `null` means no match.
+ * [label] is human-readable because it ends up in the ban reason and the Discord message.
+ * [reasonsByStage] records what **each** stage saw, so the user record can tell "triggered"
+ * from "came close".
  */
 data class CheaterStatsSignal(
     val endpoint: CheaterStatsEndpoint,
@@ -24,7 +24,7 @@ data class CheaterStatsSignal(
 ) {
     val matched: Boolean get() = stage != null
 
-    /** Ein Bann wirft den Spieler ohnehin heraus, deshalb blockt [CheaterStatsActionStage.BAN] mit. */
+    /** A ban removes the player anyway, so [CheaterStatsActionStage.BAN] blocks as well. */
     val blocksConnect: Boolean
         get() = stage == CheaterStatsActionStage.BLOCK_CONNECT || stage == CheaterStatsActionStage.BAN
 
@@ -34,13 +34,11 @@ data class CheaterStatsSignal(
 }
 
 /**
- * Wertet einen [CheaterStatsSnapshot] gegen die konfigurierten Schwellen aus; reine Logik, damit
- * Ban-Entscheidungen im Unit-Test durchspielbar sind (`CheaterStatsSignalEvaluatorTest`).
+ * Evaluates a [CheaterStatsSnapshot] against the configured thresholds; pure logic so ban
+ * decisions are unit-testable.
  *
- * - **Eine nicht gesetzte Schwelle löst nie aus**: ein scharf geschalteter Endpunkt ohne Schwellen
- *   trifft niemanden.
- * - **Die härteste zutreffende Stufe gewinnt**: geprüft wird von [CheaterStatsActionStage.BAN]
- *   abwärts.
+ * - **An unset threshold never triggers**: an armed endpoint without thresholds hits nobody.
+ * - **The harshest matching stage wins**: checked from [CheaterStatsActionStage.BAN] downwards.
  */
 object CheaterStatsSignalEvaluator {
 
@@ -71,8 +69,8 @@ object CheaterStatsSignalEvaluator {
     }
 
     /**
-     * Welche Schwellen dieser Zeile der Snapshot reißt. Die Zuordnung Kennzahl ↔ Endpunkt steht
-     * nur hier. Es reicht ein Treffer, genannt werden alle, damit der Ban-Grund zeigt, was gesehen wurde.
+     * Which thresholds of this row the snapshot crosses. The metric-to-endpoint mapping lives only
+     * here. One hit suffices, but all are listed so the ban reason shows what was seen.
      */
     private fun match(snapshot: CheaterStatsSnapshot, t: CheaterStatsThreshold): List<String> {
         val reasons = mutableListOf<String>()
@@ -117,7 +115,7 @@ object CheaterStatsSignalEvaluator {
             CheaterStatsEndpoint.OCEAN ->
                 reasons.addIfAtLeast(snapshot.relatedAccounts, t.minRelatedAccounts) { v, min -> "$v verknüpfte Zweitkonten (Schwelle $min)" }
 
-            // Reine Verwaltungsabfrage, sagt nichts über einen Spieler.
+            // Administrative query, says nothing about a player.
             CheaterStatsEndpoint.APIKEY_STATS -> Unit
         }
 
@@ -135,15 +133,14 @@ object CheaterStatsSignalEvaluator {
     }
 
     /**
-     * Wie viele der `checkUser`-Einträge als **belastend** gelten ([rolesPerServer] = Rollennamen je
-     * Server):
-     * 1. Belastende Stichwörter gepflegt → **Positivliste**: nur ein Eintrag mit einer solchen Rolle zählt.
-     * 2. Sonst neutrale Stichwörter → **Negativliste**: ein Eintrag mit ausnahmslos neutralen Rollen zählt nicht.
-     * 3. Keine Liste → jeder Eintrag zählt.
+     * How many `checkUser` entries count as **incriminating** ([rolesPerServer] = role names per
+     * server):
+     * 1. Flagged keywords set → **allow list**: only an entry with such a role counts.
+     * 2. Otherwise neutral keywords → **deny list**: an entry with only neutral roles does not count.
+     * 3. No list → every entry counts.
      *
-     * Verglichen wird als **Teiltreffer** in Kleinschreibung: `customer` findet „Customers" und
-     * „» customer role", weil die Rollennamen der Shop-Server voller Sonderzeichen und Präfixe
-     * stecken („・ User", „➜| User", „» Verified").
+     * Matching is a lowercase **substring** match: `customer` finds "Customers" and
+     * "» customer role", because shop server role names are full of symbols and prefixes.
      */
     fun countFlaggedServers(
         rolesPerServer: List<List<String>>,
@@ -164,11 +161,11 @@ object CheaterStatsSignalEvaluator {
     }
 
     /**
-     * Führt die Einzelurteile zu einer Ban-Entscheidung zusammen.
+     * Combines the individual verdicts into a ban decision.
      *
-     * Bei [CheaterStatsBanTriggerMode.ALL_SIGNALS] zählen nur Endpunkte, die überhaupt gelaufen
-     * sind — sonst könnte ein übersprungener Endpunkt (Budget, Zeitlimit) einen Bann verhindern,
-     * den die vorhandenen Daten klar rechtfertigen.
+     * For [CheaterStatsBanTriggerMode.ALL_SIGNALS] only endpoints that actually ran count;
+     * otherwise a skipped endpoint (budget, time limit) could prevent a ban the available data
+     * clearly justifies.
      */
     fun shouldBan(
         signals: List<CheaterStatsSignal>,

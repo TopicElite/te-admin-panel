@@ -26,8 +26,8 @@ import java.time.Duration
 private const val FILTER_ORDER = -102
 
 /**
- * Log filter of the Grafana groups. ⚠️ Answers only on the port `GrafanaLokiProxyConnector` really opened
- * (`activePort`), never on the configured one, and refuses anything it does not know. Depth: `grafana.md`.
+ * Log filter of the Grafana groups. Answers only on the port `GrafanaLokiProxyConnector` really opened
+ * (`activePort`), never on the configured one, and refuses anything it does not know.
  */
 @Component
 @Order(FILTER_ORDER)

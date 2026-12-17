@@ -4,14 +4,14 @@ import de.topicelite.admin_panel.i18n.UiMessage
 import kotlin.random.Random
 
 /**
- * Wählt die Zielnummer eines Nummernwechsels: prüft eine Wunschnummer oder erzeugt eine freie im
- * Format des Bestands. Baut [FiveMPhoneNumberService] selbst.
+ * Picks the target number of a number change: checks a requested number or generates a free one in the format of
+ * the existing numbers. Built by [FiveMPhoneNumberService].
  */
 internal class PhoneNumberPicker(private val fiveMMySQLService: FiveMMySQLService) {
 
     /**
-     * Wunschnummer prüfen oder eine freie erzeugen. Bewusst **keine** Mindestlänge; die einzige
-     * Längengrenze ist die Spaltenbreite.
+     * Checks a requested number or generates a free one. Deliberately **no** minimum length; the only length limit is
+     * the column width.
      */
     fun choose(requestedNumber: String?): TargetNumber {
         val requested = requestedNumber?.trim().orEmpty()
@@ -34,8 +34,8 @@ internal class PhoneNumberPicker(private val fiveMMySQLService: FiveMMySQLServic
     }
 
     /**
-     * Häufigste Nummernlänge im Bestand — LB-Phone erzeugt alle Nummern nach demselben Muster.
-     * Gilt nur für die **automatische** Vergabe; eine Wunschnummer darf davon abweichen.
+     * Most common number length in the data; LB-Phone generates all numbers by the same pattern. Applies only to
+     * **automatic** assignment; a requested number may differ.
      */
     private fun detectNumberLength(): Int {
         return fiveMMySQLService.onQuery(
@@ -44,13 +44,12 @@ internal class PhoneNumberPicker(private val fiveMMySQLService: FiveMMySQLServic
     }
 
     /**
-     * Breite von `phone_phones.phone_number` — die harte Obergrenze einer Wunschnummer.
+     * Width of `phone_phones.phone_number`, the hard upper limit of a requested number.
      *
-     * Ohne sie liefe eine zu lange Eingabe erst beim `UPDATE` in einen SQL-Fehler, also **nach**
-     * dem Backup; zusätzlich sieht der Verifikations-Scan nur Spalten bis
-     * [PhoneNumberScan.SCAN_MAX_COLUMN_WIDTH] Zeichen. Lässt sich
-     * die Breite nicht abfragen, gilt [DEFAULT_NUMBER_LENGTH] — dann bleibt es bei dem Format, das
-     * LB-Phone ohnehin vergibt. Dies ist die **einzige** Längenprüfung der Wunschnummer.
+     * Without it a too long input would only fail with an SQL error at the `UPDATE`, that is **after** the backup;
+     * also the verification scan only sees columns up to [PhoneNumberScan.SCAN_MAX_COLUMN_WIDTH] characters. When the
+     * width cannot be queried, [DEFAULT_NUMBER_LENGTH] applies, the format LB-Phone assigns anyway. This is the
+     * **only** length check of a requested number.
      */
     private fun detectNumberCapacity(): Int {
         return fiveMMySQLService.onQuery(
@@ -65,7 +64,7 @@ internal class PhoneNumberPicker(private val fiveMMySQLService: FiveMMySQLServic
             ?: DEFAULT_NUMBER_LENGTH
     }
 
-    /** Die im Bestand vorkommenden Vorwahlen ([PREFIX_LENGTH] Ziffern) — nicht hartkodiert. */
+    /** The prefixes ([PREFIX_LENGTH] digits) found in the data, not hard-coded. */
     private fun existingPrefixes(): List<String> {
         return fiveMMySQLService.onQuery(
             "SELECT LEFT(phone_number, $PREFIX_LENGTH) AS p FROM phone_phones WHERE phone_number REGEXP '^[0-9]+$' GROUP BY 1"
@@ -73,14 +72,14 @@ internal class PhoneNumberPicker(private val fiveMMySQLService: FiveMMySQLServic
             ?: emptyList()
     }
 
-    /** Im Zweifel „vergeben" — lieber ablehnen als kollidieren. */
+    /** When in doubt "taken": better refuse than collide. */
     fun numberExists(number: String): Boolean {
         return fiveMMySQLService.onQueryPrepared(
             "SELECT 1 FROM phone_phones WHERE phone_number = ? LIMIT 1", number
         ) { rs -> rs.next() } ?: true
     }
 
-    /** Erzeugt eine freie Nummer im Format des Bestands (vorhandene Vorwahl + Zufallsziffern). */
+    /** Generates a free number in the format of the data (existing prefix + random digits). */
     private fun generateFreeNumber(length: Int): String? {
         val prefixes = existingPrefixes()
         repeat(GENERATE_ATTEMPTS) {
@@ -95,19 +94,17 @@ internal class PhoneNumberPicker(private val fiveMMySQLService: FiveMMySQLServic
 
     private companion object {
         /**
-         * Format für die **automatisch erzeugte** Nummer, wenn sich aus dem Bestand keines ableiten
-         * lässt (LB-Phone vergibt 10-stellige Nummern).
+         * Format of the **generated** number when none can be derived from the data (LB-Phone assigns 10 digits).
          *
-         * ⚠️ Für eine **Wunschnummer** gilt es ausdrücklich **nicht**: dort ist jede Länge erlaubt,
-         * `111` eingeschlossen. Geprüft werden nur „nur Ziffern" und die Spaltenbreite
-         * ([detectNumberCapacity]).
+         * ⚠️ Explicitly **not** for a requested number: any length is allowed there, `111` included. Only "digits only"
+         * and the column width ([detectNumberCapacity]) are checked.
          */
         const val DEFAULT_NUMBER_LENGTH = 10
 
-        /** Versuche, eine freie Zufallsnummer zu finden, bevor aufgegeben wird. */
+        /** Attempts to find a free random number before giving up. */
         const val GENERATE_ATTEMPTS = 25
 
-        /** Länge der Vorwahl, die eine erzeugte Nummer aus dem Bestand übernimmt. */
+        /** Length of the prefix a generated number takes from the data. */
         const val PREFIX_LENGTH = 3
 
         val DIGITS = Regex("^[0-9]+$")

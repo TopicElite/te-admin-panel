@@ -13,12 +13,12 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Ein Changelog-Eintrag. Wird über `/changelog` (Admin) gepflegt und allen WebUsern angezeigt;
- * ein neuer Eintrag (höhere `id`) löst bei jedem WebUser einmalig das „Neue Änderungen"-Popup aus.
+ * A changelog entry, maintained via `/changelog` (admin) and shown to all web users; a new entry (higher
+ * `id`) triggers the "new changes" popup once per web user.
  *
- * **Erstellen = sofort live** — kein Draft-Status. Das Popup hängt an der monoton steigenden `id`
- * (vs. `WebUser.lastSeenChangelogId`), das Bearbeiten eines bestehenden Eintrags feuert es also nicht.
- * `authorName` ist bewusst ein String (kein FK) — er soll ein späteres Löschen des Autors überleben.
+ * **Creating = live immediately**, no draft state. The popup depends on the monotonically increasing `id`
+ * (vs. `WebUser.lastSeenChangelogId`), so editing an existing entry does not trigger it. `authorName` is
+ * deliberately a String (no FK) so it survives a later deletion of the author.
  */
 @Entity
 data class Changelog(

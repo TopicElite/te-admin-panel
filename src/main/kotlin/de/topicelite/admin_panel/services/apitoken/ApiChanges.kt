@@ -1,13 +1,13 @@
 package de.topicelite.admin_panel.services.apitoken
 
 /**
- * Stand der API (`/api/v1/…`) für KI-Werkzeuge. Jede Antwort trägt den Header [HEADER] mit [REVISION],
- * jede Fehlerantwort zusätzlich das Feld `apiRevision`, und `GET /api/v1/me` nennt Stand und letzte Änderung.
- * Kennt ein Werkzeug einen älteren Stand, holt es sich mit `GET /api/v1/changes?since=<Stand>` nur das Neue.
+ * API revision (`/api/v1/…`) for AI tools. Every response carries the header [HEADER] with [REVISION], every
+ * error response also the field `apiRevision`, and `GET /api/v1/me` names the revision and the latest change.
+ * A tool that knows an older revision fetches only what is new with `GET /api/v1/changes?since=<revision>`.
  *
- * ⚠️ **Wer an der API etwas ändert, das ein Aufrufer merken muss** (neue Route, neues Feld, neue Grenze,
- * geändertes Verhalten), hängt hier einen Eintrag an und erhöht [REVISION]. Die KI-Anleitung
- * (`templates/profile/api-guide.md`) nennt den Stand über `{{API_REVISION}}` selbst.
+ * **Whoever changes something in the API that callers notice** (new route, new field, new limit, changed
+ * behaviour) appends an entry here and increments [REVISION]. The AI guide (`templates/profile/api-guide.md`)
+ * names the revision itself via `{{API_REVISION}}`.
  */
 object ApiChanges {
     const val HEADER = "X-TE-API-Revision"

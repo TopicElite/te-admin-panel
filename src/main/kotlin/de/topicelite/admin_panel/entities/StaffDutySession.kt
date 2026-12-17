@@ -9,8 +9,8 @@ import java.time.LocalDateTime
 import jakarta.persistence.GenerationType
 
 /**
- * Eine Session im **Duty-Modus** von te_staff (Admin-Menü). Nicht zu verwechseln mit dem
- * Einreise-Dienst (Einreise-Skript über te_bridge), der in [ImmigrationDutySession] steht.
+ * A session in the **duty mode** of te_staff (admin menu). Not to be confused with the immigration duty
+ * (immigration script via te_bridge), stored in [ImmigrationDutySession].
  */
 @Entity
 data class StaffDutySession(

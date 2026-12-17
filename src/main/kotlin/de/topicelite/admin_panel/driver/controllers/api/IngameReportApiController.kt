@@ -16,10 +16,10 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * `/report` aus dem Spiel — gerufen von te_bridge (`reportCreate`, `reportScreenshot`,
- * `fetchReportConfig`), **direkt** und nicht über die Ereignis-Warteschlange (Bilder gehören nicht
- * in den KVP). Auth: Signatur der Bridge + Quell-IP (alles unter `/api/fivem/`, `FiveMApiKeyFilterService`).
- * Tiefe: `docs/handbook/discord.md#reports`.
+ * `/report` from the game — called by te_bridge (`reportCreate`, `reportScreenshot`,
+ * `fetchReportConfig`), **directly** and not via the event queue (images do not belong in the KVP).
+ * Auth: bridge signature + source IP (everything under `/api/fivem/`, `FiveMApiKeyFilterService`).
+ * Details: `docs/handbook/discord.md#reports`.
  */
 @RestController
 @RequestMapping("/api/fivem/report")
@@ -33,8 +33,8 @@ class IngameReportApiController(
         ResponseEntity.ok(ApiResponse(success = true, data = ingameReportService.fiveMConfig()))
 
     /**
-     * Legt den Report an. Antwortet immer `200`; `data.accepted` + `message` (Text für den Melder)
-     * sagen, ob er angenommen wurde. Ein Fehler wird nie 5xx, sonst stünde der Spieler ohne Text da.
+     * Creates the report. Always answers `200`; `data.accepted` + `message` (text for the reporter)
+     * say whether it was accepted. An error never becomes 5xx, otherwise the player would get no text.
      */
     @PostMapping("/create")
     fun create(@RequestBody req: IngameReportCreateRequest): ResponseEntity<ApiResponse<IngameReportCreateResult>> {
@@ -47,7 +47,7 @@ class IngameReportApiController(
         return ResponseEntity.ok(ApiResponse(success = result.accepted, message = result.message, data = result))
     }
 
-    /** Ein Screenshot (oder sein Fehlschlag) eines erfassten Spielers. Status-Codes nur fürs FiveM-Log. */
+    /** A screenshot (or its failure) of a captured player. Status codes only matter for the FiveM log. */
     @PostMapping("/{reportId}/screenshot")
     fun screenshot(@PathVariable reportId: Long, @RequestBody req: IngameReportScreenshotRequest): ResponseEntity<ApiResponse<Unit>> {
         val result = try {

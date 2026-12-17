@@ -13,10 +13,9 @@ class RequestCacheConfig {
     @Bean
     fun requestCache(): RequestCache {
         val cache = HttpSessionRequestCache()
-        // Nur echte Seitenanfragen cachen, keine statischen Ressourcen
+        // Only real page requests, so the login does not return to a static resource
         cache.setRequestMatcher(RequestMatcher { request: HttpServletRequest ->
             val uri = request.requestURI
-            // Statische Ressourcen und favicon ausschließen
             !uri.startsWith("/favicon") &&
             !uri.startsWith("/css/") &&
             !uri.startsWith("/js/") &&

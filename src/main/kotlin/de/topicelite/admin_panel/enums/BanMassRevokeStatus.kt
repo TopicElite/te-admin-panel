@@ -2,15 +2,15 @@ package de.topicelite.admin_panel.enums
 
 import de.topicelite.admin_panel.i18n.Translatable
 
-/** Stand einer Massen-Entbannung. Als Text gespeichert. */
+/** State of a mass unban. Stored as text. */
 enum class BanMassRevokeStatus(override val labelKey: String) : Translatable {
-    /** Läuft im Hintergrund (Panel-Sperren + WaveShield-Aufrufe). */
+    /** Running in the background (panel bans + WaveShield calls). */
     RUNNING("mass-unban.status.running"),
-    /** Wartet auf einen erneuten Versuch, weil WaveShield nicht erreichbar war. */
+    /** Waiting for another attempt because WaveShield was unreachable. */
     RETRY_WAIT("mass-unban.status.retry-wait"),
     DONE("mass-unban.status.done"),
-    /** Fertig, aber mindestens ein Spieler ist bei WaveShield noch gebannt. */
+    /** Done, but at least one player is still banned at WaveShield. */
     DONE_WITH_ERRORS("mass-unban.status.done-with-errors"),
-    /** Per „Rückgängig“ zurückgenommen. */
+    /** Reverted via "undo". */
     UNDONE("mass-unban.status.undone"),
 }

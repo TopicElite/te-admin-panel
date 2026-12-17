@@ -17,10 +17,10 @@ import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
 /**
- * Online-Status und Spielzeit der Spieler: Leave aus der Ereignis-Warteschlange von te_bridge und der
- * Abgleich mit der Spielerliste des Servers. Baut [FiveMUserService] selbst.
+ * Online status and playtime of players: leaves from te_bridge's event queue and the sync with the server's
+ * player list. Built by [FiveMUserService].
  *
- * @param slotOf Slot eines Charakters aus seiner Kennung ([FiveMUserService.slotOfCharacter])
+ * @param slotOf slot of a character from its key ([FiveMUserService.slotOfCharacter])
  */
 internal class PlayerSessionSync(
     private val fiveMUserRepository: FiveMUserRepository,
@@ -32,9 +32,9 @@ internal class PlayerSessionSync(
     private val logger = LoggerFactory.getLogger(FiveMUserService::class.java)
 
     /**
-     * @param now echter Zeitpunkt des Leaves (bei nachgelieferten Ereignissen aus der Warteschlange
-     *   von te_bridge in der Vergangenheit) — Spielzeit und Charakter-Leave rechnen damit
-     * @param live `false` = nachgeliefert: kein SSE-Push
+     * @param now real time of the leave (in the past for events delivered late from te_bridge's queue); playtime and
+     *   character leave are computed with it
+     * @param live `false` = delivered late: no SSE push
      */
     fun drop(playerDrop: PlayerDrop, now: LocalDateTime, live: Boolean): Boolean {
         if (playerDrop.playerId == 0L || playerDrop.playerId == null) return false
@@ -80,7 +80,7 @@ internal class PlayerSessionSync(
     }
 
     private fun updatePlayTime(fiveMUser: FiveMUser, now: LocalDateTime) {
-        // Letztes Join VOR dem Leave — bei nachgelieferten Leaves liegt `now` in der Vergangenheit
+        // Last join BEFORE the leave: for late leaves `now` lies in the past
         val lastJoin = fiveMUser.events
             .filter { it.eventType == FiveMUserEventType.JOIN && !it.timestamp.isAfter(now) }
             .maxByOrNull { it.timestamp }
@@ -93,9 +93,8 @@ internal class PlayerSessionSync(
     }
 
     /**
-     * Gleicht die Spielerliste des Servers mit den im Panel als online geführten Spielern ab: wer fehlt,
-     * bekommt ein Leave, wer neu ist, ein Join, bei allen übrigen werden Server-ID, Name und Charakter
-     * nachgezogen.
+     * Syncs the server's player list with the players the panel lists as online: missing ones get a leave, new ones
+     * a join, for all others server ID, name and character are updated.
      */
     fun sync(activePlayers: List<ActivePlayerList>) {
         val now = utcNow()
@@ -116,7 +115,7 @@ internal class PlayerSessionSync(
         }
     }
 
-    /** Im Panel online, auf dem Server nicht mehr: Leave-Ereignis und Spielzeit. */
+    /** Online in the panel, gone from the server: leave event and playtime. */
     private fun leaveMissingPlayer(fiveMUser: FiveMUser, now: LocalDateTime) {
         logger.info("[PlayerListSync] Player ${fiveMUser.user.username} (${fiveMUser.user.discordIdLong}) no longer on the server - creating leave event")
         fiveMUser.events.add(FiveMUserEvent(
@@ -141,7 +140,7 @@ internal class PlayerSessionSync(
         fiveMUserRepository.save(fiveMUser)
     }
 
-    /** Auf dem Server, im Panel nicht online: Join wie beim echten Verbinden. */
+    /** On the server, not online in the panel: join like a real connect. */
     private fun joinUnknownPlayer(discordIdLong: Long, player: ActivePlayerList) {
         logger.info("[PlayerListSync] Player $discordIdLong on the server but not active in the tool - creating join event")
         userService.saveAPIPlayerJoinInformations(PlayerIds(
@@ -159,9 +158,8 @@ internal class PlayerSessionSync(
     }
 
     /**
-     * In beiden Listen: Server-ID (ändert sich nach einem Restart), Name und Charakter nachziehen.
-     * Ohne Slot in der Kennung (QBCore `citizenid`) erkennt der Abgleich nur „noch kein Charakter“,
-     * keinen Wechsel.
+     * In both lists: update server ID (changes after a restart), name and character. Without a slot in the key
+     * (QBCore `citizenid`) the sync only detects "no character yet", not a switch.
      */
     private fun syncOnlinePlayer(fiveMUser: FiveMUser, serverPlayer: ActivePlayerList) {
         val serverCharId = serverPlayer.charId ?: return
@@ -182,9 +180,9 @@ internal class PlayerSessionSync(
     }
 
     private companion object {
-        /** Längste Sitzung, die als Spielzeit zählt (24 Stunden) — schützt vor einem verlorenen Leave. */
+        /** Longest session that counts as playtime (24 hours); guards against a lost leave. */
         const val MAX_SESSION_MINUTES = 1440L
-        /** `charId` der Spielerliste, solange der Spieler noch keinen Charakter gewählt hat. */
+        /** `charId` in the player list while the player has not chosen a character yet. */
         const val NO_CHARACTER = 0
     }
 }

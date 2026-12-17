@@ -20,18 +20,18 @@ import java.io.IOException
 import java.nio.file.Path
 
 /**
- * Löscht ein Spielerfahrzeug aus der Game-DB — die Fahrzeugzeile und alles, was am Kennzeichen hängt.
- * Auf dem Kennzeichen liegt kein Fremdschlüssel; die Fundstellen kommen deshalb aus demselben
- * Laufzeit-Scan wie beim Kennzeichen-Wechsel ([FiveMVehiclePlateService.scanPlates]).
+ * Deletes a player vehicle from the game database: the vehicle row and everything hanging on the plate.
+ * There is no foreign key on the plate, so the locations come from the same runtime scan as the plate
+ * change ([FiveMVehiclePlateService.scanPlates]).
  *
- * Was fällt, sagt [VehicleDeleteMode]: immer die Fahrzeugzeile und die `record`-Verweise, abwählbar jede
- * andere exakte Fundstelle (Kennzeichen sind nicht über alle Systeme hinweg eindeutig), nie die
- * eingebetteten außerhalb dieser Zeilen. Places the server keeps on a plate change
+ * [VehicleDeleteMode] decides what goes: always the vehicle row and the `record` references; every other
+ * exact location can be deselected (plates are not unique across all systems); never the embedded ones
+ * outside these rows. Places the server keeps on a plate change
  * ([de.topicelite.admin_panel.gameschema.PlateRules.keptColumns]) start unticked in the preview.
  *
- * Reihenfolge (kritisch): ausgeparkt ⇒ erst der FiveM-Server, Scan und
- * Einteilung, Fremdschlüssel-Sperre, SQL-Backup als Abbruchpunkt, Transaktion (Fahrzeug zuerst und
- * nur im gelesenen `stored`-Zustand) mit Verifikation.
+ * Order (critical): out on the map ⇒ FiveM server first, scan and classification, foreign key lock,
+ * SQL backup as abort point, transaction (vehicle first and only in the `stored` state read) with
+ * verification.
  */
 @Service
 class FiveMVehicleDeleteService(
@@ -65,17 +65,16 @@ class FiveMVehicleDeleteService(
             else -> VehicleDeleteMode.UNTOUCHED
         }
 
-    /** Vorschau fürs Modal; `null` = Game-DB nicht erreichbar. */
+    /** `null` = game database unreachable. */
     fun preview(plate: String): List<VehicleDeleteTarget>? =
         plateService.scanPlates(listOf(plate.trim()))?.get(plate.trim())?.let { classify(it) }
 
     /**
-     * @param keep Labels (`tabelle.spalte`) der abwählbaren Fundstellen, die stehen bleiben sollen.
-     *   FORCED-Fundstellen darin werden ignoriert.
+     * @param keep labels (`table.column`) of deselectable locations to keep; FORCED ones in it are ignored.
      */
     fun deleteVehicle(plate: String, keep: Set<String>, fromUser: User): VehicleDeleteResult {
         val vehicle = fiveMVehicleService.getVehicleDetail(plate) ?: return notFound(plate)
-        // Nur der Server kommt an ein fahrendes Auto heran: die Route parkt ein und entfernt das Entity.
+        // Only the server can reach a car out on the map: the route stores it and removes the entity.
         if (!vehicle.stored && !vehicle.isImpounded && !fiveMApiService.storeVehicleViaFivem(vehicle.plate)) {
             return refused(UiMessage("fivem.vehicle.delete.out-unreachable", vehicle.plate))
         }
@@ -83,7 +82,7 @@ class FiveMVehicleDeleteService(
         val key = plateService.vehicleKey()
         val storedColumn = schemas.forPrimary().resolve(VehicleEntity.stored)?.takeIf { it.json == null }
         if (key == null || storedColumn == null) return refused(UiMessage("fivem.vehicle.delete.not-mapped"))
-        // Schreibweise und Zustand aus der DB: nach dem Einparken muss hier `stored = 1` stehen.
+        // Spelling and state from the database: after storing, `stored = 1` must be set here.
         val row = vehicles.find(vehicle.plate) ?: return notFound(plate)
         val dbPlate = row.plate
         val stored = row.stored ?: 0
@@ -139,8 +138,8 @@ class FiveMVehicleDeleteService(
     private fun refused(message: UiMessage) = VehicleDeleteResult(false, message)
 
     /**
-     * Was wirklich gelöscht wird: die FORCED-Zeilen ohne die `record`-Spalten der Fahrzeugtabelle (sie
-     * fallen mit der Fahrzeugzeile) und alle nicht abgewählten OPTIONAL-Zeilen.
+     * What actually gets deleted: the FORCED rows minus the vehicle table's `record` columns (they go with
+     * the vehicle row) and all OPTIONAL rows not deselected.
      */
     private fun selectForDeletion(targets: List<VehicleDeleteTarget>, keep: Set<String>, key: ResolvedField): List<PlateOccurrence> =
         targets.filter {
@@ -151,14 +150,14 @@ class FiveMVehicleDeleteService(
             }
         }.map { it.occurrence }
 
-    /** Eine `ON DELETE CASCADE` auf eine der Tabellen löschte am Backup vorbei. */
+    /** An `ON DELETE CASCADE` onto one of the tables would delete past the backup. */
     private fun foreignKeyRefusal(toDelete: List<PlateOccurrence>): UiMessage? {
         val referencing = referencingForeignKeys(toDelete.map { it.table }.distinct())
             ?: return UiMessage("fivem.vehicle.delete.fk-check")
         return if (referencing.isEmpty()) null else UiMessage("fivem.vehicle.delete.fk", referencing.joinToString(", "))
     }
 
-    /** SQL-Backup der zu löschenden Zeilen; `null` = gescheitert, nichts ist verändert. */
+    /** `null` = failed, nothing has been changed. */
     private fun backup(
         dbPlate: String,
         toDelete: List<PlateOccurrence>,
@@ -187,14 +186,14 @@ class FiveMVehicleDeleteService(
 
     private sealed interface DeleteOutcome {
         data class Done(val rows: Int, val tables: Set<String>) : DeleteOutcome
-        /** [reason] fehlt, wenn die Datenbank selbst scheiterte. */
+        /** [reason] is missing when the database itself failed. */
         data class RolledBack(val reason: UiMessage?) : DeleteOutcome
     }
 
     /**
-     * Löscht in einer Transaktion: zuerst das Fahrzeug, und nur im gelesenen Zustand — hat es jemand
-     * zwischen Scan und jetzt ausgeparkt, steht es wieder in der Welt. Danach die übrigen Fundstellen
-     * und die Verifikation; ein Rest ⇒ Rollback.
+     * Deletes in one transaction: the vehicle first, and only in the state read (if someone took it out
+     * since the scan, it is back in the world). Then the other locations and the verification; any
+     * leftover ⇒ rollback.
      */
     private fun deleteAll(
         dbPlate: String,
@@ -254,8 +253,8 @@ class FiveMVehicleDeleteService(
     }
 
     /**
-     * Tabellen aus [tables], auf die ein Fremdschlüssel zeigt (`tabelle ← referenzierende_tabelle`).
-     * `null` = DB nicht erreichbar.
+     * Tables of [tables] referenced by a foreign key (`table ← referencing_table`).
+     * `null` = database unreachable.
      */
     private fun referencingForeignKeys(tables: List<String>): List<String>? {
         if (tables.isEmpty()) return emptyList()

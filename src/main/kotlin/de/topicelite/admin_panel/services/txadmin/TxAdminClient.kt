@@ -16,11 +16,11 @@ import org.springframework.http.client.HttpComponentsClientHttpRequestFactory
 import org.springframework.web.client.RestClient
 
 /**
- * HTTP-Sitzung bei **einem** txAdmin (8.1.1) — Login, CSRF-Token, automatisches Neu-Anmelden.
- * Die Web-API ist intern und undokumentiert.
+ * HTTP session with **one** txAdmin (8.1.1): login, CSRF token, automatic re-login. The web API is internal
+ * and undocumented.
  *
- * Kein Spring-Bean: [TxAdminService] hält je Server genau eine Instanz, damit sich Steuerung,
- * Restart-Plan und Socket.io **eine** Sitzung teilen.
+ * Not a Spring bean: [TxAdminService] holds exactly one instance per server so that control, restart
+ * schedule and Socket.io share **one** session.
  */
 class TxAdminClient(
     val connection: TxAdminConnection,
@@ -36,19 +36,17 @@ class TxAdminClient(
                     .setDefaultRequestConfig(
                         RequestConfig.custom()
                             .setResponseTimeout(RESPONSE_TIMEOUT)
-                            // Die Legacy-Seiten leiten bei abgelaufener Sitzung nicht um, sondern
-                            // liefern eine Logout-Seite — Redirects würden das nur verschleiern.
+                            // Legacy pages do not redirect on an expired session but return a logout page;
+                            // following redirects would only hide that.
                             .setRedirectsEnabled(false)
                             .build()
                     )
-                    // ⚠️ Cookies verwalten wir selbst (Session.cookie). Mit dem eingebauten Cookie-Speicher
-                    // schickt der Client beim Neu-Login das ALTE Session-Cookie mit — txAdmin legt die neue
-                    // Sitzung dann unter dieser ID ab und sendet kein Set-Cookie (sessSet in sessionMws.ts).
-                    // Nach jedem txAdmin-Neustart hinge das Panel so in einer Login-Schleife.
+                    // Cookies are managed by hand (Session.cookie). With the built-in cookie store the client sends the OLD
+                    // session cookie on re-login; txAdmin then stores the new session under that ID and sends no Set-Cookie
+                    // (sessSet in sessionMws.ts), so the panel would loop on login after every txAdmin restart.
                     .disableCookieManagement()
-                    // ⚠️ Keine automatischen Wiederholungen: auf ein 429 („Too many attempts") wartet der
-                    // Standard-Client sonst die Retry-After-Zeit ab — bis zu 15 Minuten, und solange hängt
-                    // der aufrufende Request (die txAdmin-Seite lud dann gar nicht mehr).
+                    // No automatic retries: on a 429 ("Too many attempts") the default client waits for Retry-After,
+                    // up to 15 minutes, blocking the calling request meanwhile.
                     .disableAutomaticRetries()
                     .build()
             )
@@ -56,9 +54,9 @@ class TxAdminClient(
         .build()
 
     /**
-     * Ergebnis einer Steuerungsaktion. [message] ist der Text fürs Protokoll (`tx_admin_action_log`, bleibt
-     * deutsch bzw. txAdmins eigener Text), [ui] derselbe Text für die Oberfläche in der Sprache der Anfrage
-     * (`null` = [message] unverändert zeigen, z. B. txAdmins eigene Meldung). Der Controller nimmt [text].
+     * Result of a control action. [message] is the text for the action log (`tx_admin_action_log`, German or
+     * txAdmin's own text), [ui] the same text for the page in the request's language (`null` = show [message]
+     * as is, e.g. txAdmin's own reply). The controller uses [text].
      */
     data class ActionResult(
         val success: Boolean,
@@ -102,7 +100,7 @@ class TxAdminClient(
         }
     }
 
-    /** Einmal angemeldet, bis txAdmin die Sitzung verwirft — dann wird neu eingeloggt. */
+    /** Logged in once until txAdmin drops the session, then logs in again. */
     @Volatile
     private var session: Session? = null
 
@@ -118,7 +116,7 @@ class TxAdminClient(
     private val notConfigured: UiMessage
         get() = UiMessage("txadmin.client.not-configured", connection.serverName)
 
-    /** Session-Cookie für die Socket.io-Verbindung, die nur das Cookie prüft. */
+    /** Session cookie for the Socket.io connection, which checks only the cookie. */
     fun sessionCookie(): String = login().cookie
 
     fun invalidate() {
@@ -136,8 +134,8 @@ class TxAdminClient(
     }
 
     /**
-     * POST auf eine API-Route, die mit einem Toast antwortet (`{type, msg}`).
-     * [body] darf neben Texten auch Booleans enthalten (`setNextSkip`).
+     * POST to an API route that answers with a toast (`{type, msg}`). [body] may hold booleans besides
+     * strings (`setNextSkip`).
      */
     fun postAction(path: String, body: Map<String, Any>): ActionResult {
         if (!connection.isConfigured) return ActionResult(false, notConfiguredMessage, notConfigured)
@@ -150,25 +148,25 @@ class TxAdminClient(
         }
     }
 
-    /** GET auf eine API-Route (`apiAuthMw`, JSON). Wirft bei Verbindungsfehlern. */
+    /** GET on an API route (`apiAuthMw`, JSON). Throws on connection errors. */
     fun getApi(path: String): JsonNode {
         if (!connection.isConfigured) throw TxAdminException(notConfigured, notConfiguredMessage)
         return withRelogin({ getJson(path, it) }, ::loggedOut)
     }
 
     /**
-     * GET auf eine Legacy-Seite (`webAuthMw`, HTML). Bei abgelaufener Sitzung liefert txAdmin keine
-     * Umleitung, sondern eine kleine „User logged out"-Seite — daran wird es erkannt.
+     * GET on a legacy page (`webAuthMw`, HTML). On an expired session txAdmin does not redirect but returns a
+     * small "User logged out" page, which is how it is detected.
      */
     fun getLegacyPage(path: String): String {
         if (!connection.isConfigured) throw TxAdminException(notConfigured, notConfiguredMessage)
         return withRelogin({ getText(path, it) }) { it.contains("logoutNotice") }
     }
 
-    /** Sitzung abgelaufen: txAdmin antwortet mit `logout=true` statt 401. */
+    /** Session expired: txAdmin answers with `logout=true` instead of 401. */
     private fun loggedOut(json: JsonNode): Boolean = json.path("logout").asBoolean(false)
 
-    /** Einmal mit der aktuellen Sitzung; hat txAdmin sie verworfen, einmal mit frischem Login. */
+    /** Once with the current session; if txAdmin dropped it, once more with a fresh login. */
     private fun <T> withRelogin(fetch: (Session) -> T, loggedOut: (T) -> Boolean): T {
         val first = fetch(login())
         if (!loggedOut(first)) return first
@@ -206,7 +204,7 @@ class TxAdminClient(
             val reason = json.path("reason").asText("")
             return ActionResult(false, "txAdmin hat die Anmeldung abgelehnt ($reason).", UiMessage("txadmin.client.rejected", reason))
         }
-        // txAdmin antwortet mit {type: success|warning|error, msg: "..."}; ältere Routen mit {error}
+        // txAdmin answers {type: success|warning|error, msg: "..."}; older routes {error}
         val type = json.path("type").asText("")
         val error = json.path("error").asText("")
         val msg = json.path("msg").asText("").ifBlank { error }
@@ -243,8 +241,8 @@ class TxAdminClient(
         if (csrf.isBlank()) {
             throw IllegalStateException("txAdmin lieferte keinen CSRF-Token — Login unvollständig.")
         }
-        // Frisch angelegte txAdmin-Passwörter sind als temporär markiert; damit schlägt jede
-        // weitere Aktion fehl, bis sich der Account einmal im Browser neu gesetzt hat.
+        // Freshly created txAdmin passwords are marked temporary; every further action fails
+        // until the account has reset its password once in the browser.
         if (json.path("isTempPassword").asBoolean(false)) {
             throw IllegalStateException(
                 "Das txAdmin-Passwort ist noch als temporär markiert. Einmal im txAdmin einloggen " +
@@ -258,7 +256,7 @@ class TxAdminClient(
         return Session(cookie, csrf, AccountRights.of(json))
     }
 
-    /** txAdmin liefert Meldungen teils mit HTML (`<br>`) — für eine Flash-Message unbrauchbar. */
+    /** txAdmin sometimes returns messages with HTML (`<br>`), unusable for a flash message. */
     private fun stripHtml(value: String): String =
         value.replace(HTML_TAG, " ").replace(WHITESPACE, " ").trim()
 

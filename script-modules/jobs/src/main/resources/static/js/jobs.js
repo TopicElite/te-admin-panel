@@ -1,9 +1,9 @@
 /*
- * Jobs (/fivem/jobs, /fivem/jobs/{name}) — Liste, Ränge, Standort-Dialog. Texte: TEI18n, Schlüssel js.jobs.*.
- * Gemeinsame Datei für beide Seiten; jeder Teil prüft, ob sein Element da ist.
+ * Jobs (/fivem/jobs, /fivem/jobs/{name}): list, grades, location dialog. Texts: TEI18n, keys js.jobs.*.
+ * Shared by both pages; each part checks whether its element exists.
  */
 (function () {
-    // ── Liste: Sortierung + Suche ─────────────────────────────────────
+    // ── List: sorting + search ────────────────────────────────────────
     if (document.getElementById('jobTable')) {
         if (window.tableSortInit) tableSortInit('jobTable');
         var search = document.getElementById('jobSearch');
@@ -17,8 +17,8 @@
         }
     }
 
-    // ── Liste: „Job anlegen" — Name sofort klein, nur a–z/0–9/_, Vorschau ──
-    // Wie NAME_PATTERN in te_jobs. Lua vergleicht Jobnamen mit Groß/klein; der Server lehnt andere Namen ohnehin ab.
+    // ── List: "Create job": name lowercased at once, only a–z/0–9/_, preview ──
+    // Like NAME_PATTERN in te_jobs. Lua compares job names case-sensitively; the server rejects other names anyway.
     (function () {
         var input = document.getElementById('create-name');
         var preview = document.getElementById('create-name-preview');
@@ -35,9 +35,9 @@
         });
     })();
 
-    // ── Detail: Ränge-Tabelle ─────────────────────────────────────────
-    // Zeilenreihenfolge = Rangnummer (erste Zeile = 0). Bestehende Zeilen rendert der Server,
-    // neue werden hier angehängt. Beim Absenden: eine Zeile je Rang, name|label|gehalt|boss.
+    // ── Detail: grades table ──────────────────────────────────────────
+    // Row order = grade number (first row = 0). The server renders existing rows,
+    // new ones are appended here. On submit: one line per grade, name|label|salary|boss.
     (function () {
         var body = document.getElementById('gradeBody');
         var form = document.getElementById('gradesForm');
@@ -52,7 +52,7 @@
 
         function cell(html) { var td = document.createElement('td'); td.innerHTML = html; return td; }
 
-        // Texte gehen über innerHTML in Attribute: Anführungszeichen und spitze Klammern maskieren.
+        // Texts go through innerHTML into attributes: escape quotes and angle brackets.
         function attr(key) {
             return TEI18n.t(key).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         }
@@ -77,8 +77,8 @@
         });
 
         body.addEventListener('click', function (e) {
-            // Umsortieren: die Zeile trägt data-from (bisherige Nummer), te_jobs nummeriert die
-            // Spieler beim Speichern danach um. Der Fokus bleibt auf dem gedrückten Knopf.
+            // Reordering: the row carries data-from (previous number); te_jobs renumbers the
+            // players from it on save. Focus stays on the pressed button.
             var up = e.target.closest('[data-grade-up]'), down = e.target.closest('[data-grade-down]');
             if (up || down) {
                 var tr = (up || down).closest('tr');
@@ -94,15 +94,15 @@
             renumber();
         });
 
-        // Ziehen und Ablegen. Nur der Griff macht eine Zeile ziehbar — sonst nähme jeder Klick
-        // in ein Eingabefeld die ganze Zeile mit und Text ließe sich nicht mehr markieren.
-        // ↑/↓ bleiben für die Tastatur.
+        // Drag and drop. Only the handle makes a row draggable; otherwise every click into an
+        // input would drag the whole row and text could no longer be selected.
+        // ↑/↓ remain for the keyboard.
         var dragging = null;
         body.addEventListener('mousedown', function (e) {
             var h = e.target.closest('[data-grade-handle]');
             if (h) h.closest('tr').draggable = true;
         });
-        // Griff nur angeklickt, nicht gezogen: Zeile wieder normal machen.
+        // Handle clicked but not dragged: make the row normal again.
         body.addEventListener('mouseup', function (e) {
             var tr = e.target.closest('tr');
             if (tr && !dragging) tr.draggable = false;
@@ -112,7 +112,7 @@
             if (!dragging) return;
             dragging.classList.add('is-dragging');
             e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', '');   // Firefox startet sonst kein Ziehen
+            e.dataTransfer.setData('text/plain', '');   // Firefox does not start a drag otherwise
         });
         body.addEventListener('dragover', function (e) {
             if (!dragging) return;
@@ -142,7 +142,7 @@
         });
     })();
 
-    // ── Detail: Standort-Dialog ───────────────────────────────────────
+    // ── Detail: location dialog ───────────────────────────────────────
     var kindSel = document.getElementById('pt-kind');
 
     function syncKind() {
@@ -153,7 +153,7 @@
     }
     if (kindSel) kindSel.addEventListener('change', syncKind);
 
-    // Fehlende Werte kommen aus Thymeleaf-Attributen als "null", nicht als leer.
+    // Missing values arrive from Thymeleaf attributes as "null", not empty.
     function val(v, fallback) { return (v === undefined || v === null || v === '' || v === 'null') ? fallback : v; }
 
     function openPointModal(btn) {
@@ -162,7 +162,7 @@
         document.getElementById('pointModalTitle').textContent = TEI18n.t(editing ? 'js.jobs.point.edit' : 'js.jobs.point.create');
         document.getElementById('pt-id').value = val(d.id, '');
         kindSel.value = val(d.kind, 'STASH');
-        // Die Art bestimmt Lager-Name und Datenform — nach dem Anlegen fest (te_jobs lehnt ab).
+        // The kind determines stash name and data shape, so it is fixed after creation (te_jobs refuses a change).
         kindSel.disabled = editing;
         document.getElementById('pt-label').value = val(d.label, '');
         document.getElementById('pt-coords').value = val(d.coords, '');
@@ -179,7 +179,7 @@
         openModal('pointModal');
     }
 
-    // Nur die Detailseite hat den Dialog — die Jobliste lädt dieselbe Datei und registriert nichts.
+    // Only the detail page has the dialog; the job list loads the same file and registers nothing.
     if (kindSel) {
         TEActions.register({
             openNewPoint() { openPointModal(null); },
@@ -195,7 +195,7 @@
         mode.addEventListener('change', function () { fields.disabled = mode.value !== 'own'; });
     })();
 
-    // Ein gesperrtes <select> wird nicht mitgeschickt — vor dem Absenden wieder freigeben.
+    // A disabled <select> is not submitted, so enable it again before submitting.
     if (kindSel && kindSel.form) {
         kindSel.form.addEventListener('submit', function () { kindSel.disabled = false; });
     }

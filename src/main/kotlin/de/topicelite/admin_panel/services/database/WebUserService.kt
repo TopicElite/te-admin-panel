@@ -27,7 +27,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
-/** Ein IC-Only-Konto ließ sich nicht anlegen; [problem] ist der Text für die Seite. */
+/** An IC-only account could not be created; [problem] is the text for the page. */
 class IcOnlyRejected(val problem: UiMessage) : IllegalArgumentException(problem.key)
 
 private const val TOKEN_REVOKE_REASON = "Team-Rolle entfernt, Konto gesperrt"
@@ -59,21 +59,21 @@ class WebUserService(
         return webUserRepository.findAll()
     }
 
-    /** Teamliste (`/webusers`): [WebUser.inTeamList], Owner und Admins auch ohne Team-Rolle. */
+    /** Team list: [WebUser.inTeamList], owners and admins even without the team role. */
     fun getAllActive(): List<WebUser> {
         return webUserRepository.findAll().filter { it.inTeamList }
     }
 
     /**
-     * Wie [getAllActive] ohne Owner und Admins ohne Team-Rolle, für **einen** Discord-User als
-     * COUNT-Query — für heiße Pfade (Voice-Join/-Leave), die nicht die ganze Tabelle laden dürfen.
+     * Like [getAllActive] minus owners and admins without the team role, for **one** Discord user as a
+     * COUNT query; for hot paths (voice join/leave) that must not load the whole table.
      */
     fun isActiveSupporter(discordId: DiscordId): Boolean =
         webUserRepository.existsActiveByDiscordIdLong(discordId.value)
 
     /**
-     * Speichert die Design-Auswahl per isoliertem UPDATE — bewusst kein `save(webUser)`,
-     * siehe Warnung am Repository-Query (Cascade auf aufgeblasene Permissions).
+     * Isolated UPDATE, deliberately no `save(webUser)`: see the warning on the repository query
+     * (cascade onto the bloated permissions).
      */
     fun updateDesign(
         webUserId: Long,
@@ -85,12 +85,12 @@ class WebUserService(
         webUserRepository.updateDesign(webUserId, theme, corners, accent, density)
     }
 
-    /** Sprache aus dem Profil (`/profile/design`), `null` = Systemsprache; isoliertes UPDATE wie [updateDesign]. */
+    /** `null` = system language; isolated UPDATE like [updateDesign]. */
     fun updateLanguage(webUserId: Long, language: PanelLanguage?) {
         webUserRepository.updateLanguage(webUserId, language?.tag)
     }
 
-    /** Isoliertes UPDATE wie [updateDesign] (gleiche Cascade-Falle). */
+    /** Isolated UPDATE like [updateDesign] (same cascade pitfall). */
     fun markChangelogsSeen(webUserId: Long, changelogId: Long) {
         webUserRepository.updateLastSeenChangelog(webUserId, changelogId)
     }
@@ -117,7 +117,7 @@ class WebUserService(
             val webuser = getByUser(user)
             return checkPermissionsByWebUser(webuser)
         } catch (e: WebUserNotFoundException){
-            // Owner kommen aus panel.owners und werden nie als administrator gespeichert (docs/owner-and-permissions.md)
+            // Owners come from panel.owners and are never stored as administrator
             val webUser = save(WebUser(user, lastSeenChangelogId = latestChangelogId()))
 
             supportActivityService.getOrCreateCurrentWeekRecord(webUser)
@@ -126,8 +126,8 @@ class WebUserService(
     }
 
     /**
-     * Gleicht [WebUser.webUserActive] mit den Teammitgliedern in Discord und denen aus einer
-     * Anbieter-Gruppe ([SsoTeamMembers]) ab; sperrt niemanden.
+     * Syncs [WebUser.webUserActive] with the team members in Discord and those from a login provider
+     * group ([SsoTeamMembers]); blocks nobody.
      */
     fun syncWebUserActiveFlags(activeTeamDiscordIds: Set<Long>) {
         val team = activeTeamDiscordIds + ssoTeamMembers.discordIds()
@@ -137,15 +137,15 @@ class WebUserService(
                 val discordId = webUser.user.discordIdLong
                 val shouldBeActive = discordId in team
                 if (webUser.webUserActive == shouldBeActive) return@forEach
-                // Auch Admins: ihre API-Tokens ruhen ohne Team-Rolle (`ApiTokenService.ownerUsable`), der Login bleibt
+                // Admins too: their API tokens rest without the team role (`ApiTokenService.ownerUsable`), login stays
                 logger.info("Team sync: webUserActive {} → {} for discordId={}", webUser.webUserActive, shouldBeActive, discordId)
                 webUserRepository.updateWebUserActiveByDiscordId(discordId, shouldBeActive)
             }
     }
 
     /**
-     * Sperrt Panel-Konten, die ihre Team-Rolle verloren, während das Panel nicht zuhörte; Admins und
-     * Teammitglieder aus einer Anbieter-Gruppe ([SsoTeamMembers]) nie.
+     * Blocks panel accounts that lost their team role while the panel was not listening; never admins
+     * or team members from a login provider group ([SsoTeamMembers]).
      */
     fun blockFormerTeamMembers(activeTeamDiscordIds: Set<Long>) {
         val team = activeTeamDiscordIds + ssoTeamMembers.discordIds()
@@ -162,7 +162,7 @@ class WebUserService(
         val member = DiscordId.orNull(webUser.user.discordIdLong)?.let(discordUserService::getOrRetrieveDiscordUserByIdLong)?: return webUser
         val roleIds = member.roles
 
-        // IC-Only-Konten haben die Team-Rolle nie; ohne die Ausnahme lehnte /rank sie im Spiel ab.
+        // IC-only accounts never have the team role; without this exception /rank would refuse them in game.
         if (!webUser.icOnly) {
             webUser.webUserActive = discordBindingService.isTeam(roleIds) || DiscordId.orNull(webUser.user.discordIdLong)?.let(ssoTeamMembers::contains) == true
         }
@@ -204,7 +204,7 @@ class WebUserService(
      */
     private fun latestChangelogId(): Long = changelogRepository.findTopByOrderByIdDesc()?.id ?: 0
 
-    /** Ein ehemaliges Teammitglied steht hier oft auf inaktiv — `/rank` verlangt aktiv. */
+    /** A former team member is often inactive here, but `/rank` requires active. */
     private fun makeIcOnly(webUser: WebUser): WebUser {
         webUser.icOnly = true
         webUser.webUserActive = true
@@ -212,8 +212,8 @@ class WebUserService(
     }
 
     /**
-     * Ohne Panel-Nutzer: Ob ein Whitelist-Eintrag besteht, lässt sich nur über einen [User] prüfen.
-     * Er wird deshalb angelegt und ohne Eintrag wieder gelöscht.
+     * Without a panel user: a whitelist entry can only be checked via a [User], so one is created and
+     * deleted again if there is no entry.
      */
     private fun createWhitelistedUser(discordId: DiscordId): User {
         val discordMember = discordUserService.getOrRetrieveDiscordUserByIdLong(discordId)
@@ -228,12 +228,12 @@ class WebUserService(
     }
 
     /**
-     * Eine Rolle eines Mitglieds kam in Discord hinzu oder fiel weg. Nur Team-Rollen
-     * ([RoleBindingPurpose.TEAM]) zählen: die erste aktiviert das Panel-Konto, ohne die letzte wird
-     * es inaktiv und gesperrt (Owner werden nur inaktiv, sie sind nicht sperrbar).
+     * A member's role was added or removed in Discord. Only team roles ([RoleBindingPurpose.TEAM])
+     * count: the first activates the panel account, losing the last makes it inactive and blocked
+     * (owners only become inactive, they cannot be blocked).
      *
-     * `webUserActive` setzt ein eigenes UPDATE sofort; schlägt das Speichern der `discordRoles`
-     * danach fehl, bleibt der Zugriffsentzug trotzdem bestehen.
+     * `webUserActive` is set by its own UPDATE immediately, so the access removal holds even if saving
+     * `discordRoles` fails afterwards.
      */
     fun updateUserRoles(discordUserId: DiscordId, discordUserName: String, discordUserTag: String, discordRoleIdLong: Long, eventType: DiscordEventType) {
         if (discordRoleIdLong !in discordBindingService.roles(RoleBindingPurpose.TEAM)) return
@@ -261,7 +261,7 @@ class WebUserService(
 
     private fun onTeamRoleRemoved(webUser: WebUser, discordId: DiscordId, roleId: Long) {
         webUser.discordRoles.remove(roleId)
-        // Die gespeicherten Rollen können veraltet sein; Discord gilt, wenn es antwortet.
+        // The stored roles may be stale; Discord wins when it answers.
         val stillTeam = discordUserService.getOrRetrieveDiscordUserByIdLong(discordId)
             ?.let { discordBindingService.isTeam(it.roles) }
             ?: webUser.discordRoles.isNotEmpty()

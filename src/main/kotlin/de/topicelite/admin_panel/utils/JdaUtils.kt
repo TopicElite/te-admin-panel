@@ -6,23 +6,22 @@ import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback
 
 fun IReplyCallback.replyEphemeral(message: String) = reply(message).setEphemeral(true).queue()
 
-/** Antwort, wenn [attachedGuildChannel] `null` liefert: Der Bot sieht den Kanal nicht. */
+/** Reply when [attachedGuildChannel] returns `null`: the bot cannot see the channel. */
 const val CHANNEL_NOT_ACCESSIBLE_TEXT =
     "Der Bot kann diesen Kanal nicht sehen. Bitte gib ihm dort das Recht „Kanal ansehen“ oder wende dich an einen Admin."
 
 /**
- * Der Kanal einer Interaktion als **Cache-Instanz**, mit der der Bot arbeiten kann — oder `null`.
+ * The channel of an interaction as a **cache instance** the bot can work with, or `null`.
  *
- * Seit JDA 6.7 (Discords Kanal-Verschleierung, Pflicht ab 16.11.2026) liefert `event.channel` für
- * einen Kanal, den der Bot nicht sehen darf, eine **abgekoppelte** Momentaufnahme
- * (`isDetached`). Lesen geht, aber `delete()`, `sendMessage`, `manager`, `members` und
- * Rechte-Überschreibungen werfen sofort (`DetachedEntityException` bzw.
- * `ObfuscatedChannelException`) — die Interaktion bliebe dann unbeantwortet. Im Cache steht so ein
- * Kanal nur **verschleiert** (`isObfuscated`, ohne echten Namen und Rechte); auch damit geht nichts.
+ * With Discord's channel obfuscation, `event.channel` for a channel the bot may not see is a **detached**
+ * snapshot (`isDetached`). Reading works, but `delete()`, `sendMessage`, `manager`, `members` and permission
+ * overrides throw at once (`DetachedEntityException` or `ObfuscatedChannelException`), leaving the interaction
+ * unanswered. In the cache such a channel is only **obfuscated** (`isObfuscated`, without real name and
+ * rights); that does not work either.
  *
- * Deshalb: Kanal-Aktionen aus Interaktionen nie über `event.channel`, sondern über diese Funktion,
- * und bei `null` ephemer mit [CHANNEL_NOT_ACCESSIBLE_TEXT] antworten. Gateway-Ereignisse
- * (`MessageReceivedEvent` & Co.) betrifft das nicht — die kommen nur aus sichtbaren Kanälen.
+ * So channel actions from interactions never go through `event.channel` but through this function, and on
+ * `null` reply ephemerally with [CHANNEL_NOT_ACCESSIBLE_TEXT]. Gateway events (`MessageReceivedEvent` etc.)
+ * are not affected: they only come from visible channels.
  */
 fun Interaction.attachedGuildChannel(): GuildChannel? {
     val guild = guild ?: return null

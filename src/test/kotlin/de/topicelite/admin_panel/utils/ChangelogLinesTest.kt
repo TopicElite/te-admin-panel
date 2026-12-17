@@ -12,7 +12,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** Ein Punkt je Zeile (seit 1.97.0), alte einzeilige Texte bleiben ein Punkt. */
+/** One bullet per line; old single-line texts stay one bullet. */
 class ChangelogLinesTest {
 
     @Test

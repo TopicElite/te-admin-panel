@@ -3,25 +3,22 @@ package de.topicelite.admin_panel.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Was beim Entbannen eines Panel-Banns **bei WaveShield** herauskam.
+ * Outcome of lifting a panel ban **at WaveShield**.
  *
- * Die Unterscheidung [NOT_FOUND] / [FAILED] stützt sich auf die Antwort von
- * `te_staff:anticheatUnban`: `unbanPlayer` liefert `false`, wenn WaveShield die Ban-ID nicht kennt
- * (Loki 12.11.2026: 33-mal „Unable to find Ban-Id …, this ban does not exist“, jedes Mal schon im
- * WaveShield-Dashboard aufgehoben). Ein echter Fehler kommt als Lua-Fehler (`No such export
- * unbanPlayer` während eines WaveShield-Neustarts) oder als HTTP-Fehler und ist wiederholbar.
- *
- * Name auf den Seiten: `#{${status.labelKey}}` (`user.anticheat-unban.*`, Nutzerakte und Massen-Entbannung).
+ * [NOT_FOUND] vs. [FAILED] relies on the answer of `te_staff:anticheatUnban`: `unbanPlayer` returns
+ * `false` when WaveShield does not know the ban id (usually already lifted in the WaveShield dashboard).
+ * A real failure arrives as a Lua error (`No such export unbanPlayer` while WaveShield restarts) or as
+ * an HTTP error and is retryable.
  */
 enum class AntiCheatUnbanStatus(override val labelKey: String, val retryable: Boolean) : Translatable {
-    /** WaveShield hat entbannt. */
+    /** WaveShield lifted the ban. */
     OK("user.anticheat-unban.ok", false),
-    /** WaveShield kennt die Ban-ID nicht (mehr) — meist schon im Dashboard aufgehoben. */
+    /** WaveShield does not know the ban id (any more), usually already lifted in its dashboard. */
     NOT_FOUND("user.anticheat-unban.not-found", false),
-    /** Nicht angekommen oder abgelehnt. Spieler ist bei WaveShield **weiter gebannt**. */
+    /** Not delivered or rejected. The player is **still banned** at WaveShield. */
     FAILED("user.anticheat-unban.failed", true),
-    /** Ban hat keine WaveShield-ID (oder ist eine Ban-Evasion-Kopie) — nur das Panel zählt. */
+    /** The ban has no WaveShield id (or is a ban evasion copy); only the panel counts. */
     NO_ID("user.anticheat-unban.no-id", false),
-    /** Massen-Entbannung: noch nicht gesendet. */
+    /** Mass unban: not sent yet. */
     PENDING("user.anticheat-unban.pending", false),
 }

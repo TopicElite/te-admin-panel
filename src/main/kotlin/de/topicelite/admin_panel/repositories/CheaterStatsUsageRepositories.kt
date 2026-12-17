@@ -12,12 +12,10 @@ import java.time.LocalDate
 interface CheaterStatsUsageDailyRepository : JpaRepository<CheaterStatsUsageDaily, Long> {
 
     /**
-     * Atomarer Increment. **Kein** Lesen-Ändern-Speichern: der Zähler läuft im Connect-Pfad, und
-     * zwei gleichzeitige Connects würden sich sonst gegenseitig überschreiben — ausgerechnet bei
-     * einer Zahl, die den Geldverbrauch abbildet.
+     * Atomic increment. **No** read-modify-write: the counter runs in the connect path, and two concurrent
+     * connects would otherwise overwrite each other, on a number that reflects token spending of all things.
      *
-     * Rückgabe ist die Zahl der geänderten Zeilen; `0` heißt „Zeile existiert noch nicht" und der
-     * Service legt sie dann an.
+     * Returns the number of changed rows; `0` means the row does not exist yet and the service creates it.
      */
     @Modifying
     @Query(
@@ -39,7 +37,7 @@ interface CheaterStatsUsageDailyRepository : JpaRepository<CheaterStatsUsageDail
 
     fun findByUsageDateBetweenOrderByUsageDateDesc(from: LocalDate, to: LocalDate): List<CheaterStatsUsageDaily>
 
-    /** Tagessumme über alle Endpunkte — Grundlage der `dailyTokenBudget`-Prüfung. */
+    /** Daily sum over all endpoints, the basis of the `dailyTokenBudget` check. */
     @Query("SELECT COALESCE(SUM(u.tokenCost), 0) FROM CheaterStatsUsageDaily u WHERE u.usageDate = :date")
     fun sumTokensOnDate(@Param("date") date: LocalDate): Int
 

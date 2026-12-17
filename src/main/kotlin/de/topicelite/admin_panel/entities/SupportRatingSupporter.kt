@@ -8,11 +8,11 @@ import jakarta.persistence.Table
 import jakarta.persistence.GenerationType
 
 /**
- * Ein Teamler, dem eine [SupportRating] angerechnet wird. Waren mehrere im Kanal, bekommt jeder
- * eine Zeile — alle teilen sich dieselbe Sternezahl.
+ * A staff member credited with a [SupportRating]. If several were in the channel, each gets a row and all
+ * share the same stars.
  *
- * Bewusst die Discord-ID statt eines `WebUser`: so passt die Zuordnung zu
- * `voice_support_participant`, aus dem die Zeilen entstehen.
+ * Deliberately the Discord ID instead of a `WebUser`, so the mapping matches `voice_support_participant`,
+ * from which the rows are created.
  */
 @Entity
 @Table(name = "support_rating_supporter")

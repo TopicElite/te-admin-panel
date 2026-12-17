@@ -19,13 +19,13 @@ import java.time.LocalDateTime
 import jakarta.persistence.GenerationType
 
 /**
- * Eine `.cfg` im Datenordner eines FXServers, die das Panel bearbeiten darf (Bereich „Configs" auf
- * `/fivem/txadmin`). [path] ist relativ zum Datenordner: `server.cfg` oder `configs/<name>.cfg` —
- * andere Pfade legt `TxAdminConfigService` nie an.
+ * A `.cfg` in a FXServer's data folder that the panel may edit ("Configs" area on `/fivem/txadmin`).
+ * [path] is relative to the data folder: `server.cfg` or `configs/<name>.cfg`; `TxAdminConfigService` never
+ * creates other paths.
  *
- * Zugriff (sehen = bearbeiten): Admins und `canManageTxAdminConfigs<Test|Live>` immer, sonst nur, wer in
- * einer der [groups] (Tool-Gruppe) ist oder eine der [discordRoleIds] trägt. Leer = nur die Ersteren.
- * Die Zeile entsteht automatisch, sobald das Panel die Datei auf der Platte findet.
+ * Access (view = edit): admins and `canManageTxAdminConfigs<Test|Live>` always, otherwise only members of
+ * one of the [groups] (tool group) or holders of one of the [discordRoleIds]. Empty = only the former.
+ * The row is created automatically once the panel finds the file on disk.
  */
 @Entity
 @Table(uniqueConstraints = [UniqueConstraint(columnNames = ["server_id", "path"])])
@@ -36,7 +36,7 @@ data class TxAdminConfigFile(
     var path: String = "",
     @Column(length = 200)
     var description: String = "",
-    // EAGER: eine Handvoll Zeilen; die Rechteprüfung läuft auch außerhalb einer Transaktion.
+    // EAGER: a handful of rows; the permission check also runs outside a transaction.
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
         name = "tx_admin_config_file_groups",

@@ -48,7 +48,7 @@ class TicketConfigController(
     /** Throws `DiscordUnavailableException` while the bot is not connected. */
     private val guild: Guild get() = discordGateway.requireGuild()
 
-    /** Plane-Projekt der Kategorie: leer (kein Knopf) oder ein Kürzel aus `PlaneConfig.todoProjects()`. */
+    /** Plane project of the category: empty (no button) or an identifier from `PlaneConfig.todoProjects()`. */
     private fun parsePlaneProjectKey(value: String): String {
         val key = value.trim()
         require(key.isEmpty() || key in planeConfig.todoProjects()) { messages.get("discord-admin.ticket.error.plane-project", key) }
@@ -60,7 +60,7 @@ class TicketConfigController(
         if (ids.isNullOrEmpty()) mutableSetOf() else existingRoleIds(ids) { guild.getRoleById(it) }
 
     private fun discordOptions(): Triple<List<DiscordSelectOption>, List<DiscordSelectOption>, List<DiscordSelectOption>> {
-        // Ohne verschleierte Kanäle: die sieht der Bot nicht, ihr Name im Cache ist nicht echt.
+        // Without obscured channels: the bot cannot see them, their cached name is not real.
         val channels = guild.textChannels.filterNot { it.isObfuscated }.sortedBy { it.position }
             .map { DiscordSelectOption(it.idLong, DiscordChoiceLabels.textChannel(it.name, it.parentCategory?.name)) }
         val categories = guild.categories.filterNot { it.isObfuscated }.sortedBy { it.position }
@@ -211,12 +211,12 @@ class TicketConfigController(
             val before = ticketCategoryService.getById(id)
             ticketCategoryService.delete(id)
             auditTrail.categoryDeleted(before, webUser)
-            // War sie die Einspruchs-Kategorie, ist der Einspruch damit aus (kein Button ohne Ziel)
+            // If it was the appeal category, appeals are now off (no button without a target)
             ticketSystemConfigService.getConfig()?.takeIf { it.appealCategoryId == id }?.let {
                 it.appealCategoryId = null
                 ticketSystemConfigService.saveConfig(it)
             }
-            // War sie die Report-Kategorie, ist `/report` damit aus
+            // If it was the report category, `/report` is now off
             ticketSystemConfigService.getConfig()?.takeIf { it.reportCategoryId == id }?.let {
                 it.reportCategoryId = null
                 ticketSystemConfigService.saveConfig(it)
@@ -251,7 +251,7 @@ class TicketConfigController(
 
         return try {
             val category = ticketCategoryService.getById(id)
-            // Discord erlaubt höchstens 5 Komponenten je Modal — ein Infotext zählt mit.
+            // Discord allows at most 5 components per modal — an info text counts.
             if (category.modalFields.size >= Modal.MAX_COMPONENTS) {
                 redirectAttributes.addFlashAttribute("error", messages.get("discord-admin.ticket.error.max-fields", Modal.MAX_COMPONENTS))
                 return category(id)

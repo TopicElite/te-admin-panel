@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
 /**
- * "Verbindung testen" on the settings tab "Item-Bilder" (`POST /settings/item-images/test`): loads the test
+ * "Test connection" on the settings tab "Item images" (`POST /settings/item-images/test`): loads the test
  * image from the chosen source. Administrators only, like the settings. The tab itself is `SettingsController`.
  */
 @Controller

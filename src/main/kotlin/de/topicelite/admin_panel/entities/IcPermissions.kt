@@ -7,7 +7,7 @@ import jakarta.persistence.GenerationType
 
 @Entity
 data class IcPermissions(
-    // Spieler-Aktionen (bestehend)
+    // Player actions
     var canRevive: Boolean = false,
     var canHeal: Boolean = false,
     var canFreeze: Boolean = false,
@@ -16,25 +16,25 @@ data class IcPermissions(
     var canSpectate: Boolean = false,
     var canKill: Boolean = false,
 
-    /** Quick Menu → Teleport: Wegpunkt / Koordinaten / Zurück (nicht das Kopieren, das ist `canCopyvector`) */
+    /** Quick menu → teleport: waypoint / coordinates / back (not copying, that is `canCopyvector`) */
     var canTeleport: Boolean = false,
 
-    /** Quick Menu → Spieler-IDs: Nametags über den Köpfen */
+    /** Quick menu → player IDs: name tags above heads */
     var canPlayerids: Boolean = false,
 
-    // Sanktionen (bestehend)
+    // Sanctions
     var canKick: Boolean = false,
     var canWarn: Boolean = false,
     var canBan: Boolean = false,
     var canAnnouncement: Boolean = false,
 
-    // DevTools (bestehend)
+    // DevTools
     var canNoclip: Boolean = false,
     var canGodmode: Boolean = false,
     var canInvisible: Boolean = false,
     var canSuperjump: Boolean = false,
 
-    // Neue Spieler-Aktionen
+    // More player actions
     var canSendpm: Boolean = false,
     var canMarkplayer: Boolean = false,
     var canClothing: Boolean = false,
@@ -48,7 +48,7 @@ data class IcPermissions(
     var canGivevehicle: Boolean = false,
     var canGivevehicledb: Boolean = false,
 
-    // Massen-Tools
+    // Mass tools
     var canReviveall: Boolean = false,
     var canHealall: Boolean = false,
     var canArmorall: Boolean = false,
@@ -57,41 +57,41 @@ data class IcPermissions(
     var canClearvehicles: Boolean = false,
     var canKickall: Boolean = false,
 
-    // Neue Server-Tools
+    // Server tools
     var canArmor: Boolean = false,
     var canGastank: Boolean = false,
 
-    // Neue Developer-Tools
+    // Developer tools
     var canShowcoords: Boolean = false,
     var canDevlaser: Boolean = false,
     var canCopyvector: Boolean = false,
     var canCopyheading: Boolean = false,
 
-    // Neu: Fahrzeug löschen
+    // Delete vehicle
     var canDeletevehicle: Boolean = false,
 
-    // Fahrzeug-Aktionen mit eigenem Recht
+    // Vehicle actions with their own right
     var canRepairvehicle: Boolean = false,
     var canStorevehicle: Boolean = false,
     var canDeletevehicledb: Boolean = false,
 
-    /** Staff Center → Fahrzeugliste: „Teleport" zu einem draußen stehenden Fahrzeug */
+    /** Staff center → vehicle list: "teleport" to a vehicle parked outside */
     var canVehicleteleport: Boolean = false,
 
-    /** Spieler-Aktionen: Dimension (Routing Bucket) eines Spielers setzen */
+    /** Player actions: set a player's dimension (routing bucket) */
     var canSetdimension: Boolean = false,
 
-    /** Spieler-Detail → Reiter „Troll": Bildeffekte, nur beim Ziel sichtbar */
+    /** Player detail → "troll" tab: screen effects, visible only to the target */
     var canTrollvisual: Boolean = false,
-    /** Spieler-Detail → Reiter „Troll": Ohrfeige, Stolpern, Fahrzeug-Kick und ähnliche Kräfte */
+    /** Player detail → "troll" tab: slap, trip, vehicle kick and similar forces */
     var canTrollphysical: Boolean = false,
-    /** Spieler-Detail → Reiter „Troll": Bewegung, Lenkung und Waffe des Ziels stören */
+    /** Player detail → "troll" tab: disturb the target's movement, steering and weapon */
     var canTrollcontrol: Boolean = false,
 
-    /** Reiter „Jobs": Ränge und Standorte eines Jobs ingame setzen (te_jobs) */
+    /** "Jobs" tab: set a job's ranks and locations in game (te_jobs) */
     var canEditjobs: Boolean = false,
 
-    /** Dev Tools → Welt: Blips, NPCs, Fahrstühle ingame setzen (te_world) */
+    /** Dev tools → world: set blips, NPCs, elevators in game (te_world) */
     var canEditworld: Boolean = false,
 
     // Team Chat
@@ -99,13 +99,13 @@ data class IcPermissions(
     var canTeamChat: Boolean = false,
     var canGuideChat: Boolean = false,
 
-    // Staff-Features
+    // Staff features
     var canDuty: Boolean = false,
 
-    /** Individuelle Duty-Pflicht-Ausnahme: überschreibt group.dutyRequired */
+    /** Individual exemption from mandatory duty: overrides group.dutyRequired */
     var dutyExempt: Boolean = false,
 
-    // Legacy-Felder (nicht mehr aktiv genutzt, bleiben für DB-Kompatibilität)
+    // Legacy fields (no longer used, kept for DB compatibility)
     var canDutyexempt: Boolean = false,
     var canStaffcenter: Boolean = false,
     var canVehiclepage: Boolean = false,

@@ -5,9 +5,9 @@ import de.topicelite.admin_panel.services.txadmin.TxAdminRights
 import de.topicelite.admin_panel.twitch.services.StreamerExtensions
 
 /**
- * Register of the core modules (plan section 2.6). Script modules register themselves ([ScriptModule]); the
+ * Register of the core modules. Script modules register themselves ([ScriptModule]); the
  * whole list is [ModuleRegistry.modules]. Routes are Ant patterns; navigation items carry
- * the visibility rule that used to be written into `fragments/layout.html`.
+ * their visibility rule.
  *
  * Background jobs, JDA listeners and slash commands name their module with [BelongsToModule]. Bridge
  * routes of the game server (`/api/fivem/…`, `/api/internal/…`) belong to the module whose data they

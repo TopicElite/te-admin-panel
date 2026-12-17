@@ -13,14 +13,14 @@ import java.time.Duration
 import java.util.concurrent.ThreadLocalRandom
 
 /**
- * Minimaler Socket.io-Client (Engine.IO v4, **nur Long-Polling**) für die Live-Daten von txAdmin —
- * ein WebSocket-Upgrade kommt bei txAdmin nie an.
+ * Minimal Socket.io client (Engine.IO v4, **long polling only**) for txAdmin's live data; a WebSocket
+ * upgrade never reaches txAdmin.
  *
- * Die Räume (`rooms=status,liveconsole,…`) und das Session-Cookie gehören in den **Handshake** —
- * txAdmin wertet `socket.handshake.query` und `.headers.cookie` aus, nichts danach.
+ * The rooms (`rooms=status,liveconsole,…`) and the session cookie belong in the **handshake**: txAdmin
+ * reads `socket.handshake.query` and `.headers.cookie`, nothing later.
  *
- * ⚠️ POSTs dürfen sich nicht überlappen: Engine.IO schließt die Verbindung bei „data request
- * overlap". Pong (Lese-Thread) und [emit] (Request-Thread) laufen deshalb über [postLock].
+ * POSTs must not overlap: Engine.IO closes the connection on "data request overlap". Pong (reader
+ * thread) and [emit] (request thread) therefore go through [postLock].
  */
 class TxAdminSocket(
     private val baseUrl: String,
@@ -52,14 +52,14 @@ class TxAdminSocket(
         Thread.ofVirtual().name("txadmin-socket-$logName").start { loop() }
     }
 
-    /** Verbindung beenden — die laufende Long-Poll-Anfrage kehrt danach sofort zurück. */
+    /** Ends the connection; the pending long-poll request returns right away. */
     fun close() {
         if (!running) return
         running = false
         try { post("1") } catch (_: Exception) { }
     }
 
-    /** Socket.io-Ereignis an txAdmin senden, z. B. `consoleCommand`. */
+    /** Sends a Socket.io event to txAdmin, e.g. `consoleCommand`. */
     fun emit(event: String, arg: Any) {
         if (!running || sid == null) throw IllegalStateException("Keine Live-Verbindung zu txAdmin.")
         post("42" + mapper.writeValueAsString(listOf(event, arg)))
@@ -88,7 +88,7 @@ class TxAdminSocket(
         }
     }
 
-    /** Liest `sid` und Ping-Zeiten aus dem Open-Paket (`0{sid,pingInterval,…}`). */
+    /** Reads `sid` and the ping timings from the open packet (`0{sid,pingInterval,…}`). */
     private fun handshake() {
         val open = splitPayload(get(HANDSHAKE_TIMEOUT)).firstOrNull { it.startsWith("0") }
             ?: throw IllegalStateException("txAdmin did not answer the Socket.io handshake")
@@ -97,11 +97,11 @@ class TxAdminSocket(
             ?: throw IllegalStateException("Socket.io handshake without sid")
         val pingInterval = handshake.path("pingInterval").asLong(DEFAULT_PING_INTERVAL_MS)
         val pingTimeout = handshake.path("pingTimeout").asLong(DEFAULT_PING_TIMEOUT_MS)
-        // Der Server hält einen Poll höchstens bis zum nächsten Ping offen.
+        // The server holds a poll open at most until the next ping.
         pollTimeout = Duration.ofMillis(pingInterval + pingTimeout + POLL_GRACE_MS)
     }
 
-    /** Verarbeitet ein Engine.IO-Paket. Rückgabe ≠ null = Verbindung ist zu, mit diesem Grund. */
+    /** Handles one Engine.IO packet. A non-null result means the connection is closed, with this reason. */
     private fun handlePacket(packet: String): String? {
         if (packet.isEmpty()) return null
         when (packet[0]) {
@@ -120,7 +120,7 @@ class TxAdminSocket(
             '1' -> return "txAdmin disconnected"
             '4' -> return "txAdmin refused the connection: ${message.substring(1)}"
             '2' -> {
-                // `2[...]` — davor könnte noch eine Ack-ID stehen, die wir nicht brauchen.
+                // `2[...]`; an ack ID may precede it, which is not needed.
                 val start = message.indexOf('[')
                 if (start < 0) return null
                 val arr = mapper.readTree(message.substring(start))
@@ -172,7 +172,7 @@ class TxAdminSocket(
 
     private companion object {
         const val RECORD_SEPARATOR = '\u001e'
-        /** Engine.IO `4` (Nachricht) + Socket.io `0` (Namespace verbinden). */
+        /** Engine.IO `4` (message) + Socket.io `0` (connect namespace). */
         const val CONNECT_NAMESPACE = "40"
         const val DEFAULT_PING_INTERVAL_MS = 25_000L
         const val DEFAULT_PING_TIMEOUT_MS = 20_000L

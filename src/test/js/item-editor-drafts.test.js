@@ -28,7 +28,7 @@ function element(tag, attrs) {
 
 function page(draftIds, savedId) {
     const store = new Map();
-    draftIds.forEach((id) => store.set('bl.itemDraft:' + id, JSON.stringify({ values: { label: 'x' }, base: {} })));
+    draftIds.forEach((id) => store.set('te.itemDraft:' + id, JSON.stringify({ values: { label: 'x' }, base: {} })));
     const sessionStorage = {
         get length() { return store.size; },
         key: (i) => Array.from(store.keys())[i],
@@ -83,7 +83,7 @@ test('an item with a draft shows the dot with its text, the other none', () => {
 
 test('after saving, the draft of the saved item is gone and so is its text', () => {
     const { items, store } = page([1], 1);
-    assert.equal(store.has('bl.itemDraft:1'), false);
+    assert.equal(store.has('te.itemDraft:1'), false);
     assert.equal(items[0].dot.hidden, true);
     assert.equal(items[0].dot.textContent, '');
 });

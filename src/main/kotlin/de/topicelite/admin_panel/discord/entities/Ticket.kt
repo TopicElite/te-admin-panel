@@ -46,7 +46,7 @@ data class Ticket(
     var closeRequestMessageId: Long? = null,
     @Column(length = Length.LONG32)
     var closeRequestReason: String? = null,
-    /** Hat ein Teamler (nicht der Eröffner) im Ticket geschrieben? Ohne das gibt es keine Bewertungsanfrage. */
+    /** Has a team member (not the opener) written in the ticket? Without that there is no rating request. */
     var teamReplied: Boolean = false,
     @ElementCollection(fetch = FetchType.EAGER)
     var additionalUserIds: MutableSet<Long> = mutableSetOf(),

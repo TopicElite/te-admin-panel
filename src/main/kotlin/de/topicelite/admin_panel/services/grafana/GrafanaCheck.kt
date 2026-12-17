@@ -9,7 +9,7 @@ import de.topicelite.admin_panel.settings.IntegrationCheck
 import de.topicelite.admin_panel.settings.SettingCategory
 import org.springframework.stereotype.Component
 
-/** "Verbindung testen" for Grafana: API with the admin account, Loki, the log filter port and the helper script. */
+/** Connection test for Grafana: API with the admin account, Loki, the log filter port and the helper script. */
 @Component
 class GrafanaCheck(
     private val config: GrafanaConfig,

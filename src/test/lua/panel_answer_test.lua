@@ -41,7 +41,7 @@ check(PanelAnswer.classify(0, nil) == "retry" and PanelAnswer.classify(502, nil)
 check(PanelAnswer.setupMessage("origin", "http://panel:8080"):find("Requests of the bridge", 1, true) ~= nil, "origin message points to the server page")
 check(PanelAnswer.setupMessage("signature", "http://panel:8080"):find("te_bridge_key", 1, true) ~= nil, "signature message names the key")
 check(PanelAnswer.NOT_MAIN_MESSAGE:find("main server", 1, true) ~= nil and PanelAnswer.NOT_MAIN_MESSAGE:find("ERROR", 1, true) == nil, "main server text")
--- the reports do go out; the panel refuses them and te_bridge drops them (scenario find DOK-003)
+-- the reports do go out; the panel refuses them and te_bridge drops them
 check(PanelAnswer.NOT_MAIN_MESSAGE:find("refuses", 1, true) ~= nil and PanelAnswer.NOT_MAIN_MESSAGE:find("not sent", 1, true) == nil, "main server text says refused, not unsent")
 
 if failures > 0 then

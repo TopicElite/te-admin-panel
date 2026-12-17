@@ -25,24 +25,22 @@ import java.sql.Connection
 import java.time.LocalDate
 
 /**
- * Daten der LB-Phone-Apps eines Charakters ansehen und ändern: Kontakte, Nachrichten,
- * Social-Konten (+ Tinder), Krypto, Wallet-Buchungen, Fotos.
+ * View and change the LB-Phone app data of a character: contacts, messages, social accounts
+ * (+ Tinder), crypto, wallet transactions, photos.
  *
- * ## Warum nur offline geschrieben wird
- * LB-Phone ist verschlüsselt (escrow) — welche Daten es für ein geladenes Handy im Speicher hält,
- * lässt sich nicht nachlesen, und einen Export zum Ändern von Kontakten, Chats oder Konten gibt es
- * nicht. Deshalb gilt wie beim Nummernwechsel: **geschrieben wird nur, wenn der Charakter offline
- * ist** ([FiveMCharacterService.isCharOnline]). Gelesen wird jederzeit.
+ * ## Why writes happen only offline
+ * LB-Phone is escrow-encrypted: what it keeps in memory for a loaded phone cannot be read, and there
+ * is no export to change contacts, chats or accounts. So, as with the number change, **writes happen
+ * only while the character is offline** ([FiveMCharacterService.isCharOnline]). Reads work any time.
  *
- * ## Ablauf jeder Änderung ([write])
- * 1. Charakter offline? Gehört der Datensatz zu diesem Handy? (vom Aufrufer geprüft)
- * 2. **SQL-Backup** der betroffenen Zeilen (strict — schlägt es fehl, wird nichts verändert)
- * 3. Transaktion; jedes Statement prüft die erwartete Zeilenzahl ⇒ sonst Rollback
- * 4. Notiz in der Nutzerakte ([CharacterChangeNoteService])
+ * ## Flow of every change ([write])
+ * 1. Character offline? Does the record belong to this phone? (checked by the caller)
+ * 2. **SQL backup** of the affected rows (strict: if it fails, nothing is changed)
+ * 3. Transaction; every statement checks the expected row count ⇒ otherwise rollback
+ * 4. Note in the user record ([CharacterChangeNoteService])
  *
- * ⚠️ `foreign_key_checks` bleibt an: Nachrichten-Reaktionen und Album-Einträge hängen per
- * `ON DELETE CASCADE` an ihrer Nachricht bzw. ihrem Foto und werden von der DB mit gelöscht —
- * deshalb stehen sie im Backup-Umfang.
+ * ⚠️ `foreign_key_checks` stays on: message reactions and album entries hang on their message or
+ * photo via `ON DELETE CASCADE` and are deleted by the database too, hence they are in the backup scope.
  */
 @Service
 class FiveMPhoneAppsService(
@@ -56,7 +54,7 @@ class FiveMPhoneAppsService(
     private val logger = LoggerFactory.getLogger(javaClass)
     private val reads = PhoneAppReads(fiveMMySQLService, fiveMCharacterService, characters)
 
-    /** LB-Phone speichert `$2a$11$…` (bcrypt, Kosten 11) — dasselbe Format, sonst klappt der Login nicht. */
+    /** LB-Phone stores `$2a$11$…` (bcrypt, cost 11); the same format is needed or the login fails. */
     private val passwordEncoder = BCryptPasswordEncoder(BCRYPT_COST)
 
     companion object {
@@ -70,20 +68,20 @@ class FiveMPhoneAppsService(
         private val DIGITS = Regex("^[0-9]{1,15}$")
     }
 
-    /** Für die Nachricht aus [inTransaction]: dort wird jede Exception geschluckt. */
+    /** Carries the message out of [inTransaction], which swallows every exception. */
     private class WriteRejected(message: String) : RuntimeException(message)
 
-    /** Charakter + Handy; `null`, wenn es den Charakter nicht gibt. */
+    /** `null` when the character does not exist. */
     fun owner(id: CharacterId): PhoneOwner? = reads.owner(id)
 
     fun contacts(phone: String): List<PhoneContact> = reads.contacts(phone)
 
     fun chats(phone: String): List<PhoneChat> = reads.chats(phone)
 
-    /** Ein Chat des Charakters — `null`, wenn er dort nicht Mitglied ist. */
+    /** `null` when the character is not a member of the chat. */
     fun chat(phone: String, channelId: Int): PhoneChat? = reads.chat(phone, channelId)
 
-    /** Die neuesten [MESSAGE_LIMIT] Nachrichten eines Chats, älteste zuerst. */
+    /** The newest [MESSAGE_LIMIT] messages of a chat, oldest first. */
     fun messages(phone: String, channelId: Int): List<PhoneChatMessage> = reads.messages(phone, channelId)
 
     fun socialAccounts(phone: String): List<PhoneSocialAccount> = reads.socialAccounts(phone)
@@ -99,8 +97,8 @@ class FiveMPhoneAppsService(
     fun photos(phone: String, page: Int): List<PhonePhoto> = reads.photos(phone, page)
 
     /**
-     * Backup → Transaktion → Notiz. [block] wirft [WriteRejected], wenn ein Statement nicht genau die
-     * erwarteten Zeilen trifft — dann wird zurückgerollt und die Meldung kommt beim Admin an.
+     * Backup → transaction → note. [block] throws [WriteRejected] when a statement does not hit exactly
+     * the expected rows; then it rolls back and the message reaches the admin.
      */
     private fun write(
         owner: PhoneOwner,
@@ -151,8 +149,8 @@ class FiveMPhoneAppsService(
     private fun clip(value: String?, max: Int): String? = value?.trim()?.takeIf { it.isNotEmpty() }?.take(max)
 
     /**
-     * Legt einen Kontakt an ([originalNumber] leer) oder ändert ihn. Die Kontaktnummer ist Teil des
-     * Primärschlüssels — eine geänderte Nummer darf nicht auf einen vorhandenen Eintrag treffen.
+     * Creates a contact ([originalNumber] blank) or changes it. The contact number is part of the primary
+     * key, so a changed number must not hit an existing entry.
      */
     fun saveContact(
         owner: PhoneOwner, fromUser: User, originalNumber: String?, number: String,
@@ -198,9 +196,9 @@ class FiveMPhoneAppsService(
     }
 
     /**
-     * `last_message` des Chats an die jüngste Nachricht anpassen. `last_message_timestamp` trägt
-     * `ON UPDATE current_timestamp()` — ohne die Selbstzuweisung spränge der Chat in jeder Liste
-     * nach oben.
+     * Aligns the chat's `last_message` with its newest message. `last_message_timestamp` has
+     * `ON UPDATE current_timestamp()`; without the self-assignment the chat would jump to the top of
+     * every list.
      */
     private fun refreshLastMessage(conn: Connection, channelId: Int) {
         fiveMMySQLService.updateOn(conn,
@@ -239,12 +237,12 @@ class FiveMPhoneAppsService(
         if (!messageInChat(phone, channelId, messageId)) return PhoneAppResult(false, UiMessage("fivem.phone.message.foreign"))
         val scopes = listOf(
             SqlScope("phone_message_messages", "id = ?", listOf(messageId)),
-            // Reaktionen fallen per ON DELETE CASCADE mit weg
+            // Reactions go too via ON DELETE CASCADE
             SqlScope("phone_message_reactions", "message_id = ?", listOf(messageId)),
             SqlScope("phone_message_channels", "id = ?", listOf(channelId)),
         )
         return write(owner, fromUser, "message", "Nachricht #$messageId in Chat #$channelId gelöscht", UiMessage("fivem.phone.message.deleted", messageId.toString(), channelId.toString()), scopes) { conn ->
-            // Antworten verweisen nur per reply_to (ohne FK) — sie bleiben, zeigen dann aber ins Leere.
+            // Replies reference only via reply_to (no FK): they stay but point nowhere.
             expect(fiveMMySQLService.updateOn(conn,
                 "DELETE FROM phone_message_messages WHERE id = ? AND channel_id = ?", messageId, channelId), 1, "Löschen")
             refreshLastMessage(conn, channelId)
@@ -292,7 +290,7 @@ class FiveMPhoneAppsService(
         }
     }
 
-    /** Meldet das Konto auf diesem Handy ab — das Konto selbst bleibt bestehen. */
+    /** Logs the account out on this phone; the account itself remains. */
     fun logout(owner: PhoneOwner, fromUser: User, app: PhoneSocialApp, username: String): PhoneAppResult {
         val phone = owner.phoneNumber ?: return PhoneAppResult(false, UiMessage("fivem.phone.none"))
         val scope = SqlScope("phone_logged_in_accounts", "phone_number = ? AND app = ? AND username = ?", listOf(phone, app.app, username))
@@ -309,7 +307,7 @@ class FiveMPhoneAppsService(
         val birth = dob ?: return PhoneAppResult(false, UiMessage("fivem.phone.tinder.dob-missing"))
         val scope = SqlScope("phone_tinder_accounts", "phone_number = ?", listOf(phone))
         return write(owner, fromUser, "tinder", "Tinder-Profil geändert ($n, $birth)", UiMessage("fivem.phone.tinder.changed", n), listOf(scope)) { conn ->
-            // last_seen trägt ON UPDATE current_timestamp() — Selbstzuweisung, sonst wirkt das Profil frisch aktiv.
+            // last_seen has ON UPDATE current_timestamp(): self-assign, otherwise the profile looks freshly active.
             expect(fiveMMySQLService.updateOn(conn,
                 "UPDATE phone_tinder_accounts SET name = ?, bio = ?, dob = ?, active = ?, last_seen = last_seen WHERE phone_number = ?",
                 n, clip(bio, 500), java.sql.Date.valueOf(birth), active, phone), 1, "Ändern")
@@ -347,7 +345,7 @@ class FiveMPhoneAppsService(
         val phone = owner.phoneNumber ?: return PhoneAppResult(false, UiMessage("fivem.phone.none"))
         val scopes = listOf(
             SqlScope("phone_photos", "id = ? AND phone_number = ?", listOf(id, phone)),
-            // Album-Einträge fallen per ON DELETE CASCADE mit weg
+            // Album entries go too via ON DELETE CASCADE
             SqlScope("phone_photo_album_photos", "photo_id = ?", listOf(id)),
         )
         return write(owner, fromUser, "photo", "Foto #$id gelöscht", UiMessage("fivem.phone.photo.deleted", id.toString()), scopes) { conn ->

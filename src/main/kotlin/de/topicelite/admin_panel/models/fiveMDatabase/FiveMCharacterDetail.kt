@@ -34,23 +34,23 @@ data class FiveMCharacterDetail(
     val character: User,
     val inventory: List<InventoryItem>,
     val vehicles: List<OwnedVehicle>,
-    /** Am Boden laut `ina_bl_ambulance` (offener Eintrag in `ems_deaths`), siehe [EmsDeathStage]. */
+    /** Downed according to the ambulance script (open row in `ems_deaths`), see [EmsDeathStage]. */
     val isDead: Boolean,
     val metadata: CharacterMetadata,
     val charNumber: Int,
-    /** Eingereist laut Schema-Zuordnung (`immigration`), `null` = unbekannt (nicht zugeordnet, keine Zeile, unbekannter Wert). */
+    /** Immigrated according to the schema mapping (`immigration`); `null` = unknown (not mapped, no row, unknown value). */
     val immigration: Boolean? = null,
-    /** Stufe am Boden, `null` = steht. */
+    /** Downed stage, `null` = standing. */
     val deathStage: String? = null,
 ) {
     val charNum get() = charNumber
-    /** Akte des Charakters (`CharacterLinks`). */
+    /** The character's file (`CharacterLinks`). */
     val characterPath: String? get() = de.topicelite.admin_panel.gameschema.CharacterLinks.view(character.identifier)
     val deathLabel: String? get() = EmsDeathStage.label(deathStage)
     /** Message key of [deathLabel] for pages in the user's language. */
     val deathLabelKey: String? get() = EmsDeathStage.labelKey(deathStage)
 
-    // Property delegation für Template-Kompatibilität mit bestehenden user/view.html Referenzen
+    // Delegates so templates can address the character's fields directly
     val identifier get() = character.identifier
     val firstName get() = character.firstName
     val lastName get() = character.lastName

@@ -21,18 +21,18 @@ import org.springframework.stereotype.Service
 import java.time.LocalDateTime
 
 /**
- * Jobs aus `te_jobs` — siehe `docs/jobs-world.md`.
+ * Jobs of `te_jobs`, see `docs/jobs-world.md`.
  *
- * **Lesen direkt aus der Game-DB (Tabellen von `te_jobs`), Schreiben nur über den FiveM-Server**
- * ([FiveMApiService.jobSave] u. a. → `te_bridge` → `te_staff` → `exports.te_jobs`). `te_jobs` hält alles im Speicher,
- * schreibt Jobs ins Framework und verteilt Änderungen an die Clients; ein DB-Write am Server vorbei wäre im Spiel
- * bis zum Neustart unsichtbar. Einen DB-Fallback gibt es deshalb bewusst nicht.
+ * **Reads straight from the game DB (tables of `te_jobs`), writes only through the FiveM server**
+ * ([FiveMApiService.jobSave] etc. → `te_bridge` → `te_staff` → `exports.te_jobs`). `te_jobs` keeps everything in memory,
+ * writes jobs into the framework and pushes changes to the clients; a DB write past the server would stay invisible
+ * in the game until the restart. That is why there is deliberately no DB fallback.
  *
- * Mitglieder kommen aus den Charakteren über die Schema-Zuordnung (Felder `job`/`jobGrade`), auf jedem Framework.
+ * Members come from the characters through the schema mapping (fields `job`/`jobGrade`), on every framework.
  * Online characters count with their live job from the server ([FiveMApiService.fetchOnlineCharacters]) and are left
  * out of the database count: ESX and QBCore save the job late. Server unreachable = database only, `membersLive = false`.
  *
- * `null` heißt durchgehend „Game-DB nicht erreichbar" und wird nicht zu einer leeren Liste verschluckt.
+ * `null` always means "game DB not reachable" and is never swallowed into an empty list.
  */
 @Service
 class FiveMJobService(
@@ -43,7 +43,7 @@ class FiveMJobService(
 ) {
     private val mapper = jacksonObjectMapper()
 
-    /** Die Tabellen von `te_jobs` gibt es in der Game-DB (`null` = nicht erreichbar). */
+    /** The tables of `te_jobs` exist in the game DB (`null` = not reachable). */
     fun tablesPresent(): Boolean? =
         fiveMMySQLService.onQuery(
             """
@@ -52,7 +52,7 @@ class FiveMJobService(
             """.trimIndent()
         ) { rs -> rs.next() && rs.getInt(1) == 3 }
 
-    // ══════════════ Lesen ══════════════
+    // ══════════════ Read ══════════════
 
     fun listJobs(): List<JobListItem>? {
         data class Row(val name: String, val label: String, val whitelisted: Boolean, val managed: Boolean, val type: JobType)
@@ -131,7 +131,7 @@ class FiveMJobService(
         )
     }
 
-    /** Charaktere je Job (aktiver Job), über die Schema-Zuordnung; [online] live, nicht doppelt aus der DB. */
+    /** Characters per job (active job), through the schema mapping; [online] live, not counted again from the DB. */
     private fun memberCounts(jobs: List<String>, online: List<FiveMApiService.OnlineCharacter>?): Map<String, Int> {
         if (jobs.isEmpty()) return emptyMap()
         val fromDb = sessions.onPrimary<Map<String, Int>>("Mitglieder je Job") { s ->
@@ -146,7 +146,7 @@ class FiveMJobService(
         return (fromDb.keys + live.keys).associateWith { (fromDb[it] ?: 0) + (live[it] ?: 0) }
     }
 
-    /** Wie viele Charaktere stehen auf welchem Rang (aktiver Job); [online] live, nicht doppelt aus der DB. */
+    /** How many characters hold which grade (active job); [online] live, not counted again from the DB. */
     private fun membersByGrade(jobName: String, online: List<FiveMApiService.OnlineCharacter>?): Map<Int, Int> {
         val fromDb = sessions.onPrimary<Map<Int, Int>>("Mitglieder je Rang") { s ->
             val table = s.schema.table(CharacterEntity) ?: return@onPrimary emptyMap()
@@ -224,14 +224,14 @@ class FiveMJobService(
         autoDuty = n.get("autoDuty")?.takeIf { it.isBoolean }?.asBoolean(),
     )
 
-    // ══════════════ Fraktionssperre (te_jobs_faction_bans) ══════════════
+    // ══════════════ Faction ban (te_jobs_faction_bans) ══════════════
 
-    /** `reachable = false` heißt „DB nicht erreichbar oder te_jobs fehlt", nicht „keine Sperre". [until] in UTC (Panel-Regel). */
+    /** `reachable = false` means "DB not reachable or te_jobs missing", not "no ban". [until] in UTC. */
     data class FactionBanState(val reachable: Boolean, val until: LocalDateTime?)
 
     /**
-     * Aktive Sperre eines Charakters. `te_jobs` schreibt `banned_until` mit `UTC_TIMESTAMP()`, also schon als UTC-Wanduhr
-     * wie das Panel (`zeitzone.md`); JVM und Verbindung laufen in UTC, gelesen wird per `getObject` ohne Umrechnung.
+     * Active ban of a character. `te_jobs` writes `banned_until` with `UTC_TIMESTAMP()`, so it is already UTC wall clock
+     * like the panel; JVM and connection run in UTC, so it is read with `getObject` without conversion.
      */
     fun getFactionBan(identifier: String): FactionBanState {
         if (tablesPresent() != true) return FactionBanState(false, null)
@@ -249,19 +249,19 @@ class FiveMJobService(
     fun removeFactionBan(id: CharacterId, actor: Actor): FiveMCallResult =
         fiveMApiService.factionBanRemove(id, actor.name, actor.id)
 
-    // ══════════════ Schreiben (über den FiveM-Server) ══════════════
+    // ══════════════ Write (through the FiveM server) ══════════════
 
     /**
-     * Ein Rang, wie er gespeichert werden soll. [from] = bisherige Rangnummer, `null` = neuer Rang.
-     * Aus `from` baut `te_jobs` die Zuordnung alt → neu und nummeriert Spieler (über te_bridge) und die
-     * Mindestränge der Standorte in einem Zug um (siehe `docs/jobs-world.md`).
+     * A grade as it is to be saved. [from] = previous grade number, `null` = new grade.
+     * From `from`, `te_jobs` builds the mapping old → new and renumbers players (through te_bridge) and the
+     * minimum grades of the locations in one go (see `docs/jobs-world.md`).
      */
     data class GradeForm(val name: String, val label: String, val salary: Int, val from: Int?)
 
-    /** Wer schreibt — landet in `updated_by` von `te_jobs`. */
+    /** Who writes; stored in `updated_by` of `te_jobs`. */
     data class Actor(val name: String, val id: String)
 
-    /** @param bossGrades Rang-Namen mit Boss-Recht; `null` = unverändert lassen. */
+    /** @param bossGrades grade names with boss rights; `null` = leave unchanged. */
     fun saveJob(
         name: String, label: String, whitelisted: Boolean, grades: List<GradeForm>, actor: Actor,
         bossGrades: List<String>? = null,
@@ -282,7 +282,7 @@ class FiveMJobService(
     }
 
     /**
-     * Einstellungen in der Form, die `SaveJobSettings` in `te_jobs/server/jobs/exports.lua` prüft.
+     * Settings in the shape that `SaveJobSettings` in `te_jobs/server/jobs/exports.lua` checks.
      * `services = false` drops the job's own entry of the services app (te_jobs falls back to its config).
      */
     fun saveSettings(name: String, s: JobSettings, actor: Actor): FiveMCallResult {
@@ -346,16 +346,16 @@ class FiveMJobService(
         return fiveMApiService.jobPointUpsert(mapper.writeValueAsString(p), actor.name, actor.id)
     }
 
-    /** Ergebnis von [deleteJob]: [backupFile] ist der Dateiname des SQL-Backups (null = nicht gelöscht). */
+    /** Result of [deleteJob]: [backupFile] is the file name of the SQL backup (null = not deleted). */
     data class DeleteJobResult(val result: FiveMCallResult, val backupFile: String?)
 
     /**
-     * Job löschen — mit Standorten und Lagerinhalten (`ox_inventory`).
+     * Deletes a job with its locations and stash contents (`ox_inventory`).
      *
-     * **Zuerst** das SQL-Backup aller Zeilen, die `te_jobs` (`DeleteJob` in `server/jobs/exports.lua`) und das Framework
-     * danach löschen; scheitert das Backup, wird nichts gelöscht. Auf ESX gehören `jobs`/`job_grades` dazu.
+     * **First** writes the SQL backup of all rows that `te_jobs` (`DeleteJob` in `server/jobs/exports.lua`) and the
+     * framework delete afterwards; if the backup fails, nothing is deleted. On ESX this includes `jobs`/`job_grades`.
      *
-     * @throws java.io.IOException wenn das Backup nicht geschrieben werden kann
+     * @throws java.io.IOException if the backup cannot be written
      */
     fun deleteJob(name: String, actor: Actor): DeleteJobResult {
         val stashNames = fiveMMySQLService.onQueryPrepared(
@@ -395,7 +395,7 @@ class FiveMJobService(
     fun deletePoint(id: Long, actor: Actor): FiveMCallResult =
         fiveMApiService.jobPointDelete(id, actor.name, actor.id)
 
-    /** Tabellen der Game-DB (`null` = nicht erreichbar). */
+    /** Tables of the game DB (`null` = not reachable). */
     private fun existingTables(): Set<String>? =
         fiveMMySQLService.onQuery(
             "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()"
@@ -405,9 +405,9 @@ class FiveMJobService(
         private val NUMBER = Regex("-?\\d+(?:\\.\\d+)?")
 
         /**
-         * Zieht die Zahlen aus einer Koordinaten-Eingabe. Nimmt alles, was man aus dem Spiel kopiert:
-         * `vector3(1.0, 2.0, 3.0)`, `vec4(…)`, `1.0 2.0 3.0` oder `{x=1.0, y=2.0, z=3.0}`.
-         * Ziffern im Präfix (`vec3`, `vector4`) werden vorher entfernt.
+         * Extracts the numbers from a coordinate input. Accepts anything copied from the game:
+         * `vector3(1.0, 2.0, 3.0)`, `vec4(…)`, `1.0 2.0 3.0` or `{x=1.0, y=2.0, z=3.0}`.
+         * Digits in the prefix (`vec3`, `vector4`) are removed first.
          */
         fun parseCoords(text: String?): List<Double> {
             if (text.isNullOrBlank()) return emptyList()

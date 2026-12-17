@@ -12,7 +12,7 @@ interface DeployRequestRepository : JpaRepository<DeployRequest, Long> {
     fun countByStatus(status: DeployRequestStatus): Long
     fun findByStatusInOrderByCategoryAscChangeTypeAsc(statuses: List<DeployRequestStatus>): List<DeployRequest>
 
-    // Persönliche API-Tokens (/api/v1/deploy-requests): nur eigene Anfragen
+    // Personal API tokens (/api/v1/deploy-requests): own requests only
     fun findTop50ByCreatedBy_IdOrderByCreatedAtDesc(createdById: Long): List<DeployRequest>
     fun findTop50ByCreatedBy_IdAndStatusOrderByCreatedAtDesc(createdById: Long, status: DeployRequestStatus): List<DeployRequest>
     fun countByCreatedBy_IdAndStatusAndCreatedViaTokenIdIsNotNull(createdById: Long, status: DeployRequestStatus): Long

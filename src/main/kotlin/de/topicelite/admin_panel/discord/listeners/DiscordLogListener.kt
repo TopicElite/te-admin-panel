@@ -37,12 +37,12 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter
 import org.springframework.stereotype.Component
 
 /**
- * Discord-Logs aus Gateway-Events: Nachrichten, Mitglieder-Änderungen, Sprachkanäle, Einladungen,
- * AutoMod. Beitritt/Verlassen kommen nicht von hier, sondern über den `MembershipListener`.
+ * Discord logs from gateway events: messages, member changes, voice channels, invites, AutoMod.
+ * Join/leave come through `MembershipListener`, not from here.
  *
- * Reihenfolge je Handler: billige Typ-/Server-Prüfung → „sendet an Discord“ → Snapshot-Ziel vorhanden?
- * Danach wird nur formatiert und eingereiht; Cache-Abfragen laufen als Future auf dem Thread
- * `discord-log-cache`. **Kein** DB-Zugriff, **kein** `complete()` auf dem JDA-Event-Thread.
+ * Order per handler: cheap type/guild check → "sends to Discord" → snapshot target present?
+ * After that only formatting and queueing; cache lookups run as futures on the
+ * `discord-log-cache` thread. **No** DB access, **no** `complete()` on the JDA event thread.
  */
 @BelongsToModule("discord-logs")
 @Component
@@ -59,7 +59,7 @@ class DiscordLogListener(
 
     private val logger = logger()
 
-    /** Snapshot, sofern die Instanz sendet und das Ereignis ein Ziel hat — sonst `null` (= nichts tun). */
+    /** Snapshot if this instance sends and the event has a target, otherwise `null` (= do nothing). */
     private fun active(type: DiscordLogEventType): DiscordLogSnapshot? {
         if (!discordGateway.sendsToDiscord()) return null
         val snap = configService.snapshot()
@@ -82,7 +82,7 @@ class DiscordLogListener(
         if (!event.isFromGuild || !ours(event.guild)) return
         if (!discordGateway.sendsToDiscord()) return
         val message = event.message
-        // Ohne Bearbeitungszeit ist es kein Edit, sondern z. B. ein nachgeladenes Link-Embed.
+        // Without an edit timestamp it is no edit but e.g. a link embed loaded later.
         if (message.timeEdited == null || message.isWebhookMessage) return
         val snap = configService.snapshot()
         if (!snap.enabled) return
@@ -94,7 +94,7 @@ class DiscordLogListener(
         if (snap.target(DiscordLogEventType.MESSAGE_EDIT) != null) {
             logEditAfterLookup(messageId, newContent, event.author, event.channel.idLong, message.jumpUrl)
         }
-        // Nach dem Lookup eingereiht (gleicher Thread, FIFO) — der Lookup sieht noch den alten Text.
+        // Queued after the lookup (same thread, FIFO), so the lookup still sees the old text.
         cacheService.onEdit(messageId, newContent)
     }
 

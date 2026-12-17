@@ -13,13 +13,12 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 
 /**
- * Notiz in der Nutzerakte für jede Änderung an einem Charakter (Name, Geburtsdatum, Jobs, Items,
- * Fahrzeuge …). Vorgabe: **jede** Änderung an Chars ist in der Akte nachvollziehbar — vorher schrieben
- * nur Bundle, Löschen, Telefonnummer, Kennzeichen, Lizenz und Char-Slots eine Notiz.
+ * Note in the user record for every change to a character (name, date of birth, jobs, items, vehicles …), so
+ * **every** character change can be traced in the record.
  *
- * Format wie die übrigen Aktions-Notizen: erste Zeile „Was: alt → neu", darunter der Charakter.
- * Ohne Panel-User zur Lizenz (Spieler nie im Panel gewesen) geht die Notiz ins Protokoll des Panels
- * ([GameDataAuditTrail]); das Text-Log nennt die Kennung nur gekürzt (`LogRedaction`).
+ * Same format as the other action notes: first line "What: old → new", the character below. Without a panel
+ * user for the license (player never was in the panel) the note goes to the panel audit log
+ * ([GameDataAuditTrail]); the text log names the key only shortened (`LogRedaction`).
  */
 @Service
 class CharacterChangeNoteService(
@@ -32,20 +31,20 @@ class CharacterChangeNoteService(
 ) {
     private val logger = LoggerFactory.getLogger(CharacterChangeNoteService::class.java)
 
-    /** Panel-User zum Lizenz-Hash — derselbe Weg wie `CharacterRouteSupport.affectedUserOf`. */
+    /** Panel user of the license hash, the same way as `CharacterRouteSupport.affectedUserOf`. */
     fun resolveUser(licenseHash: String?): User? =
         if (licenseHash == null) null else fiveMUserRepository.findUsersByLicense1Id("license:$licenseHash")
             .firstOrNull()?.user?.discordIdLong?.let(DiscordId::orNull)
             ?.let { userService.findByDiscordIdLongOptional(it).orElse(null) }
 
-    /** „Vorname Nachname" laut Schema-Zuordnung — vor der Änderung lesen, sonst steht der neue Name drin. */
+    /** "First Last" from the schema mapping; read it before the change, otherwise it holds the new name. */
     fun charName(id: CharacterId): String? =
         characters.find(id)?.let { "${it.firstName} ${it.lastName}".trim() }
 
     /**
-     * @param charName „Vorname Nachname" zum Zeitpunkt der Änderung; `null`, wenn unbekannt.
-     * @param licenseHash Lizenz des Spielers; `null` = unbekannt, dann ins Protokoll des Panels.
-     * @param id Charakter-Kennung im Format des Servers, steht so in der Notiz.
+     * @param charName "First Last" at the time of the change; `null` when unknown.
+     * @param licenseHash license of the player; `null` = unknown, then the note goes to the panel audit log.
+     * @param id character key in the server's format, as it appears in the note.
      */
     fun note(licenseHash: String?, id: CharacterId, charName: String?, fromUser: User, change: String) {
         val text = "$change\nCharakter: ${charName?.takeIf { it.isNotBlank() } ?: "—"} ($id)"
@@ -58,7 +57,7 @@ class CharacterChangeNoteService(
             }
             userNoteService.save(UserNote(affectedUser = affected, fromUser = fromUser, note = text))
         } catch (e: Exception) {
-            // Die Änderung selbst ist durch — eine fehlende Notiz darf sie nicht als Fehler melden.
+            // The change itself went through; a missing note must not report it as failed.
             logger.warn("[CHAR-NOTE] Note for {} not saved: {}", characterIds.masked(id), e.message)
         }
     }

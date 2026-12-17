@@ -9,8 +9,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Erinnerungen (24 h, 48 h, 60 h) und Frist (72 h) der Bewertungs-Threads. Der Scheduler läuft nur
- * auf Prod und ist dort nicht testbar, ohne drei Tage zu warten — die Rechnung steht deshalb hier.
+ * Reminders (24 h, 48 h, 60 h) and deadline (72 h) of the rating threads. The scheduler cannot be
+ * tested without waiting three days, so the calculation is tested here.
  */
 class SupportRatingServiceTest {
 
@@ -36,7 +36,7 @@ class SupportRatingServiceTest {
 
     @Test
     fun `nach einem Ausfall wird nur die juengste Stufe nachgeholt`() {
-        // Zwei Erinnerungen verpasst: es kommt genau eine, und zwar Stufe 2 — nicht 1 und dann 2.
+        // Two reminders missed: exactly one is sent, level 2, not 1 and then 2.
         assertEquals(2, SupportRatingService.dueReminderStage(created, 0, created.plusHours(50)))
     }
 

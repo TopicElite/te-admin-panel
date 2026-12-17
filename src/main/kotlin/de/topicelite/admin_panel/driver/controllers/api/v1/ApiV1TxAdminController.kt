@@ -25,10 +25,10 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * txAdmin der **Testserver** per Token (`docs/api.md`). Ein Server der Art LIVE ist hier ein
- * `404 UNKNOWN_SERVER`, wie ein unbekannter. Jede Aktion prüft zusätzlich zum Scope genau das Browser-Recht
- * ([TxAdminRights]) und läuft über dieselben `TxAdminService`-Methoden, landet also auch im txAdmin-Protokoll
- * des Panels (unter dem Besitzer des Tokens).
+ * txAdmin of the **test servers** via token (`docs/api.md`). A server of kind LIVE is a
+ * `404 UNKNOWN_SERVER` here, like an unknown one. Besides the scope every action checks the exact browser right
+ * ([TxAdminRights]) and runs through the same `TxAdminService` methods, so it also lands in the panel's
+ * txAdmin log (under the token owner).
  */
 @RestController
 @RequestMapping("/api/v1/txadmin")
@@ -40,7 +40,7 @@ class ApiV1TxAdminController(
 ) {
     private val log = LoggerFactory.getLogger(ApiV1TxAdminController::class.java)
 
-    /** Testserver, die dieses Panel kennt; `key` gehört in die Adressen der übrigen Routen. */
+    /** Test servers this panel knows; `key` goes into the addresses of the other routes. */
     @GetMapping("/servers")
     fun servers(authentication: Authentication, request: HttpServletRequest): Map<String, Any?> = ApiV1.logged(request) {
         ApiV1.principal(authentication)
@@ -80,7 +80,7 @@ class ApiV1TxAdminController(
         linkedMapOf("count" to list.size, "resources" to list)
     }
 
-    /** Ende der Live-Konsole als Text (`chars`, Standard 20 000, höchstens 100 000). */
+    /** Tail of the live console as text (`chars`, default 20 000, at most 100 000). */
     @GetMapping("/{server}/console")
     fun console(
         authentication: Authentication,
@@ -94,7 +94,7 @@ class ApiV1TxAdminController(
         linkedMapOf("text" to txAdminService.consoleTail(target, chars.coerceIn(100, MAX_CONSOLE_CHARS)))
     }
 
-    /** System-Log (`scope=console`) oder Aktions-Log (`scope=action`) von txAdmin selbst. */
+    /** System log (`scope=console`) or action log (`scope=action`) of txAdmin itself. */
     @GetMapping("/{server}/logs/system")
     fun systemLog(
         authentication: Authentication,
@@ -113,7 +113,7 @@ class ApiV1TxAdminController(
         linkedMapOf("scope" to scope, "text" to data)
     }
 
-    /** Letzte Einträge des Server-Logs (Joins, Chat, Tode …), `limit` Standard 200, höchstens 2000. */
+    /** Latest server log entries (joins, chat, deaths …), `limit` default 200, at most 2000. */
     @GetMapping("/{server}/logs/server")
     fun serverLog(
         authentication: Authentication,
@@ -127,7 +127,7 @@ class ApiV1TxAdminController(
         linkedMapOf("count" to entries.size, "entries" to entries)
     }
 
-    /** `{action: start|stop|ensure|restart|refresh, resource}` — `refresh` ohne `resource`. */
+    /** `{action: start|stop|ensure|restart|refresh, resource}` — `refresh` without `resource`. */
     @PostMapping("/{server}/resources")
     fun resourceCommand(
         authentication: Authentication,
@@ -165,8 +165,8 @@ class ApiV1TxAdminController(
     }
 
     /**
-     * `{action: start|stop|restart, confirmName}` — Stoppen und Neustart werfen alle Spieler raus und verlangen wie
-     * im Browser den Servernamen als `confirmName`.
+     * `{action: start|stop|restart, confirmName}` — stop and restart kick all players and, as in the browser,
+     * require the server name as `confirmName`.
      */
     @PostMapping("/{server}/server")
     fun serverControl(
@@ -221,7 +221,7 @@ class ApiV1TxAdminController(
 
     private fun owner(principal: ApiPrincipal): User = ApiV1.owner(webUserRepository, principal).user
 
-    /** txAdmin lehnt ab → 422 mit der Meldung, sonst 200. */
+    /** txAdmin refuses → 422 with the message, otherwise 200. */
     private fun result(r: ActionResult): Map<String, Any?> {
         if (!r.success) throw ApiRequestException(422, "TXADMIN_REJECTED", r.message)
         return linkedMapOf("success" to true, "message" to r.message)

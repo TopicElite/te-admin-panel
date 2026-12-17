@@ -9,7 +9,7 @@ data class SecurityCheckResult(
     val minAgeDays: Int? = null,
     val discordCreatedAt: LocalDateTime? = null,
     val cheaterStatsEntries: Int? = null,
-    /** Geht in Ban-Grund und Log; der Text für den Spieler bleibt bewusst vage. */
+    /** Goes into the ban reason and log; the text shown to the player stays deliberately vague. */
     val signals: List<CheaterStatsSignal> = emptyList(),
 ) {
     companion object {

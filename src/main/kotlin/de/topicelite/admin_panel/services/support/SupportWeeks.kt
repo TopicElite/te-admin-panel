@@ -7,8 +7,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
- * Wochengrenzen der Support-Aktivität: Montag 00:00 der Systemzeitzone als UTC-Wert. ⚠️ Immer über
- * die Tage rechnen, nie `plusWeeks` auf dem UTC-Wert (Sommerzeit verschöbe um eine Stunde).
+ * Week boundaries of the support activity: Monday 00:00 in the system time zone as a UTC value.
+ * ⚠️ Always calculate via days, never `plusWeeks` on the UTC value (DST would shift it by an hour).
  */
 internal object SupportWeeks {
 
@@ -18,7 +18,7 @@ internal object SupportWeeks {
 
     fun end(monday: LocalDate): LocalDateTime = SystemTime.startOfDayUtc(monday.plusDays(DAYS))
 
-    /** Die sieben Tage eines neuen Wochen-Records, alle verfügbar. */
+    /** The seven days of a new week record, all available. */
     fun availableDays(record: SupportWeeklyRecord, monday: LocalDate): List<SupportDayAvailability> =
         (0 until DAYS).map { SupportDayAvailability(weeklyRecord = record, date = monday.plusDays(it)) }
 }

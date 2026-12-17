@@ -11,7 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** The server log holds what was chosen, not the defaults of connections the server does not use (P-003). */
+/** The server log holds what was chosen, not the defaults of connections the server does not use. */
 class GameServerAuditTrailTest {
 
     private val repository: PanelAuditEntryRepository = mock(PanelAuditEntryRepository::class.java)

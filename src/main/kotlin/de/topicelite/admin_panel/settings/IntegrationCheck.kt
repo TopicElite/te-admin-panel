@@ -5,7 +5,7 @@ import org.springframework.ui.Model
 import java.io.Serializable
 
 /**
- * Outcome of one step of "Verbindung testen". [label] and [message] are messages for the page
+ * Outcome of one step of "Test connection". [label] and [message] are messages for the page
  * (`settings/integration.html` renders them with `@panelMessages`); a check's own texts are `integration.check.*`.
  * A flash attribute, so [Serializable].
  */

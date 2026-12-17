@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        /* Nur der Vorlauf, bis panel.css geladen ist — die echte Schrift
-           kommt von dort per @font-face aus html/fonts/. */
+        /* Only until panel.css has loaded; the real font comes from there via
+           @font-face from html/fonts/. */
         body { background: transparent; overflow: hidden; font-family: 'Fira Sans', system-ui, sans-serif; }
     </style>
     <link rel="stylesheet" href="css/panel.css?v=28">
@@ -1774,7 +1774,7 @@
         <div class="tc-retention-info"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6.8V12l3.4 2"/></svg> <template v-if="state.teamchat.retentionDays > 0">{{ state.teamchat.retentionDays === 1 ? t('ui.teamchat.kept_one') : t('ui.teamchat.kept_days', { days: state.teamchat.retentionDays }) }}</template><template v-else>{{ t('ui.teamchat.nachrichten_werden_nicht_automatisch') }}</template></div>
 
         <div id="tc-message-list" class="tc-message-list" role="tabpanel">
-            <!-- Loading, error and empty exclude each other: a failure used to look like "no messages yet". -->
+            <!-- Loading, error and empty exclude each other, so a failure does not look like "no messages yet". -->
             <div v-if="state.teamchat.historyError" class="state-error">
                 <svg class="icon state-error-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 20h18.4z"/><path d="M12 10v4.5M12 17.6v.01"/></svg>
                 <div class="state-error-text">{{ state.teamchat.historyError }}</div>
@@ -2018,7 +2018,7 @@
             </div>
         </div>
 
-        <!-- Item picker (giveitem / deleteitem / giveitemself). Replaces the old free text modal: the name comes
+        <!-- Item picker (giveitem / deleteitem / giveitemself): the name comes
              from the ox_inventory catalog, the server checks it again anyway. Loading, error, empty and grid
              exclude each other. -->
         <div class="prompt-overlay" v-if="state.itemPicker.visible" @click.self="closeItemPicker">
@@ -2094,7 +2094,7 @@
             </div>
         </div>
 
-        <!-- Job picker (changejob). Replaces the old free text modal "police 2": left the job (search by label
+        <!-- Job picker (changejob): left the job (search by label
              and name), right its grades from the framework. The server checks job and grade again anyway and
              sets the job via te_bridge. -->
         <div class="prompt-overlay" v-if="state.jobPicker.visible" @click.self="closeJobPicker">

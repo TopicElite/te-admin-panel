@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
 
-/** Security-Whitelist (`/admin/security/whitelist`) und CheaterStats-Übersicht (`/activity/cheaterstats`). */
+/** Security whitelist (`/admin/security/whitelist`) and CheaterStats overview (`/activity/cheaterstats`). */
 @Controller
 class SecurityWhitelistController(
     private val securityWhitelistRepository: SecurityWhitelistRepository,

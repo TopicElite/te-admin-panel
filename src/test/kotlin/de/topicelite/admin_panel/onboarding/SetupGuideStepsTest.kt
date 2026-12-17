@@ -213,7 +213,7 @@ class SetupGuideStepsTest {
             `when`(webUsers.findAllByAdministratorGrantedTrue()).thenReturn(emptyList())
             assertEquals(StepState.OPEN, step.status().state)
 
-            // NAM-003: the team role is bound and the owner holds it; the owner alone is no team
+            // The team role is bound and the owner holds it; the owner alone is no team
             `when`(bindings.boundRoles()).thenReturn(mapOf(RoleBindingPurpose.TEAM to setOf(333333333333333333L)))
             `when`(webUsers.countByWebUserActiveTrueAndBlockedFalse()).thenReturn(1L)
             `when`(webUsers.countByWebUserActiveTrueAndBlockedFalseAndUserDiscordIdLongNotIn(setOf(111111111111111111L))).thenReturn(0L)

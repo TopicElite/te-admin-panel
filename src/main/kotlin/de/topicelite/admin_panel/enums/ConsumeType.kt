@@ -1,8 +1,8 @@
 package de.topicelite.admin_panel.enums
 
 /**
- * Art des Konsum-Effekts eines Items (esx_basicneeds).
- * Bestimmt Standard-Animation/Prop-Position, falls kein Override gesetzt ist.
+ * Kind of an item's consume effect (esx_basicneeds).
+ * Decides the default animation and prop position unless an override is set.
  */
 enum class ConsumeType {
     FOOD,

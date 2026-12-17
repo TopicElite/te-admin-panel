@@ -22,7 +22,7 @@ interface BanMassRevokeItemRepository : JpaRepository<BanMassRevokeItem, Long> {
     """)
     fun findByActionIdFetched(@Param("actionId") actionId: Long): List<BanMassRevokeItem>
 
-    /** Ban-IDs, die schon in einer Aktion stecken (für Nachzügler: nicht doppelt aufnehmen). */
+    /** Ban IDs already part of an action (late additions must not be taken twice). */
     @Query("SELECT i.ban.id FROM BanMassRevokeItem i WHERE i.action.id = :actionId")
     fun findBanIdsByActionId(@Param("actionId") actionId: Long): List<Long>
 }

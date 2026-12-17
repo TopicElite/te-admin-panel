@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.Query
 
 interface DiscordLogConfigRepository : JpaRepository<DiscordLogConfig, Long> {
 
-    /** Singleton-Zeile (älteste zuerst) — findOrCreate im Service. */
+    /** Singleton row (oldest first); the service does findOrCreate. */
     @Query("SELECT c FROM DiscordLogConfig c ORDER BY c.id ASC LIMIT 1")
     fun findFirst(): DiscordLogConfig?
 }

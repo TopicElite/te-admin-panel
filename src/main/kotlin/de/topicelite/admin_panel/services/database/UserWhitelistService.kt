@@ -42,7 +42,7 @@ class UserWhitelistService(
         return userWhitelist
     }
 
-    /** Aktuell gültige Whitelist, `null` = im Panel keine erfasst. */
+    /** Currently valid whitelist; `null` = none recorded in the panel. */
     @Transactional(readOnly = true)
     fun findActive(affectedUser: User): UserWhitelist? =
         userWhitelistRepository.findByAffectedUserOrderByTimeStampDesc(affectedUser).firstOrNull { !it.revoked }
@@ -52,8 +52,8 @@ class UserWhitelistService(
     }
 
     /**
-     * Erfasst die Whitelist und vergibt die Rolle, die „Whitelist vergeben“ (`IC_WHITELIST`) zugeordnet ist.
-     * `null` = die Rolle ließ sich nicht vergeben, nichts erfasst. Eine bestehende Whitelist kommt unverändert zurück.
+     * Records the whitelist and grants the role bound to `IC_WHITELIST`.
+     * `null` = the role could not be granted, nothing recorded. An existing whitelist is returned unchanged.
      */
     fun addWhitelistToAffectedUser(affectedUser: User, fromUser: User): UserWhitelist? {
         findActive(affectedUser)?.let { return it }

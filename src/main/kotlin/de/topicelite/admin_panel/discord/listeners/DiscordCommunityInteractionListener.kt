@@ -11,9 +11,9 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter
 import org.springframework.stereotype.Component
 
 /**
- * Buttons und Fenster der Community-Panels (Präfix `te_cm_`, IDs in `DiscordCommunityIds`):
- * Verifizieren, Regel-Fenster samt Ausweich-Nachricht, Rollen-Buttons, Auswahl-Fenster der
- * Dialog-Panels. Fremde IDs bleiben unbeantwortet — die gehören anderen Listenern.
+ * Buttons and modals of the community panels (prefix `te_cm_`, IDs in `DiscordCommunityIds`):
+ * verification, rules modal with fallback message, role buttons, selection modals of the dialog
+ * panels. Unknown IDs stay unanswered; they belong to other listeners.
  */
 @BelongsToModule("discord-community")
 @Component
@@ -25,7 +25,7 @@ class DiscordCommunityInteractionListener(
     override fun onButtonInteraction(event: ButtonInteractionEvent) {
         val id = event.componentId
         if (!id.startsWith(DiscordCommunityIds.PREFIX)) return
-        // Zwei Instanzen mit demselben Bot — ohne die Prüfung antworten beide.
+        // Two instances may share the bot; without this check both answer.
         if (!discordGateway.sendsToDiscord()) return
 
         when {

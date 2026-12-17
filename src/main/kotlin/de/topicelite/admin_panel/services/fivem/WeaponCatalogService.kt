@@ -15,15 +15,14 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * Waffen, Munition und Aufsätze aus ox_inventorys `data/weapons.lua`.
+ * Weapons, ammo and attachments from ox_inventory's `data/weapons.lua`.
  *
- * Diese Items pflegt das Panel **nicht** (`ItemDefinition` erzeugt nur `items.lua`) — ohne diesen
- * Katalog fehlten sie z. B. im Bundle-Dialog. Gelesen wird die Datei des Hauptservers
- * (`GameServer.primaryServer`) neben der `items.lua` (`config.items.ox-items-relative-path`), höchstens
- * alle fünf Minuten.
+ * The panel does **not** maintain these items (`ItemDefinition` only generates `items.lua`); without this catalog
+ * they would be missing, e.g. in the bundle dialog. Reads the main server's file (`GameServer.primaryServer`)
+ * next to `items.lua` (`config.items.ox-items-relative-path`), at most every five minutes.
  *
- * Namen bleiben **exakt** wie in der Datei (Waffen GROSS: `WEAPON_PISTOL`) — ox_inventory und
- * die Bildablage (`ItemImageController`, auf Linux) sind case-sensitiv.
+ * Names stay **exactly** as in the file (weapons upper case: `WEAPON_PISTOL`): ox_inventory and the image store
+ * (`ItemImageController`, on Linux) are case-sensitive.
  */
 @Service
 class WeaponCatalogService(
@@ -59,9 +58,9 @@ class WeaponCatalogService(
         emptyList()
     }
 
-    // Versteht genau die Struktur von weapons.lua: `return { Weapons = { ['NAME'] = { label = '…',
-    // weight = 123, … }, … }, Components = {…}, Ammo = {…} }`. Verschachtelte Tabellen (client,
-    // anim, component-Listen) werden übersprungen, Kommentare und Strings korrekt behandelt.
+    // Understands exactly the structure of weapons.lua: `return { Weapons = { ['NAME'] = { label = '…',
+    // weight = 123, … }, … }, Components = {…}, Ammo = {…} }`. Nested tables (client, anim, component lists) are
+    // skipped, comments and strings are handled.
 
     private sealed interface Tok {
         data class Str(val v: String) : Tok
@@ -78,7 +77,7 @@ class WeaponCatalogService(
         fun peek(o: Int = 0) = t.getOrNull(i + o)
         fun isSym(tok: Tok?, c: Char) = tok is Tok.Sym && tok.c == c
 
-        // Überspringt einen Wert: Tabelle vollständig, sonst ein Token (plus Vorzeichen).
+        // Skips a value: a whole table, otherwise one token (plus sign).
         fun skipValue() {
             if (isSym(peek(), '{')) {
                 var depth = 0
@@ -93,7 +92,7 @@ class WeaponCatalogService(
             }
         }
 
-        // Liest einen Tabellen-Schlüssel (`name =` oder `['name'] =`); null, wenn keiner folgt.
+        // Reads a table key (`name =` or `['name'] =`); null when none follows.
         fun readKey(): String? {
             val a = peek()
             if (a is Tok.Name && isSym(peek(1), '=')) { i += 2; return a.v }
@@ -134,7 +133,7 @@ class WeaponCatalogService(
             i++ // '}'
         }
 
-        // `return {` suchen, dann die Abschnitte auf oberster Ebene.
+        // Find `return {`, then the top-level sections.
         while (i < t.size && !(peek() is Tok.Name && (peek() as Tok.Name).v == "return")) i++
         i++
         if (!isSym(peek(), '{')) return out
@@ -150,7 +149,7 @@ class WeaponCatalogService(
     private fun tokenize(s: String): List<Tok> {
         val out = ArrayList<Tok>()
         var i = 0
-        fun longBracketEnd(start: Int): Int { // start zeigt auf '[', liefert Index nach ']]' bzw. ']=*]'
+        fun longBracketEnd(start: Int): Int { // start points at '[', returns the index after ']]' or ']=*]'
             var j = start + 1
             var eq = 0
             while (j < s.length && s[j] == '=') { eq++; j++ }

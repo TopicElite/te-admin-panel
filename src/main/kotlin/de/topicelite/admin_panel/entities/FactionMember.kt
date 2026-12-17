@@ -13,15 +13,14 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * **Nur die manuell verknüpften** Mitglieder einer Fraktion.
+ * **Only the manually linked** members of a faction.
  *
- * Mitglieder, die über den Job der Fraktion kommen, werden hier bewusst **nicht** gespiegelt —
- * die kommen live aus der FiveM-Game-DB (`FiveMFactionQueryService.getMembersByJob`). Diese
- * Tabelle existiert für die illegalen Fraktionen, für die es keinen Job gibt, und für
- * Sonderfälle (Charakter gehört zur Fraktion, trägt aber einen anderen Job).
+ * Members coming from the faction's job are deliberately **not** mirrored here; they come live from the
+ * FiveM game DB (`FiveMFactionQueryService.getMembersByJob`). This table exists for illegal factions
+ * without a job and for special cases (character belongs to the faction but has another job).
  *
- * [characterName] ist ein bewusster Snapshot: benennt sich der Charakter um oder verschwindet er
- * aus der Game-DB, bleibt die Verknüpfung lesbar statt zur ID-Leiche zu werden.
+ * [characterName] is a deliberate snapshot: if the character is renamed or disappears from the game DB,
+ * the link stays readable instead of becoming a dangling ID.
  */
 @Entity
 @Table(
@@ -31,12 +30,12 @@ import org.hibernate.Length
 data class FactionMember(
     @ManyToOne
     var faction: Faction? = null,
-    /** FiveM `users.identifier`, Format `char{n}:{hash}`. */
+    /** FiveM `users.identifier`, format `char{n}:{hash}`. */
     @Column(name = "character_identifier")
     var characterIdentifier: String = "",
-    /** Snapshot des Namens zum Zeitpunkt der Verknüpfung. */
+    /** Snapshot of the name at link time. */
     var characterName: String = "",
-    /** Freie Rollenbezeichnung ("Boss", "Vize", "Prospect"). */
+    /** Free role label ("Boss", "Vice", "Prospect"). */
     var roleLabel: String? = null,
     @Column(length = Length.LONG32)
     var note: String? = null,

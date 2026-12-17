@@ -2,7 +2,7 @@ package de.topicelite.admin_panel.services.plane
 
 import net.dv8tion.jda.api.entities.Member
 
-/** Eingaben aus dem Modal „An Plane übergeben“. [targetKey] = vorhandenes Element, sonst neu. */
+/** Input from the "hand over to Plane" modal. [targetKey] = existing item, otherwise a new one. */
 data class TicketHandoverInput(
     val ticketId: Long,
     val projectKey: String?,

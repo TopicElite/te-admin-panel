@@ -16,9 +16,9 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
 
 /**
- * Konfiguration der CheaterStats-Prüfung: die Singleton-Zeile, die Policy je Endpunkt **und**
- * deren Stufen-Schwellen. [getConfig] speichert die Default-Zeile, damit jeder Leser dieselbe
- * Zeile sieht und keiner `null` bekommt.
+ * CheaterStats check configuration: the singleton row, the policy per endpoint and its stage
+ * thresholds. [getConfig] saves the default row so every reader sees the same row and none gets
+ * `null`.
  */
 @Service
 class CheaterStatsPolicyService(
@@ -36,7 +36,7 @@ class CheaterStatsPolicyService(
     @Transactional
     fun saveConfig(config: CheaterStatsConfig): CheaterStatsConfig = configRepository.save(config)
 
-    /** Fehlende Policies entstehen beim Lesen (auf `DISABLED`): ein neuer Endpunkt braucht keine Migration. */
+    /** Missing policies are created on read (as `DISABLED`), so a new endpoint needs no migration. */
     @Transactional
     fun getPolicies(): Map<CheaterStatsEndpoint, CheaterStatsEndpointPolicy> {
         val existing = policyRepository.findAll().associateBy { it.endpoint }
@@ -63,15 +63,15 @@ class CheaterStatsPolicyService(
         thresholdRepository.save(threshold)
 
     /**
-     * Jede Policy bekommt für **jede** Stufe eine Schwellenzeile, beim allerersten Mal aus den
-     * `legacy…`-Feldern. Das geschieht beim Lesen statt per SQL-Skript, weil leere Stufen „löst nie
-     * aus“ hießen. Was einmal angelegt ist, wird nie überschrieben.
+     * Gives every policy a threshold row for **every** stage, the very first time from the
+     * `legacy…` fields. Done on read rather than via SQL because empty stages mean "never
+     * triggers". Existing rows are never overwritten.
      */
     private fun ensureStages(policy: CheaterStatsEndpointPolicy): CheaterStatsEndpointPolicy {
         val missing = CheaterStatsActionStage.entries.filter { policy.threshold(it) == null }
         if (missing.isEmpty()) return policy
 
-        // Eine später hinzugekommene Stufe entsteht leer und damit folgenlos.
+        // A stage added later starts empty and therefore has no effect.
         val takeOverLegacy = policy.thresholds.isEmpty()
 
         missing.forEach { stage ->
@@ -88,14 +88,14 @@ class CheaterStatsPolicyService(
     }
 
     /**
-     * Die Alt-Felder kannten **einen** Schwellensatz für Abweisen und Bann. Beide Stufen bekommen
-     * dieselben Zahlen und ihr Alt-Häkchen als `enabled`, damit sich nichts still entschärft.
+     * The legacy fields held **one** threshold set for blocking and banning. Both stages get the
+     * same numbers and their legacy flag as `enabled`, so nothing is silently disarmed.
      */
     private fun legacyThresholdFor(
         policy: CheaterStatsEndpointPolicy,
         stage: CheaterStatsActionStage,
     ): CheaterStatsThreshold = when (stage) {
-        // Für die Meldestufe gibt es kein Alt-Feld.
+        // No legacy field exists for the warn stage.
         CheaterStatsActionStage.WARN -> CheaterStatsThreshold(stage = stage)
 
         CheaterStatsActionStage.BLOCK_CONNECT -> legacyValues(policy, stage, policy.legacyBlocksConnect)
@@ -120,8 +120,8 @@ class CheaterStatsPolicyService(
     )
 
     /**
-     * `CHECK_USER` startet scharf (automatisch beim Connect, blockiert, ab 1 Server), alles andere
-     * auf `DISABLED`. Gesetzt werden die Alt-Felder; die Stufen baut daraus allein [ensureStages].
+     * `CHECK_USER` starts armed (automatic on connect, blocks, from 1 server), everything else
+     * `DISABLED`. Only the legacy fields are set; [ensureStages] builds the stages from them.
      */
     private fun defaultPolicyFor(endpoint: CheaterStatsEndpoint): CheaterStatsEndpointPolicy =
         if (endpoint == CheaterStatsEndpoint.CHECK_USER) {
@@ -138,9 +138,9 @@ class CheaterStatsPolicyService(
         }
 
     /**
-     * Welche Endpunkte bei **diesem** Connect laufen dürfen, aufsteigend nach Kosten, damit das
-     * Zeitbudget zuerst den günstigen zugutekommt. Der Kostenfilter hält die 25-Token-Endpunkte
-     * draußen, auch wenn jemand sie auf automatisch stellt.
+     * Endpoints allowed to run on **this** connect, sorted by cost ascending so the time budget
+     * goes to the cheap ones first. The cost filter keeps the 25-token endpoints out even if
+     * someone sets them to automatic.
      */
     @Transactional(readOnly = true)
     fun resolveConnectEndpoints(
@@ -158,10 +158,10 @@ class CheaterStatsPolicyService(
         .sortedBy { it.tokenCost }
 
     /**
-     * [CheaterStatsCheckMode.AUTO_ON_FIRST_CONNECT] verlangt beides: der Spieler war noch nie auf
-     * dem Server ([firstConnect]) **und** es liegt noch kein Ergebnis vor ([alreadyChecked]).
-     * Ohne das Erste prüfte eine Umstellung alle Bestandsspieler durch; ohne das Zweite verbrennte
-     * ein abgewiesener Spieler (`firstJoin` bleibt leer) mit jedem Reconnect Tokens.
+     * [CheaterStatsCheckMode.AUTO_ON_FIRST_CONNECT] requires both: the player has never been on
+     * the server ([firstConnect]) **and** there is no result yet ([alreadyChecked]). Without the
+     * first, switching modes would check all existing players; without the second, a rejected
+     * player (`firstJoin` stays empty) would burn tokens on every reconnect.
      */
     fun runsOnThisConnect(
         policy: CheaterStatsEndpointPolicy,
@@ -174,10 +174,9 @@ class CheaterStatsPolicyService(
     }
 
     /**
-     * Wiederhol-Fenster für `AUTO_ON_CONNECT`: Reconnects kurz hintereinander kosteten sonst je
-     * einen vollen Abruf und drückten in der Neustart-Welle gegen das Ratelimit. Lässt niemanden
-     * ungeprüft herein — ein Sicherheitsbann steht weiter, der Knopf in der Nutzerakte ist nicht
-     * betroffen.
+     * Recheck window for `AUTO_ON_CONNECT`: otherwise quick reconnects each cost a full call and
+     * push against the rate limit during a restart wave. Lets nobody in unchecked: a security ban
+     * still stands, and the manual button in the user record is unaffected.
      */
     fun isWithinRecheckCooldown(
         config: CheaterStatsConfig,
@@ -195,7 +194,7 @@ class CheaterStatsPolicyService(
     fun canRunManually(endpoint: CheaterStatsEndpoint): Boolean =
         getPolicy(endpoint).mode.runsManually
 
-    /** Fail-open: ein zu klein geratenes Budget darf den Server nicht dichtmachen (Kosten-, nicht Zugangskontrolle). */
+    /** Fail-open: a budget set too low must not lock the server (cost control, not access control). */
     @Transactional(readOnly = true)
     fun hasDailyBudgetLeft(config: CheaterStatsConfig, cost: Int): Boolean {
         if (config.dailyTokenBudget <= 0) return true

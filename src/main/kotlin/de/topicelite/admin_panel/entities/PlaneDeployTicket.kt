@@ -8,10 +8,10 @@ import java.time.LocalDateTime
 import jakarta.persistence.GenerationType
 
 /**
- * Plane-Ticket, das an mindestens einer Deploy-Anfrage hängt.
+ * Plane ticket attached to at least one deploy request.
  *
- * [lastState] ist der Status, den das Panel zuletzt gesetzt hat. Steht das Ticket in Plane auf einem
- * anderen Status, hat ihn jemand von Hand geändert, und das Panel lässt ihn stehen.
+ * [lastState] is the state the panel set last. If the ticket has a different state in Plane, someone
+ * changed it by hand, and the panel leaves it.
  */
 @Entity
 data class PlaneDeployTicket(

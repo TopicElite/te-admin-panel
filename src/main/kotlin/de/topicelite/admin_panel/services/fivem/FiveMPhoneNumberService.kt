@@ -18,24 +18,23 @@ import java.nio.file.Path
 import java.sql.Connection
 
 /**
- * Ändert die Telefonnummer eines Charakters oder entfernt sein Handy vollständig.
+ * Changes a character's phone number or removes their phone completely.
  *
- * ## Warum das nicht „ein UPDATE" ist
- * Die Nummer ist in LB-Phone der Fremdschlüssel über ~40 Tabellen. Was daran hängt und was davon
- * die DB selbst erledigt, beschreibt [FiveMPhoneCascadeService] — **dort** steht die Kaskade, nicht
- * hier.
+ * ## Why this is not "one UPDATE"
+ * In LB-Phone the number is the foreign key across ~40 tables. What hangs on it and what the
+ * database handles itself is described in [FiveMPhoneCascadeService].
  *
- * ## Reihenfolge (kritisch)
- * 1. Validierung — Char offline UND Spieler mit keinem anderen Char online
- * 2. Ist-Zustand lesen (genau ein Handy je Charakter)
- * 3. Zielnummer bestimmen (Eingabe oder generiert) + **Konflikt-Check vor jedem Schreibzugriff**
- * 4. **SQL-Backup** (Abbruchpunkt — schlägt es fehl, wird nichts verändert)
- * 5. Transaktion: `phone_phones` zuerst (die FK-Kaskade zieht Gruppe A nach), dann Gruppe B
- * 6. **Verifikations-Scan** noch in der Transaktion; unerwartete Resttreffer ⇒ Rollback
- * 7. `UserNote` als Audit-Eintrag
+ * ## Order (critical)
+ * 1. Validation: character offline AND player not online with another character
+ * 2. Read the current state (exactly one phone per character)
+ * 3. Choose the target number (input or generated) + **conflict check before any write**
+ * 4. **SQL backup** (abort point: if it fails, nothing is changed)
+ * 5. Transaction: `phone_phones` first (the FK cascade carries group A), then group B
+ * 6. **Verification scan** inside the transaction; unexpected leftovers ⇒ rollback
+ * 7. `UserNote` as audit entry
  *
- * Anders als beim Charakter-Löschen gibt es hier ein echtes Rollback
- * ([FiveMMySQLService.inTransaction]) — ein halb umgezogenes Handy wäre schlimmer als gar keines.
+ * Unlike the character deletion there is a real rollback here ([FiveMMySQLService.inTransaction]):
+ * a half-moved phone would be worse than none.
  */
 @Service
 class FiveMPhoneNumberService(
@@ -55,7 +54,7 @@ class FiveMPhoneNumberService(
     private val scan = PhoneNumberScan(fiveMMySQLService)
 
     private companion object {
-        /** Kürzestes Ziffernfragment, nach dem die Nummernsuche sucht. */
+        /** Shortest digit fragment the number search accepts. */
         const val MIN_SEARCH_DIGITS = 2
 
         /** The table of LB-Phone that every change here works on. */
@@ -68,7 +67,7 @@ class FiveMPhoneNumberService(
      */
     fun available(): Boolean = gameSchemas.primaryHasTable(PHONE_TABLE)
 
-    /** Gemeinsamer Vorlauf beider Aktionen: Validierung + Ist-Zustand. */
+    /** Shared preparation of both actions: validation + current state. */
     private data class PhoneContext(
         val charIdentifier: String,
         val firstName: String,
@@ -79,7 +78,7 @@ class FiveMPhoneNumberService(
         val schema: Map<String, Set<String>>,
     )
 
-    /** Ein Nummern-Treffer samt Besitzer — die Nummer selbst hat keine eigene Seite. */
+    /** A number hit with its owner; the number itself has no page of its own. */
     data class PhoneNumberHit(
         val phoneNumber: String,
         val identifier: String,
@@ -88,18 +87,16 @@ class FiveMPhoneNumberService(
 
 
     /**
-     * Sucht Handynummern nach einem Ziffernfragment und liefert den Besitzer dazu (über die Schema-Zuordnung).
+     * Searches phone numbers by a digit fragment and returns their owners.
      *
-     * Rein lesend und bewusst ohne die Kaskade aus [FiveMPhoneCascadeService]: gesucht wird nur in
-     * `phone_phones`, der einen Tabelle, an der alle Fremdschlüssel hängen. Ein Treffer führt auf
-     * die **Charakter**-Detailseite — eine Seite je Telefonnummer gibt es nicht.
+     * Read-only and deliberately without the cascade: it searches only the phone table all foreign keys
+     * hang on. A hit leads to the **character** detail page.
      */
     fun searchByNumber(fragment: String, limit: Int): List<PhoneNumberHit> {
         val digits = fragment.filter { it.isDigit() }
         if (digits.length < MIN_SEARCH_DIGITS) return emptyList()
 
-        // Nummer und Besitzer aus der Schema-Zuordnung (Entität `phone`), Namen in einer Folgeabfrage;
-        // wie vorher nur Handys, deren Charakter es gibt.
+        // Names in one follow-up query; only phones whose character exists.
         val found = phones.searchByNumber(digits, limit).orEmpty()
         val names = characters.findAll(found.mapNotNull { CharacterId.parse(it.owner) }).orEmpty()
             .associate { it.id.value to "${it.firstName} ${it.lastName}".trim() }
@@ -110,13 +107,9 @@ class FiveMPhoneNumberService(
 
 
     /**
-     * Setzt eine neue Telefonnummer.
-     *
-     * @param requestedNumber Wunschnummer; leer/`null` ⇒ es wird eine freie Nummer im Format des
-     *   Bestands erzeugt.
-     * @param keepData `true` = Kontakte, Chats, Social-Accounts usw. wandern mit;
-     *   `false` = das Handy startet leer (alles Bisherige wird gelöscht, das Backup ist die
-     *   einzige Wiederherstellung).
+     * @param requestedNumber desired number; blank/`null` ⇒ a free number in the existing format is generated.
+     * @param keepData `true` = contacts, chats, social accounts etc. move along;
+     *   `false` = the phone starts empty (everything is deleted, the backup is the only restore).
      */
     fun changeNumber(
         id: CharacterId,
@@ -136,7 +129,7 @@ class FiveMPhoneNumberService(
         if (newNumber == ctx.oldNumber) {
             return PhoneChangeResult(false, UiMessage("fivem.phone-number.same", ctx.oldNumber))
         }
-        // Vor jedem Schreibzugriff: eine vergebene Nummer würde die FK-Kaskade zweier Handys verschmelzen.
+        // Before any write: a taken number would merge the FK cascades of two phones.
         if (picker.numberExists(newNumber)) {
             return PhoneChangeResult(false, UiMessage("fivem.phone-number.taken", newNumber))
         }
@@ -151,8 +144,8 @@ class FiveMPhoneNumberService(
         ) ?: return PhoneChangeResult(false, UiMessage("fivem.common.backup-failed.changed"))
         val backupName = backupFile.fileName.toString()
 
-        // Fremde Kontakt-/Blockierlisten bleiben nur beim Wechsel stehen; die bewusst
-        // ausgelassenen Spalten (lbtablet_*, users.phone_number, …) in beiden Modi.
+        // Foreign contact/block lists remain only when keeping data; the deliberately skipped
+        // columns (isScanIgnored) remain in both modes.
         val allowedLeftovers = if (keepData) foreignRefColumns(ctx.schema) else emptySet()
         val (affectedRows, tables) = fiveMMySQLService.inTransaction { conn ->
             val changes = Changes()
@@ -202,7 +195,7 @@ Tabellen: ${tables.joinToString(", ")}""",
         )
     }
 
-    /** Daten wandern mit: `phone_phones` zuerst — die ON-UPDATE-CASCADE-FKs ziehen Gruppe A von selbst nach. */
+    /** `phone_phones` first: the ON UPDATE CASCADE FKs carry group A along. */
     private fun moveNumber(conn: Connection, ctx: PhoneContext, newNumber: String, changes: Changes) {
         changes.add(
             "phone_phones",
@@ -218,8 +211,8 @@ Tabellen: ${tables.joinToString(", ")}""",
     }
 
     /**
-     * Handy startet leer: die Kaskade löschen und dieselbe `phone_phones`-Zeile mit neuer Nummer
-     * anlegen — der Charakter behält ein eingerichtetes Gerät (PIN, Name, Einstellungen).
+     * Phone starts empty: delete the cascade and recreate the same `phone_phones` row with the new
+     * number, so the character keeps a set-up device (PIN, name, settings).
      */
     private fun recreateEmpty(conn: Connection, ctx: PhoneContext, scopes: List<SqlScope>, newNumber: String, changes: Changes) {
         deleteScopes(conn, scopes, changes)
@@ -227,10 +220,10 @@ Tabellen: ${tables.joinToString(", ")}""",
     }
 
     /**
-     * Entfernt das Handy vollständig: `phone_phones`-Zeile plus die gesamte Kaskade. Der Charakter
-     * hat danach kein registriertes Handy und bekommt ingame ein neues.
+     * Removes the phone completely (`phone_phones` row plus the whole cascade). The character then gets
+     * a new one in game.
      *
-     * @param confirmNumber muss exakt der aktuellen Nummer entsprechen (Tipp-Bestätigung).
+     * @param confirmNumber must match the current number exactly (typed confirmation).
      */
     fun removePhone(
         id: CharacterId,
@@ -297,7 +290,7 @@ Tabellen: ${tables.joinToString(", ")}""",
         )
     }
 
-    /** Die Lösch-Einheiten der Kaskade in einer Reihenfolge, die keinen Fremdschlüssel verletzt. */
+    /** The cascade's delete units in an order that violates no foreign key. */
     private fun cascadeScopes(ctx: PhoneContext): List<SqlScope> {
         val keys = phoneCascadeService.collectKeys(listOf(ctx.oldNumber), ctx.schema)
         return phoneCascadeService.orderByBlockingFks(phoneCascadeService.buildDeleteScopes(keys, ctx.schema))
@@ -313,11 +306,11 @@ Tabellen: ${tables.joinToString(", ")}""",
     }
 
     /**
-     * Verifikations-Scan noch in der Transaktion. Ein unerwarteter Rest wirft, und
-     * [FiveMMySQLService.inTransaction] rollt zurück — lieber gar nichts ändern als eine verwaiste
-     * Referenz hinterlassen (z. B. nach einem LB-Phone-Update mit neuer Tabelle).
+     * Verification scan inside the transaction. An unexpected leftover throws and
+     * [FiveMMySQLService.inTransaction] rolls back: better change nothing than leave an orphaned
+     * reference (e.g. after a phone update with a new table).
      *
-     * @param allowed Fundstellen, die stehen bleiben dürfen (zusätzlich zu `isScanIgnored`)
+     * @param allowed locations that may remain (in addition to `isScanIgnored`)
      */
     private fun verifyGone(conn: Connection, number: String, what: String, allowed: (String) -> Boolean) {
         val leftovers = scan.columnsHolding(conn, number).filterNot { allowed(it) || phoneCascadeService.isScanIgnored(it) }
@@ -328,12 +321,11 @@ Tabellen: ${tables.joinToString(", ")}""",
         }
     }
 
-    /** Zählt geänderte Zeilen und die Tabellen, in denen sich etwas tat. */
     private class Changes {
         private var rows = 0
         private val tables = sortedSetOf<String>()
 
-        /** @param always Tabelle auch ohne geänderte Zeile nennen (das Handy selbst) */
+        /** @param always list the table even without changed rows (the phone itself) */
         fun add(table: String, changedRows: Int, always: Boolean = false) {
             rows += changedRows
             if (changedRows > 0 || always) tables.add(table)
@@ -342,15 +334,15 @@ Tabellen: ${tables.joinToString(", ")}""",
         fun result(): Pair<Int, Set<String>> = rows to tables.toSet()
     }
 
-    /** Validierung + Ist-Zustand. Ein Fehler kommt als fertige Meldung für die UI. */
+    /** Validation + current state. An error comes as a ready UI message. */
     private fun loadContext(id: CharacterId, affectedUser: User?): ContextResult {
         if (!available()) return ContextResult.Err(UiMessage("fivem.phone-number.no-lb-phone"))
         val charIdentifier = id.value
         val charName = characters.find(id)?.let { it.firstName to it.lastName }
             ?: return ContextResult.Err(UiMessage("fivem.common.char-not-found", charIdentifier))
 
-        // Online-Sperre wie beim Charakter-Löschen: LB-Phone/ESX halten Daten im Speicher und
-        // würden eine Änderung beim Ausloggen überschreiben oder mittendrin nachschreiben.
+        // Phone and framework keep data in memory and would overwrite the change on logout or
+        // write in the middle of it.
         if (fiveMCharacterService.isCharOnline(id)) {
             return ContextResult.Err(UiMessage("fivem.common.offline-only.char"))
         }
@@ -377,8 +369,8 @@ Tabellen: ${tables.joinToString(", ")}""",
         if (rows.isEmpty()) {
             return ContextResult.Err(UiMessage("fivem.phone-number.none"))
         }
-        // Auf Dev/Prod gilt: genau ein Handy je owner_id. Mehrere wären ein unbekannter Zustand —
-        // dann lieber abbrechen als stillschweigend das erste zu nehmen.
+        // Expected is exactly one phone per owner_id; several are an unknown state, so abort
+        // instead of silently taking the first.
         if (rows.size > 1) {
             return ContextResult.Err(UiMessage("fivem.phone-number.several", rows.size))
         }
@@ -437,18 +429,17 @@ Tabellen: ${tables.joinToString(", ")}""",
             userNoteService.save(UserNote(affectedUser = affectedUser, fromUser = fromUser, note = noteText))
             return null
         }
-        // Ohne Panel-User darf der Audit-Text nicht verloren gehen: er geht ins Protokoll des Panels, nicht ins Log
+        // Without a panel user the audit text must not get lost: it goes to the panel audit log, not the log
         gameDataAudit.noteWithoutUser(charIdentifier, noteText, fromUser)
         logger.info("[{}] No panel user for {} — note kept in the panel audit log", logPrefix, characterIds.masked(charIdentifier))
         return UiMessage("fivem.common.hint.no-user-note")
     }
 
-    /** Erfolgsmeldung plus optionaler Hinweis (kein Panel-User → keine Notiz). */
     private fun withHint(text: UiMessage, hint: UiMessage?): UiMessage =
         hint?.let { UiMessage("fivem.common.with-hint", text, it) } ?: text
 
 
-    /** Spalten, die beim Wechsel bewusst stehenbleiben (fremde Kontakt-/Blockierlisten). */
+    /** Columns that deliberately remain on a change (foreign contact/block lists). */
     private fun foreignRefColumns(schema: Map<String, Set<String>>): Set<String> =
         phoneCascadeService.manualColumns(schema)
             .filter { it.ownership == FiveMPhoneCascadeService.Ownership.FOREIGN_REF }
@@ -456,7 +447,7 @@ Tabellen: ${tables.joinToString(", ")}""",
             .toSet()
 
 
-    /** Legt die `phone_phones`-Zeile mit allen Alt-Werten, aber neuer Nummer wieder an. */
+    /** Recreates the `phone_phones` row with all old values but the new number. */
     private fun insertPhoneRow(conn: Connection, oldRow: Map<String, Any?>, newNumber: String): Int {
         val row = LinkedHashMap(oldRow)
         row["phone_number"] = newNumber
@@ -467,7 +458,6 @@ Tabellen: ${tables.joinToString(", ")}""",
         )
     }
 
-    /** Ergebnis des Vorlaufs: entweder der Kontext oder eine fertige Fehlermeldung für die UI. */
     private sealed interface ContextResult {
         data class Ok(val ctx: PhoneContext) : ContextResult
         data class Err(val message: UiMessage) : ContextResult

@@ -8,14 +8,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * `titleMatches` entscheidet, ob ein Live-Post im Discord erscheint. Beide Fehlrichtungen sind
- * teuer: faelschlich `true` pingt die Notify-Rolle fuer einen Stream, der nicht zum Server
- * gehoert; faelschlich `false` unterdrueckt den Post still - niemand merkt, dass etwas fehlt.
- * Deshalb sind hier auch die Randfaelle festgehalten (Whitelist aus / leer / nur Leerstrings).
+ * `titleMatches` decides whether a live post appears in Discord. Both kinds of error are
+ * expensive: a wrong `true` pings the notify role for a stream that has nothing to do with the
+ * server; a wrong `false` silently suppresses the post and nobody notices. That is why the edge
+ * cases are pinned too (whitelist off / empty / blank strings only).
  */
 class TwitchNotifyConfigServiceTest {
 
-    // titleMatches ist rein; das Repository wird dabei nie angefasst.
+    // titleMatches is pure; the repository is never touched.
     private val service = TwitchNotifyConfigService(mock(TwitchNotifyConfigRepository::class.java))
 
     private fun config(
@@ -65,8 +65,8 @@ class TwitchNotifyConfigServiceTest {
 
     @Test
     fun `Whitelist nur aus Leerstrings zaehlt als leer`() {
-        // Sonst wuerde `"".contains` auf alles passen bzw. ein versehentlich leerer
-        // Eintrag die Regel unbemerkt komplett aushebeln.
+        // Otherwise `"".contains` would match everything, and an accidentally empty entry would
+        // silently defeat the rule.
         assertTrue(service.titleMatches("Irgendwas", config(setOf("", "   "))))
     }
 }

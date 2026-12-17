@@ -17,8 +17,8 @@ import de.topicelite.admin_panel.models.fiveMDatabase.PhoneWalletTransaction
 import java.sql.ResultSet
 
 /**
- * Liest die LB-Phone-Apps eines Charakters — jederzeit, auch online. Baut [FiveMPhoneAppsService]
- * selbst; geschrieben wird nur dort.
+ * Reads the LB-Phone apps of a character, any time, also while online. Built by [FiveMPhoneAppsService]; writes
+ * happen only there.
  */
 internal class PhoneAppReads(
     private val fiveMMySQLService: FiveMMySQLService,
@@ -27,12 +27,12 @@ internal class PhoneAppReads(
 ) {
     private val objectMapper = jacksonObjectMapper()
 
-    /** Charakter + Handy; `null`, wenn es den Charakter nicht gibt. */
+    /** Character + phone; `null` when the character does not exist. */
     fun owner(id: CharacterId): PhoneOwner? {
         val identifier = id.value
         val character = characters.find(id) ?: return null
         val name = "${character.firstName} ${character.lastName}".trim()
-        // Genau ein Handy je Charakter (telefonnummern.md) — bei mehreren lieber keins zeigen als das falsche.
+        // Exactly one phone per character; with several, better show none than the wrong one.
         val numbers = fiveMMySQLService.onQueryPrepared(
             "SELECT phone_number FROM phone_phones WHERE owner_id = ?", identifier,
         ) { rs -> buildList { while (rs.next()) rs.getString(1)?.let { add(it) } } } ?: emptyList()
@@ -72,7 +72,7 @@ internal class PhoneAppReads(
         return owners.mapNotNull { (number, owner) -> names[owner]?.let { number to it } }.toMap()
     }
 
-    /** Kontaktname je Nummer im Adressbuch des Charakters. */
+    /** Contact name per number in the character's address book. */
     private fun contactNames(phone: String): Map<String, String> =
         fiveMMySQLService.onQueryPrepared(
             "SELECT contact_phone_number, firstname, lastname FROM phone_phone_contacts WHERE phone_number = ?", phone,
@@ -153,10 +153,10 @@ internal class PhoneAppReads(
         }
     }
 
-    /** Ein Chat des Charakters — `null`, wenn er dort nicht Mitglied ist. */
+    /** One chat of the character; `null` when the character is not a member. */
     fun chat(phone: String, channelId: Int): PhoneChat? = chats(phone).firstOrNull { it.id == channelId }
         ?: if (isChatMember(phone, channelId)) {
-            // Älter als die CHAT_LIMIT neuesten: einzeln nachladen statt „nicht gefunden".
+            // Older than the CHAT_LIMIT newest: load it on its own instead of "not found".
             PhoneChat(channelId, false, null, "", null, false, 0, 0, emptyList())
         } else null
 
@@ -165,7 +165,7 @@ internal class PhoneAppReads(
             "SELECT 1 FROM phone_message_members WHERE channel_id = ? AND phone_number = ?", channelId, phone,
         ) { rs -> rs.next() } ?: false
 
-    /** Die neuesten [FiveMPhoneAppsService.MESSAGE_LIMIT] Nachrichten eines Chats, älteste zuerst. */
+    /** The newest [FiveMPhoneAppsService.MESSAGE_LIMIT] messages of a chat, oldest first. */
     fun messages(phone: String, channelId: Int): List<PhoneChatMessage> {
         if (!isChatMember(phone, channelId)) return emptyList()
         val contacts = contactNames(phone)
@@ -195,7 +195,7 @@ internal class PhoneAppReads(
         }.reversed()
     }
 
-    /** `attachments` ist ein JSON-Array von Links; Unlesbares wird nicht angezeigt statt die Seite zu sprengen. */
+    /** `attachments` is a JSON array of links; unreadable ones are hidden instead of breaking the page. */
     private fun parseLinks(json: String?): List<String> {
         if (json.isNullOrBlank()) return emptyList()
         return try {

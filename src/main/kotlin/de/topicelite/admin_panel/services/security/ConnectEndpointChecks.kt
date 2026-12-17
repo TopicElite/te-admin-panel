@@ -9,13 +9,13 @@ import org.slf4j.Logger
 import java.time.LocalDateTime
 
 /**
- * Die Endpunkte außer `checkUser` beim Connect, nach Policy und Kosten-Budget
+ * The endpoints other than `checkUser` on connect, by policy and cost budget
  * ([CheaterStatsPolicyService.resolveConnectEndpoints]).
  *
- * Zwei Bremsen: das **Zeitbudget** (sonst wüchse die Wartezeit im Verbindungsbildschirm mit jedem
- * Endpunkt) und der **Kurzschluss**, sobald ein Endpunkt blockiert (weitere Tokens für einen
- * ohnehin abgewiesenen Spieler wären verschwendet). Liefert die Abfrage `null`, ist das kein
- * Urteil über den Spieler; der Connect läuft ohne dieses Signal weiter.
+ * Two brakes: the **time budget** (otherwise the connect screen wait grows with every endpoint)
+ * and the **short circuit** as soon as an endpoint blocks (more tokens for an already rejected
+ * player would be wasted). A `null` query result is no verdict about the player; the connect
+ * continues without that signal.
  */
 internal class ConnectEndpointChecks(
     private val policyService: CheaterStatsPolicyService,
@@ -79,7 +79,7 @@ internal class ConnectEndpointChecks(
         return signals
     }
 
-    /** Auch „Nur melden“ meldet ans Team, sonst bliebe der Treffer ungesehen in der DB. */
+    /** "Warn only" also notifies the team, otherwise the hit would sit unseen in the DB. */
     private fun conclude(
         user: User,
         connectionId: Int,
@@ -95,7 +95,7 @@ internal class ConnectEndpointChecks(
             return SecurityCheckResult.PASSED
         }
 
-        // Der Not-Aus muss hier eigens stehen: `shouldBan` fragt nur die Trigger-Logik.
+        // The kill switch must be checked here explicitly: `shouldBan` only covers trigger logic.
         val shouldBan = config.autoBanEnabled &&
             CheaterStatsSignalEvaluator.shouldBan(signals, config.banTriggerMode, config.minSignalCount)
 

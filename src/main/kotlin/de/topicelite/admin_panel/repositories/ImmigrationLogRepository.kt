@@ -12,7 +12,7 @@ interface ImmigrationLogRepository : CrudRepository<ImmigrationLog, Long> {
     fun findByTargetUserOrderByTimestampDesc(targetUser: User): List<ImmigrationLog>
     fun findByPerformedByOrderByTimestampDesc(performedBy: WebUser): List<ImmigrationLog>
 
-    /** Wie viele Spieler ein Supporter im Zeitraum eingereist hat (Support-Uebersicht). */
+    /** How many players a supporter immigrated in the period (support overview). */
     fun countByPerformedByAndTimestampBetween(
         performedBy: WebUser,
         from: LocalDateTime,

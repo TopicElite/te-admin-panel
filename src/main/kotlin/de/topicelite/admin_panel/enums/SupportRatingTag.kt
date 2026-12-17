@@ -3,13 +3,13 @@ package de.topicelite.admin_panel.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Stichworte im Bewertungs-Formular (Discord-Modal, `CheckboxGroup`). Bewusst eine **feste**
- * Liste im Code statt einer Einstellung: so bleibt die Auswertung über die Zeit vergleichbar.
+ * Keywords in the rating form (Discord modal, `CheckboxGroup`). Deliberately a **fixed** list in code
+ * instead of a setting, so the statistics stay comparable over time.
  *
- * Gespeichert wird der Enum-Name (kommagetrennt in `support_rating.tags`) — Namen deshalb nie
- * umbenennen, nur neue anhängen. Discord erlaubt höchstens 10 Optionen je Gruppe.
+ * The enum name is stored (comma-separated in `support_rating.tags`), so never rename, only append.
+ * Discord allows at most 10 options per group.
  *
- * [labelKey] gilt im Panel und im Bot (dort in der Systemsprache über `BotTexts`).
+ * [labelKey] is used in the panel and in the bot (there in the system language via `BotTexts`).
  */
 enum class SupportRatingTag(val positive: Boolean) : Translatable {
     FRIENDLY(true),
@@ -25,7 +25,7 @@ enum class SupportRatingTag(val positive: Boolean) : Translatable {
     override val labelKey: String get() = "activity.rating-tag." + name.lowercase().replace('_', '-')
 
     companion object {
-        /** Liest die gespeicherte Liste; Unbekanntes (z. B. entfernte Werte) fällt still weg. */
+        /** Reads the stored list; unknown entries (e.g. removed values) are silently dropped. */
         fun parse(raw: String?): List<SupportRatingTag> =
             raw.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
                 .mapNotNull { name -> entries.firstOrNull { it.name == name } }

@@ -35,15 +35,15 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 
 /**
- * Bereich „Configs" auf `/fivem/txadmin`: `.cfg` im Datenordner der Server ansehen, bearbeiten,
- * anlegen, zurückrollen, zwischen Servern abgleichen — mit Zugriff je Datei (Tool-Gruppe oder
- * Discord-Rolle; Verwalter sehen alles). Tiefe: `docs/handbook/txadmin.md#configs`.
+ * The "Configs" tab on `/fivem/txadmin`: view, edit, create, roll back and compare `.cfg` files in the
+ * servers' data folders, with access per file (tool group or Discord role; managers see everything).
+ * Details: `docs/handbook/txadmin.md#configs`.
  *
- * **Rechte prüft dieser Service, nicht der Controller:** Wer eine Datei nicht darf, bekommt sie nicht
- * einmal in der Liste — und eine 404 statt 403 ([NotVisibleException]).
+ * **This service checks the rights, not the controller:** a file the user may not see is not even listed,
+ * and it answers 404 instead of 403 ([NotVisibleException]).
  *
- * Jede Änderung sichert vorher einen unbekannten Plattenstand als Revision und schreibt nur, wenn die
- * Datei seit dem Öffnen unverändert ist ([checkUnchanged]) — sonst war jemand anderes schneller.
+ * Every change first saves an unknown disk state as a revision and writes only if the file is unchanged
+ * since it was opened ([checkUnchanged]); otherwise someone else was faster.
  */
 @Service
 class TxAdminConfigService(
@@ -68,9 +68,9 @@ class TxAdminConfigService(
         propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW
     }
 
-    /** Nichts geschrieben; [ui] sagt warum, in der Sprache der Anfrage. */
+    /** Nothing written; [ui] says why, in the request's language. */
     class ConfigException(val ui: UiMessage) : RuntimeException(ui.toString())
-    /** Datei gibt es nicht oder der Nutzer darf sie nicht sehen — beides ist für ihn dasselbe. */
+    /** The file does not exist or the user may not see it; for the user both are the same. */
     class NotVisibleException : RuntimeException()
 
     data class ConfigRow(
@@ -78,13 +78,13 @@ class TxAdminConfigService(
         val size: Long?,
         val modifiedEpochSec: Long?,
         val groupNames: List<String>,
-        /** Rollennamen; eine Rolle, die der Bot nicht (mehr) kennt, als „Rolle 123 (gelöscht)“. */
+        /** Role names; a role the bot no longer knows shows as "Role 123 (deleted)". */
         val roleNames: List<UiMessage>,
     ) {
         val missing: Boolean get() = size == null
-        /** Größe in KB für `#numbers.formatDecimal` (Trennzeichen der Seitensprache). */
+        /** Size in KB for `#numbers.formatDecimal` (separators of the page language). */
         val sizeKb: Double? get() = size?.let { it / 1024.0 }
-        /** Letzte Änderung für `#times.format` (Systemzeitzone). */
+        /** Last change for `#times.format` (system time zone). */
         val modified: java.time.Instant? get() = modifiedEpochSec?.let { java.time.Instant.ofEpochSecond(it) }
     }
 
@@ -97,15 +97,15 @@ class TxAdminConfigService(
         val sha: String,
         val bom: Boolean,
         val crlf: Boolean,
-        /** Datei weicht vom letzten Stand im Panel ab — jemand hat außerhalb geändert. */
+        /** The file differs from the panel's last state: someone changed it outside. */
         val changedOutside: Boolean,
         val revisions: List<TxAdminConfigRevisionSummary>,
     )
 
-    /** [action] ist der Nachrichtenschlüssel der [TxAdminConfigAction]; den Text setzt der Controller ein. */
+    /** [action] is the message key of the [TxAdminConfigAction]; the controller fills in the text. */
     data class RevisionView(val id: Long, val action: String, val content: String, val diff: String, val comment: String, val by: String?, val at: String)
 
-    /** [ui] ist der Grund ohne Vergleich; der Controller macht daraus [message] für die Seite. */
+    /** [ui] is the reason without the comparison; the controller turns it into [message] for the page. */
     data class CompareView(
         val available: Boolean,
         val otherExists: Boolean,
@@ -122,16 +122,16 @@ class TxAdminConfigService(
     fun canAccess(webUser: WebUser, file: TxAdminConfigFile, roles: Set<Long>? = null): Boolean =
         access.canAccess(webUser, file, roles)
 
-    /** Reiter „Configs" für diesen Server zeigen? Ohne Plattenzugriff — nur Rechte und DB. */
+    /** Show the "Configs" tab for this server? No disk access, only rights and database. */
     fun hasAnyAccess(webUser: WebUser, server: GameServer): Boolean {
         if (!store.available(server)) return false
         return canManage(webUser, server) || access.anyFileShared(webUser, server)
     }
 
-    /** Für den Menüpunkt in `fragments/layout.html` (`@txAdminConfigService.navVisible`). */
+    /** For the menu entry in `fragments/layout.html` (`@txAdminConfigService.navVisible`). */
     fun navVisible(webUser: WebUser?): Boolean = webUser != null && access.navVisible(webUser)
 
-    /** Dateien des Servers, die der Nutzer sehen darf. Legt für neu gefundene Dateien die DB-Zeile an. */
+    /** Files of the server the user may see. Creates the database row for newly found files. */
     @Transactional
     fun list(webUser: WebUser, server: GameServer): ListResult {
         if (!store.available(server)) return ListResult(emptyList(), UiMessage("txadmin.config.unreachable", server.name))
@@ -148,7 +148,7 @@ class TxAdminConfigService(
         val roles = access.roleIds(webUser)
         val rows = known
             .filter { canAccess(webUser, it, roles) }
-            // Eine Datei, die auf der Platte fehlt, zeigen wir nur Verwaltern (zum Aufräumen der Rechte).
+            // A file missing on disk is shown only to managers (to clean up its shares).
             .filter { disk == null || it.path in byPath || canManage(webUser, server) }
             .sortedWith(compareBy({ it.path != SERVER_CFG }, { it.path }))
             .map { f ->
@@ -158,7 +158,7 @@ class TxAdminConfigService(
         return ListResult(rows, error)
     }
 
-    /** Die DB-Zeilen des Servers, ergänzt um Dateien, die erst auf der Platte stehen. */
+    /** The server's database rows plus files that so far exist only on disk. */
     private fun knownFiles(server: GameServer, disk: List<TxAdminConfigFileStore.ConfigFileInfo>): Collection<TxAdminConfigFile> {
         val known = fileRepository.findAllByServerId(server.id!!).associateBy { it.path }.toMutableMap()
         disk.filter { it.path !in known }.forEach { info ->
@@ -172,7 +172,7 @@ class TxAdminConfigService(
         (e as? TxAdminConfigFileStore.StoreException)?.ui
             ?: e.message?.let { UiMessage("txadmin.text", it) } ?: UiMessage(fallbackKey)
 
-    /** Datei laden, die der Nutzer sehen darf — sonst [NotVisibleException]. */
+    /** Loads a file the user may see, otherwise [NotVisibleException]. */
     fun requireFile(webUser: WebUser, server: GameServer, id: Long): TxAdminConfigFile {
         val file = fileRepository.findById(id).orElse(null) ?: throw NotVisibleException()
         if (file.server != server || !canAccess(webUser, file)) throw NotVisibleException()
@@ -190,7 +190,7 @@ class TxAdminConfigService(
         return Editor(file, false, editorText(d), sha, d.bom, d.crlf, last != null && last.sha256 != sha, revisions)
     }
 
-    /** [timePattern]: Datumsformat der Seitensprache (`format.date-time-seconds`). */
+    /** [timePattern]: date format of the page language (`format.date-time-seconds`). */
     fun revision(webUser: WebUser, server: GameServer, id: Long, revisionId: Long, timePattern: String): RevisionView {
         val file = requireFile(webUser, server, id)
         val r = revisionRepository.findByIdAndFileId(revisionId, file.id!!) ?: throw NotVisibleException()
@@ -198,7 +198,7 @@ class TxAdminConfigService(
             r.createdBy?.username, SystemTime.format(r.createdAt, timePattern))
     }
 
-    /** Unterschied dieses Servers zur gleichnamigen Datei auf [other]. */
+    /** Difference between this server and the file of the same name on [other]. */
     fun compare(webUser: WebUser, server: GameServer, id: Long, other: GameServer): CompareView {
         val file = requireFile(webUser, server, id)
         if (!store.available(other)) return CompareView(false, false, false, "", UiMessage("txadmin.config.server-unreachable", other.name))
@@ -242,7 +242,7 @@ class TxAdminConfigService(
         return SaveResult(UiMessage("txadmin.config.rolled-back", file.path, server.name), warnings)
     }
 
-    /** Inhalt der gleichnamigen Datei von [other] übernehmen (z. B. `common.cfg` vom Test- zum Live-Server). */
+    /** Takes over the content of the file of the same name from [other] (e.g. `common.cfg` from test to live). */
     @Transactional
     fun copyFromOther(webUser: WebUser, server: GameServer, id: Long, other: GameServer, baseSha: String, comment: String): SaveResult {
         val file = requireFile(webUser, server, id)
@@ -258,7 +258,7 @@ class TxAdminConfigService(
         return SaveResult(UiMessage("txadmin.config.copied", file.path, other.name, server.name), warnings)
     }
 
-    /** Neuer Inhalt mit BOM und Zeilenenden der Datei, die er ersetzt. */
+    /** New content with the BOM and line endings of the file it replaces. */
     private fun keepingFormatOf(current: ByteArray, text: String): ByteArray {
         val d = decode(current)
         return encode(text, d.bom, d.crlf)
@@ -309,7 +309,7 @@ class TxAdminConfigService(
         access.forgetShares()
     }
 
-    /** Vor dem Löschen einer Tool-Gruppe (`ToolPermissionGroupService.delete`) — sonst hält der FK sie fest. */
+    /** Before a tool group is deleted (`ToolPermissionGroupService.delete`); otherwise the FK holds it. */
     @Transactional
     fun detachGroup(groupId: Long) {
         fileRepository.findAllByGroupsId(groupId).forEach { f ->
@@ -340,7 +340,7 @@ class TxAdminConfigService(
         log(file.server, logType, file.path, true, withComment(StoredText.of("txadmin.config.note.lines", diff.added.toString(), diff.removed.toString()), comment), webUser)
     }
 
-    /** Stand auf der Platte sichern, wenn das Panel ihn noch nicht kennt — damit lässt er sich zurückholen. */
+    /** Saves the disk state if the panel does not know it yet, so it can be restored. */
     private fun recordDiskStateIfUnknown(file: TxAdminConfigFile, current: ByteArray) {
         val currentSha = sha256(current)
         val last = revisionRepository.findFirstByFileIdOrderByCreatedAtDescIdDesc(file.id!!)
@@ -353,9 +353,8 @@ class TxAdminConfigService(
     }
 
     /**
-     * Eigene Transaktion (`REQUIRES_NEW`) + `saveAndFlush`: Ohne sie fiele ein Fehler erst beim Commit
-     * der aufrufenden Methode auf — am `catch` vorbei, und die Revisionen wären mit weg, obwohl die
-     * Datei schon auf der Platte liegt.
+     * Own transaction (`REQUIRES_NEW`) + `saveAndFlush`: otherwise an error would only surface at the caller's
+     * commit, past the `catch`, and the revisions would be lost although the file is already on disk.
      */
     private fun log(server: GameServer, type: TxAdminActionType, target: String, success: Boolean, message: String, webUser: WebUser) {
         try {

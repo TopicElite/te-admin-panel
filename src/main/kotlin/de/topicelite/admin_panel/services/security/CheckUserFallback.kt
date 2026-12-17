@@ -10,10 +10,10 @@ import de.topicelite.admin_panel.repositories.SecurityWhitelistRepository
 import org.slf4j.Logger
 
 /**
- * `checkUser` bei **echtem** API-Ausfall: gespeicherte Einträge mit denselben Schwellen wie im
- * Normalfall, sonst Bestandsspieler durchlassen und neue Spieler abweisen. Darf nur greifen, wenn
- * [de.topicelite.admin_panel.enums.CheaterStatsErrorType.allowsFallback] gilt — ein abgelaufener
- * Token sperrte sonst jeden neuen Spieler aus (`cheaterstats-integration.md`).
+ * `checkUser` on a **real** API outage: stored entries against the same thresholds as normal,
+ * otherwise let known players in and reject new ones. Only applies when
+ * [de.topicelite.admin_panel.enums.CheaterStatsErrorType.allowsFallback] holds; otherwise an
+ * expired token would lock out every new player.
  */
 internal class CheckUserFallback(
     private val entryRepository: CheaterStatsEntryRepository,

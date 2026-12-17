@@ -97,7 +97,7 @@ function renderInactiveUsers(users) {
                 <p>${escapeHtml(TEI18n.t('js.team.list.no-results'))}</p>
             </div>
         </div>`;
-    // Listener statt oninput= (CSP, docs/security.md)
+    // Listener instead of oninput= (CSP, docs/security.md)
     document.getElementById('searchInputInactive').addEventListener('input', filterInactiveTable);
 }
 
@@ -127,7 +127,7 @@ function filterInactiveTable() {
     if (noResults) noResults.style.display = visibleCount === 0 ? 'block' : 'none';
 }
 
-// Aktionen der Seite — data-action statt onclick= (CSP, docs/security.md)
+// Page actions — data-action instead of onclick= (CSP, docs/security.md)
 TEActions.register({
     switchWebUserTab: function (el) { switchWebUserTab(el.dataset.tab); },
     filterTable: function () { filterTable(); },

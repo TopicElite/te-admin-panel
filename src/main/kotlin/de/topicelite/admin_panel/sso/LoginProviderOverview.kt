@@ -3,7 +3,7 @@ package de.topicelite.admin_panel.sso
 import de.topicelite.admin_panel.i18n.UiMessage
 import org.springframework.stereotype.Component
 
-/** One provider in the list of the tab "Anmeldung" and of the setup guide. [error] = why it does not work (template: `${@panelMessages.get(r.error)}`). */
+/** One provider in the list of the tab "Login" and of the setup guide. [error] = why it does not work (template: `${@panelMessages.get(r.error)}`). */
 data class LoginProviderRow(val provider: LoginProvider, val error: UiMessage?, val identities: Long) {
     val ready: Boolean get() = provider.enabled && error == null
 }

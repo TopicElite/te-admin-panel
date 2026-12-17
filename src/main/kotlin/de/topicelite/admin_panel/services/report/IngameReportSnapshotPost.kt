@@ -18,8 +18,8 @@ import org.slf4j.Logger
 import java.awt.Color
 
 /**
- * Kopf und Spielerliste des Reports im internen Thread. ⚠️ Nur Klartext-Namen und
- * `setAllowedMentions(emptyList())`: eine Erwähnung fügte die Person dem privaten Thread hinzu.
+ * Head and player list of the report in the internal thread. ⚠️ Plain-text names only and
+ * `setAllowedMentions(emptyList())`: a mention would add the person to the private thread.
  */
 internal class IngameReportSnapshotPost(
     private val templates: DiscordTemplateService,
@@ -86,7 +86,7 @@ internal class IngameReportSnapshotPost(
     private fun panelLink(path: String, label: String): Button? =
         if (mainConfig.domain.isNotBlank()) Button.link("${mainConfig.domain}$path", label) else null
 
-    /** Discord-Name aus der Panel-DB, entschärft. */
+    /** Discord name from the panel DB, defused. */
     private fun discordLabel(discordId: Long): String? =
         DiscordId.orNull(discordId)?.let(userService::getUserByDiscordIdLong)?.username?.takeIf { it.isNotBlank() }?.let { IngameReportTexts.defuse(it) }
 }

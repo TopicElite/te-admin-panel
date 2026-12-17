@@ -9,12 +9,12 @@ import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Bremst die Discord-Meldungen zu CheaterStats-Fehlern.
- * - **Ein neues Fehlerbild meldet sofort.** Der Schlüssel ist `(Endpunkt, Fehlertyp)` — ein 401 auf
- *   `checkUser` unterdrückt keine Meldung über einen 500er auf `threadscore`.
- * - **Dasselbe Fehlerbild höchstens einmal je [interval]**, sonst spamt ein Ausfall den Kanal zu.
+ * Throttles Discord notifications about CheaterStats errors.
+ * - **A new error kind alerts immediately.** The key is `(endpoint, error type)`, so a 401 on
+ *   `checkUser` does not suppress an alert about a 500 on `threadscore`.
+ * - **The same error kind at most once per [interval]**, otherwise an outage floods the channel.
  *
- * In-Memory, also je laufender Instanz; nach einem Neustart meldet das erste Auftreten erneut (gewollt).
+ * In-memory, so per running instance; after a restart the first occurrence alerts again (intended).
  */
 @Component
 class CheaterStatsAlertThrottle {
@@ -24,7 +24,7 @@ class CheaterStatsAlertThrottle {
     private val lastAlert = ConcurrentHashMap<Pair<CheaterStatsEndpoint, CheaterStatsErrorType>, LocalDateTime>()
     private val down = ConcurrentHashMap<CheaterStatsEndpoint, Boolean>()
 
-    /** Prüfen und vermerken in einem Schritt, damit zwei gleichzeitige Connects nicht beide posten. */
+    /** Check and record in one step so two concurrent connects do not both post. */
     fun shouldAlert(endpoint: CheaterStatsEndpoint, type: CheaterStatsErrorType): Boolean {
         val now = utcNow()
         val key = endpoint to type
@@ -41,7 +41,7 @@ class CheaterStatsAlertThrottle {
         return allowed
     }
 
-    /** `true` nur, wenn der Endpunkt vorher als gestört galt: die Entwarnung geht genau einmal raus. */
+    /** `true` only if the endpoint was considered down before, so the all-clear goes out exactly once. */
     fun markRecovered(endpoint: CheaterStatsEndpoint): Boolean {
         val wasDown = down.put(endpoint, false) == true
         if (wasDown) lastAlert.keys.removeIf { it.first == endpoint }

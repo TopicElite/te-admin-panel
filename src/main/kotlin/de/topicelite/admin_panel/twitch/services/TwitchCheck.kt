@@ -7,7 +7,7 @@ import de.topicelite.admin_panel.settings.IntegrationCheck
 import de.topicelite.admin_panel.settings.SettingCategory
 import org.springframework.stereotype.Component
 
-/** "Verbindung testen" for Twitch: one Helix lookup with the app token, which needs valid client credentials. */
+/** Connection test for Twitch: one Helix lookup with the app token, which needs valid client credentials. */
 @Component
 class TwitchCheck(private val helix: TwitchHelixService) : IntegrationCheck {
     override val category = SettingCategory.TWITCH

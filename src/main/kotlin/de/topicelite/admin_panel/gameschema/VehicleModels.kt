@@ -33,7 +33,7 @@ object VehicleModelHash {
 
 /**
  * The model of a vehicle as stored: [name] a spawn name (QBCore `vehicle`, a garage script's `model_name`) or a name
- * found for the hash; [hash] the stored number when no name was found for it (shown as „Hash …“).
+ * found for the hash; [hash] the stored number when no name was found for it (shown as "Hash …").
  */
 data class VehicleModel(val name: String?, val hash: Long?) {
     companion object {

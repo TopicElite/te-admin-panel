@@ -1,5 +1,5 @@
 /*
- * Such-/Sortier-/Filter-Leiste für lange Master-Detail-Listen (Items/Shops/Ankauf).
+ * Search/sort/filter bar for long master-detail lists (items/shops/buyers).
  * Markup:
  *   <div class="filterlist" data-key="items" data-filter="all">
  *     <input class="fl-search"> <select class="fl-sort"> <button class="fl-filter" data-filter="…">
@@ -8,7 +8,7 @@
  *        <a class="fl-item side-list-item" data-name=".." data-label=".." data-state="published|draft" data-tags="consumable devcore">…</a>
  *     </div>
  *   </div>
- * Sort-Werte: name | name-desc | label | label-desc | state
+ * Sort values: name | name-desc | label | label-desc | state
  */
 (function () {
     // Head/filter styles in admin.css, row look .side-list-item in components.css; both render-blocking, no FOUC.
@@ -70,7 +70,6 @@
             });
         });
         apply(root);
-        // Ausgewähltes Element in den sichtbaren Bereich scrollen
         var sel = root.querySelector('.fl-item.is-selected');
         if (sel) sel.scrollIntoView({ block: 'nearest' });
     }

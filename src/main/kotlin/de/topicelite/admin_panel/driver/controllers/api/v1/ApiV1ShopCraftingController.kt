@@ -33,13 +33,13 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * Inventar per Token, Teil 2 (`docs/api.md#inventory`): Shops (ox_inventory), Ankauf-Shops
- * und Crafting (je ein eigenes Skript, Pfad je Server) lesen, anlegen, ändern, löschen. Gespeichert wird über
- * `ShopCraftingService` bzw. `SellPriceSource` wie in `ShopCraftingController`, immer als Entwurf (DRAFT).
+ * Inventory via token, part 2 (`docs/api.md#inventory`): read, create, edit, delete shops (ox_inventory), sell
+ * shops and crafting (each its own script, path per server). Saves through `ShopCraftingService` or
+ * `SellPriceSource` like `ShopCraftingController`, always as a draft (DRAFT).
  *
- * Schlüssel im Pfad: Shops `shopKey`, Ankauf `sellKey`, Kategorien `catKey`; Rezepte und Werkbänke haben keinen
- * eindeutigen Namen und laufen über ihre ID. Item-Namen in Zeilen, die es nicht gibt, sperren nicht (wie im Browser),
- * stehen aber als `warnings` in der Antwort.
+ * Path keys: shops `shopKey`, sell shops `sellKey`, categories `catKey`; recipes and workbenches have no unique
+ * name and use their ID. Unknown item names in rows do not block (as in the browser) but appear as `warnings`
+ * in the response.
  */
 @RestController
 @RequestMapping("/api/v1")
@@ -91,7 +91,7 @@ class ApiV1ShopCraftingController(
         ResponseEntity.status(HttpStatus.CREATED).body(written(shopDto(saved, canEditRawLua(principal)), shopItemNames(saved)))
     }
 
-    /** Ohne `items` bleiben die Zeilen stehen; mit `items` ersetzt die Liste alle Zeilen (wie der Zeilen-Editor). */
+    /** Without `items` the rows stay; with `items` the list replaces all rows (like the row editor). */
     @Transactional
     @PatchMapping("/shops/{shopKey}")
     fun updateShop(
@@ -301,7 +301,7 @@ class ApiV1ShopCraftingController(
         ResponseEntity.status(HttpStatus.CREATED).body(recipeWritten(saved))
     }
 
-    /** Ohne `ingredients` bleiben die Zutaten stehen; mit `ingredients` ersetzt die Liste alle. */
+    /** Without `ingredients` the ingredients stay; with `ingredients` the list replaces all. */
     @Transactional
     @PatchMapping("/crafting/recipes/{id}")
     fun updateRecipe(

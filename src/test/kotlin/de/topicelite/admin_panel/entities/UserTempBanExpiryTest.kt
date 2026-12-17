@@ -6,7 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** A temporary ban past its end shows as expired and offers no "lift ban" (scenario find NAM-015). */
+/** A temporary ban past its end shows as expired and offers no "lift ban". */
 class UserTempBanExpiryTest {
 
     @Test

@@ -108,7 +108,7 @@
                     <div class="form-group" th:each="v : ${settings}"
                          th:with="s=${v.setting}, fid=${'setting-' + #strings.replace(v.setting.key, '.', '-')}, label=#{${v.setting.labelKey}}, help=${#messages.msgOrNull(v.setting.helpKey)}">
 
-                        <!-- Wahrheitswert -->
+                        <!-- Boolean -->
                         <label th:if="${s.type.id == 'flag'}" class="form-checkbox">
                             <input type="checkbox" th:name="${s.key}" value="true" th:checked="${v.displayValue == 'true'}">
                             <span class="checkbox-toggle"></span>
@@ -275,7 +275,7 @@
             </form>
         </div>
 
-        <!-- ─── Module ─── -->
+        <!-- ─── Modules ─── -->
         <div th:if="${moduleColumns != null}" class="panel-card">
             <div class="panel-card__section">
                 <p class="t-body t-muted" style="margin: 0;" th:text="#{settings.modules.intro}"></p>
@@ -332,7 +332,7 @@
             </div>
         </div>
 
-        <!-- ─── Protokoll ─── -->
+        <!-- ─── Log ─── -->
         <div th:if="${auditEntries != null}" class="panel-card">
             <div class="panel-card__section">
                 <p class="t-body t-muted" style="margin: 0;" th:text="#{settings.log.intro}"></p>

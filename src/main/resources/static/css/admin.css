@@ -316,7 +316,7 @@
 /* =============================================
    Deploy-Formular (deploy/create.html, deploy/edit.html)
    ============================================= */
-/* .dform has no max-width: the form used to stop at 1100 px while the page head ran across the whole window. */
+/* .dform has no max-width, so the form spans the same width as the page head. */
 .dform-body { display: flex; flex-direction: column; gap: 28px; padding: 28px; }
 .dform-field { border: 0; margin: 0; padding: 0; min-width: 0; position: relative; }
 .dform-label {

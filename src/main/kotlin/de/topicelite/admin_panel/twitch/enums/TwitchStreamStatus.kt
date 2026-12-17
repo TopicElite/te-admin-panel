@@ -4,13 +4,13 @@ import de.topicelite.admin_panel.i18n.Translatable
 
 /** State of a watched stream; name on screen: `twitch.status.<name>` (`i18n/integrations-pages.properties`). */
 enum class TwitchStreamStatus : Translatable {
-    /** Stream aus — keine Nachricht, keine Live-Rolle. */
+    /** Offline: no message, no live role. */
     OFFLINE,
 
-    /** Stream an, Titel passt zur Whitelist — Nachricht existiert, Live-Rolle vergeben. */
+    /** Live with a whitelisted title: message posted, live role granted. */
     LIVE_POSTED,
 
-    /** Stream an, Titel passt nicht — bewusst keine Nachricht und keine Live-Rolle. */
+    /** Live with a non-matching title: deliberately no message and no live role. */
     LIVE_SUPPRESSED,
     ;
 

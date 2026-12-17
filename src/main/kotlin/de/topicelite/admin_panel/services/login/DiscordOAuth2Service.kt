@@ -60,8 +60,8 @@ class DiscordOAuth2Service(
         val attributes = authentication.principal.attributes
         val id = attributes["id"] as? String ?: return WebUser()
         val user = userService.getByDiscordIdLong(DiscordId.orNull(id.toLong()) ?: throw UserNotFoundException())
-        // Nur laden, kein Discord-API-Call und kein DB-Write pro Request.
-        // checkPermissionsByWebUser läuft einmalig beim Login im OAuth2LoginSuccessHandler.
+        // Load only: no Discord API call and no DB write per request. checkPermissionsByWebUser runs
+        // once at login in OAuth2LoginSuccessHandler.
         val webUser = webUserService.getByUser(user)
         if (webUser.icOnly) throw IcOnlyAccessException()
         return applyGroupPermissions(webUser)
@@ -75,10 +75,10 @@ class DiscordOAuth2Service(
     }
 
     /**
-     * Kopie des WebUsers mit effektiven Rechten (`WebUser.effectivePermissions()`). Das geladene Entity
-     * bleibt unangetastet: in @Transactional-Controllern ist es managed, aufgeblasene Rechte daran schrieb
-     * Hibernate beim Commit dauerhaft nach web_user_permissions. Kopie NIE speichern (save() merged per Cascade).
-     * Eigenes Set für discordRoles, damit die Kopie nicht das PersistentSet des Entities teilt.
+     * Copy of the WebUser with effective rights (`WebUser.effectivePermissions()`). The loaded entity stays
+     * untouched: in @Transactional controllers it is managed, and Hibernate would persist inflated rights to
+     * web_user_permissions on commit. NEVER save the copy (save() merges via cascade).
+     * Own set for discordRoles so the copy does not share the entity's PersistentSet.
      */
     private fun applyGroupPermissions(webUser: WebUser): WebUser =
         webUser.copy(discordRoles = webUser.discordRoles.toMutableSet(), permissions = webUser.effectivePermissions())

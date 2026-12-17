@@ -8,24 +8,23 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Löschungen im Entwurf-/Deploy-Workflow ([PendingRemoval]). Ohne sie bliebe nach dem Löschen
- * nichts auf TESTING, und „Veröffentlichen" verweigerte die Deploy-Anfrage, obwohl Dev die
- * Löschung längst enthält.
+ * Deletions in the draft/deploy workflow ([PendingRemoval]). Without them nothing would be in TESTING after a
+ * delete, and "Publish" would refuse the deploy request although the dev server already has the deletion.
  *
- * Bewusst ohne Unterscheidung „war nie generiert": ein geänderter, bereits veröffentlichter
- * Eintrag steht ebenfalls auf DRAFT. Im Zweifel entsteht eine Deploy-Anfrage, die nichts ändert.
+ * Deliberately no "never generated" distinction: a changed, already published entry is in DRAFT too. In doubt a
+ * deploy request is created that changes nothing.
  */
 @Service
 class PendingRemovalService(
     private val repo: PendingRemovalRepository,
 ) {
-    /** Beim Löschen: ab jetzt fehlt der Eintrag auf Dev erst nach dem nächsten Generieren. */
+    /** On delete: from now on the entry is missing on the dev server only after the next generation. */
     @Transactional
     fun record(scope: RemovalScope, entryKey: String) {
         repo.save(PendingRemoval(scope = scope, entryKey = entryKey))
     }
 
-    /** Neu angelegt mit demselben Schlüssel — der neue Eintrag läuft selbst durch den Workflow. */
+    /** Recreated with the same key: the new entry goes through the workflow itself. */
     @Transactional
     fun forget(scope: RemovalScope, entryKey: String) {
         repo.deleteAll(repo.findAllByScopeAndEntryKey(scope, entryKey))
@@ -34,15 +33,15 @@ class PendingRemovalService(
     fun testing(scope: RemovalScope): List<PendingRemoval> =
         repo.findAllByScopeInAndPublishState(setOf(scope), PublishState.TESTING).sortedBy { it.entryKey }
 
-    /** Nach „Auf Dev generieren": DRAFT → TESTING. */
+    /** After "Generate on dev": DRAFT → TESTING. */
     @Transactional
     fun markTesting(scopes: Set<RemovalScope>): Int = promote(scopes, PublishState.DRAFT, PublishState.TESTING)
 
-    /** Beim Veröffentlichen: TESTING → REVIEW. Zählt wie ein veröffentlichter Eintrag. */
+    /** On publish: TESTING → REVIEW. Counts like a published entry. */
     @Transactional
     fun publish(scope: RemovalScope): Int = promote(setOf(scope), PublishState.TESTING, PublishState.REVIEW)
 
-    /** Nach dem Prod-Transfer ist die Löschung live — der Platzhalter hat ausgedient. */
+    /** After the transfer to live the deletion is live; the placeholder is no longer needed. */
     @Transactional
     fun clearPublished(scopes: Set<RemovalScope>): Int {
         val done = repo.findAllByScopeInAndPublishState(scopes, PublishState.REVIEW)

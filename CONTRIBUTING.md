@@ -86,7 +86,11 @@ Kotlin (paste Java into a `.kt` file), and reviewers help with the idiomatic det
 - Kotlin: the official Kotlin coding conventions, four spaces, no wildcard imports.
 - Compiler warnings fail the build (`allWarningsAsErrors`). Fix the cause; only where no alternative exists,
   use `@Suppress("…")` on the smallest element with a one-line reason.
-- Clear names over comments; comments explain *why*, not *what*.
+- Clear names over comments.
+- **Comments in English only, and only where they explain why.** A comment states a pitfall, a reason or a
+  contract; it does not retell the code or the history of a change (that is what commit messages are for).
+  Language files (`messages_de.properties`, `locales/de.lua` …) are the only place for German. The CI checks it
+  (`node scripts/ci/check-comment-language.mjs`); German test data goes in `scripts/ci/check-comment-language.allow`.
 - No new dependency without a reason in the pull request.
 - FiveM resources (Lua): listen, do not poll. State comes from events or state bags into a cache, a timer only
   backs up a missed event, no export call in a loop that runs every frame, and the framework core object is

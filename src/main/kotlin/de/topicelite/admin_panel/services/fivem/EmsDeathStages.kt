@@ -7,8 +7,8 @@ import de.topicelite.admin_panel.models.fiveMDatabase.EmsDeathStage
 import org.springframework.stereotype.Component
 
 /**
- * "On the ground" stage of characters read through the schema mapping: the open `ems_deaths` row (ina_bl_ambulance)
- * where the server has that table, else the status document of the mapping (`character.metadata`, QBCore/Qbox
+ * "On the ground" stage of characters read through the schema mapping: the open `ems_deaths` row where the server
+ * has that table, else the status document of the mapping (`character.metadata`, QBCore/Qbox
  * `isdead`/`inlaststand`, [metadataDeathStage]). A follow-up query instead of a subquery in the character select:
  * servers without either read on.
  */

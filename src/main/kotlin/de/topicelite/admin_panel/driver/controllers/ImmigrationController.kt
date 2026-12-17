@@ -30,7 +30,7 @@ class ImmigrationController(
         }
 
         model.addAttribute("webUser", webUser)
-        // Ohne Zuordnung der Entität immigration: Hinweis statt Fehler, die Live-Liste von te_bridge geht trotzdem
+        // Without a mapping for the immigration entity: a hint instead of an error, the live list from te_bridge still works
         model.addAttribute("featureGap", gameFeatures.gap(GameFeature.IMMIGRATION))
 
         val pendingChars = try { immigrationService.getPendingChars() } catch (_: Exception) { emptyList() }
@@ -42,14 +42,13 @@ class ImmigrationController(
         val onDutyAdmins = try { immigrationService.getOnDutyAdmins() } catch (_: Exception) { emptyList() }
         model.addAttribute("onDutyAdmins", onDutyAdmins)
 
-        // Zaehler direkt aus den bereits geladenen Listen -- garantiert konsistent
-        // mit den darunter angezeigten Tabellen, ohne die Queries zu wiederholen.
+        // Counters straight from the already loaded lists — consistent with the tables
+        // below without repeating the queries.
         model.addAttribute("liveInfo", ImmigrationService.LiveInfo(
             immigration = pendingChars.size,
             duty = onDutyAdmins.size,
         ))
 
-        // Eingeloggter Admin online?
         model.addAttribute("adminOnline", webUser.user.fiveMUser?.activeId != null)
 
         return "immigration/index"
@@ -73,7 +72,7 @@ class ImmigrationController(
             redirectAttributes.addFlashAttribute("success", messages.get("immigration.admitted"))
         } else {
             val code = result.errorCode ?: "failed"
-            // Unbekannte Codes (Text des Skripts) stehen wie geliefert da
+            // Unknown codes (the script's text) are shown as delivered
             val reason = messages.get(UiMessage("immigration.error.$code", fallback = code))
             redirectAttributes.addFlashAttribute("error", messages.get("immigration.admit-failed", reason))
         }

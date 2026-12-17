@@ -30,11 +30,11 @@ import org.springframework.web.bind.annotation.ResponseBody
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
 /**
- * Persönliche API-Tokens im Browser: `/profile/api-tokens` (eigene, Recht `canUseApiTokens`) und
- * `/admin/api-tokens` (alle, nur Administratoren). Die API selbst liegt unter `api/v1/`.
+ * Personal API tokens in the browser: `/profile/api-tokens` (own, right `canUseApiTokens`) and
+ * `/admin/api-tokens` (all, administrators only). The API itself lives under `api/v1/`.
  *
- * Erstellen antwortet per JSON (`tePost`), damit der Klartext **nie** in einer Weiterleitung landet:
- * Flash-Attribute lägen bis zum nächsten Aufruf in der JDBC-Session, also in der Datenbank.
+ * Creating answers with JSON (`tePost`) so the plain token **never** ends up in a redirect:
+ * flash attributes would sit in the JDBC session, i.e. the database, until the next request.
  */
 @Controller
 class ApiTokenController(
@@ -52,9 +52,9 @@ class ApiTokenController(
     }
 
     /**
-     * [editable] = Besitzer darf Scopes/IP ändern (nicht widerrufen, nicht abgelaufen, Recht vorhanden).
-     * [notAllowed] = gespeicherte Scopes, deren Recht der Besitzer gerade nicht hat — fallen beim Speichern weg;
-     * [notAllowedNames] = ihre Namen in der Sprache der Anfrage, kommagetrennt (Hinweis im Bearbeiten-Dialog).
+     * [editable] = the owner may change scopes/IP (not revoked, not expired, right present).
+     * [notAllowed] = stored scopes whose right the owner currently lacks — dropped on save;
+     * [notAllowedNames] = their names in the request's language, comma-separated (hint in the edit dialog).
      */
     data class TokenRow(
         val token: ApiToken,
@@ -63,7 +63,7 @@ class ApiTokenController(
         val notAllowed: List<ApiTokenScope> = emptyList(),
         val notAllowedNames: String = "",
     ) {
-        /** Enum-Namen der gespeicherten Scopes, kommagetrennt — für das Bearbeiten-Formular. */
+        /** Enum names of the stored scopes, comma-separated — for the edit form. */
         val scopeNames: String get() = token.scopes.joinToString(",") { it.name }
     }
 
@@ -74,11 +74,11 @@ class ApiTokenController(
         val webUser = discordOAuth2Service.getWebUser(authentication)
         val ownerId = webUser.id ?: return NO_PERMISSION
         val tokens = apiTokenService.listOwn(ownerId)
-        // Ohne Recht nur ansehen und widerrufen (Tokens ruhen dann ohnehin), nicht neu erstellen
+        // Without the right only view and revoke (tokens are dormant then anyway), no creating
         if (!webUser.permissions.canUseApiTokens && tokens.isEmpty()) return NO_PERMISSION
         val now = utcNow()
         model.addAttribute("webUser", webUser)
-        // getWebUser liefert schon die effektiven Rechte; wählbar ist nur, was der Nutzer selbst darf
+        // getWebUser already returns the effective rights; only what the user may do is selectable
         val allowed = selectableScopes(webUser)
         val canCreate = webUser.permissions.canUseApiTokens
         model.addAttribute("rows", tokens.map { token ->
@@ -104,14 +104,14 @@ class ApiTokenController(
         return "profile/api-tokens"
     }
 
-    /** Letzte Aufrufe und Änderungen eines Tokens (`?usage=<id>`). */
+    /** Latest calls and changes of a token (`?usage=<id>`). */
     private fun addUsage(model: Model, token: ApiToken) {
         model.addAttribute("usageToken", token)
         model.addAttribute("usage", apiTokenService.recentUsage(token.id!!))
         model.addAttribute("changes", apiTokenService.recentChanges(token.id!!))
     }
 
-    /** Anleitung für KI-Werkzeuge als Markdown-Datei, mit den Scopes, die der Nutzer gerade wählen darf. Ohne Token. */
+    /** Guide for AI tools as a Markdown file, with the scopes the user may currently choose. Contains no token. */
     @GetMapping("/profile/api-tokens/guide.md")
     fun guide(authentication: Authentication): ResponseEntity<String> {
         val webUser = discordOAuth2Service.getWebUser(authentication)
@@ -159,13 +159,13 @@ class ApiTokenController(
     private fun parseScopes(raw: List<String>): Set<ApiTokenScope> =
         raw.mapNotNull { name -> ApiTokenScope.entries.firstOrNull { it.name == name } }.toSet()
 
-    /** Abgelehnt als 422 statt 5xx — Cloudflare ersetzte sonst die Meldung. */
+    /** Rejected as 422 instead of 5xx — a proxy like Cloudflare would otherwise replace the message. */
     private fun rejected(error: String): ResponseEntity<Map<String, Any?>> =
         ResponseEntity.unprocessableContent().body(mapOf("success" to false, "error" to error))
 
     /**
-     * Scopes und IP-Bindung eines eigenen Tokens ändern. Antwortet per JSON (`tePost`) und gibt den Token
-     * **nicht** zurück — er bleibt derselbe, das Panel kennt ihn gar nicht mehr. Fremde Tokens → „nicht gefunden“.
+     * Changes scopes and IP binding of an own token. Answers with JSON (`tePost`) and does **not** return
+     * the token — it stays the same and the panel no longer knows it. Foreign tokens → "not found".
      */
     @PostMapping("/profile/api-tokens/{id}/edit")
     @ResponseBody
@@ -181,7 +181,7 @@ class ApiTokenController(
         val parsed = parseScopes(raw)
         if (parsed.size != raw.distinct().size) return rejected(messages.get("api-token.error.unknown-scope"))
         if (parsed.any { !moduleService.isScopeAvailable(it) }) return rejected(messages.get("api-token.error.module-off"))
-        // Scopes abgeschalteter Module stehen nicht im Formular: gespeicherte bleiben erhalten
+        // Scopes of disabled modules are not in the form: stored ones are kept
         val kept = webUser.id?.let { ownerId -> apiTokenService.listOwn(ownerId).firstOrNull { it.id == id } }
             ?.scopes.orEmpty().filterNot { moduleService.isScopeAvailable(it) }
             .filter { it.allowedFor(webUser.permissions, webUser.administrator) }

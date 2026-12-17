@@ -8,7 +8,7 @@ import net.dv8tion.jda.api.audit.AuditLogEntry
 import net.dv8tion.jda.api.audit.AuditLogKey
 import java.time.OffsetDateTime
 
-/** Was ein Audit-Log-Eintrag in den Discord-Logs zeigt; nur die Zeilen sind immer gesetzt. */
+/** What an audit log entry shows in the Discord logs; only the lines are always set. */
 internal data class AuditEntryDetails(
     val lines: List<String>,
     val targetUserId: Long? = null,
@@ -17,7 +17,7 @@ internal data class AuditEntryDetails(
     val channelId: Long? = null,
 )
 
-/** Audit-Log-Eintrag → Log-Ereignis und Zeilen. Liest nur JDA-Caches, kein REST. */
+/** Audit log entry → log event and lines. Reads JDA caches only, no REST. */
 internal object AuditLogEntryFormatter {
 
     private const val MAX_REASON_LENGTH = 500
@@ -27,7 +27,7 @@ internal object AuditLogEntryFormatter {
         ActionType.UNBAN -> DiscordLogEventType.MEMBER_UNBAN
         ActionType.KICK -> DiscordLogEventType.MEMBER_KICK
         ActionType.PRUNE -> DiscordLogEventType.MEMBER_PRUNE
-        // Nur Timeouts — Nickname kommt vom Gateway, Server-stumm/-taub ebenso (VOICE_MOD).
+        // Timeouts only: nickname changes come from the gateway, as do server mute/deafen (VOICE_MOD).
         ActionType.MEMBER_UPDATE -> when {
             entry.getChangeByKey(AuditLogKey.MEMBER_TIME_OUT) == null -> null
             timeoutUntil(entry) != null -> DiscordLogEventType.MEMBER_TIMEOUT
@@ -61,7 +61,7 @@ internal object AuditLogEntryFormatter {
     fun changesOf(entry: AuditLogEntry): Map<String, Pair<Any?, Any?>> =
         entry.changes.mapValues { (_, change) -> change.getOldValue<Any?>() to change.getNewValue<Any?>() }
 
-    /** Kanal nur umsortiert — diese Einträge sammelt der Listener zu einem. */
+    /** Channel only reordered; the listener merges these entries into one. */
     fun isPositionOnly(entry: AuditLogEntry): Boolean =
         entry.type == ActionType.CHANNEL_UPDATE && entry.changes.isNotEmpty() && entry.changes.keys.all { it == "position" }
 
@@ -165,7 +165,7 @@ internal object AuditLogEntryFormatter {
         return AuditEntryDetails(listOf(head) + changeLines, thumbnailUrl = "https://cdn.discordapp.com/emojis/$target.png")
     }
 
-    /** Server, Sticker, Webhooks, Integrationen, Events, AutoMod-Regeln: Name + Änderungen. */
+    /** Guild, stickers, webhooks, integrations, events, AutoMod rules: name + changes. */
     private fun otherLines(bot: BotTexts, entry: AuditLogEntry, name: String?, changes: Map<String, Pair<Any?, Any?>>): List<String> {
         val lines = mutableListOf<String>()
         if (entry.type != ActionType.GUILD_UPDATE) {
@@ -178,7 +178,7 @@ internal object AuditLogEntryFormatter {
 
     private fun codeSuffix(text: String?): String = text?.let { " · ${DiscordLogFormatter.code(it)}" } ?: ""
 
-    /** Ende des Timeouts, wenn er in der Zukunft liegt — sonst `null` (= aufgehoben). */
+    /** End of the timeout if it lies in the future, otherwise `null` (= removed). */
     private fun timeoutUntil(entry: AuditLogEntry): OffsetDateTime? {
         val raw = entry.getChangeByKey(AuditLogKey.MEMBER_TIME_OUT)?.getNewValue<Any?>()?.toString() ?: return null
         val until = runCatching { OffsetDateTime.parse(raw) }.getOrNull() ?: return null

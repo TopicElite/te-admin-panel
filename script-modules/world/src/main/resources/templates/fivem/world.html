@@ -21,7 +21,7 @@
             <span><b th:text="#{world.live.title}">Änderungen wirken sofort.</b> <th:block th:text="#{world.live.text}">Jede Änderung geht direkt an den FiveM-Server, mit dem dieses Panel
                 verbunden ist — ohne Entwurf und ohne Deploy-Anfrage. Ist der Server nicht erreichbar, wird nichts gespeichert.</th:block></span>
         </div>
-        <!-- Resource-Erkennung (ScriptResources): ohne laufendes te_world eine Hinweis-Karte statt Daten. -->
+        <!-- Resource detection (ScriptResources): without a running te_world a notice card instead of data. -->
         <div class="panel-card" th:if="${resourceState != 'RUNNING'}" role="status">
             <div class="panel-card__head panel-card__head--block"><h2 class="t-h3" th:text="#{world.resource.title}">te_world läuft auf dem Hauptserver nicht</h2></div>
             <div class="panel-card__body">
@@ -120,7 +120,7 @@
             </table>
         </div>
 
-        <!-- ═════ Fahrstühle ═════ -->
+        <!-- ═════ Elevators ═════ -->
         <div class="panel-card" th:if="${tab == 'elevators'}">
             <table class="user-table" style="width:100%;">
                 <thead><tr>
@@ -146,7 +146,7 @@
             </table>
         </div>
 
-        <!-- ═════ Bevölkerung ═════ -->
+        <!-- ═════ Population ═════ -->
         <th:block th:if="${tab == 'population'}">
         <div th:if="${population == null}" class="error-banner">
             <span class="icon">&#9888;</span>
@@ -264,9 +264,9 @@
         </th:block>
     </main>
 
-    <!-- ═════ Dialoge (nur mit canManageWorld) ═════
-         Positionen als einzelne X/Y/Z-Felder; ein eingefügtes vector3/vector4 im X-Feld verteilt world.js
-         auf alle Felder (inkl. Richtung). -->
+    <!-- ═════ Dialogs (only with canManageWorld) ═════
+         Positions as separate X/Y/Z fields; world.js spreads a vector3/vector4 pasted into the X field
+         over all fields (including heading). -->
     <div id="blipModal" class="modal-overlay" th:if="${canManage and installed}">
         <div class="modal" style="max-width:680px;">
             <div class="modal-header"><h2 class="modal-title" data-world-title th:text="#{world.blips.dialog}">Blip</h2><button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="blipModal">&times;</button></div>

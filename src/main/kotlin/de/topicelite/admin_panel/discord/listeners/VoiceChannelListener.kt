@@ -30,7 +30,7 @@ class VoiceChannelListener(
 
     private fun trackJoin(channelIdLong: Long, member: Member) {
         if (temporaryVoiceChannelRepository.findByChannelId(channelIdLong) == null) return
-        // Team-Rolle zählt auch ohne Panel-Konto
+        // The team role counts even without a panel account
         val isSupp = discordBindingService.isTeam(member)
                   || webUserService.isActiveSupporter(member.discordId)
         val existing = voiceSupportParticipantRepository.findByChannelIdLongAndDiscordIdLong(channelIdLong, member.idLong)
@@ -58,9 +58,9 @@ class VoiceChannelListener(
     }
 
     /**
-     * Muss VOR dem `VoiceChannelService`-Aufruf gelesen werden: wird der Kanal durch das Verlassen
-     * leer, löscht der Service die `temporary_voice_channel`-Zeile — danach ist nicht mehr
-     * erkennbar, ob es ein Support- oder ein Analyse-Kanal war.
+     * Must be read BEFORE calling `VoiceChannelService`: if leaving empties the channel, the service
+     * deletes the `temporary_voice_channel` row and it is no longer clear whether it was a support or
+     * an analysis channel.
      */
     private fun isSupportChannel(channelIdLong: Long): Boolean =
         temporaryVoiceChannelRepository.findByChannelId(channelIdLong)?.isSupportChannel == true

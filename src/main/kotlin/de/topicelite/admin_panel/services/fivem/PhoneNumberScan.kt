@@ -2,20 +2,18 @@ package de.topicelite.admin_panel.services.fivem
 
 import java.sql.Connection
 
-/** Verifikations-Scan des Nummernwechsels über das ganze Schema. Baut [FiveMPhoneNumberService] selbst. */
+/** Verification scan of a number change across the whole schema. Built by [FiveMPhoneNumberService]. */
 internal class PhoneNumberScan(private val fiveMMySQLService: FiveMMySQLService) {
 
     /**
-     * Sucht [number] in allen Spalten, die eine Telefonnummer überhaupt tragen können
-     * (`varchar`/`char`, Länge [SCAN_MIN_COLUMN_WIDTH]–[SCAN_MAX_COLUMN_WIDTH]), und liefert die Fundstellen als
-     * `tabelle.spalte`.
+     * Searches [number] in every column that can hold a phone number at all (`varchar`/`char`, length
+     * [SCAN_MIN_COLUMN_WIDTH]–[SCAN_MAX_COLUMN_WIDTH]) and returns the hits as `table.column`.
      *
-     * Läuft auf der Transaktions-Connection und sieht damit die noch nicht committeten Änderungen.
-     * Der Scan geht bewusst über das **ganze** Schema statt über die bekannte Kaskade: nur so fällt
-     * eine Tabelle auf, die ein LB-Phone-Update neu mitgebracht hat.
+     * Runs on the transaction connection and so sees the uncommitted changes. The scan deliberately covers the
+     * **whole** schema instead of the known cascade: only that way a table added by an LB-Phone update shows up.
      *
-     * Die Untergrenze der Spaltenbreite ist bei kurzen Nummern der Unterschied zwischen „läuft" und
-     * „rollt immer zurück" — siehe [SCAN_MIN_COLUMN_WIDTH].
+     * For short numbers the lower width limit makes the difference between "works" and "always rolls back", see
+     * [SCAN_MIN_COLUMN_WIDTH].
      */
     fun columnsHolding(conn: Connection, number: String): Set<String> {
         val minWidth = maxOf(number.length, SCAN_MIN_COLUMN_WIDTH)
@@ -53,22 +51,21 @@ internal class PhoneNumberScan(private val fiveMMySQLService: FiveMMySQLService)
 
     companion object {
         /**
-         * Untergrenze der Spaltenbreite im Scan.
+         * Lower limit of the column width in the scan.
          *
-         * Jede Spalte, die eine LB-Phone-Nummer tragen soll, ist mindestens so breit wie
-         * `phone_phones.phone_number` — die Fremdschlüssel darauf verlangen denselben Typ. Ohne
-         * diese Untergrenze zöge eine kurze Nummer wie `111` jede `varchar(3)`-Spalte des Schemas
-         * in den Scan und träfe dort auf fremde Werte, die zufällig `111` lauten: der Scan meldete
-         * einen „Restbestand" und rollte den Wechsel zurück.
+         * Every column meant to hold an LB-Phone number is at least as wide as `phone_phones.phone_number`: the foreign
+         * keys on it require the same type. Without this limit a short number like `111` would pull every `varchar(3)`
+         * column of the schema into the scan and hit unrelated values that happen to read `111`: the scan would report
+         * leftovers and roll the change back.
          */
         const val SCAN_MIN_COLUMN_WIDTH = 10
 
-        /** Breiteste Spalte, die der Scan noch als mögliche Nummern-Spalte ansieht. */
+        /** Widest column the scan still treats as a possible number column. */
         const val SCAN_MAX_COLUMN_WIDTH = 32
 
         /**
-         * Spaltenpakete je Runde — ein Statement je Paket, sonst wären es mehrere hundert
-         * Round-Trips, während die Transaktion Sperren hält.
+         * Columns per round: one statement per batch, otherwise several hundred round trips while the transaction holds
+         * locks.
          */
         private const val SCAN_BATCH_SIZE = 60
     }

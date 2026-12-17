@@ -37,8 +37,8 @@ class SupportActivityOverviewController(
 ) {
 
     /**
-     * Wochen- und Monatsansicht teilen sich denselben Rechenweg — nur der Zeitraum unterscheidet
-     * sich. Dadurch gilt immer „Monat = Summe seiner Tage" und beide Ansichten widersprechen sich nie.
+     * Week and month view share the same calculation — only the range differs. So "month = sum of
+     * its days" always holds and the two views never contradict each other.
      */
     @GetMapping("/activity/support")
     fun overview(
@@ -54,14 +54,14 @@ class SupportActivityOverviewController(
 
         val monthMode = mode == "month"
 
-        // weekStart = Monday as date of the system time zone (older links: "2026-12-07T00:00")
+        // weekStart = Monday as date of the system time zone (a date-time like "2026-12-07T00:00" is accepted too)
         val selectedWeekStart = weekStart?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             ?.let(SystemTime::startOfDayUtc)
             ?: supportActivityService.currentWeekStart()
         val selectedMonth = runCatching { YearMonth.parse(month) }
             .getOrElse { YearMonth.from(SystemTime.today()) }
 
-        // Zeitraum [from, to) — exklusives Ende, damit Tage/Wochen/Monate luckenlos aneinandergrenzen.
+        // Range [from, to) — exclusive end so days/weeks/months join without gaps.
         // Day boundaries of the system time zone as UTC values (docs/development.md#times).
         val from = if (monthMode) SystemTime.startOfDayUtc(selectedMonth.atDay(1)) else selectedWeekStart
         val to = if (monthMode) SystemTime.startOfDayUtc(selectedMonth.plusMonths(1).atDay(1))
@@ -69,11 +69,11 @@ class SupportActivityOverviewController(
 
         val activeWebUsers = webUserService.getAll().filter { it.webUserActive }
 
-        // Je Kennzahl EINE Sammel-Query fuer alle User (kein N+1 ueber den Team-Bestand).
+        // ONE aggregate query per metric for all users (no N+1 over the team).
         val icHoursByUser = supportActivityService.calculateIcHoursGrouped(activeWebUsers, from, to)
         val voiceByUser = supportActivityService.countVoiceSupportGrouped(activeWebUsers, from, to)
         val ticketsByUser = supportActivityService.getTicketMessageCountsGrouped(activeWebUsers, from, to)
-        // Bewertungen sind ein eigenes Recht — ohne es wird gar nicht erst geladen.
+        // Ratings are a separate right — without it they are not loaded at all.
         val showRatings = webUser.permissions.canViewSupportRatings
         val ratingsByUser = if (showRatings) supportRatingService.getRatingAverageGrouped(activeWebUsers, from, to) else emptyMap()
         val recordsByUser = supportActivityService.getRecordsGroupedByWebUser(from, to)
@@ -104,7 +104,7 @@ class SupportActivityOverviewController(
                 immigrationCount = immigrationService.getImmigrationCount(wu, from, to),
                 lastConnection = supportActivityService.getLastGameServerConnectionBefore(wu, to),
                 remarkText = buildRemarkText(records, monthMode),
-                // Tagespunkte nur im Wochenmodus; im Monat waeren es 28-31 Spalten.
+                // Daily points only in week mode; a month would have 28-31 columns.
                 availabilityMap = if (monthMode) emptyMap()
                 else records.firstOrNull()?.let { supportActivityService.getAvailabilityMap(it) } ?: emptyMap(),
                 absenceMap = if (monthMode) emptyMap() else absenceMap,
@@ -126,7 +126,7 @@ class SupportActivityOverviewController(
         return "activity/support"
     }
 
-    /** Wochenmodus: der eine Text. Monatsmodus: alle Wochen-Bemerkungen mit ihrem KW-Datum. */
+    /** Week mode: the single text. Month mode: all weekly remarks with their week date. */
     private fun buildRemarkText(records: List<SupportWeeklyRecord>, monthMode: Boolean): String {
         val withRemark = records.filter { it.remark.isNotBlank() }.sortedBy { it.weekStart }
         if (withRemark.isEmpty()) return ""

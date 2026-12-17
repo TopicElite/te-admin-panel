@@ -166,7 +166,7 @@ class DeployTransferService(
         val backup = LocalFileAccess(backupDir.toString())
         val toBackup = strategies.between(job.target, backup)
         job.paths.forEach { path ->
-            // Only report a backup that exists: a path new on the target has nothing to save (P-003).
+            // Only report a backup that exists: a path new on the target has nothing to save.
             if (job.target.isPresent(path)) {
                 toBackup.copyTree(path)
                 emit("[Backup] " + line("js.deploy.log.backup-saved", path))

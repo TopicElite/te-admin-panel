@@ -3,22 +3,19 @@ package de.topicelite.admin_panel.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Wie mehrere anschlagende Endpunkte zu **einer** Ban-Entscheidung zusammengeführt werden.
+ * How several triggering endpoints combine into **one** ban decision.
  *
- * Solange nur ein Endpunkt scharf ist, sind alle drei Modi gleichbedeutend. Interessant werden
- * sie, sobald mehrere Quellen mitreden — dann ist „bannen nur, wenn zwei unabhängige Quellen
- * anschlagen" eine ganz andere Fahrweise als „einer reicht".
- *
- * Name und Erklärung auf der Konfigurationsseite: `cheaterstats.ban-trigger.<wert>` und `….description`.
+ * With only one armed endpoint all three modes are equivalent; they matter once several sources
+ * have a say ("ban only if two independent sources trigger" vs. "one is enough").
  */
 enum class CheaterStatsBanTriggerMode : Translatable {
-    /** Default und bisheriges Verhalten: ein einziges Signal genügt. */
+    /** Default: a single signal is enough. */
     ANY_SIGNAL,
 
-    /** Mindestens `minSignalCount` Endpunkte müssen anschlagen. */
+    /** At least `minSignalCount` endpoints must trigger. */
     MIN_SIGNAL_COUNT,
 
-    /** Alle scharf geschalteten Auto-Ban-Endpunkte müssen anschlagen — sehr konservativ. */
+    /** All armed auto-ban endpoints must trigger; very conservative. */
     ALL_SIGNALS,
     ;
 

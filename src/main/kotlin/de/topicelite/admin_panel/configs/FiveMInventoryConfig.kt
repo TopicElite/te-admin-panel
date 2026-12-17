@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component
  * (bundle grants, `CharBundleService`).
  *
  * ⚠️ A **mirror** of the ox_inventory ConVars `inventory:slots` / `inventory:weight`: the panel never sees
- * the Lua side on the offline path. Change both together (settings tab "Betrieb"). A carry weight raised at
+ * the Lua side on the offline path. Change both together (settings tab "Operations"). A carry weight raised at
  * runtime (backpack etc.) is unknown here; the offline path checks against this base value.
  */
 @Component

@@ -32,7 +32,7 @@ class RoadmapConfig(
 
     val autoPublishDelaySeconds: Long = AUTO_PUBLISH_DELAY_SECONDS
 
-    /** The existing roadmap post (`sent_embed`) that "Roadmap aktualisieren" edits. 0 = none. */
+    /** The existing roadmap post (`sent_embed`) that "Update roadmap" edits. 0 = none. */
     val sentEmbedId: Long get() = settings.get(RoadmapSettings.SENT_EMBED_ID).toLong()
 
     val postIntro: String get() = settings.text(RoadmapSettings.POST_INTRO)

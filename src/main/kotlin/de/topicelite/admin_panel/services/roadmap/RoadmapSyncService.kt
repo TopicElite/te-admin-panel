@@ -23,18 +23,18 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
 /**
- * Hält `roadmap_item` mit Plane abgeglichen: nächtlich voll, bei Webhook-Ereignissen je Ticket,
- * dazu der Knopf „Mit Plane abgleichen“ auf `/roadmap`.
+ * Keeps `roadmap_item` in sync with Plane: fully every night, per ticket on webhook events, plus the
+ * "sync with Plane" button on `/roadmap`.
  *
- * Kandidaten sind alle Tickets mit einem Label aus `roadmap.candidate-labels`, in allen
- * Projekten. Schon vorhandene Punkte werden immer nachgezogen, auch wenn das Label fehlt.
- * Der Bereich kommt aus dem Plane-Modul, dessen Name in `roadmap.areas` steht.
+ * Candidates are all tickets with a label from `roadmap.candidate-labels`, in all projects. Existing
+ * items are always updated, even if the label is gone. The area comes from the Plane module whose name
+ * is listed in `roadmap.areas`.
  *
- * Statuswechsel übernimmt [RoadmapService.applyPlaneState]: der Status des Deploy-Schritts „Live“ heißt erschienen. Wechselt
- * dabei ein freigeschalteter Punkt den Abschnitt, schreibt [scheduleAutoPublish] den Roadmap-Post neu.
+ * [RoadmapService.applyPlaneState] handles state changes: the state of the "Live" deploy step means
+ * released. If a released item changes section, [scheduleAutoPublish] rewrites the roadmap post.
  *
- * ⚠️ Plane begrenzt Anfragen je API-Key auf etwa 60 pro Minute (Antwort `RATE_LIMIT_EXCEEDED`).
- * Ein Vollabgleich braucht rund 50, deshalb laufen alle Aufrufe mit Abstand ([paced]) auf einem Thread.
+ * ⚠️ Plane limits requests per API key to about 60 per minute (answer `RATE_LIMIT_EXCEEDED`). A full
+ * sync needs about 50, so all calls run spaced out ([paced]) on one thread.
  */
 @BelongsToModule("changelog")
 @Service
@@ -65,7 +65,7 @@ class RoadmapSyncService(
         private val MODULE_FIELDS = setOf("module_ids", "modules", "module")
     }
 
-    /** Was ein Abgleich an einem Punkt aus Plane übernimmt. */
+    /** What a sync takes over from Plane into an item. */
     private class PlaneIssue(
         val projectId: String,
         val issueId: String,
@@ -94,7 +94,7 @@ class RoadmapSyncService(
     private val projectIdentifiers = ConcurrentHashMap<String, String>()
     private data class AreaMap(val byIssue: Map<String, String>, val at: Long)
     private val areaCache = ConcurrentHashMap<String, AreaMap>()
-    /** Projekte, in denen der Bot nicht Mitglied ist (403). Webhooks dazu fallen weg. */
+    /** Projects the bot is not a member of (403). Their webhooks are dropped. */
     private val forbiddenProjects = ConcurrentHashMap.newKeySet<String>()
     @Volatile private var autoPublishTask: ScheduledFuture<*>? = null
     @Volatile var lastAutoPublishError: UiMessage? = null
@@ -127,7 +127,7 @@ class RoadmapSyncService(
         return true
     }
 
-    /** Aus dem Plane-Webhook. Mehrere Ereignisse zum selben Ticket innerhalb von 20 s werden zusammengefasst. */
+    /** From the Plane webhook. Several events for the same ticket within 20 s are merged. */
     fun onWebhook(event: String, action: String, data: Map<String, Any?>?, field: String?) {
         if (!enabled() || event != "issue") return
         val issueId = data?.get("id") as? String ?: return
@@ -194,7 +194,7 @@ class RoadmapSyncService(
         }
     }
 
-    /** Punkte aus vollständig gelesenen Projekten, die Plane nicht mehr kennt. */
+    /** Items from fully read projects that Plane no longer knows. */
     private fun markMissing(items: Collection<RoadmapItem>, counts: SyncCounts): Int {
         val missing = items.filter {
             it.ticketKey!!.substringBeforeLast('-') in counts.okProjects && it.ticketKey !in counts.seen && !it.missingInPlane
@@ -232,7 +232,7 @@ class RoadmapSyncService(
 
     private fun isCandidate(labelNames: List<String>): Boolean = labelNames.any { it in roadmapConfig.candidateLabels }
 
-    /** Status zuerst: [RoadmapService.applyPlaneState] braucht den alten `planeState`. */
+    /** State first: [RoadmapService.applyPlaneState] needs the old `planeState`. */
     private fun applyIssue(item: RoadmapItem, isNew: Boolean, issue: PlaneIssue) {
         if (isNew) markIfAlreadyLive(item, issue.state) else roadmapService.applyPlaneState(item, issue.state?.name)
         item.planeProjectId = issue.projectId
@@ -252,10 +252,10 @@ class RoadmapSyncService(
         repository.findAll().filter { it.published }.associate { it.id to roadmapService.section(it) }
 
     /**
-     * Roadmap-Post und `roadmap.json` neu schreiben, nachdem der Abgleich einen freigeschalteten Punkt
-     * verschoben hat. Mehrere Wechsel kurz hintereinander (z. B. ein Rollout mit vielen Tickets) werden
-     * über [RoadmapConfig.autoPublishDelaySeconds] zu einer Bearbeitung zusammengefasst. Nur wenn diese
-     * Instanz an Discord sendet und nur, wenn sich der Post-Inhalt gegenüber dem letzten Stand wirklich ändert.
+     * Rewrites the roadmap post and `roadmap.json` after the sync moved a released item. Several changes
+     * in quick succession (e.g. a rollout with many tickets) are merged into one edit via
+     * [RoadmapConfig.autoPublishDelaySeconds]. Only if this instance sends to Discord and the post
+     * content really changed since the last state.
      */
     internal fun scheduleAutoPublish() {
         if (!roadmapConfig.autoPublish || !discordGateway.sendsToDiscord()) return
@@ -283,7 +283,7 @@ class RoadmapSyncService(
         }
     }
 
-    /** Für das Verknüpfen von Hand auf `/roadmap`: Ticket über das Kürzel holen und eintragen. */
+    /** For manual linking on `/roadmap`: fetches the ticket by its identifier and adds it. */
     fun linkTicket(item: RoadmapItem, key: String): Boolean {
         if (repository.findByTicketKey(key) != null) return false
         val issue = planeApiService.findIssueByKey(key) ?: return false
@@ -302,7 +302,7 @@ class RoadmapSyncService(
         return true
     }
 
-    /** Ein Kandidat, der beim ersten Auftauchen schon live ist, ging vor der Roadmap raus. */
+    /** A candidate that is already live when first seen shipped before the roadmap. */
     private fun markIfAlreadyLive(item: RoadmapItem, state: PlaneApiService.StateEntry?) {
         if (state == null) return
         val live = state.name.equals(roadmapConfig.liveState, ignoreCase = true) ||

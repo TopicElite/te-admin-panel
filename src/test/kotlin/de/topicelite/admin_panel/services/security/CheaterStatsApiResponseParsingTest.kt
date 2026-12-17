@@ -6,22 +6,19 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Regressionstest zu v1.50.0.
+ * The response must be read with a **Kotlin-aware** mapper. A plain `ObjectMapper()` without the
+ * Kotlin module fails on every response **with hits** (no no-arg constructor of
+ * `CheaterStatsServerEntry`), which runs as PARSE_ERROR into the fail-open branch and lets exactly
+ * the suspicious players through while clean ones are checked normally.
  *
- * Der Umbau ersetzte `restClient.body<CheaterStatsApiResponse>()` (Springs konfigurierter,
- * **Kotlin-faehiger** Mapper) durch ein selbst erzeugtes `ObjectMapper()` ohne Kotlin-Modul.
- * Ergebnis auf Prod: jede Antwort **mit Treffern** scheiterte am fehlenden No-Arg-Konstruktor von
- * `CheaterStatsServerEntry`, lief als PARSE_ERROR in den Fail-open-Zweig — und liess damit
- * ausgerechnet die auffaelligen Spieler durch, waehrend saubere normal geprueft wurden.
- *
- * Leere Antworten parsen auch ohne Kotlin-Modul, deshalb faellt der Fehler in keinem
- * Trivialfall auf. Genau darum steht hier eine **echte** Prod-Antwort.
+ * Empty responses parse without the Kotlin module too, so no trivial case shows the error. That is
+ * why a **real** response is used here.
  */
 class CheaterStatsApiResponseParsingTest {
 
     private val mapper = jacksonObjectMapper()
 
-    /** Wortlaut der Antwort, die den Fehler am 06.08.2026 um 20:01 ausgeloest hat. */
+    /** A real response with hits, verbatim. */
     private val realResponse = """
         {"game":"gta","user":"100000000000000001","type":"cheating","blacklistedCount":1,
          "data":[{"serverId":"100000000000000002","serverName":"Example Community",
@@ -43,7 +40,7 @@ class CheaterStatsApiResponseParsingTest {
         assertEquals("Example Community", entry.serverName)
         assertEquals("2025-09-13T12:27:59.000Z", entry.joinedTimestamp)
         assertEquals(2, entry.roles.size)
-        // Die Rollen kommen als "id"/"name" herein und werden per @JsonProperty umbenannt.
+        // Roles arrive as "id"/"name" and are renamed via @JsonProperty.
         assertEquals("100000000000000003", entry.roles.first().roleId)
         assertEquals("Member", entry.roles.first().roleName)
         assertEquals("2025-09-13T12:32:08.164Z", entry.roles.first().roleDetected)
@@ -51,8 +48,8 @@ class CheaterStatsApiResponseParsingTest {
 
     @Test
     fun `unbekannte Felder brechen das Parsen nicht`() {
-        // blacklistedCount und messageCount stehen in keinem DTO — CheaterStats darf jederzeit
-        // Felder ergaenzen, ohne dass die Pruefung ausfaellt.
+        // blacklistedCount and messageCount are in no DTO: CheaterStats may add fields at any time
+        // without breaking the check.
         val parsed = mapper.readValue(realResponse, CheaterStatsApiResponse::class.java)
         assertTrue(parsed.data.isNotEmpty())
     }

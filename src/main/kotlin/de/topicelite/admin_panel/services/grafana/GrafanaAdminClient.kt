@@ -184,7 +184,7 @@ class GrafanaAdminClient(private val config: GrafanaConfig) {
     }
 
     /**
-     * ⚠️ Grafana deletes the whole account when this is its last organisation (admin API, orphaned users).
+     * Grafana deletes the whole account when this is its last organisation (admin API, orphaned users).
      * Callers check [userOrgs] first.
      */
     fun removeFromOrg(orgId: Long, userId: Long) {

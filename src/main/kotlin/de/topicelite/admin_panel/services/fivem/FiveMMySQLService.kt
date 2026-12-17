@@ -27,7 +27,7 @@ class FiveMMySQLService(
 
     private fun getDataSource(): DataSource? = primary.get()?.let(databases::dataSource)
 
-    /** Zone of the main server's game database (`GameServer.gameZone`, `docs/configuration.md#time-zone`). */
+    /** Zone of the main server's game database (`GameServer.gameZone`). */
     fun zone(): ZoneId = primary.get()?.gameZone() ?: SystemTime.zone()
 
     /** A DATETIME value read here as UTC value of the panel. */
@@ -64,8 +64,7 @@ class FiveMMySQLService(
     }
 
     /**
-     * Führt ein prepared UPDATE/DELETE aus und gibt die Anzahl betroffener Zeilen zurück.
-     * @return Anzahl betroffener Zeilen, -1 bei SQL-Fehler (bestehende Methoden schlucken Fehler stillschweigend)
+     * @return number of affected rows, -1 on an SQL error
      */
     fun onUpdatePreparedCount(sql: String, vararg params: Any?): Int {
         return try {
@@ -82,9 +81,8 @@ class FiveMMySQLService(
     }
 
     /**
-     * Liefert alle Text-Spalten (varchar/char/text/mediumtext/longtext) des aktuellen Schemas
-     * als Paare (TABLE_NAME, COLUMN_NAME). Basis für den generischen Lizenz-Scan
-     * (changeCharacterLicenses) und die Charakter-Löschung. Nur Namen, die [usableNames] durchlässt.
+     * All text columns of the current schema as (TABLE_NAME, COLUMN_NAME), base of the generic license scan
+     * and the character deletion. Only names that pass [usableNames].
      */
     fun getTextColumns(): List<Pair<String, String>> {
         return onQuery("""
@@ -104,8 +102,8 @@ class FiveMMySQLService(
     }
 
     /**
-     * Ob Namen aus `information_schema` in SQL-Text dürfen: nur, was [SqlIdentifier] zulässt (keine
-     * Backticks, Punkte, Leerzeichen). Andere werden geloggt und übersprungen statt gequotet.
+     * Whether names from `information_schema` may go into SQL text: only what [SqlIdentifier] allows (no
+     * backticks, dots, spaces). Others are logged and skipped instead of quoted.
      */
     fun usableNames(vararg names: String): Boolean =
         names.all(SqlIdentifier::isValid).also { ok ->
@@ -113,17 +111,15 @@ class FiveMMySQLService(
         }
 
     /**
-     * Führt [block] auf **einer** Connection in einer echten Transaktion aus: Exception ⇒ Rollback,
-     * sonst Commit. Gedacht für Operationen, die nur ganz oder gar nicht passieren dürfen
-     * (Telefonnummern-Wechsel) — die übrigen Methoden dieser Klasse ziehen je Aufruf eine eigene
-     * Connection aus dem Pool (`isAutoCommit = true`) und können deshalb nicht zurückgerollt werden.
+     * Runs [block] on **one** connection in a real transaction: exception ⇒ rollback, else commit. For
+     * all-or-nothing operations (phone number change); the other methods of this class take a pooled
+     * autocommit connection per call and cannot be rolled back.
      *
-     * ⚠️ **`foreign_key_checks` hier NICHT abschalten.** Die LB-Phone-Tabellen hängen fast
-     * ausnahmslos per `ON UPDATE CASCADE` / `ON DELETE CASCADE` an `phone_phones.phone_number`.
-     * Bei `foreign_key_checks = 0` führt InnoDB diese Kaskaden **nicht** aus — genau die Automatik,
-     * auf der der Nummernwechsel beruht, fiele weg.
+     * ⚠️ **Do NOT disable `foreign_key_checks` here.** The phone tables hang almost entirely on
+     * `phone_phones.phone_number` via `ON UPDATE CASCADE` / `ON DELETE CASCADE`. With
+     * `foreign_key_checks = 0` InnoDB does **not** run these cascades, which the number change relies on.
      *
-     * @return Rückgabe von [block], oder `null` bei Rollback / fehlender Verbindung.
+     * @return result of [block], or `null` on rollback / missing connection.
      */
     fun <T> inTransaction(block: (Connection) -> T): T? {
         val conn = try {
@@ -149,8 +145,8 @@ class FiveMMySQLService(
                 }
                 null
             } finally {
-                // Hikari reicht die Connection unverändert an den Pool zurück — ohne das
-                // Zurücksetzen liefe die nächste Entleihung ungewollt ohne Autocommit.
+                // Hikari returns the connection to the pool unchanged; without resetting, the next
+                // borrower would run without autocommit.
                 try {
                     c.autoCommit = previousAutoCommit
                 } catch (e: SQLException) {
@@ -160,7 +156,7 @@ class FiveMMySQLService(
         }
     }
 
-    /** Prepared UPDATE/DELETE/INSERT auf einer **bestehenden** Connection (siehe [inTransaction]). */
+    /** Prepared UPDATE/DELETE/INSERT on an **existing** connection (see [inTransaction]). */
     fun updateOn(conn: Connection, sql: String, vararg params: Any?): Int {
         return conn.prepareStatement(sql).use { ps ->
             params.forEachIndexed { i, param -> ps.setObject(i + 1, param) }
@@ -168,7 +164,7 @@ class FiveMMySQLService(
         }
     }
 
-    /** Prepared SELECT auf einer **bestehenden** Connection (siehe [inTransaction]). */
+    /** Prepared SELECT on an **existing** connection (see [inTransaction]). */
     fun <T> queryOn(conn: Connection, sql: String, vararg params: Any?, block: (ResultSet) -> T): T {
         return conn.prepareStatement(sql).use { ps ->
             params.forEachIndexed { i, param -> ps.setObject(i + 1, param) }

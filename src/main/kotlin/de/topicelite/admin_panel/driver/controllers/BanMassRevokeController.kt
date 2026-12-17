@@ -29,11 +29,10 @@ import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
 
 /**
- * Massen-Entbannung (`/bans/mass-unban`): Filter → Vorschau → Ausführen, dazu die
- * Detailseite je Aktion mit Ergebnis, „Fehlgeschlagene erneut senden“, Nachzüglern und
- * „Rückgängig“. Recht `canMassRevokeBan` **und** `canRevokeBan`. Ausführen, Nachzügler und
- * Rückgängig verlangen die eingetippte Anzahl der Panel-Banns — geprüft im Service, nicht nur im
- * Browser. Tiefe: `docs/handbook/sanctions.md#mass-unban`.
+ * Mass unban (`/bans/mass-unban`): filter → preview → execute, plus the detail page per action
+ * with result, "resend failed", stragglers and "undo". Right `canMassRevokeBan` **and**
+ * `canRevokeBan`. Execute, stragglers and undo require the typed number of panel bans — checked in
+ * the service, not only in the browser. Details: `docs/handbook/sanctions.md#mass-unban`.
  */
 @Controller
 @RequestMapping("/bans/mass-unban")
@@ -46,10 +45,10 @@ class BanMassRevokeController(
         private const val BASE = "/bans/mass-unban"
         private const val INPUT_PATTERN = "yyyy-MM-dd'T'HH:mm"
 
-        /** Ohne Eingabe sucht der Filter so weit zurück. */
+        /** Without input the filter searches this far back. */
         private const val DEFAULT_WINDOW_HOURS = 6L
 
-        /** Kam die letzte passende Meldung vor weniger Minuten, läuft die Welle vermutlich noch. */
+        /** If the last matching report came fewer minutes ago, the wave is probably still running. */
         private const val WAVE_QUIET_MINUTES = 15
     }
 
@@ -60,7 +59,7 @@ class BanMassRevokeController(
         return webUser
     }
 
-    /** Eingabe = Wanduhr der Systemzeitzone → UTC; [fallback] ist schon UTC (docs/development.md#times). */
+    /** Input = wall clock of the system time zone → UTC; [fallback] is already UTC (docs/development.md#times). */
     private fun parse(value: String?, fallback: LocalDateTime): LocalDateTime =
         try { if (value.isNullOrBlank()) fallback else SystemTime.toUtc(LocalDateTime.parse(value)) } catch (e: DateTimeParseException) { fallback }
 
@@ -69,8 +68,8 @@ class BanMassRevokeController(
         return Filter(
             from = parse(from, now.minusHours(DEFAULT_WINDOW_HOURS)),
             to = parse(to, now.plusMinutes(1)),
-            // LinkedHashSet statt toSet(): Kotlins leeres Set hat `contains(Nothing)` — SpEL findet
-            // die Methode dann nicht, und das Template bricht mitten im Rendern ab.
+            // LinkedHashSet instead of toSet(): Kotlin's empty set has `contains(Nothing)` — SpEL then
+            // cannot find the method and the template fails mid-render.
             sources = (sources ?: listOf(BanSource.ANTICHEAT.name))
                 .mapNotNull { s -> BanSource.entries.find { it.name == s } }.toCollection(LinkedHashSet()),
             detections = detections.orEmpty().map { it.trim() }.filter { it.isNotEmpty() }.toCollection(LinkedHashSet()),

@@ -18,8 +18,8 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Singleton: Begrüßung, Willkommens-DM, Abschied und Auto-Rollen beim Discord-Beitritt.
- * Zugriff nur über `DiscordWelcomeConfigService.get()` (findOrCreate). Discord-IDs: 0 = nicht gesetzt.
+ * Singleton: welcome, welcome DM, farewell and auto roles on Discord join. Access only through
+ * `DiscordWelcomeConfigService.get()` (findOrCreate). Discord ids: 0 = not set.
  */
 @Entity
 @Table(name = "discord_welcome_config")
@@ -33,7 +33,7 @@ class DiscordWelcomeConfig(
     @Column(length = 32, nullable = false)
     var welcomeTrigger: DiscordJoinTrigger = DiscordJoinTrigger.ON_JOIN,
 
-    /** Neues Mitglied per Erwähnung anpingen (nur der User selbst, nie @everyone/Rollen). */
+    /** Ping the new member by mention (only the member, never @everyone or roles). */
     var pingUser: Boolean = true,
 
     @Embedded
@@ -67,7 +67,7 @@ class DiscordWelcomeConfig(
     @Column(name = "role_id")
     var autoRoleIds: MutableSet<Long> = mutableSetOf(),
 
-    /** Bots bekommen weder Begrüßung noch DM noch Auto-Rollen. */
+    /** Bots get neither welcome, DM nor auto roles. */
     var ignoreBots: Boolean = true,
 
     var updatedAt: LocalDateTime? = null,

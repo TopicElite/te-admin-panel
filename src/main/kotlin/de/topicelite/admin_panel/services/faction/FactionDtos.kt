@@ -11,20 +11,20 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
- * Eine abgelehnte Fraktions-Aktion. [problem] zeigt `FactionWrites` (Fraktions-Controller) in der Sprache des Nutzers;
- * die Exception-Nachricht ist nur der Schlüssel (für Logs).
+ * A refused faction action. `FactionWrites` (faction controller) shows [problem] in the user's language;
+ * the exception message is only the key (for logs).
  */
 class FactionException(val problem: UiMessage) : IllegalArgumentException(problem.toString())
 
 /**
- * Template-Modelle der Fraktionsverwaltung.
+ * Template models of the faction management.
  *
- * `spring.jpa.open-in-view=false` — es darf **nie** ein Entity ins Model wandern, sonst kippt
- * jeder Lazy-Zugriff im Template in eine `LazyInitializationException`. Sämtliches Mapping
- * passiert innerhalb der Service-Transaktion.
+ * `spring.jpa.open-in-view=false`: an entity must **never** reach the model, otherwise every lazy
+ * access in the template throws a `LazyInitializationException`. All mapping happens inside the
+ * service transaction.
  *
- * Ebenso werden hier alle abgeleiteten Werte (Restlaufzeiten, „abgelaufen", laufende Warn-Nummer)
- * *einmal im Service* berechnet — nicht im Template und nicht in der DB.
+ * Derived values (remaining days, "expired", warn ordinal) are likewise computed *once in the service*,
+ * not in the template and not in the DB.
  */
 
 data class FactionListItemDto(
@@ -36,7 +36,7 @@ data class FactionListItemDto(
     val color: String,
     val jobName: String?,
     val jobLabel: String?,
-    /** `null` = keine Job-Bindung oder FiveM-DB nicht erreichbar. */
+    /** `null` = no job binding or FiveM DB unreachable. */
     val memberCount: Int?,
     val manualMemberCount: Int,
     val activeWarnCount: Int,
@@ -58,15 +58,15 @@ data class FactionDetailDto(
     val jobLabel: String?,
     val description: String?,
     val leadership: String?,
-    /** Nur bei [FactionType.ILLEGAL] in der UI sichtbar — siehe `Faction.routes`. */
+    /** Shown in the UI only for [FactionType.ILLEGAL], see `Faction.routes`. */
     val routes: String?,
-    /** Standort (PLZ) — im Gegensatz zu [routes] bei **jedem** Fraktionstyp sichtbar. */
+    /** Unlike [routes], shown for **every** faction type. */
     val location: String?,
     val officialSince: LocalDate?,
     val trialStartAt: LocalDate?,
     val trialEndAt: LocalDate?,
     val trialRemainingDays: Long?,
-    /** Testphase-Ende liegt in der Vergangenheit, Status steht aber noch auf TEST_PHASE. */
+    /** Test phase end is in the past, but the status is still TEST_PHASE. */
     val trialExpired: Boolean,
     val buildProtectionEndAt: LocalDate?,
     val buildProtectionRemainingDays: Long?,
@@ -79,27 +79,26 @@ data class FactionDetailDto(
 )
 
 /**
- * Platzauslastung einer **illegalen** Fraktion: 15 Grundplätze plus zugekaufte Zusatzplätze
- * gegen die tatsächliche Mitgliederzahl.
+ * Slot usage of an **illegal** faction: base slots plus purchased extra slots against the actual
+ * member count.
  *
- * Wird nur für [FactionType.ILLEGAL] erzeugt (`FactionService.slotUsage` liefert sonst `null`) —
- * legale Fraktionen kaufen keine Plätze, für sie gibt es also auch keine Überschreitung.
+ * Only created for [FactionType.ILLEGAL] (`FactionService.slotUsage` returns `null` otherwise);
+ * legal factions buy no slots.
  *
- * Die Mitgliederzahl kommt aus derselben zusammengeführten Liste, die der Mitglieder-Reiter
- * zeigt (Job **und** manuell, doppelte Charaktere zählen einmal) — sonst stünde in der Warnung
- * eine andere Zahl als in der Tabelle darunter.
+ * The member count comes from the same merged list the members tab shows (job **and** manual,
+ * duplicate characters count once), so the warning matches the table below it.
  */
 data class FactionSlotUsageDto(
-    /** Serverweite Grundausstattung, keine Eigenschaft der einzelnen Fraktion. */
+    /** Server-wide setting, not a property of the single faction. */
     val baseSlots: Int,
     val extraSlots: Int,
     val maxExtraSlots: Int,
     val totalSlots: Int,
     val used: Int,
     /**
-     * `false` = die Mitgliederzahl ist unvollständig, weil die FiveM-DB bei einer job-gebundenen
-     * Fraktion nicht erreichbar war. Dann wird **keine** Auslastung angezeigt: „12 von 17" wäre
-     * schlicht falsch, und eine ausbleibende Warnung sähe aus wie „alles im Rahmen".
+     * `false` = the member count is incomplete because the FiveM DB was unreachable for a job-bound
+     * faction. Then **no** usage is shown: a wrong count, or a missing warning that looks like
+     * "within limits", would mislead.
      */
     val reliable: Boolean,
 ) {
@@ -109,9 +108,8 @@ data class FactionSlotUsageDto(
 }
 
 /**
- * Eingabe des Anlegen-Formulars auf der Liste — bewusst nur das Nötigste.
- * Alles Weitere wird danach auf der Detailseite **inline** je Feld gepflegt
- * (`FactionService.updateField`), es gibt kein Sammel-Bearbeiten-Formular mehr.
+ * Input of the create form on the list, deliberately minimal. Everything else is edited
+ * **inline** per field on the detail page (`FactionService.updateField`).
  */
 data class FactionForm(
     val name: String,
@@ -121,7 +119,7 @@ data class FactionForm(
     val color: String,
 )
 
-/** Woher ein Mitglied stammt — bestimmt Badge und ob „Entfernen" angeboten wird. */
+/** Where a member comes from; decides the badge and whether "Remove" is offered. */
 enum class MemberSource(val color: String) : de.topicelite.admin_panel.i18n.Translatable {
     JOB("#3b82f6"),
     MANUAL("#a78bfa"),
@@ -131,7 +129,7 @@ enum class MemberSource(val color: String) : de.topicelite.admin_panel.i18n.Tran
 }
 
 data class FactionMemberRowDto(
-    /** `null` bei reinen Job-Mitgliedern — nur manuelle Einträge sind entfernbar. */
+    /** `null` for job-only members; only manual entries can be removed. */
     val memberId: Long?,
     val identifier: String,
     val licenseHash: String,
@@ -143,16 +141,16 @@ data class FactionMemberRowDto(
     val note: String?,
     val source: MemberSource,
     val lastSeen: LocalDateTime?,
-    /** Am Boden laut `ina_bl_ambulance` (offener Eintrag in `ems_deaths`), siehe [EmsDeathStage]. */
+    /** Downed according to the ambulance script (open row in `ems_deaths`), see [EmsDeathStage]. */
     val isDead: Boolean,
-    /** Manuell verknüpft, aber in der Game-DB nicht (mehr) auffindbar. */
+    /** Linked manually, but no longer found in the game DB. */
     val missingInFiveM: Boolean,
     /**
-     * Im Multijob-System für diesen Job suspendiert — kann damit nicht on-duty gehen.
-     * Read-only; gesetzt wird das ausschließlich im Bossmenü.
+     * Suspended for this job in the multijob system, so cannot go on duty.
+     * Read-only; set only in the boss menu.
      */
     val suspended: Boolean = false,
-    /** Stufe am Boden (`downed`/`unconscious`/`cardiac_arrest`/`dead`), `null` = steht. */
+    /** Downed stage (`downed`/`unconscious`/`cardiac_arrest`/`dead`), `null` = standing. */
     val deathStage: String? = null,
 ) {
     val deathLabel: String? get() = EmsDeathStage.label(deathStage)
@@ -161,12 +159,11 @@ data class FactionMemberRowDto(
 
 data class FactionMembersDto(
     val rows: List<FactionMemberRowDto>,
-    /** Fraktion hat einen Job hinterlegt. */
     val jobBound: Boolean,
     val jobLabel: String?,
     /**
-     * `false` = FiveM-DB war nicht erreichbar. Ohne dieses Flag sähe ein DB-Ausfall in der UI
-     * aus wie „Fraktion hat keine Mitglieder".
+     * `false` = FiveM DB unreachable. Without this flag a DB outage would look like
+     * "faction has no members" in the UI.
      */
     val dbReachable: Boolean,
 ) {
@@ -175,10 +172,10 @@ data class FactionMembersDto(
 }
 
 /**
- * Ergebnis von „Alle Mitglieder entlassen".
+ * Result of "Dismiss all members".
  *
- * @param viaFallback mindestens eine Anstellung lief über den DB-Fallback — im Spiel erst nach
- *   einem Neustart von `te_jobs` sichtbar.
+ * @param viaFallback at least one employment went through the DB fallback; visible in game only after
+ *   a restart of `te_jobs`.
  */
 data class DismissAllResult(
     val jobsRemoved: Int,
@@ -187,7 +184,7 @@ data class DismissAllResult(
     val viaFallback: Boolean,
 )
 
-/** Autocomplete-Treffer im „Mitglied verknüpfen"-Modal. */
+/** Autocomplete hit in the "Link member" modal. */
 data class CharSuggestDto(
     val identifier: String,
     val label: String,
@@ -196,15 +193,15 @@ data class CharSuggestDto(
 data class FactionWarnDto(
     val id: Long,
     /**
-     * Laufende Nummer („2. Fraktionswarn"). `null` bei aufgehobenen Warns — die zählen nicht mit,
-     * dadurch heilt sich die Nummerierung nach einem Revoke selbst. Wird nicht persistiert.
+     * Ordinal ("2nd faction warn"). `null` for revoked warns: they do not count, so the numbering
+     * heals itself after a revoke. Not persisted.
      */
     val ordinal: Int?,
     val reason: String,
     val durationDays: Int,
     val issuedAt: LocalDateTime,
     val expiresAt: LocalDateTime,
-    /** Ablaufdatum überschritten. Der Datensatz bleibt trotzdem für immer erhalten. */
+    /** Past the expiry date; the record is still kept forever. */
     val expired: Boolean,
     val remainingDays: Long,
     val revoked: Boolean,
@@ -212,10 +209,9 @@ data class FactionWarnDto(
     val revokedReason: String?,
     val issuedByName: String?,
     val revokedByName: String?,
-    /** Es gibt bereits eine öffentliche Bekanntmachung zu diesem Warn. */
+    /** A public announcement for this warn already exists. */
     val hasAnnouncement: Boolean,
 ) {
-    /** Weder aufgehoben noch abgelaufen. */
     val active: Boolean get() = !revoked && !expired
 }
 
@@ -262,18 +258,15 @@ data class FactionAnnouncementDto(
     val withdrawnAt: LocalDateTime?,
     val withdrawnByName: String?,
     val withdrawnReason: String?,
-    /** Bereits nach Discord gepostet — sperrt ein zweites Veröffentlichen. */
+    /** Already posted to Discord; blocks a second publish. */
     val publishedToDiscord: Boolean,
     val publishedToDiscordAt: LocalDateTime?,
     val publishedToDiscordByName: String?,
-    /**
-     * Fertig formatierter Meldungstext. Genau dieser String würde ein späterer
-     * Discord-Post verwenden — der Erweiterungspunkt hängt an derselben Funktion.
-     */
+    /** The final text, exactly as it is posted to Discord. */
     val previewText: String,
 )
 
-/** Vorbelegung des Bekanntmachungs-Modals aus einem internen Vorgang. */
+/** Prefill of the announcement modal from an internal event. */
 data class AnnouncementDraft(
     val kind: AnnouncementKind,
     val factionId: Long?,
@@ -284,8 +277,8 @@ data class AnnouncementDraft(
 )
 
 /**
- * Eine Zeile im Reiter „Verlauf". [oldValue]/[newValue] sind Anzeige-Strings, wie sie zum
- * Zeitpunkt der Änderung galten — siehe `FactionAuditEntry`.
+ * A row in the "History" tab. [oldValue]/[newValue] are display strings as they were at the time
+ * of the change, see `FactionAuditEntry`.
  */
 data class FactionAuditDto(
     val id: Long,
@@ -297,10 +290,10 @@ data class FactionAuditDto(
     val changedAt: LocalDateTime,
 ) {
     /**
-     * Phasenwechsel werden im Verlauf anders hervorgehoben als normale Feldänderungen.
+     * Phase changes are highlighted differently from normal field changes.
      *
-     * `this.field` ist Absicht: ein blosses `field` wäre in einem Getter das **Backing Field**
-     * dieser Property (Boolean), nicht die gleichnamige Konstruktor-Property.
+     * `this.field` is intentional: a bare `field` in a getter is the **backing field** of this
+     * property (Boolean), not the constructor property of the same name.
      */
     val phaseChange: Boolean get() = this.field == "status"
 }

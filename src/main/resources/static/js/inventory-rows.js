@@ -1,8 +1,8 @@
 /*
- * Generischer Zeilen-Editor für Listen (Items, Locations, Targets, Groups, …).
- * Jede Zeile hat N Spalten (Text/Zahl, optional mit Such-Datalist).
- * Serialisiert beim Absenden in ein verstecktes Textarea: eine Zeile je Datensatz,
- * Spalten mit '|' getrennt (`col1|col2|…`). Leere Zeilen (erste Spalte leer) fallen weg.
+ * Generic row editor for lists (items, locations, targets, groups, …).
+ * Every row has N columns (text/number, optionally with a search datalist).
+ * Serializes into a hidden textarea: one line per record, columns separated
+ * by '|' (`col1|col2|…`). Empty rows (first column empty) are dropped.
  *
  * invRowsInit({ container, hidden, addBtn, columns:[{ph,width,list?,type?}, …] })
  */
@@ -39,7 +39,7 @@
         inp.placeholder = col.ph || '';
         inp.autocomplete = 'off';
         if (col.type) inp.type = col.type;
-        // Zahlenfelder erlauben standardmäßig Dezimalstellen (Koordinaten!) — step:'1' für Ganzzahlen
+        // Number fields allow decimals by default (coordinates!) — step:'1' for integers
         if (col.type === 'number') inp.step = col.step || 'any';
         if (col.list) inp.setAttribute('list', col.list);
         const coord = COORD_PH[col.ph] || (/heading/i.test(col.ph || '') ? 'h' : null);
@@ -87,7 +87,7 @@
             initial.forEach(function (line) {
                 const p = line.split('|');
                 const values = p.slice(0, nCol);
-                const extra = p.slice(nCol).join('|').trim();  // überzählige Teile = erhaltenes Zusatz-Lua
+                const extra = p.slice(nCol).join('|').trim();  // surplus parts = preserved extra Lua
                 container.appendChild(makeRow(cols, values, extra));
             });
             if (initial.length === 0) container.appendChild(makeRow(cols, null, ''));
@@ -96,8 +96,8 @@
         function serialize() {
             const lines = [];
             container.querySelectorAll('.inv-row').forEach(function (r) {
-                // '|' ist das Spaltentrennzeichen — im Wert würde es die Folgespalten verschieben.
-                // In keinem Feld (Item, Zahl, Job, Prop, Metadata) ist es gültige Eingabe, also raus.
+                // '|' is the column separator — inside a value it would shift the following columns.
+                // It is valid input in no field (item, number, job, prop, metadata), so drop it.
                 const cells = [].slice.call(r.querySelectorAll('.inv-cell')).map(function (c) { return c.value.trim().replace(/\|/g, ''); });
                 if (!cells[0]) return;
                 let line = cells.join('|');
@@ -107,9 +107,9 @@
             return lines.join('\n');
         }
 
-        // Das versteckte Textarea folgt jeder Eingabe, nicht erst dem Absenden — so sehen es
-        // Seiten, die das Formular beobachten (Entwürfe in item-editor.js). Nach dem Hinzufügen/
-        // Entfernen einer Zeile wird ein input-Ereignis nachgereicht, das sonst niemand auslöst.
+        // The hidden textarea follows every input, not just submit — so pages watching the form
+        // see it (drafts in item-editor.js). Adding/removing a row dispatches an input event that
+        // nothing else would fire.
         function sync(notify) {
             hidden.value = serialize();
             if (notify) hidden.dispatchEvent(new Event('input', { bubbles: true }));
@@ -126,7 +126,7 @@
             container.appendChild(makeRow(cols, null, ''));
         });
 
-        // Von außen neu befüllen (Entwurf wiederherstellen/verwerfen).
+        // Refill from outside (restore/discard a draft).
         hidden._invRows = { set: function (text) { build(text); sync(false); } };
 
         const form = container.closest('form');

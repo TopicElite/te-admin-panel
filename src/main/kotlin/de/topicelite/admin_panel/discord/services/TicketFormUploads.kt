@@ -9,24 +9,24 @@ import net.dv8tion.jda.api.utils.FileUpload
 import java.util.concurrent.CompletableFuture
 
 /**
- * Formular-Dateien, die je Ticket neu hochgeladen werden. Sie liegen bis zum Senden komplett im
- * Speicher; was darüber hinausgeht, wird nur beim Namen genannt.
+ * Form files uploaded anew per ticket. They are held fully in memory until sent; anything beyond that
+ * is only mentioned by name.
  */
 private const val REUPLOAD_MAX_TOTAL_BYTES = 25L * 1024 * 1024
 
-/** Dateinamen sind frei wählbar — gekappt, weil `sendMessage` über 2000 Zeichen wirft. */
+/** File names are free; capped because `sendMessage` throws above 2000 characters. */
 private const val MISSING_FILES_TEXT_MAX = 1500
 
 /**
- * Bringt die Antworten des Ticket-Formulars vollständig ins Ticket und damit ins Transcript:
- * gekürzte Antworten als eigene Nachricht, Dateien aus Upload-Feldern neu hochgeladen.
- * Alles asynchron per `queue()`, der JDA-Event-Thread wartet nicht.
+ * Brings the ticket form answers fully into the ticket and so into the transcript: shortened answers as
+ * their own message, files from upload fields re-uploaded. All asynchronous via `queue()`; the JDA event
+ * thread does not wait.
  */
 internal class TicketFormUploads(private val guild: () -> Guild, private val bot: BotTexts) {
 
     private val logger = logger()
 
-    /** Antworten, die die Eröffnungsnachricht gekürzt zeigt, vollständig und ohne Pings hinterher. */
+    /** Answers the opening message shows shortened, sent afterwards in full and without pings. */
     fun sendFullAnswers(channel: TextChannel, answers: List<TicketFormAnswer>) {
         answers.forEach { answer ->
             val parts = TicketModalForm.splitText(answer.value, TicketModalForm.FULL_ANSWER_CHUNK)
@@ -40,8 +40,8 @@ internal class TicketFormUploads(private val guild: () -> Guild, private val bot
     }
 
     /**
-     * Die Anhänge eines Modals liegen nur unter signierten, ablaufenden CDN-Adressen — ein Link wäre
-     * nach Tagen tot. Deshalb herunterladen (Common-Pool) und als eigene Nachricht hochladen.
+     * Modal attachments only live under signed, expiring CDN URLs; a link would be dead after days. Hence
+     * download them (common pool) and upload them as a separate message.
      */
     fun reuploadAttachments(channel: TextChannel, answers: List<TicketFormAnswer>) {
         val maxBytes = guild().maxFileSize
@@ -61,8 +61,8 @@ internal class TicketFormUploads(private val guild: () -> Guild, private val bot
         maxBytes: Long,
     ) {
         val downloads = fitting.map { download(it) }
-        // `handle` statt `whenComplete`: einzelne fehlgeschlagene Downloads behandelt `loaded`,
-        // `exceptionally` soll nur Fehler aus diesem Rückruf melden
+        // `handle` instead of `whenComplete`: `loaded` handles single failed downloads,
+        // `exceptionally` should only report errors from this callback
         CompletableFuture.allOf(*downloads.toTypedArray()).handle { _, _ ->
             val failed = fitting.filterIndexed { i, _ -> downloads[i].isCompletedExceptionally }
             val missing = (tooLarge + failed).map { it.fileName }
@@ -105,12 +105,12 @@ internal class TicketFormUploads(private val guild: () -> Guild, private val bot
     }
 }
 
-/** Aufteilung der Formular-Dateien auf Budget und Nachrichten — reine Logik. */
+/** Distribution of the form files over budget and messages. Pure logic. */
 internal object TicketUploadPlan {
 
     data class BudgetSplit<T>(val fitting: List<T>, val rejected: List<T>, val remaining: Long)
 
-    /** Nimmt der Reihe nach, was einzeln ≤ [maxEach] ist und noch ins [budget] passt. */
+    /** Takes in order what is individually ≤ [maxEach] and still fits into [budget]. */
     fun <T> withinBudget(items: List<T>, size: (T) -> Long, maxEach: Long, budget: Long): BudgetSplit<T> {
         val fitting = mutableListOf<T>()
         val rejected = mutableListOf<T>()
@@ -127,7 +127,7 @@ internal object TicketUploadPlan {
         return BudgetSplit(fitting, rejected, remaining)
     }
 
-    /** Verteilt der Reihe nach auf Nachrichten mit höchstens [maxFiles] Dateien und [maxBytes] zusammen. */
+    /** Distributes in order over messages with at most [maxFiles] files and [maxBytes] in total. */
     fun <T> chunk(items: List<T>, size: (T) -> Long, maxFiles: Int, maxBytes: Long): List<List<T>> {
         val chunks = mutableListOf<MutableList<T>>()
         var chunkBytes = 0L
@@ -144,6 +144,6 @@ internal object TicketUploadPlan {
         return chunks
     }
 
-    /** „ (2/3)“ bei mehreren Teilen, sonst leer. */
+    /** " (2/3)" for several parts, otherwise empty. */
     fun partSuffix(index: Int, count: Int): String = if (count > 1) " (${index + 1}/$count)" else ""
 }

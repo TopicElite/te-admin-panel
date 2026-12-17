@@ -3,12 +3,12 @@ package de.topicelite.admin_panel.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Wie ein aus dem Panel vergebenes Bundle beim Charakter angekommen ist (`CharBundleGrant.delivery`).
+ * How a bundle granted from the panel reached the character (`CharBundleGrant.delivery`).
  *
- * - [ONLINE]: der Charakter war geladen, `te_staff` hat das Bundle per `ox_inventory:AddItem` abgelegt.
- * - [OFFLINE]: der Charakter war nicht geladen, das Panel hat es direkt in `users.inventory` geschrieben.
+ * - [ONLINE]: the character was loaded, `te_staff` added the bundle via `ox_inventory:AddItem`.
+ * - [OFFLINE]: the character was not loaded, the panel wrote it directly into `users.inventory`.
  *
- * [noteText] bleibt deutsch: er steht in der Notiz der Nutzerakte (gespeicherte Daten werden nicht übersetzt).
+ * [noteText] stays German: it is part of the user file note (stored data is not translated).
  */
 enum class BundleDelivery(override val labelKey: String, val noteText: String) : Translatable {
     ONLINE("fivem.bundle.delivery.online", "online zugestellt"),

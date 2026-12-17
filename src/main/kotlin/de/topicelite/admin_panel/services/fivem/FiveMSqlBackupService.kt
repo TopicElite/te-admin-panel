@@ -10,20 +10,18 @@ import java.nio.file.Path
 import java.time.format.DateTimeFormatter
 
 /**
- * Ein Ausschnitt der Game-DB: `<table>` eingeschränkt durch `whereSql` (prepared, Werte in [params]).
- * Dient zugleich als Lösch-Einheit (`DELETE FROM <table> WHERE <whereSql>`) und als Backup-Umfang
- * (`SELECT * FROM <table> WHERE <whereSql>`) — beides muss denselben Zeilen entsprechen, sonst
- * sichert das Backup etwas anderes, als die Aktion anfasst.
+ * A slice of the game database: `<table>` limited by `whereSql` (prepared, values in [params]).
+ * Serves as delete unit (`DELETE FROM <table> WHERE <whereSql>`) and as backup scope
+ * (`SELECT * FROM <table> WHERE <whereSql>`); both must match the same rows, otherwise the backup
+ * saves something other than what the action touches.
  */
 data class SqlScope(val table: String, val whereSql: String, val params: List<Any>)
 
 /**
- * Schreibt betroffene Zeilen der FiveM-Game-DB als INSERT-Statements in eine SQL-Datei — die
- * Wiederherstellungs-Garantie für destruktive Aktionen (Charakter löschen, Handy entfernen,
- * Nummernwechsel ohne Datenmitnahme).
+ * Writes affected game database rows as INSERT statements into an SQL file: the restore guarantee
+ * for destructive actions (delete character, remove phone, number change without keeping data).
  *
- * Aus `FiveMCharacterDeleteService` herausgelöst, damit es nur **eine** Implementierung gibt.
- * Ablage: `<panel.data-dir>/char-backups` (`PanelDataDir.charBackups`).
+ * Stored in `<panel.data-dir>/char-backups` (`PanelDataDir.charBackups`).
  */
 @Service
 class FiveMSqlBackupService(
@@ -33,16 +31,13 @@ class FiveMSqlBackupService(
     private val logger = LoggerFactory.getLogger(javaClass)
 
     /**
-     * Schreibt für alle [scopes] die betroffenen Zeilen als INSERT-Statements.
-     *
-     * @param baseName Dateiname ohne Endung; existiert die Datei bereits, wird `_2`, `_3`, … angehängt.
-     * @param headerLines Kommentarzeilen für den Dateikopf (ohne führendes `--`; CR/LF/NUL wird zu Leerzeichen).
-     * @param strict `true` = eine fehlgeschlagene Abfrage (DB weg, Tabelle fehlt) bricht mit
-     *   IOException ab, statt den Scope still leer zu sichern. Für Aktionen, die genau diese Zeilen
-     *   danach ändern (Job löschen, Job umbenennen). Bestehende Aufrufer sichern bewusst auch über
-     *   Tabellen hinweg, die nicht auf jedem Server existieren — für sie bleibt es `false`.
-     * @throws java.io.IOException wenn die Datei nicht geschrieben werden kann — der Aufrufer MUSS
-     *   das als Abbruchbedingung behandeln und darf davor nichts verändert haben.
+     * @param baseName file name without extension; if the file exists, `_2`, `_3`, … is appended.
+     * @param headerLines comment lines for the file header (without leading `--`; CR/LF/NUL become spaces).
+     * @param strict `true` = a failed query (database gone, table missing) aborts with IOException
+     *   instead of silently backing up an empty scope. For actions that change exactly these rows
+     *   afterwards. Callers whose scopes include tables not present on every server keep `false`.
+     * @throws java.io.IOException if the file cannot be written; the caller MUST treat this as abort
+     *   condition and must not have changed anything before.
      */
     fun write(scopes: List<SqlScope>, baseName: String, headerLines: List<String>, strict: Boolean = false): Path {
         val dir = dataDir.charBackups
@@ -59,15 +54,15 @@ class FiveMSqlBackupService(
         val sb = StringBuilder()
         sb.append("-- Admin-Panel — Game-DB-Backup\n")
         sb.append("-- Datum: ${utcNow().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))}\n")
-        // Zeilenumbruch im Kommentar wäre ausführbares SQL beim Restore (Kopfzeilen enthalten freie
-        // Namen aus der Game-DB) — CR/LF (und NUL, beendet den Kommentar im Server-Lexer) deshalb
-        // durch ein Leerzeichen ersetzen.
+        // A line break in the comment would be executable SQL on restore (header lines carry free
+        // names from the game database); replace CR/LF (and NUL, which ends the comment in the
+        // server lexer) with a space.
         headerLines.forEach { sb.append("-- ").append(it.replace(Regex("[\\r\\n\\x00]+"), " ")).append('\n') }
         sb.append('\n')
-        // Die phone_*-Tabellen hängen per FK aneinander — ohne das würde die Restore-Reihenfolge scheitern
+        // The phone_* tables reference each other via FK; without this the restore order would fail
         sb.append("SET FOREIGN_KEY_CHECKS=0;\n\n")
 
-        val writtenInserts = mutableSetOf<String>() // dedupliziert Zeilen, die mehrere Scopes treffen
+        val writtenInserts = mutableSetOf<String>() // dedupes rows hit by several scopes
         var rowCount = 0
         for (scope in scopes) {
             val inserts = fiveMMySQLService.onQueryPrepared(
@@ -99,7 +94,6 @@ class FiveMSqlBackupService(
         return file
     }
 
-    /** Rendert einen Spaltenwert als SQL-Literal für das Backup. */
     private fun renderSqlValue(obj: Any?, stringValue: String?): String {
         return when (obj) {
             null -> "NULL"
@@ -116,7 +110,7 @@ class FiveMSqlBackupService(
         }
     }
 
-    /** Macht aus freiem Text (Namen, Nummern) einen dateinamentauglichen Baustein. */
+    /** Turns free text (names, numbers) into a file-name-safe part. */
     fun sanitizeFileName(input: String): String =
         input.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "unbekannt" }
 }

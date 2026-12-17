@@ -1,8 +1,8 @@
 package de.topicelite.admin_panel.enums
 
 /**
- * Bereich einer gemerkten Löschung ([de.topicelite.admin_panel.entities.PendingRemoval]) —
- * entspricht je einem „Veröffentlichen"-Knopf (und damit einer Deploy-Anfrage).
+ * Area of a pending removal ([de.topicelite.admin_panel.entities.PendingRemoval]); each matches one
+ * "publish" button (and thus one deploy request).
  */
 enum class RemovalScope(val displayName: String) {
     ITEM("Item"),
@@ -13,7 +13,7 @@ enum class RemovalScope(val displayName: String) {
     ;
 
     companion object {
-        /** Alles, was „Auf Dev generieren" im Inventar-Panel in einem Rutsch schreibt. */
+        /** Everything "generate on dev" in the inventory panel writes in one go. */
         val INVENTORY = setOf(ITEM, SHOP, SELL_SHOP, CRAFTING)
     }
 }

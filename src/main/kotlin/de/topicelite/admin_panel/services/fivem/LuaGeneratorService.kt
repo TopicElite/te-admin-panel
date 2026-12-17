@@ -19,12 +19,12 @@ import de.topicelite.admin_panel.inventory.OxConsume
 import org.springframework.stereotype.Service
 
 /**
- * Generiert die Lua-Dateien vollständig aus den Panel-Definitionen (Single-Source: Panel).
- * Rein funktional/ohne Seiteneffekte → unit-testbar. Deterministische Sortierung nach `name`
- * für saubere Diffs. `includeDrafts=false` filtert auf PUBLISHED.
+ * Generates the Lua files entirely from the panel definitions (single source: the panel). Pure, without side
+ * effects, so unit-testable. Sorted by `name` for clean diffs. `includeDrafts=false` keeps only PUBLISHED.
  *
- * Konsum: je Server genau eine Erweiterung (`inventory/extensions/`): über ox_inventory selbst (`client.status` in
- * der Item-Datei) oder über esx_basicneeds (eigene Datei) — beide zusammen sind gesperrt (keine Doppel-Effekte).
+ * Consume: exactly one extension per server (`inventory/extensions/`): through ox_inventory itself
+ * (`client.status` in the item file) or through esx_basicneeds (own file); both together are refused (no double
+ * effects).
  */
 @Service
 class LuaGeneratorService {
@@ -32,28 +32,27 @@ class LuaGeneratorService {
     private val header = LuaText.HEADER
 
     /**
-     * Standard-Anim/Prop-Position für Essen bzw. Trinken (leerer consumeAnimOverride ⇒ Default).
-     * Die Werte selbst stehen in [ConsumeDefaults] — dieselben, mit denen die Items-Seite leere
-     * Felder vorbelegt. Hier nur der Verweis, damit Generator und Vorbelegung nie auseinanderlaufen.
+     * Default anim/prop position for food and drink (empty consumeAnimOverride ⇒ default). The values live in
+     * [ConsumeDefaults], the same ones the items page prefills empty fields with, so generator and prefill never
+     * drift apart.
      *
-     * ⚠️ Das Format muss zu esx_basicneeds passen — `client/main.lua` liest `anim.name` (NICHT
-     * `clip`) und reicht `anim.settings` an `TaskPlayAnim` durch. Fehlt `settings`, läuft dort
-     * `table.unpack(nil)` in einen Laufzeitfehler: der Prop bleibt am Ped kleben, `IsAnimated`
-     * hängt auf `true` und der Spieler kann bis zum Reconnect gar nichts mehr konsumieren.
+     * ⚠️ The format must match esx_basicneeds: `client/main.lua` reads `anim.name` (NOT `clip`) and passes
+     * `anim.settings` to `TaskPlayAnim`. Without `settings`, `table.unpack(nil)` fails at runtime there: the prop
+     * sticks to the ped, `IsAnimated` hangs on `true` and the player cannot consume anything until reconnecting.
      *
-     * Die letzten drei Zahlen in `settings` sind lockX/lockY/lockZ und werden in
-     * `esx_basicneeds` zu Booleans umgewandelt (in Lua ist die Zahl 0 truthy).
+     * The last three numbers in `settings` are lockX/lockY/lockZ and become booleans in `esx_basicneeds` (in Lua the
+     * number 0 is truthy).
      */
     private val defaultFoodAnim = ConsumeDefaults.food.animLines
     private val defaultDrinkAnim = ConsumeDefaults.drink.animLines
 
     /**
-     * Ziel: `ox_inventory/data/te_panel_items.lua (file route)`.
+     * Target: `ox_inventory/data/te_panel_items.lua` (file route).
      *
      * The item file of the file route. [options] per server: with `consumeViaOx` the consume fields become
      * ox_inventory's own `client.status` & Co. ([OxConsume]); raw Lua with code goes only with `allowCode`, each such
      * item then in its own guarded block ([GUARD]), so that a broken item only switches off itself. Without
-     * `allowCode` the item keeps its data fields, the code stays by hand in `data/items.lua` (docs/items.md).
+     * `allowCode` the item keeps its data fields, the code stays by hand in `data/items.lua`.
      */
     fun generateOxItems(
         items: List<ItemDefinition>,
@@ -81,7 +80,7 @@ class LuaGeneratorService {
                     base.append("\t\tdescription = ").append(luaStr(it)).append(",\n")
                 }
                 item.degradeMinutes?.let { base.append("\t\tdegrade = ").append(it).append(",\n") }
-                // ox_inventory nutzt standardmäßig <name>.png. client.image nur bei abweichendem Dateinamen.
+                // ox_inventory uses <name>.png by default; client.image only for a different file name.
                 val image = item.image?.takeIf { it.isNotBlank() && it != "${item.name}.png" }
                 val consume = if (options.consumeViaOx && item.consumable) OxConsume.fields(item) else null
                 if (consume == null && image != null) {
@@ -147,7 +146,7 @@ class LuaGeneratorService {
             }
             val animLines = item.consumeAnimOverride?.takeIf { it.isNotBlank() }
                 ?.let {
-                    // Auch hier prüfen, nicht nur beim Speichern: deckt Altbestand von vor der Prüfung ab.
+                    // Checked here too, not only on save: covers items stored before the check existed.
                     requireLuaData("Item '${item.name}': Animations-Override (esx_basicneeds)", it)
                     indentRaw(it, "\t")
                 }
@@ -191,15 +190,15 @@ class LuaGeneratorService {
     }
 
     /**
-     * Ziel: `devcore_smoke/configs (RollingPapers, Lighters, CigarettePack, SmokingItems)`.
+     * Target: `devcore_smoke/configs` (RollingPapers, Lighters, CigarettePack, SmokingItems).
      *
-     * Schreibt **alle vier** Tabellen (leere als `= {}`), damit die Panel-Datei die Hand-Config
-     * vollständig ersetzt. Leere Felder kommen aus [SmokeDefaults] — außer Status (leer = keine
-     * Wirkung), Husten (leer = nie) und `Prop.Light` (leer = ein Prop für vorher und nachher).
+     * Writes **all four** tables (empty ones as `= {}`) so the panel file fully replaces the hand-written config.
+     * Empty fields come from [SmokeDefaults], except status (empty = no effect), cough (empty = never) and
+     * `Prop.Light` (empty = one prop before and after).
      *
-     * Item-Verweise (Befüllbar mit, Knospe → Joint) auf Items, die es nicht (mehr) gibt, fallen
-     * weg — das Script würde sonst ein Item anbieten, das ox_inventory nicht kennt.
-     * `ItemInPack` bleibt stehen: ohne ihn ist die Schachtel nutzlos, geprüft wird er beim Speichern.
+     * Item references (fillable with, bud → joint) to items that no longer exist are dropped; otherwise the script
+     * would offer an item ox_inventory does not know. `ItemInPack` stays: without it the pack is useless, it is
+     * checked on save.
      */
     fun generateSmoke(items: List<ItemDefinition>, includeDrafts: Boolean): String {
         val all = filterAndSort(items, includeDrafts)
@@ -299,18 +298,18 @@ class LuaGeneratorService {
         }
     }
 
-    /** Ganze Zahl ohne `.0` (wie in der Hand-Config), sonst Dezimal. */
+    /** Integer without `.0` (like the hand-written config), otherwise decimal. */
     private fun luaNum(v: Double): String =
         if (v % 1.0 == 0.0 && kotlin.math.abs(v) < 1e15) v.toLong().toString() else v.toString()
 
-    /** Ziel: `ox_inventory/data/shops.lua` ([ShopLuaGenerator]). */
+    /** Target: `ox_inventory/data/shops.lua` ([ShopLuaGenerator]). */
     fun generateShops(
         shops: List<ShopDefinition>,
         itemsByShopId: Map<Long, List<ShopItem>>,
         includeDrafts: Boolean,
     ): String = ShopLuaGenerator.generateShops(shops, itemsByShopId, includeDrafts)
 
-    /** Ziel: Config des Ankauf-Skripts (Pfad je Server, `InventoryFile.SELLSHOPS`) ([ShopLuaGenerator]). */
+    /** Target: config of the sell script (path per server, `InventoryFile.SELLSHOPS`) ([ShopLuaGenerator]). */
     fun generateSellShops(
         shops: List<SellShop>,
         itemsByShopId: Map<Long, List<SellItem>>,
@@ -318,7 +317,7 @@ class LuaGeneratorService {
         catalogPrices: CatalogSellPrices? = null,
     ): String = ShopLuaGenerator.generateSellShops(shops, itemsByShopId, includeDrafts, catalogPrices)
 
-    /** Ziel: Config des Crafting-Skripts (Pfad je Server, `InventoryFile.CRAFTING`) ([ShopLuaGenerator]). */
+    /** Target: config of the crafting script (path per server, `InventoryFile.CRAFTING`) ([ShopLuaGenerator]). */
     fun generateCrafting(
         categories: List<CraftCategory>,
         recipes: List<CraftRecipe>,
@@ -327,7 +326,7 @@ class LuaGeneratorService {
         includeDrafts: Boolean,
     ): String = ShopLuaGenerator.generateCrafting(categories, recipes, ingredientsByRecipeId, workbenches, includeDrafts)
 
-    /** Für die Garagen-Configs: dieselben Bausteine wie hier ([LuaText]). */
+    /** For the garage configs: the same building blocks as here ([LuaText]). */
     internal fun rows(text: String?): List<String> = LuaText.rows(text)
     internal fun tok(s: String?): String = LuaText.tok(s)
     internal fun luaStr(value: String): String = LuaText.luaStr(value)
@@ -341,12 +340,11 @@ class LuaGeneratorService {
             .sortedBy { it.name }
 
     /**
-     * Prüfungen für Werte, die **unverpackt** in die Lua gehen (Zahlen-Tokens, Daten-Blöcke).
-     * Im Companion, weil die Services sie beim Speichern mit denselben Regeln aufrufen wie der
-     * Generator beim Erzeugen — zwei Fassungen liefen irgendwann auseinander.
+     * Checks for values that go **unwrapped** into the Lua (number tokens, data blocks). In the companion because
+     * the services call them on save with the same rules the generator uses; two versions would drift apart.
      *
-     * Die Configs laden als `shared_script` bzw. per `lib.load` im Server-Lua-State; was hier als
-     * Code durchrutscht, läuft dort mit `os`, `io`, `ExecuteCommand` und `exports.oxmysql`.
+     * The configs load as `shared_script` or via `lib.load` in the server Lua state; code slipping through here runs
+     * there with `os`, `io`, `ExecuteCommand` and `exports.oxmysql`.
      */
     companion object {
         /**
@@ -380,30 +378,30 @@ class LuaGeneratorService {
             end
         """.trimIndent() + "\n"
 
-        /** Spalten einer Koordinate (X/Y/Z). */
+        /** Columns of a coordinate (X/Y/Z). */
         private const val COORD_COLUMNS = 3
 
-        /** Spalten einer Target-Zone: X/Y/Z, Länge, Breite, Heading, minZ, maxZ, Distanz. */
+        /** Columns of a target zone: X/Y/Z, length, width, heading, minZ, maxZ, distance. */
         private const val TARGET_ZONE_COLUMNS = 9
 
-        /** Lua-Zahl wie in den Configs (`-262.9`, `315`, `.5`, `1e-3`). Kein `+`: Lua kennt kein unäres Plus. */
+        /** Lua number as in the configs (`-262.9`, `315`, `.5`, `1e-3`). No `+`: Lua has no unary plus. */
         val LUA_NUMBER = Regex("-?(\\d+(\\.\\d*)?|\\.\\d+)([eE][-+]?\\d+)?")
 
-        /** Lua-Bezeichner (ohne Schlüsselwörter, siehe [LUA_KEYWORDS]) — darf als nackter Tabellenschlüssel stehen. */
+        /** Lua identifier (no keywords, see [LUA_KEYWORDS]); may stand as a bare table key. */
         internal val LUA_IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
         internal val LUA_KEYWORDS = setOf(
             "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in",
             "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
         )
 
-        /** Leer ist erlaubt (der Generator schreibt dann `0` bzw. lässt das Feld weg), sonst nur [LUA_NUMBER]. */
+        /** Empty is allowed (the generator then writes `0` or omits the field), otherwise only [LUA_NUMBER]. */
         fun requireLuaNumber(field: String, value: String?) {
             val t = value?.trim().orEmpty()
             if (t.isEmpty()) return
             require(t.matches(LUA_NUMBER)) { "$field: '$t' ist keine Zahl (erwartet z. B. -262.9 oder 315)." }
         }
 
-        /** Shop: Grade der Job-Gruppen, Standorte (X/Y/Z) und Target-Zonen (9 Zahlen) — wie [generateShops] sie liest. */
+        /** Shop: grades of the job groups, locations (X/Y/Z) and target zones (9 numbers), as [generateShops] reads them. */
         fun requireShopNumbers(wo: String, groupsText: String?, locationsText: String?, targetsText: String?) {
             LuaText.rows(groupsText).forEach { r ->
                 val p = r.split("|")
@@ -413,20 +411,19 @@ class LuaGeneratorService {
             LuaText.rows(targetsText).forEachIndexed { i, r -> requireColumns("${wo}Target-Zone ${i + 1}", r, TARGET_ZONE_COLUMNS) }
         }
 
-        /** Ankauf-Shop und Werkbank: der Generator trennt den **ganzen** Text an `|` (nicht zeilenweise). */
+        /** Sell shop and workbench: the generator splits the **whole** text at `|` (not per line). */
         fun requireCoordNumbers(wo: String, coordsText: String?) {
             coordsText?.takeIf { it.isNotBlank() }?.let { requireColumns("${wo}Koordinate", it, COORD_COLUMNS) }
         }
 
         /**
-         * Prüft, dass ein Lua-Block reine **Daten** ist: `name = wert`, `[schlüssel] = wert` und
-         * Listenwerte aus Zahlen, Strings, `true`/`false`/`nil`, Tabellen und `vec2/3/4(…)` bzw.
-         * `vector2/3/4(…)` mit Zahlen. Keine anderen Aufrufe, Operatoren oder Block-Kommentare.
+         * Checks that a Lua block is pure **data**: `name = value`, `[key] = value` and list values of numbers, strings,
+         * `true`/`false`/`nil`, tables and `vec2/3/4(…)` or `vector2/3/4(…)` with numbers. No other calls, operators or
+         * block comments.
          *
-         * Für die Item-Blöcke (Anim-Override, devcore-Prop/Anim, devcore_smoke), die nur
-         * `canManageItems` brauchen. Die Klammer-Prüfung allein ließ `os.execute('…')` durch.
-         * `\r` wird vorher genau wie in [indentRaw] zu `\n` — sonst versteckte ein nur mit `\r`
-         * beendeter `--`-Kommentar Code vor der Prüfung, den `indentRaw` dann in eine eigene Zeile hebt.
+         * For the item blocks (anim override, devcore prop/anim, devcore_smoke) that only need `canManageItems`; a bracket
+         * check alone would let `os.execute('…')` through. `\r` becomes `\n` first exactly like in [indentRaw], otherwise a
+         * `--` comment ended only by `\r` would hide code from the check that `indentRaw` then moves onto its own line.
          */
         fun requireLuaData(field: String, value: String?) {
             val text = value?.takeIf { it.isNotBlank() } ?: return
@@ -442,7 +439,7 @@ class LuaGeneratorService {
             for (i in 0 until count) requireLuaNumber(field, p.getOrNull(i))
         }
 
-        /** Dieselbe Zeilen-Zerlegung wie im Generator ([LuaText.rows]); für die Garagen-Prüfungen. */
+        /** Same line splitting as the generator ([LuaText.rows]); for the garage checks. */
         internal fun textRows(text: String?): List<String> = LuaText.rows(text)
     }
 }

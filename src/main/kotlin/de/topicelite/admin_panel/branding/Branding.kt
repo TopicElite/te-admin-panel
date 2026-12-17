@@ -15,7 +15,7 @@ class Branding(
     val panelName: String get() = settings.get(BrandingSettings.PANEL_NAME)
     val shortName: String get() = settings.get(BrandingSettings.SHORT_NAME)
 
-    /** For sentences like "Willkommen auf …"; a neutral phrase while no name is set. */
+    /** For sentences like "Welcome to …"; a neutral phrase while no name is set. */
     val communityOrServer: String get() = settings.find(BrandingSettings.COMMUNITY_NAME) ?: "dem Server"
 
     /** Signature of public posts. */

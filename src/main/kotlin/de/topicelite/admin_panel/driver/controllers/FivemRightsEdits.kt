@@ -15,14 +15,14 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 /**
- * Ändert die FiveM-Rechte eines Users: Gruppen und ACEs, global und je Charakter. Gemeinsam für die
- * Akte (`/user/{discordId}/fivem/…`) und das Teammitglied (`/webuser/{id}/fivem/…`); die Rechte des
- * Bearbeiters prüft der jeweilige Controller vorher.
+ * Changes a user's FiveM rights: groups and ACEs, globally and per character. Shared by the
+ * record (`/user/{discordId}/fivem/…`) and the team member (`/webuser/{id}/fivem/…`); the calling
+ * controller checks the editor's rights first.
  *
- * Entfernen trifft nur Einträge des übergebenen Users — eine geratene Id aus dem Pfad löschte sonst
- * den Eintrag eines Fremden, während Refresh und Spiegel an den User der Seite gingen.
+ * Removal only hits entries of the given user — otherwise a guessed id from the path would delete
+ * someone else's entry while refresh and mirror went to the page's user.
  *
- * Jede Änderung steht im Protokoll ([RightsAuditTrail]), mit dem Bearbeiter `by`.
+ * Every change is logged ([RightsAuditTrail]) with the editor `by`.
  */
 class FivemRightsEdits(
     private val userFivemGroupService: UserFivemGroupService,
@@ -88,8 +88,8 @@ class FivemRightsEdits(
     }
 
     /**
-     * Gehört der `charIdentifier` aus dem Formular zu einer Lizenz des Users
-     * ([RightGrantRules.isCharOfLicenses])? Lizenzen sind LAZY, deshalb über den Service.
+     * Does the form's `charIdentifier` belong to one of the user's licenses
+     * ([RightGrantRules.isCharOfLicenses])? Licenses are LAZY, hence via the service.
      */
     fun isCharOf(user: User, charIdentifier: String): Boolean =
         RightGrantRules.isCharOfLicenses(
@@ -99,7 +99,7 @@ class FivemRightsEdits(
         require(isCharOf(user, charIdentifier)) { "Charakter gehört nicht zu diesem Benutzer" }
 
     companion object {
-        /** Fehlertext einer gescheiterten Änderung als Query-Wert für das Banner der Seite. */
+        /** Error text of a failed change as a query value for the page's banner. */
         fun errorQueryValue(e: Exception): String = URLEncoder.encode(e.message ?: "Fehler", StandardCharsets.UTF_8)
     }
 }

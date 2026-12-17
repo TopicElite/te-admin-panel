@@ -8,10 +8,9 @@ import jakarta.persistence.Table
 import java.time.LocalDateTime
 
 /**
- * Bereits verarbeitete Ereignisse aus der Warteschlange von `te_bridge` (Join/Leave,
- * Charakter-Login/-Logout, Duty, Einreise, Admin-Log, Banns, …). te_bridge schickt ein Ereignis erneut, wenn die Antwort ausbleibt —
- * auch dann, wenn das Panel es schon gespeichert hatte. An der `eventId` wird die Wiederholung
- * erkannt und verworfen. Aufgeräumt von `FiveMApiEventService.cleanup()`.
+ * Already processed events from the `te_bridge` queue (join/leave, character login/logout, duty, immigration,
+ * admin log, bans, …). te_bridge resends an event when the response is missing, even if the panel already
+ * stored it; the repeat is recognized by `eventId` and dropped. Cleaned up by `FiveMApiEventService.cleanup()`.
  */
 @Entity
 @Table(name = "fivem_api_events")
@@ -23,7 +22,7 @@ data class FiveMApiEvent(
     @Column(length = 32)
     var eventType: String = "",
 
-    /** Zeitpunkt im Spiel (aus `occurredAt`), nicht der Eingang. */
+    /** Time in game (from `occurredAt`), not the arrival. */
     var occurredAt: LocalDateTime = utcNow(),
 
     var receivedAt: LocalDateTime = utcNow(),

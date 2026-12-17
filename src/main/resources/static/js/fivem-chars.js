@@ -16,7 +16,7 @@ function filterChars() {
     if (emptyEl) emptyEl.style.display = vis === 0 ? 'block' : 'none';
 }
 
-// Suchfeld über der Charakterliste (data-action-input="filterChars", actions.js)
+// Search field above the character list (data-action-input="filterChars", actions.js)
 TEActions.register({
     filterChars() { filterChars(); },
 });

@@ -14,7 +14,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Register, settings per server and the suggestion from what te_bridge reports (docs/items.md → „Extensions“). */
+/** Register, settings per server and the suggestion from what te_bridge reports (docs/items.md → "Extensions"). */
 class ItemExtensionsTest {
     private val extensions = ItemExtensions(listOf(DevcoreSmokeExtension(), OxConsumeExtension(), DevcoreNeedsExtension(), BasicneedsExtension()))
     private val server = GameServer(key = "test", name = "Test", kind = GameServerKind.TEST, id = 1)

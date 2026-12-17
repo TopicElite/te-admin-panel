@@ -10,8 +10,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Reine Modal-Logik der Community-Panels (ohne Spring/JDA-Verbindung): welche Komponente das
- * Auswahl-Fenster je Modus und Rollenzahl nimmt, Aufbau des Regel-Fensters und die Prüfungen.
+ * Pure modal logic of the community panels (without Spring/JDA connection): which component the
+ * selection window takes per mode and role count, the layout of the rules window and the checks.
  */
 class DiscordCommunityModalsTest {
 

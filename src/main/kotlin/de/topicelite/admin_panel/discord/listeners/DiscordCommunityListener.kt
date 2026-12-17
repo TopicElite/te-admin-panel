@@ -12,9 +12,9 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter
 import org.springframework.stereotype.Component
 
 /**
- * Discord-Community: Regel-Bestätigung (für Begrüßung/Auto-Rollen „nach Bestätigung") und
- * gelöschte Panel-Nachrichten. Beim Start prüft er die gespeicherten Panel-Nachrichten.
- * Beitritt/Austritt laufen über den `MembershipListener` — hinter der Kontoalter-Prüfung.
+ * Discord community: rules confirmation (for welcome/auto roles "after confirmation") and deleted
+ * panel messages. Checks the stored panel messages on start. Join/leave go through
+ * `MembershipListener`, behind the account age check.
  */
 @BelongsToModule("discord-community")
 @Component
@@ -37,7 +37,7 @@ class DiscordCommunityListener(
     }
 
     override fun onMessageDelete(event: MessageDeleteEvent) {
-        // Billiger Filter zuerst: das Set liegt im Speicher, kein DB-Zugriff für fremde Nachrichten.
+        // Cheap filter first: the set lives in memory, no DB access for unrelated messages.
         val messageId = event.messageIdLong
         if (!publisher.isPanelMessage(messageId)) return
         if (!discordGateway.sendsToDiscord()) return

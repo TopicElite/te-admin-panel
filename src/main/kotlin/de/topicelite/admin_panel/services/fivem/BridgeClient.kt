@@ -17,12 +17,11 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 /**
- * Transport zu `te_bridge` des Hauptservers für [FiveMApiService]: signierte GET-Anfragen mit
- * Query-Parametern.
+ * Transport to the main server's `te_bridge` for [FiveMApiService]: signed GET requests with query parameters.
  *
- * Alle Routen sind GET, weil `request.body` in FiveMs `SetHttpHandler` nicht zuverlässig ankommt;
- * auch JSON reist deshalb als Query-Parameter. Jede Anfrage trägt die Signatur des Bridge-Schlüssels
- * ([BridgeSigningInterceptor]), nie den Schlüssel selbst.
+ * All routes are GET because FiveM's `SetHttpHandler` does not reliably deliver `request.body`, so JSON travels
+ * as a query parameter too. Every request carries the signature of the bridge key ([BridgeSigningInterceptor]),
+ * never the key itself.
  */
 internal class BridgeClient(private val settings: FiveMApiSettingsService) {
 
@@ -44,10 +43,10 @@ internal class BridgeClient(private val settings: FiveMApiSettingsService) {
         .build()
 
     /**
-     * Schickt die Anfrage ab; Fehler kommen als `RestClientException` aus dem Lesen der Antwort.
-     * Ohne Adresse oder Schlüssel der Bridge (Server nur mit Game-DB) geht nichts raus: dann ebenfalls
-     * eine `RestClientException`, die wie ein gescheiterter Verbindungsaufbau zählt. Die Signatur ohne
-     * Schlüssel würfe sonst eine `IllegalArgumentException`, die kein Aufrufer fängt (Fehler 500).
+     * Sends the request; errors surface as `RestClientException` while reading the response.
+     * Without bridge address or key (server with game database only) nothing is sent: that is a
+     * `RestClientException` as well, counted like a failed connect. Signing without a key would otherwise throw an
+     * `IllegalArgumentException` that no caller catches (error 500).
      */
     fun get(path: String, params: Map<String, Any?> = emptyMap()): RestClient.ResponseSpec {
         notSetUp(settings.getEffectiveConfig().let { BridgeConnection(it.bridgeUrl, it.apiKey) })?.let { throw it }
@@ -57,10 +56,7 @@ internal class BridgeClient(private val settings: FiveMApiSettingsService) {
             .retrieve()
     }
 
-    /**
-     * Fertig kodierte [URI] — Spring kodiert eine `java.net.URI` nicht noch einmal. `null`-Werte
-     * fallen weg.
-     */
+    /** Fully encoded [URI]: Spring does not encode a `java.net.URI` again. `null` values are dropped. */
     private fun uri(path: String, params: Map<String, Any?>): URI {
         val baseUrl = settings.getEffectiveConfig().bridgeUrl
         val query = queryString(params)
@@ -77,8 +73,8 @@ internal class BridgeClient(private val settings: FiveMApiSettingsService) {
         private val RESPONSE_TIMEOUT: Timeout = Timeout.ofSeconds(10)
 
         /**
-         * `null`, wenn [bridge] Adresse und Schlüssel hat; sonst die Ausnahme für [get]. Die Ursache ist eine
-         * [ConnectException], damit [BridgeReplies.isConnectFailure] sie als „sicher nicht gesendet“ erkennt.
+         * `null` when [bridge] has address and key; otherwise the exception for [get]. Its cause is a
+         * [ConnectException] so that [BridgeReplies.isConnectFailure] treats it as "certainly not sent".
          */
         fun notSetUp(bridge: BridgeConnection): ResourceAccessException? {
             val missing = listOfNotNull("address".takeIf { bridge.url.isBlank() }, "key".takeIf { bridge.key.isBlank() })
@@ -87,7 +83,7 @@ internal class BridgeClient(private val settings: FiveMApiSettingsService) {
             return ResourceAccessException(message, ConnectException(message))
         }
 
-        /** Percent-kodierte Query ohne `null`-Werte, in der Reihenfolge der Map. */
+        /** Percent-encoded query without `null` values, in map order. */
         fun queryString(params: Map<String, Any?>): String {
             val utf8 = StandardCharsets.UTF_8
             return params.entries

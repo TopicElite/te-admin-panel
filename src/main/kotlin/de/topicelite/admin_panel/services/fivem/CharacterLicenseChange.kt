@@ -18,10 +18,9 @@ import de.topicelite.admin_panel.services.database.UserNoteService
 import org.slf4j.LoggerFactory
 
 /**
- * Ändert die Lizenz eines Spielers in **allen** Text-Spalten der Game-DB und im Panel. Reihenfolge
- * (kritisch): normalisieren, Zielspalten
- * bestimmen, Konflikt- und Existenz-Prüfung, **erst dann** kicken, umschreiben, Panel nachziehen,
- * Notiz. Baut [FiveMUserService] selbst.
+ * Changes a player's license in **all** text columns of the game database and in the panel. Order (critical):
+ * normalize, determine target columns, check conflicts and existence, **only then** kick, rewrite, update the
+ * panel, write the note. Built by [FiveMUserService].
  */
 internal class CharacterLicenseChange(
     private val mysql: FiveMMySQLService,
@@ -33,7 +32,7 @@ internal class CharacterLicenseChange(
 ) {
     private val logger = LoggerFactory.getLogger(FiveMUserService::class.java)
 
-    /** Eine Spalte mit den Wertepaaren alt → neu, die dort umgeschrieben werden. */
+    /** A column with the old → new value pairs rewritten there. */
     private data class Target(val table: String, val column: String, val pairs: List<Pair<String, String>>)
 
     fun change(oldLicense: String, newLicense: String, source: String?, affectedUser: User, fromUser: User): CharacterChangeResult {
@@ -67,10 +66,9 @@ Tabellen: ${updatedTables.joinToString(", ")}"""))
     }
 
     /**
-     * Alle Text-Spalten (Laufzeit-Scan) plus die `CHARACTER_ID`-Verweise der Schema-Zuordnung, ohne die
-     * ausgelassenen. Werte je Spalte: jede Charakter-Kennung, die das Format des Servers aus der Lizenz
-     * bildet (bei `{citizenid}` keine); in der Lizenz-Spalte des Charakters zusätzlich die Lizenz-Formen.
-     * `null`, wenn das Schema nicht lesbar ist.
+     * All text columns (runtime scan) plus the `CHARACTER_ID` references of the schema mapping, minus the excluded
+     * ones. Values per column: every character key the server's format builds from the license (none for
+     * `{citizenid}`); in the character's license column also the license forms. `null` when the schema is unreadable.
      */
     private fun targets(oldHash: String, newHash: String): List<Target>? {
         val textColumns = mysql.getTextColumns()
@@ -88,7 +86,7 @@ Tabellen: ${updatedTables.joinToString(", ")}"""))
             .filter { it.pairs.isNotEmpty() }
     }
 
-    /** Steht ein neuer Wert schon irgendwo, wird abgebrochen — mit Zahl und Tabellen. */
+    /** Aborts when a new value already exists somewhere, with count and tables. */
     private fun conflict(targets: List<Target>): UiMessage? {
         var count = 0
         val tables = mutableSetOf<String>()
@@ -104,7 +102,7 @@ Tabellen: ${updatedTables.joinToString(", ")}"""))
         return if (count > 0) UiMessage("user.char-change.license-conflict", count, tables.joinToString(", ")) else null
     }
 
-    /** Schreibt jede Fundstelle um; ein Fehler an einer Spalte wird geloggt, die übrigen laufen weiter. */
+    /** Rewrites every location; an error in one column is logged, the others continue. */
     private fun rewrite(targets: List<Target>): Pair<Int, Set<String>> {
         var updatedRows = 0
         val updatedTables = mutableSetOf<String>()
@@ -127,7 +125,7 @@ Tabellen: ${updatedTables.joinToString(", ")}"""))
         return updatedRows to updatedTables
     }
 
-    /** Zeilen mit [value]; eine inkompatible Spalte zählt als 0. */
+    /** Rows with [value]; an incompatible column counts as 0. */
     private fun countOf(table: String, column: String, value: String): Int = try {
         mysql.onQueryPrepared(
             "SELECT COUNT(*) as cnt FROM ${SqlIdentifier.of(table).quoted} WHERE ${SqlIdentifier.of(column).quoted} = ?", value
@@ -136,7 +134,7 @@ Tabellen: ${updatedTables.joinToString(", ")}"""))
         0
     }
 
-    /** Im Panel kommt die neue Lizenz dazu; die alte bleibt am Spieler stehen. */
+    /** The panel adds the new license; the old one stays on the player. */
     private fun addNewLicenseToPanel(oldHash: String, newHash: String) {
         val oldValue = LicenseIds.PREFIX + oldHash
         val newValue = LicenseIds.PREFIX + newHash

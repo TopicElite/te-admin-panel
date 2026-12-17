@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional
 /** Invalid input for a quick link; [problem] is the text for the page. */
 class QuickLinkRejected(val problem: UiMessage) : IllegalArgumentException(problem.key)
 
-/** Quick Links des Dashboards: global oder auf Tool-Gruppen beschränkt. */
+/** Dashboard quick links: global or limited to tool groups. */
 @Service
 @Transactional
 class QuickLinkService(
@@ -22,7 +22,7 @@ class QuickLinkService(
     @Transactional(readOnly = true)
     fun getAll(): List<QuickLink> = repository.findAllByOrderBySortOrderAscLabelAsc()
 
-    /** Administratoren sehen alle Links, sonst: global oder eigene Tool-Gruppe hinterlegt. */
+    /** Administrators see all links; others see global links and those of their tool group. */
     @Transactional(readOnly = true)
     fun getVisibleFor(webUser: WebUser): List<QuickLink> {
         val all = getAll()
@@ -31,7 +31,7 @@ class QuickLinkService(
         return all.filter { link -> link.visibleToAll || (groupId != null && link.groups.any { it.id == groupId }) }
     }
 
-    /** Legt an (`id == null`) oder ändert; ungültige Eingaben werfen [QuickLinkRejected]. */
+    /** Creates (`id == null`) or updates; invalid input throws [QuickLinkRejected]. */
     fun save(
         id: Long?,
         label: String,
@@ -59,22 +59,22 @@ class QuickLinkService(
         link.icon = cleanIcon
         link.sortOrder = sortOrder
         link.visibleToAll = visibleToAll
-        // Global schlägt Gruppen — eine daneben stehende Auswahl wäre wirkungslos und nur irreführend.
+        // Global overrides groups; a group selection alongside would have no effect and only mislead.
         link.groups = if (visibleToAll) mutableSetOf() else groupRepository.findAllById(groupIds).toMutableSet()
         return repository.save(link)
     }
 
     fun delete(id: Long) = repository.deleteById(id)
 
-    /** Vor dem Löschen einer Tool-Gruppe: sonst hält `quick_link_groups` den Fremdschlüssel fest. */
+    /** Before deleting a tool group; otherwise `quick_link_groups` holds the foreign key. */
     fun detachGroup(groupId: Long) {
         repository.findAll()
             .filter { link -> link.groups.removeIf { it.id == groupId } }
             .forEach { repository.save(it) }
     }
 
-    // Nur http(s) und Panel-Pfade: der Wert landet in einem href — `javascript:` wäre Stored XSS,
-    // `//host` ein protokoll-relativer Sprung auf eine fremde Seite.
+    // Only http(s) and panel paths: the value ends up in an href; `javascript:` would be stored XSS,
+    // `//host` a protocol-relative jump to a foreign site.
     private fun isAllowedUrl(url: String): Boolean =
         url.startsWith("https://") || url.startsWith("http://") || (url.startsWith("/") && !url.startsWith("//"))
 

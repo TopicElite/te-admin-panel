@@ -7,37 +7,31 @@ import de.topicelite.admin_panel.gameschema.ReferenceRole
 import org.springframework.stereotype.Service
 
 /**
- * Die **eine** Beschreibung dessen, was an einer Telefonnummer hängt (LB-Phone + LB-Picchat).
- * Genutzt von [FiveMCharacterDeleteService] (Charakter löschen) und [FiveMPhoneNumberService]
- * (Nummer ändern / Handy entfernen) — eine zweite Kopie wäre genau die Drift, die eine falsche
- * Doku so gefährlich macht.
+ * The **one** description of what hangs on a phone number (LB-Phone + LB-Picchat), shared by
+ * [FiveMCharacterDeleteService] and [FiveMPhoneNumberService] so the two cannot drift apart.
  *
- * ## Zwei Gruppen, zwei Mechanismen
+ * ## Two groups, two mechanisms
  *
- * **Gruppe A — FK-kaskadiert.** Fast alle LB-Phone-Tabellen hängen per
- * `ON UPDATE CASCADE` / `ON DELETE CASCADE` an `phone_phones.phone_number`. Ein `UPDATE` bzw.
- * `DELETE` auf der einen `phone_phones`-Zeile zieht sie **von selbst** nach. Diese Gruppe wird
- * deshalb zur Laufzeit aus `information_schema` gelesen ([fkCascadedColumns]) und **nicht**
- * hartkodiert: ein LB-Phone-Update mit neuer Tabelle ist damit automatisch abgedeckt.
+ * **Group A: FK-cascaded.** Almost all LB-Phone tables hang on `phone_phones.phone_number` via
+ * `ON UPDATE CASCADE` / `ON DELETE CASCADE`; an `UPDATE` or `DELETE` of the one `phone_phones` row
+ * carries them along. This group is read from `information_schema` at runtime ([fkCascadedColumns])
+ * and **not** hardcoded, so a phone update with a new table is covered automatically.
  *
- * > ⚠️ Aus demselben Grund darf bei diesen Operationen `foreign_key_checks` **nicht** abgeschaltet
- * > werden — bei `foreign_key_checks = 0` führt InnoDB keine Kaskaden aus.
+ * > ⚠️ For the same reason `foreign_key_checks` must **not** be disabled during these operations:
+ * > with `foreign_key_checks = 0` InnoDB runs no cascades.
  *
- * **Gruppe B — ohne FK.** Diese Spalten muss der Code selbst schreiben ([manualColumns]).
- * Sie kommen aus der Verweis-Liste der Schema-Zuordnung (`PHONE_NUMBER`), jede Regel wird gegen
- * `information_schema` validiert; fehlt die Tabelle oder Spalte, wird sie übersprungen
- * (LB-Phone-versionssicher).
+ * **Group B: without FK.** The code writes these columns itself ([manualColumns]). They come from
+ * the schema mapping's reference list (`PHONE_NUMBER`); each rule is validated against
+ * `information_schema` and skipped if its table or column is missing (safe across phone versions).
  *
- * ## Was nicht an der Nummer hängt
- * - `phone_mail_accounts.address` — die Mail-Adresse ist namensbasiert (`vorname.nachname@…`),
- *   nicht aus der Nummer abgeleitet. Sie wird über `phone_logged_in_accounts` (app = 'Mail')
- *   ermittelt und **nur beim Löschen** angefasst.
- * - `phone_crypto.id` und `phone_backups.id` sind die **Charakter-Kennung** (`varchar(100)`), nicht
- *   die Telefonnummer ([buildIdentifierScopes]).
- * - `users.phone_number` existiert, ist aber unbenutzt (auf Dev in allen Zeilen leer); ESX pflegt
- *   sie in diesem Setup nicht. Bewusst ausgenommen.
- * - Sämtliche `lbtablet_*` (Abhörmaßnahmen, Meldeamt) — bewusst ausgenommen: eine gewechselte
- *   Nummer soll eine laufende Überwachung nicht mitnehmen.
+ * ## What does not hang on the number
+ * - `phone_mail_accounts.address`: the mail address is name-based, not derived from the number. It
+ *   is found via `phone_logged_in_accounts` (app = 'Mail') and touched **only on delete**.
+ * - `phone_crypto.id` and `phone_backups.id` are the **character id** (`varchar(100)`), not the
+ *   number ([buildIdentifierScopes]).
+ * - `users.phone_number` exists but is unused by ESX. Deliberately excluded.
+ * - All `lbtablet_*` tables (wiretaps, registry): deliberately excluded, a changed number should
+ *   not carry an ongoing surveillance along.
  */
 @Service
 class FiveMPhoneCascadeService(
@@ -45,20 +39,19 @@ class FiveMPhoneCascadeService(
     private val schemas: GameSchemaService,
 ) {
     /**
-     * Gehört die Zeile dem Charakter selbst, oder ist sie der Datensatz eines **anderen** Spielers,
-     * der auf ihn zeigt?
+     * Does the row belong to the character, or is it a record of **another** player pointing at them?
      */
     enum class Ownership {
-        /** Zeile des Charakters — wandert beim Nummernwechsel mit. */
+        /** Row of the character: moves along on a number change. */
         OWN,
 
-        /** Fremder Datensatz mit Verweis auf den Charakter — behält beim Wechsel die alte Nummer. */
+        /** Foreign record referencing the character: keeps the old number on a change. */
         FOREIGN_REF,
     }
 
     data class PhoneColumn(val table: String, val column: String, val ownership: Ownership = Ownership.OWN)
 
-    /** Alle Schlüssel, die an einem Handy hängen — VOR jeder Änderung einzusammeln. */
+    /** All keys hanging on a phone; collect them BEFORE any change. */
     data class PhoneKeys(
         val phoneNumbers: List<String> = emptyList(),
         val instaUsernames: List<String> = emptyList(),
@@ -77,12 +70,10 @@ class FiveMPhoneCascadeService(
 
 
     /**
-     * Spalten mit einer Telefonnummer, die **keinen** FK auf `phone_phones.phone_number` haben: die
-     * `PHONE_NUMBER`-Verweise der Schema-Zuordnung des Hauptservers (Profile `lb-phone`, `lbpicchat`,
-     * `blueprint`, `ina_bl_carplay` …, eigene Einträge auf der Datenbank-Seite). Rolle `foreign` =
-     * [Ownership.FOREIGN_REF]: Datensatz eines **anderen** Spielers (Kontakt-/Blockierliste, CarPlay-Gegenseite),
-     * behält beim Wechsel die alte Nummer. Beim Nummernwechsel werden nur die [Ownership.OWN]-Spalten
-     * umgeschrieben; beim Löschen werden alle angefasst.
+     * Columns holding a phone number **without** an FK on `phone_phones.phone_number`: the `PHONE_NUMBER`
+     * references of the main server's schema mapping. Role `foreign` = [Ownership.FOREIGN_REF]: record of
+     * **another** player (contact/block list), keeps the old number. A number change rewrites only the
+     * [Ownership.OWN] columns; a delete touches all of them.
      */
     private fun manualNumberColumns(): List<PhoneColumn> =
         phoneReferences().filter { it.role != ReferenceRole.IGNORED }.map { ref ->
@@ -93,22 +84,20 @@ class FiveMPhoneCascadeService(
 
 
     /**
-     * Tabellen-Präfixe, deren Treffer der Verifikations-Scan des Nummernwechsels ignoriert.
+     * Table prefixes whose hits the verification scan of the number change ignores.
      *
-     * ⚠️ **Eine bewusst ausgelassene Spalte muss hier oder als `ignored` in der Verweis-Liste stehen, sonst
-     * ist sie keine Auslassung, sondern eine Sperre.** Der Scan geht über das ganze Schema; was er findet und
-     * was niemand umschreibt, rollt den Wechsel zurück — für diesen Charakter dauerhaft und ohne Ausweg.
+     * ⚠️ **A deliberately skipped column must be listed here or as `ignored` in the reference list,
+     * otherwise it is not a skip but a lock.** The scan covers the whole schema; whatever it finds that
+     * nobody rewrites rolls the change back, permanently for that character.
      *
-     * `lbtablet_*` (Abhörmaßnahmen, Meldeamt) soll eine gewechselte Nummer fachlich **nicht**
-     * mitnehmen — das Präfix deckt auch die Tabellen ab, die ein LB-Update erst noch mitbringt. Eine
-     * Präfix-Regel passt nicht in `tabelle.spalte`, deshalb bleibt sie hier im Code.
+     * `lbtablet_*` (wiretaps, registry) must **not** follow a changed number; the prefix also covers
+     * tables a future update adds. A prefix rule does not fit `table.column`, so it stays in code.
      */
     private val scanIgnoredTablePrefixes = listOf("lbtablet_")
 
     /**
-     * `true`, wenn ein Scan-Treffer (`tabelle.spalte`) bewusst stehenbleiben darf: Präfix oben oder Rolle
-     * `ignored` in der Verweis-Liste (`users.phone_number` im Profil `esx`, NPC-Nummern im Profil
-     * `plt_drugselling`, Sicherungskopien als eigene Anpassung).
+     * `true` when a scan hit (`table.column`) may deliberately remain: prefix above or role `ignored` in
+     * the reference list.
      */
     fun isScanIgnored(tableAndColumn: String): Boolean {
         val table = tableAndColumn.substringBefore('.')
@@ -116,19 +105,18 @@ class FiveMPhoneCascadeService(
             phoneReferences().any { it.role == ReferenceRole.IGNORED && it.label.equals(tableAndColumn, ignoreCase = true) }
     }
 
-    /** Gruppe B, auf das tatsächliche Schema eingeschränkt. */
+    /** Group B, limited to the actual schema. */
     fun manualColumns(schema: Map<String, Set<String>>): List<PhoneColumn> =
         manualNumberColumns().filter { hasColumns(schema, it.table, it.column) }
 
-    /** Gruppe B, nur die eigenen Spalten — die Umschreib-Liste des Nummernwechsels. */
+    /** Group B, own columns only: the rewrite list of the number change. */
     fun updatableColumns(schema: Map<String, Set<String>>): List<PhoneColumn> =
         manualColumns(schema).filter { it.ownership == Ownership.OWN }
 
     /**
-     * Gruppe A: alle Spalten mit einem FK auf `phone_phones.phone_number`. Zur Laufzeit gelesen,
-     * damit neue LB-Phone-Tabellen ohne Code-Änderung mitlaufen. Sie werden weder beim Wechsel
-     * noch beim Löschen selbst geschrieben — die DB erledigt das — aber sie gehören ins **Backup**
-     * und in den Verifikations-Scan.
+     * Group A: all columns with an FK on `phone_phones.phone_number`, read at runtime so new phone
+     * tables work without code changes. The database writes them on change and delete, but they belong
+     * in the **backup** and the verification scan.
      */
     fun fkCascadedColumns(): List<PhoneColumn> {
         return fiveMMySQLService.onQuery(
@@ -154,7 +142,6 @@ class FiveMPhoneCascadeService(
     }
 
 
-    /** Die Telefonnummern eines Charakters (`phone_phones.owner_id`). */
     fun getPhoneNumbers(charIdentifier: String, schema: Map<String, Set<String>>): List<String> =
         queryStrings(
             "SELECT phone_number FROM phone_phones WHERE owner_id = ?", listOf(charIdentifier), schema,
@@ -162,8 +149,8 @@ class FiveMPhoneCascadeService(
         )
 
     /**
-     * Alles, was an den [phoneNumbers] hängt: Social-Accounts, Mail-Adressen, Sekundär-IDs.
-     * **Muss vor dem ersten Schreibzugriff laufen** — danach sind die Verknüpfungen weg.
+     * Everything hanging on the [phoneNumbers]: social accounts, mail addresses, secondary ids.
+     * **Must run before the first write**; afterwards the links are gone.
      */
     fun collectKeys(phoneNumbers: List<String>, schema: Map<String, Set<String>>): PhoneKeys {
         if (phoneNumbers.isEmpty()) return PhoneKeys()
@@ -208,11 +195,11 @@ class FiveMPhoneCascadeService(
 
 
     /**
-     * Alle Zeilen, die zu diesem Handy gehören — als Lösch-Einheiten **und** als Backup-Umfang.
+     * All rows belonging to this phone, as delete units **and** backup scope.
      *
-     * Enthält bewusst auch die FK-kaskadierten Tabellen (Gruppe A): beim Löschen räumt die DB sie
-     * zwar selbst ab, aber das Backup wird aus genau dieser Liste erzeugt. Stünden sie nicht drin,
-     * fehlten sie in der einzigen Wiederherstellungsmöglichkeit.
+     * Deliberately includes the FK-cascaded tables (group A): the database deletes them itself, but the
+     * backup is built from exactly this list, and without them they would be missing from the only
+     * restore path.
      */
     fun buildDeleteScopes(keys: PhoneKeys, schema: Map<String, Set<String>>): List<SqlScope> {
         val scopes = LinkedHashSet<SqlScope>()
@@ -224,25 +211,24 @@ class FiveMPhoneCascadeService(
         val numbers = keys.phoneNumbers
         for (col in fkCascadedColumns()) addEq(col.table, col.column, numbers)
         for (col in manualColumns(schema)) addEq(col.table, col.column, numbers)
-        // phone_phones selbst hat keinen FK auf sich — muss explizit rein
+        // phone_phones has no FK on itself, so it must be added explicitly
         addEq("phone_phones", "phone_number", numbers)
         for (key in KEY_COLUMNS) addEq(key.table, key.column, key.values(keys))
         return scopes.toList()
     }
 
     /**
-     * Zeilen, die am **Charakter-Identifier** hängen statt an der Nummer: `phone_crypto.id` und
-     * `phone_backups.id` sind `varchar(100)` und tragen die Charakter-Kennung.
+     * Rows keyed by the **character id** instead of the number: `phone_crypto.id` and
+     * `phone_backups.id` are `varchar(100)` and hold the character id.
      */
     fun buildIdentifierScopes(charIdentifier: String, schema: Map<String, Set<String>>): List<SqlScope> =
         IDENTIFIER_TABLES.filter { hasColumns(schema, it, "id") }.map { SqlScope(it, "`id` = ?", listOf(charIdentifier)) }
 
 
     /**
-     * Ordnet Lösch-Einheiten so, dass Child-Tabellen VOR ihren Parents drankommen, wenn die FK-Regel
-     * das Löschen des Parents blockiert (RESTRICT/NO ACTION). CASCADE-FKs regelt die DB selbst.
-     * Stabiler Topo-Sort per Tabellen-Rang; die Fixpunkt-Iteration ist durch die Kantenzahl begrenzt
-     * und terminiert auch bei Zyklen.
+     * Orders delete units so child tables come BEFORE their parents when the FK rule blocks deleting
+     * the parent (RESTRICT/NO ACTION). CASCADE FKs are handled by the database. Stable topological sort
+     * by table rank; the fixpoint iteration is bounded by the edge count and terminates on cycles too.
      */
     fun orderByBlockingFks(scopes: List<SqlScope>): List<SqlScope> {
         val blockingFks = getBlockingForeignKeys()
@@ -283,7 +269,7 @@ class FiveMPhoneCascadeService(
     }
 
 
-    /** Alle Spalten des aktuellen Schemas (alle Datentypen): Tabelle → Spalten-Set. */
+    /** All columns of the current schema (all data types): table → column set. */
     fun getAllSchemaColumns(): Map<String, Set<String>> {
         return fiveMMySQLService.onQuery(
             "SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.columns WHERE table_schema = DATABASE()"
@@ -305,7 +291,7 @@ class FiveMPhoneCascadeService(
 
     fun placeholders(values: List<*>): String = values.joinToString(",") { "?" }
 
-    /** Prepared-SELECT einer String-Spalte; leere Liste, wenn Tabelle/Spalte fehlt oder keine Params. */
+    /** Empty list when table/column is missing or there are no params. */
     private fun queryStrings(
         sql: String, params: List<Any>, schema: Map<String, Set<String>>, table: String, column: String,
     ): List<String> {
@@ -319,7 +305,6 @@ class FiveMPhoneCascadeService(
         } ?: emptyList()
     }
 
-    /** Usernames der Social-Accounts einer Nummer (z.B. `phone_instagram_accounts.username`). */
     private fun collectAccountUsernames(
         table: String, phoneNumbers: List<String>, schema: Map<String, Set<String>>,
     ): List<String> {
@@ -330,7 +315,6 @@ class FiveMPhoneCascadeService(
         )
     }
 
-    /** IDs (als String) über eine Schlüssel-Spalte sammeln, z.B. Album-IDs per `phone_number`. */
     private fun collectIds(
         table: String, idColumn: String, keyColumn: String, keys: List<String>, schema: Map<String, Set<String>>,
     ): List<String> {
@@ -341,16 +325,16 @@ class FiveMPhoneCascadeService(
         ) { rs -> buildList { while (rs.next()) rs.getString(1)?.let { add(it) } } } ?: emptyList()
     }
 
-    /** Eine Spalte, die an einem über die Nummer gefundenen Schlüssel hängt (Username, Album-ID, …). */
+    /** A column keyed by a value found via the number (username, album id, …). */
     private class KeyColumn(val table: String, val column: String, val values: (PhoneKeys) -> List<String>)
 
     private companion object {
-        /** Tabellen, deren `id` die Charakter-Kennung ist, nicht die Nummer. */
+        /** Tables whose `id` is the character id, not the number. */
         val IDENTIFIER_TABLES = listOf("phone_crypto", "phone_backups", "phone_last_phone")
 
-        /** Abhängige Zeilen der Apps, in Lösch- und Backup-Reihenfolge. */
+        /** Dependent app rows, in delete and backup order. */
         val KEY_COLUMNS = listOf(
-            // Sekundär-IDs (über die Nummer ermittelte Fremdschlüssel)
+            // Secondary ids (foreign keys found via the number)
             KeyColumn("phone_services_messages", "channel_id", PhoneKeys::serviceChannelIds),
             KeyColumn("phone_photo_album_photos", "album_id", PhoneKeys::albumIds),
             KeyColumn("phone_photo_album_members", "album_id", PhoneKeys::albumIds),
@@ -407,7 +391,7 @@ class FiveMPhoneCascadeService(
             KeyColumn("phone_darkchat_members", "username", PhoneKeys::darkchatUsernames),
             KeyColumn("phone_darkchat_messages", "sender", PhoneKeys::darkchatUsernames),
             KeyColumn("phone_darkchat_accounts", "username", PhoneKeys::darkchatUsernames),
-            // Picchat (lbpicchat) — die Kinder hängen am Usernamen, nicht an der Nummer
+            // Picchat (lbpicchat): children hang on the username, not the number
             KeyColumn("lbpicchat_stories_views", "viewer", PhoneKeys::picchatUsernames),
             KeyColumn("lbpicchat_stories_views", "poster", PhoneKeys::picchatUsernames),
             KeyColumn("lbpicchat_stories_views", "story_id", PhoneKeys::picchatStoryIds),

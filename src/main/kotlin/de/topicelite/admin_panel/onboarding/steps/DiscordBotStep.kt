@@ -17,7 +17,7 @@ import java.util.EnumSet
 
 /**
  * Bot token and server ID, with the steps in the Discord Developer Portal and an invite link, plus the switch
- * "this instance sends to Discord" (DOK-004): a second instance sharing the bot must turn it off before it connects.
+ * "this instance sends to Discord": a second instance sharing the bot must turn it off before it connects.
  */
 @Component
 class DiscordBotStep(

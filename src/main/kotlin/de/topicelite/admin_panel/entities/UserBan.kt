@@ -32,15 +32,14 @@ data class UserBan(
     var antiCheatId: String? = "",
     @ManyToOne
     var revokedBy: User? = null,
-    // Verweis auf Original-Ban bei Ban-Evasion (kopierter Ban)
+    // Original ban for ban evasion (copied ban)
     @ManyToOne
     var copiedFromBan: UserBan? = null,
-    // Security-Ban (automatischer Ban durch Security-Check)
+    // Security ban (automatic ban by the security check)
     var securityBan: Boolean = false,
     /**
-     * Ergebnis des Entbannens bei WaveShield (seit 1.86). `null` = nie entbannt oder vor 1.86
-     * entbannt. `FAILED` heißt: im Panel aufgehoben, bei WaveShield **weiter gebannt** — die Akte
-     * zeigt das mit „Erneut senden“.
+     * Result of the unban at WaveShield. `null` = never unbanned or unbanned before the status was tracked.
+     * `FAILED` means lifted in the panel but **still banned** at WaveShield; the user file shows "resend".
      */
     @JdbcTypeCode(SqlTypes.VARCHAR)
     var antiCheatUnbanStatus: AntiCheatUnbanStatus? = null,

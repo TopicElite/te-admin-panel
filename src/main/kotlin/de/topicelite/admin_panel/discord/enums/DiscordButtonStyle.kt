@@ -4,9 +4,8 @@ import de.topicelite.admin_panel.i18n.Translatable
 import net.dv8tion.jda.api.components.buttons.ButtonStyle
 
 /**
- * Farbe eines Buttons in Verifizierungs- und Rollenvergabe-Panels. Link- und Premium-Buttons
- * gibt es hier bewusst nicht — die Panels arbeiten nur mit Custom-ID-Buttons (`te_cm_*`).
- * Name auf der Seite: `discord-admin.button-style.<wert>`.
+ * Color of a button in verification and role panels. Link and premium buttons are deliberately missing: the panels
+ * only use custom-id buttons (`te_cm_*`). Name on the page: `discord-admin.button-style.<value>`.
  */
 enum class DiscordButtonStyle : Translatable {
     PRIMARY,

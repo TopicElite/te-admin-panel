@@ -10,8 +10,8 @@ interface VoiceSupportParticipantRepository : JpaRepository<VoiceSupportParticip
     fun findByChannelIdLongAndDiscordIdLong(channelIdLong: Long, discordIdLong: Long): Optional<VoiceSupportParticipant>
 
     /**
-     * Alle Supporter-Teilnahmen in einem Zeitraum — eine Zeile je Supporter je Channel, also
-     * dieselbe Zähleinheit wie der frühere Wochenzähler. Basis der exakten Voice-Support-Zahl.
+     * All supporter participations in a period: one row per supporter per channel. Basis of the exact voice support
+     * count.
      */
     fun findByIsSupporterTrueAndJoinedAtBetween(
         from: LocalDateTime,

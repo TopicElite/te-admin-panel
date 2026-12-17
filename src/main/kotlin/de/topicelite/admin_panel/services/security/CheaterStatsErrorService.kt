@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 
-/** Macht aus einem fehlgeschlagenen Aufruf eine Zeile in der Fehler-Tabelle **und** einen Discord-Post. */
+/** Turns a failed call into a row in the error table **and** a Discord post. */
 @Service
 class CheaterStatsErrorService(
     private val repository: CheaterStatsApiErrorRepository,
@@ -25,8 +25,8 @@ class CheaterStatsErrorService(
     private val logger = LoggerFactory.getLogger(CheaterStatsErrorService::class.java)
 
     /**
-     * `REQUIRES_NEW` ist zwingend: die Connect-Transaktion kann bei einer Abweisung zurückrollen,
-     * und der Fehler verschwände ausgerechnet dann, wenn er etwas ausgelöst hat.
+     * `REQUIRES_NEW` is mandatory: the connect transaction may roll back on a rejection, and the
+     * error would vanish exactly when it caused something.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     fun record(
@@ -70,8 +70,7 @@ class CheaterStatsErrorService(
                 1
             }
         } catch (e: Exception) {
-            // Das Protokollieren eines Fehlers darf niemals der Grund sein, dass ein Spieler
-            // nicht auf den Server kommt.
+            // Recording an error must never be the reason a player cannot join.
             logger.error("Could not save CheaterStats error: ${e.message}", e)
             1
         }
@@ -96,7 +95,7 @@ class CheaterStatsErrorService(
         }
     }
 
-    /** Entwarnung, sobald ein Endpunkt nach einer Störung wieder antwortet. */
+    /** All-clear as soon as an endpoint answers again after an outage. */
     fun markRecovered(endpoint: CheaterStatsEndpoint) {
         if (throttle.markRecovered(endpoint)) {
             notificationService.sendCheaterStatsApiRestored()
@@ -118,7 +117,7 @@ class CheaterStatsErrorService(
         return true
     }
 
-    /** Der Token steht im Header; die Redaktion schützt, falls er je in die Query gerät. */
+    /** The token is sent as a header; redaction protects in case it ever ends up in the query. */
     private fun redactUrl(url: String?): String? = url
         ?.replace(Regex("(?i)(token|key|authorization)=[^&]*"), "$1=***")
         ?.take(500)

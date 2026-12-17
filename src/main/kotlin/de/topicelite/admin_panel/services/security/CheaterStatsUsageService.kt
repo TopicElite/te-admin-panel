@@ -17,8 +17,8 @@ class CheaterStatsUsageService(
     private val logger = LoggerFactory.getLogger(CheaterStatsUsageService::class.java)
 
     /**
-     * `REQUIRES_NEW` ist zwingend: der Token ist verbraucht, auch wenn die Connect-Transaktion
-     * zurückrollt. Fehler beim Zählen werden geschluckt; die Statistik hält niemanden vom Server fern.
+     * `REQUIRES_NEW` is mandatory: the token is spent even if the connect transaction rolls back.
+     * Counting errors are swallowed; statistics must keep nobody off the server.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     fun record(endpoint: CheaterStatsEndpoint, source: String, tokenCost: Int, failed: Boolean = false) {
@@ -39,8 +39,8 @@ class CheaterStatsUsageService(
                 )
             }
         } catch (e: Exception) {
-            // Kann bei einem Wettlauf auf den Unique-Key passieren (beide Seiten sehen 0 Zeilen
-            // und wollen anlegen). Ein zweiter Versuch auf den Increment reicht.
+            // Race on the unique key (both sides see 0 rows and try to insert). A second
+            // increment attempt is enough.
             try {
                 repository.increment(today, endpoint, source, tokenCost, errorDelta)
             } catch (retry: Exception) {

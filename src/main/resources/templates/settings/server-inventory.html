@@ -26,7 +26,7 @@
                th:aria-current="${t.slug == activeTab} ? 'page' : null"></a>
         </nav>
 
-        <!-- ─── Dateipfade ─── -->
+        <!-- ─── File paths ─── -->
         <div class="panel-card panel-card--padded">
             <h2 class="t-h3" th:text="#{server.inventory.files}">Dateipfade</h2>
             <p class="t-body t-muted" style="max-width:760px;" th:text="#{server.inventory.files.hint(${fileOff})}"></p>
@@ -63,7 +63,7 @@
             </form>
         </div>
 
-        <!-- ─── Erweiterungen ─── -->
+        <!-- ─── Extensions ─── -->
         <div class="panel-card panel-card--padded">
             <h2 class="t-h3" th:text="#{server.inventory.extensions}">Item-Erweiterungen</h2>
             <p class="t-body t-muted" style="max-width:760px;" th:text="#{server.inventory.extensions.hint}"></p>

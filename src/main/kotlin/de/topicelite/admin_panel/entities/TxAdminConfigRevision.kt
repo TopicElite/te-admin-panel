@@ -17,12 +17,12 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Ein Stand einer txAdmin-Config — **der Inhalt nach** der Aktion, dazu der Diff zum Stand davor.
- * Zurückrollen schreibt [content] einer älteren Zeile zurück (und erzeugt dabei eine neue Zeile).
+ * One revision of a txAdmin config: **the content after** the action, plus the diff to the previous state.
+ * Rolling back writes [content] of an older row back (and creates a new row doing so).
  *
- * ⚠️ [content] enthält bei `secrets.cfg` und `webhooks.cfg` Geheimwerte im Klartext. Angezeigt wird er
- * nur, wer die Datei selbst sehen darf (`TxAdminConfigService.requireFile`) — nie im allgemeinen
- * Panel-Protokoll, dort steht nur der Pfad.
+ * ⚠️ For `secrets.cfg` and `webhooks.cfg`, [content] holds secrets in plain text. It is shown only to those
+ * who may see the file itself (`TxAdminConfigService.requireFile`), never in the general panel log, which
+ * only has the path.
  */
 @Entity
 @Table(indexes = [Index(columnList = "file_id,createdAt")])
@@ -35,14 +35,14 @@ data class TxAdminConfigRevision(
     var content: String = "",
     @Column(length = 64)
     var sha256: String = "",
-    /** Unified Diff zum vorigen Stand; leer beim allerersten Stand. */
+    /** Unified diff to the previous state; empty for the very first state. */
     @Column(length = Length.LONG32)
     var diff: String = "",
     var linesAdded: Int = 0,
     var linesRemoved: Int = 0,
     @Column(length = Length.LONG32)
     var comment: String = "",
-    /** `null` bei [TxAdminConfigAction.INITIAL]/[TxAdminConfigAction.EXTERNAL] — der Urheber ist unbekannt. */
+    /** `null` for [TxAdminConfigAction.INITIAL]/[TxAdminConfigAction.EXTERNAL]: the author is unknown. */
     @ManyToOne
     var createdBy: User? = null,
     var createdAt: LocalDateTime = utcNow(),

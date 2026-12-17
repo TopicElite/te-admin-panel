@@ -32,9 +32,8 @@ internal class PlateScanner(
 ) {
 
     /**
-     * Tabellen, in denen [plate] in einer Spalte mit `plate` im Namen steht — schnell genug für jeden
-     * Tastendruck. `null` = Datenbank nicht erreichbar, bewusst nicht `emptyList()`: sonst sähe ein
-     * DB-Ausfall wie „Kennzeichen ist frei" aus.
+     * Tables where [plate] stands in a column with `plate` in its name; fast enough for every keystroke. `null` =
+     * database unreachable, deliberately not `emptyList()`: an outage would otherwise look like "plate is free".
      */
     fun quickConflicts(plate: String): List<String>? {
         val columns = plateNamedColumns() ?: return null
@@ -50,12 +49,12 @@ internal class PlateScanner(
     }
 
     /**
-     * Fundstellen je Kennzeichen in der ganzen Game-DB, ein Durchlauf für alle [plates] (der Scan ist
-     * der teure Teil). `null` = DB nicht erreichbar.
+     * Hits per plate in the whole game database, one pass for all [plates] (the scan is the expensive part). `null` =
+     * database unreachable.
      */
     fun scan(plates: List<String>): Map<String, PlateScanResult>? {
         if (plates.isEmpty()) return emptyMap()
-        // Das kürzeste Kennzeichen entscheidet: eine Spalte, die auch nur eines fassen kann, gehört dazu.
+        // The shortest plate decides: a column that can hold even one of them is included.
         val exactColumns = plateNamedColumns(minLength = plates.minOf { it.trim().length.coerceAtLeast(1) }) ?: return null
         val embedColumns = textColumns(minLength = MIN_EMBED_LENGTH) ?: return null
 
@@ -76,9 +75,9 @@ internal class PlateScanner(
     }
 
     /**
-     * Spalten aus [occurrences], in denen [plate] auf der Transaktions-Connection noch steht —
-     * mit derselben Bedingung wie Scan und `UPDATE` ([scope]), sonst meldete eine Chatnachricht mit
-     * dem Kennzeichen als Wort einen Rest und rollte zurück.
+     * Columns from [occurrences] where [plate] still stands on the transaction connection, with the same condition as
+     * scan and `UPDATE` ([scope]); otherwise a chat message with the plate as a word would report a leftover and roll
+     * back.
      */
     fun remainingIn(conn: Connection, occurrences: List<PlateOccurrence>, plate: String): Set<String> {
         val hits = mutableSetOf<String>()
@@ -140,11 +139,11 @@ internal class PlateScanner(
         }
 
     /**
-     * Spalten, deren **Name** ein Kennzeichen ankündigt — die Menge, in der ein Wert das Kennzeichen
-     * *selbst* sein kann. Der Name ist das einzige belastbare Kriterium: eine `varchar(8)`-Spalte
-     * allein sagt nichts. Dazu die exakten Verweise der Zuordnung, ohne die `ignored`.
+     * Columns whose **name** announces a plate: the set in which a value can be the plate *itself*. The name is the
+     * only reliable criterion; a `varchar(8)` column alone says nothing. Plus the exact references of the mapping,
+     * without the `ignored` ones.
      *
-     * @param minLength zu kurze Spalten können das Kennzeichen nicht enthalten
+     * @param minLength shorter columns cannot hold the plate
      */
     private fun plateNamedColumns(minLength: Int = 1): List<PlateColumn>? = query(
         """
@@ -162,10 +161,9 @@ internal class PlateScanner(
     ) { rs -> readColumns(rs) }
 
     /**
-     * Text-/JSON-Spalten, in denen ein Kennzeichen **in** einem größeren Wert stecken kann — nur in
-     * Tabellen, die selbst eine `plate`-Spalte führen, plus die eingebetteten Verweise der Zuordnung.
-     * Eine Resource, die Kennzeichen in einer Tabelle **ohne** `plate`-Spalte ablegt, gehört als
-     * `embedded`-Verweis in die Zuordnung, sonst findet der Scan sie nicht.
+     * Text/JSON columns where a plate can sit **inside** a larger value: only in tables that have a `plate` column
+     * themselves, plus the embedded references of the mapping. A resource storing plates in a table **without** a
+     * `plate` column belongs into the mapping as an `embedded` reference, otherwise the scan does not find it.
      */
     private fun textColumns(minLength: Int): List<PlateColumn>? {
         val typeFilter = "(c.DATA_TYPE IN ('text','tinytext','mediumtext','longtext','json') " +
@@ -208,7 +206,7 @@ internal class PlateScanner(
 
     data class PlateColumn(val table: String, val column: String)
 
-    /** Die zwei Zweige des Scans: Wert **ist** das Kennzeichen, oder es steckt **in** einem größeren Wert. */
+    /** The two branches of the scan: the value **is** the plate, or it sits **inside** a larger value. */
     enum class ScanBranch(val embedded: Boolean) {
         /** [PlateComparison.exactCondition] on columns with `plate` in the name (uses existing indexes). */
         EXACT(false) {
@@ -238,25 +236,25 @@ internal class PlateScanner(
     }
 
     companion object {
-        /** Spalten je SQL-Statement — sonst hunderte Round-Trips. */
+        /** Columns per SQL statement, otherwise hundreds of round trips. */
         const val SCAN_BATCH_SIZE = 40
 
         /**
-         * Nur Spalten ab dieser Länge können ein Kennzeichen **eingebettet** tragen; alles Kürzere
-         * fasst nichts außer dem Kennzeichen selbst und wird bereits exakt geprüft.
+         * Only columns of at least this length can hold a plate **embedded**; anything shorter holds nothing but the
+         * plate itself and is already checked exactly.
          */
         const val MIN_EMBED_LENGTH = 20
 
         /**
-         * Spaltenname kündigt ein Kennzeichen an. ⚠️ **`template` ausgenommen**, obwohl `plate` darin
-         * steckt — beim Fahrzeug-Löschen hieße ein Treffer dort `DELETE … WHERE template = ?`.
+         * Column name announces a plate. ⚠️ **`template` excluded** although it contains `plate`: on vehicle delete a hit
+         * there would mean `DELETE … WHERE template = ?`.
          *
-         * @param col qualifizierter Spaltenname im jeweiligen `information_schema`-Query
+         * @param col qualified column name in the respective `information_schema` query
          */
         private fun plateNameCondition(col: String): String =
             "((LOWER($col) LIKE '%plate%' AND LOWER($col) NOT LIKE '%template%') OR LOWER($col) LIKE '%kennzeichen%')"
 
-        /** `'table.column', …` für ein `IN (…)`; die Namen haben [de.topicelite.admin_panel.gameschema.SqlIdentifier] passiert. */
+        /** `'table.column', …` for an `IN (…)`; the names have passed [de.topicelite.admin_panel.gameschema.SqlIdentifier]. */
         private fun labelList(entries: List<ReferenceEntry>): String =
             entries.joinToString(", ") { "'${it.label}'" }.ifEmpty { "''" }
 
@@ -270,14 +268,14 @@ internal class PlateScanner(
             }
 
         /**
-         * Backup-, Schreib- und Prüfumfang einer Fundstelle — **eine** Definition, sonst sicherte das
-         * Backup etwas anderes, als geändert wird. Eingebettet mit derselben Kontext-Bedingung wie im Scan.
+         * Backup, write and verification scope of a place, **one** definition, otherwise the backup would save something
+         * other than what is changed. Embedded with the same context condition as in the scan.
          */
         fun scope(occurrence: PlateOccurrence, plate: String, rule: PlateComparison): SqlScope =
             if (occurrence.embedded) SqlScope(occurrence.table, rule.embedCondition(occurrence.column), rule.embedParams(plate))
             else SqlScope(occurrence.table, rule.exactCondition(occurrence.column), rule.exactParams(plate))
 
-        /** Ein Statement für einen Block Spalten: je Spalte und Kennzeichen die Zahl der Treffer (`p0`, `p1`, …). */
+        /** One statement for a block of columns: per column and plate the number of hits (`p0`, `p1`, …). */
         fun scanQuery(branch: ScanBranch, batch: List<PlateColumn>, plates: List<String>, rule: PlateComparison): Pair<String, List<Any>> {
             val union = batch.joinToString(" UNION ALL ") { c ->
                 val counts = plates.indices.joinToString(", ") { i -> "${branch.hitCount(c.column, rule)} AS p$i" }

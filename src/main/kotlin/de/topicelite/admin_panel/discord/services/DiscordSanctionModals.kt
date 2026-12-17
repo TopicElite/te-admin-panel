@@ -23,9 +23,9 @@ import net.dv8tion.jda.api.modals.Modal
  * Modals for `/mod` and the context menus "Discord sanction", "Sanction" and "Add note" (prefix `te_mod_`).
  * Plain logic without Spring, evaluated in [DiscordModerationService]; texts in the system language ([BotTexts]).
  *
- * Höchstens 5 Elemente je Modal ([Modal.MAX_COMPONENTS]): Die Kontextmenüs kennen die Art beim Bauen
- * noch nicht, deshalb steckt sie **mit** der Dauer in einer Radio-Gruppe ([actionOptions]) und die
- * Bann-Bestätigung wird erst beim Absenden geprüft.
+ * At most 5 components per modal ([Modal.MAX_COMPONENTS]): the context menus do not know the kind
+ * when building, so it shares one radio group with the duration ([actionOptions]) and the ban
+ * confirmation is only checked on submit.
  */
 object DiscordSanctionModals {
 
@@ -33,7 +33,7 @@ object DiscordSanctionModals {
     private const val SANCTION_PREFIX = "te_mod_s_"
     private const val NOTE_PREFIX = "te_mod_n_"
 
-    // Custom-IDs der Komponenten
+    // Component custom IDs
     const val TEMPLATE = "template"
     const val REASON = "reason"
     const val DURATION = "duration"
@@ -44,10 +44,10 @@ object DiscordSanctionModals {
     const val NOTE_KIND = "note_kind"
     const val NOTE_TEXT = "note_text"
 
-    /** Gesamtlänge des Grunds (Vorlage + Freitext). */
+    /** Total length of the reason (template + free text). */
     const val REASON_MAX = 400
     const val NOTE_TEXT_MAX = 2000
-    /** Nachrichtenauszug im Modal „Sanktionieren“ (Infotext). */
+    /** Message excerpt in the "Sanction" modal (info text). */
     const val MESSAGE_SNIPPET_MAX = 900
 
     const val TEMPLATE_OTHER = "other"
@@ -81,7 +81,7 @@ object DiscordSanctionModals {
         TIMEOUT_REMOVE("timeoutaufheben"),
         BAN("bann"),
         UNBAN("entbannen"),
-        /** Kontextmenü: Art + Dauer aus der Radio-Gruppe [ACTION]. */
+        /** Context menu: kind + duration from the radio group [ACTION]. */
         CONTEXT("ctx");
 
         companion object {
@@ -89,7 +89,7 @@ object DiscordSanctionModals {
         }
     }
 
-    /** Zerlegte Modal-ID einer Sanktion. [messageChannelIdLong]/[messageIdLong] nur bei „Sanktionieren“. */
+    /** Parsed modal ID of a sanction. [messageChannelIdLong]/[messageIdLong] only for "Sanction". */
     data class SanctionModalId(
         val kind: Kind,
         val target: DiscordId,
@@ -97,7 +97,7 @@ object DiscordSanctionModals {
         val messageIdLong: Long? = null,
     )
 
-    /** Gewählte Sanktion: Timeout mit [minutes] oder Bann mit [deleteMessageHours]. */
+    /** Chosen sanction: timeout with [minutes] or ban with [deleteMessageHours]. */
     data class SanctionChoice(val ban: Boolean, val minutes: Long = 0, val deleteMessageHours: Int = 0)
 
     fun sanctionModalId(kind: Kind, target: DiscordId, message: Message? = null): String =
@@ -265,7 +265,7 @@ object DiscordSanctionModals {
         return bot.get("bot.mod.snippet.header", message.author.id, message.channelId) + "\n$body$files"
     }
 
-    /** Text eines Textfelds bzw. Wert einer Radio-Gruppe, getrimmt; `null` = leer oder nicht vorhanden. */
+    /** Text of a text field or value of a radio group, trimmed; `null` = empty or absent. */
     fun text(event: ModalInteraction, customId: String): String? {
         val mapping = event.getValue(customId) ?: return null
         return runCatching { mapping.asOptionalString }.getOrNull()?.trim()?.ifBlank { null }
@@ -296,7 +296,7 @@ object DiscordSanctionModals {
         return Result.success((if (freeText == null) label else "$label: $freeText").take(REASON_MAX))
     }
 
-    /** Wert der Radio-Gruppe [ACTION] → Sanktion; `null` bei unbekanntem Wert. */
+    /** Value of the radio group [ACTION] → sanction; `null` for an unknown value. */
     fun parseAction(value: String?): SanctionChoice? = when {
         value == null -> null
         value.startsWith(ACTION_TIMEOUT_PREFIX) -> value.removePrefix(ACTION_TIMEOUT_PREFIX).toLongOrNull()

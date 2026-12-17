@@ -30,7 +30,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Hand-made requests that leave out a field the form always sends (blackbox run 15.12.2026, P-001, P-004): the route
+ * Hand-made requests that leave out a field the form always sends: the route
  * answers like for an empty field — the rights check first, then its error banner — or with 400, never with a 500.
  */
 class MissingParametersTest {

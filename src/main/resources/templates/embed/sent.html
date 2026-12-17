@@ -118,7 +118,7 @@
         </div>
     </main>
 
-    <!-- Modal: Bestehende Nachricht aufnehmen -->
+    <!-- Modal: adopt an existing message -->
     <div id="importModal" class="modal-overlay">
         <div class="modal" style="max-width: 820px; width: 96vw; max-height: 90vh; display: flex; flex-direction: column;">
             <div class="modal-header">
@@ -156,7 +156,7 @@
                     </div>
                 </div>
 
-                <!-- Tab: Kanal durchsuchen -->
+                <!-- Tab: search channel -->
                 <div id="impPaneScan" role="tabpanel" aria-labelledby="impTabScan" hidden>
                     <p th:if="${importChannels == null or importChannels.empty}" class="t-body t-muted" style="margin: 0;" th:text="#{embed.sent.import.no-channels}">
                         Für dich ist kein Kanal zum Durchsuchen freigegeben.
@@ -203,7 +203,7 @@
         const CSRF_TOKEN = cfg.dataset.csrfToken;
         const CSRF_HEADER = cfg.dataset.csrfHeader;
 
-        // ─── Datumsanzeige ──────────────────────────────────────────────────
+        // ─── Date display ──────────────────────────────────────────────────
         // createdAt/editedAt arrive as ISO timestamps; everything else stays as it is.
         function formatDt(raw) {
             const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(raw || '');
@@ -388,7 +388,7 @@
             });
         });
 
-        // ─── Import per Link ────────────────────────────────────────────────
+        // ─── Import by link ────────────────────────────────────────────────
         let linkCandidate = null;
 
         document.getElementById('importLinkPreviewBtn').addEventListener('click', async () => {

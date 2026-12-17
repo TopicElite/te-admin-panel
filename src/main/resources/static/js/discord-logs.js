@@ -1,14 +1,13 @@
 /**
- * Discord-Logs (`admin/discord-logs.html`): Helfer für die Ereignis-Tabelle.
+ * Discord logs (`admin/discord-logs.html`): helpers for the event table.
  *
- * - je Kategorie „Alle an" / „Alle aus" und „Kanal für alle" (wirkt nur auf die gerade sichtbaren
- *   Zeilen, also bei aktiver Suche nur auf die Treffer)
- * - Textsuche, die Zeilen und leere Kategorien ausblendet
- * - Zähler „x von y aktiv" je Kategorie und gesamt
- * - Hinweis auf ungespeicherte Änderungen (einmal als Toast, dauerhaft am Speichern-Knopf)
+ * - per category "All on" / "All off" and "Channel for all" (acts only on the visible rows,
+ *   so during a search only on the matches)
+ * - text search that hides rows and empty categories
+ * - counter "x of y active" per category and in total
+ * - hint about unsaved changes (once as a toast, permanently at the save button)
  *
- * Alles rein clientseitig — gespeichert wird erst mit „Ereignisse speichern". Ausgabe nur per
- * textContent.
+ * Purely client side — nothing is stored before "Save events". Output only via textContent.
  */
 (function () {
     'use strict';
@@ -100,7 +99,7 @@
                             select.value = value;
                         }
                     });
-                    // Der Helfer ist kein Feld des Formulars — zurück auf „Kanal für alle …".
+                    // The helper is not a form field — reset it to "Channel for all …".
                     channelAll.value = '';
                     markDirty();
                 });
@@ -120,7 +119,7 @@
 
         if (filter) {
             filter.addEventListener('input', applyFilter);
-            // Enter im Suchfeld soll nichts absenden (das Feld liegt ohnehin außerhalb des Formulars).
+            // Enter in the search field must not submit (the field sits outside the form anyway).
             filter.addEventListener('keydown', function (event) {
                 if (event.key === 'Enter') event.preventDefault();
             });

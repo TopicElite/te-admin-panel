@@ -18,9 +18,9 @@ import org.slf4j.LoggerFactory
 import java.time.LocalDateTime
 
 /**
- * Abgleich der Panel-Einträge mit dem Stand in Discord ([DiscordSanctionService.syncUser],
- * [DiscordSanctionService.syncAll]): Fehlendes nachtragen, Veraltetes als aufgehoben markieren.
- * Ohne Meldung in den Sanktionschat — das ist Buchhaltung, keine neue Sanktion.
+ * Syncs the panel entries with the state in Discord ([DiscordSanctionService.syncUser],
+ * [DiscordSanctionService.syncAll]): adds what is missing, marks stale entries revoked.
+ * No post in the sanction chat: this is bookkeeping, not a new sanction.
  */
 internal class DiscordSanctionSync(
     private val guild: () -> Guild,
@@ -30,7 +30,7 @@ internal class DiscordSanctionSync(
 ) {
     private val logger = LoggerFactory.getLogger(DiscordSanctionService::class.java)
 
-    /** Wer eine Sanktion vergeben hat, laut Audit-Log (hält Discord nur 45 Tage vor). */
+    /** Who issued a sanction, per audit log (Discord keeps it only 45 days). */
     private data class AuditActor(val actor: DiscordId?, val reason: String?)
 
     fun syncUser(user: User, live: DiscordSanctionService.LiveStatus) {
@@ -52,7 +52,7 @@ internal class DiscordSanctionSync(
         }
     }
 
-    /** Alle aktiven Banns und Timeouts in Discord gegen die aktiven Einträge im Panel. */
+    /** All active bans and timeouts in Discord against the active entries in the panel. */
     fun syncAll() {
         val count = SyncCount()
         try {
@@ -74,8 +74,8 @@ internal class DiscordSanctionSync(
     }
 
     private fun syncBans(count: SyncCount) {
-        // forEachAsync holt alle Seiten (complete() nur die erste). NICHT takeRemainingAsync(Int.MAX_VALUE):
-        // das legt vorab eine Liste dieser Größe an und endet in einem OutOfMemoryError.
+        // forEachAsync fetches all pages (complete() only the first). NOT takeRemainingAsync(Int.MAX_VALUE):
+        // it preallocates a list of that size and ends in an OutOfMemoryError.
         val bans = mutableListOf<Guild.Ban>()
         guild().retrieveBanList().forEachAsync { bans.add(it); true }.get()
         val bannedIds = bans.map { it.user.idLong }.toSet()
@@ -92,17 +92,17 @@ internal class DiscordSanctionSync(
     }
 
     /**
-     * Bewusst nicht `checkUserAndCreateByDiscordIdLong`: das fragt für jeden Gebannten (= Nicht-Mitglied)
-     * einzeln Discord ab und läuft bei vielen Banns ins Ratelimit.
+     * Deliberately not `checkUserAndCreateByDiscordIdLong`: it queries Discord individually for every
+     * banned user (= non-member) and runs into the rate limit with many bans.
      */
     private fun bannedUser(ban: Guild.Ban): User =
         userService.getUserByDiscordIdLong(ban.user.discordId)
             ?: userService.save(User(ban.user.name, ban.user.idLong, ban.user.name, bot = ban.user.isBot || ban.user.isSystem))
 
     /**
-     * Nur Mitglieder können einen Timeout haben. `loadMembers` statt `guild.members`: direkt nach dem
-     * Start ist der Cache evtl. unvollständig — fehlende Mitglieder hielte der Abgleich für „nicht mehr
-     * getimeoutet" und höbe ihre Einträge fälschlich auf.
+     * Only members can have a timeout. `loadMembers` instead of `guild.members`: right after startup
+     * the cache may be incomplete, and the sync would treat missing members as "no longer timed out"
+     * and wrongly revoke their entries.
      */
     private fun syncTimeouts(count: SyncCount) {
         val now = utcNow()
@@ -125,7 +125,7 @@ internal class DiscordSanctionSync(
     private fun withFallbackReason(actor: AuditActor?, reason: String?): AuditActor =
         actor?.copy(reason = actor.reason ?: reason) ?: AuditActor(null, reason)
 
-    /** Letzte Audit-Log-Einträge des Typs, je Ziel der jüngste. Leer, wenn das Recht fehlt. */
+    /** Latest audit log entries of the type, the newest per target. Empty if the permission is missing. */
     private fun auditActors(type: ActionType): Map<Long, AuditActor> = try {
         guild().retrieveAuditLogs().type(type).limit(AUDIT_LOOKBACK).complete()
             .filter { type != ActionType.MEMBER_UPDATE || it.getChangeByKey(AuditLogKey.MEMBER_TIME_OUT) != null }
@@ -144,7 +144,7 @@ internal class DiscordSanctionSync(
             affectedUser = user,
             fromUser = fromUser,
             reason = actor?.reason.orEmpty().ifBlank { bot.get("bot.community.sanction.reason-unknown") },
-            // Der echte Zeitpunkt ist unbekannt (Discord liefert ihn beim Bann nicht mit).
+            // The real time is unknown (Discord does not provide it for bans).
             timeStamp = utcNow(),
             endTimeStamp = until,
         ))
@@ -154,7 +154,7 @@ internal class DiscordSanctionSync(
         repository.findByAffectedUserAndTypeAndRevokedFalse(user, type)
             .filter { it.endTimeStamp == null || it.endTimeStamp!!.isAfter(now) }
 
-    /** In Discord nicht mehr aktiv (z. B. aufgehoben, während der Bot offline war). */
+    /** No longer active in Discord (e.g. revoked while the bot was offline). */
     private fun revokeStale(records: List<UserDiscordSanction>) {
         if (records.isEmpty()) return
         val self = userService.checkAndGetSelfUser()
@@ -169,7 +169,7 @@ internal class DiscordSanctionSync(
     }
 
     private companion object {
-        /** Discords Höchstzahl je Audit-Log-Abruf. */
+        /** Discord's maximum per audit log request. */
         const val AUDIT_LOOKBACK = 100
     }
 }

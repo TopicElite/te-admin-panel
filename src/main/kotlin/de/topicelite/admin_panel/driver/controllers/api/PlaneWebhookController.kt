@@ -17,11 +17,11 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * Nimmt Webhooks von Plane entgegen und spiegelt sie in den Discord-Thread.
+ * Receives Plane webhooks and mirrors them into the Discord thread.
  *
- * Sicherheit haengt nicht an einer Firewall: ohne Webhook-Secret nimmt der Endpunkt nichts an (503),
- * und jede Zustellung muss eine gueltige `X-Plane-Signature` tragen (HMAC-SHA256 ueber die **rohen
- * Bytes** des Rumpfes, laufzeitkonstant verglichen). Ist das Modul aus, antwortet die Route mit 404.
+ * Security does not depend on a firewall: without a webhook secret the endpoint accepts nothing (503),
+ * and every delivery must carry a valid `X-Plane-Signature` (HMAC-SHA256 over the **raw bytes** of the
+ * body, compared in constant time). With the module off the route answers 404.
  */
 @RestController
 @RequestMapping("/api/plane")

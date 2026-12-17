@@ -27,14 +27,14 @@ import java.time.OffsetDateTime
 import java.util.concurrent.TimeUnit
 
 /**
- * Discord-Timeout und -Bann: ausführen, aufheben und im Panel protokollieren (`user_discord_sanction`).
+ * Discord timeout and ban: apply, revoke and record in the panel (`user_discord_sanction`).
  *
- * Drei Wege schreiben hier hinein — Panel ([timeout]/[ban]/…), Spam-Falle ([recordSpamTrapTimeout])
- * und direkt in Discord vergebene Sanktionen über das Audit-Log ([recordTimeoutFromDiscord] …).
- * Jede neue Sanktion und jede Aufhebung geht zusätzlich in den Sanktionschat.
+ * Three paths write here: the panel ([timeout]/[ban]/…), the spam trap ([recordSpamTrapTimeout])
+ * and sanctions given directly in Discord via the audit log ([recordTimeoutFromDiscord] …).
+ * Every new sanction and every revocation also goes to the sanction chat.
  *
- * Bewusst **ohne** `@Transactional` auf Klassenebene: Die Discord-Aufrufe dauern, eine offene
- * Transaktion hielte so lange eine DB-Verbindung fest. Gespeichert wird erst nach dem Discord-Erfolg.
+ * Deliberately **without** class-level `@Transactional`: the Discord calls take time and an open
+ * transaction would hold a DB connection that long. Saving happens only after Discord succeeded.
  */
 @Service
 class DiscordSanctionService(
@@ -52,8 +52,8 @@ class DiscordSanctionService(
     private val sync = DiscordSanctionSync({ guild }, repository, userService, bot)
 
     /**
-     * Ergebnis einer Panel-Aktion; [code] wird als `discordOk`/`discordError`-Parameter an die Seite gereicht
-     * (Discord-Antworten übersetzen ihn selbst). [message] ist nur ein englischer Klartext für Logs.
+     * Result of a panel action; [code] is passed to the page as `discordOk`/`discordError` parameter
+     * (Discord replies translate it themselves). [message] is only an English plain text for logs.
      */
     enum class Result(val code: String, val message: String, val success: Boolean = false) {
         TIMEOUT_SET("timeout", "Discord timeout set.", true),
@@ -70,27 +70,27 @@ class DiscordSanctionService(
         FAILED("failed", "The Discord action failed. See the server log for details."),
     }
 
-    /** Der aktuelle Stand in Discord — nicht aus der DB, die kennt Sanktionen von vor der Einführung nicht. */
+    /** The current state in Discord, not from the DB, which does not know sanctions from before recording started. */
     data class LiveStatus(
         val inGuild: Boolean,
         val timedOutUntil: LocalDateTime?,
-        /** `null` = unbekannt (Discord nicht erreichbar oder Bot ohne Bann-Recht). */
+        /** `null` = unknown (Discord unreachable or bot without ban permission). */
         val banned: Boolean?,
         val banReason: String?,
     )
 
     /**
-     * Beweise zu einer Sanktion aus Discord (`/mod`, Kontextmenüs): [links] werden in
-     * `UserDiscordSanction.evidence` gespeichert und in der Sanktionschat-Meldung verlinkt, [posted]
-     * sind die dafür gesendeten eigenen Nachrichten — scheitert die Discord-Aktion, werden sie wieder
-     * gelöscht. [note] = Hinweis für die Meldung (z. B. nicht übernommene Dateien).
+     * Evidence for a sanction from Discord (`/mod`, context menus): [links] are stored in
+     * `UserDiscordSanction.evidence` and linked in the sanction chat post, [posted] are our own
+     * messages sent for it; if the Discord action fails they are deleted again. [note] = hint for
+     * the post (e.g. files not taken over).
      */
     data class Evidence(val links: List<String>, val posted: List<Message> = emptyList(), val note: String? = null)
 
     /**
-     * Sammelt die Beweise erst **nach** allen Vorprüfungen und dem Rate-Limit, aber **vor** der
-     * Discord-Aktion — ein Bann mit „Nachrichten löschen“ entfernt sonst die gemeldete Nachricht samt
-     * Anhängen, bevor sie kopiert ist. Läuft auf dem Thread des Aufrufers (darf blockieren).
+     * Collects the evidence only **after** all pre-checks and the rate limit, but **before** the
+     * Discord action: a ban with "delete messages" would otherwise remove the reported message and
+     * its attachments before they are copied. Runs on the caller's thread (may block).
      */
     fun interface EvidenceCollector {
         fun collect(): Evidence
@@ -99,7 +99,7 @@ class DiscordSanctionService(
     fun getAllByAffectedUser(user: User): MutableList<UserDiscordSanction> =
         repository.findByAffectedUserOrderByTimeStampDesc(user)
 
-    /** Gehört der Eintrag zu diesem User? Schützt die Revoke-Routen vor einer fremden ID in der URL. */
+    /** Does the entry belong to this user? Protects the revoke routes from a foreign ID in the URL. */
     fun belongsTo(sanctionId: Long, user: User): Boolean =
         repository.findById(sanctionId).map { it.affectedUser?.id == user.id }.orElse(false)
 
@@ -152,7 +152,7 @@ class DiscordSanctionService(
         }
     }
 
-    /** [deleteMessageHours] = Nachrichten der letzten X Stunden löschen (0–168, Discord-Grenze 7 Tage). */
+    /** [deleteMessageHours] = delete messages of the last X hours (0–168, Discord limit 7 days). */
     fun ban(affected: User, from: User, reason: String, deleteMessageHours: Int, evidenceCollector: EvidenceCollector? = null): Result {
         if (!discordGateway.sendsToDiscord()) return Result.SENDING_DISABLED
         if (isSelfOrBot(affected, from)) return Result.SELF
@@ -193,7 +193,7 @@ class DiscordSanctionService(
         }
     }
 
-    /** Die Spam-Falle hat bereits getimeoutet — hier nur protokollieren und melden. */
+    /** The spam trap already applied the timeout; only record and report here. */
     fun recordSpamTrapTimeout(member: Member, trapChannelIdLong: Long, until: OffsetDateTime, messageContent: String, deletedMessages: Int) {
         val affected = userService.checkUserAndCreateByDiscordIdLong(member.discordId, member.user.name) ?: return
         val saved = repository.save(UserDiscordSanction(
@@ -237,7 +237,7 @@ class DiscordSanctionService(
         notificationService.sendDiscordSanction(saved)
     }
 
-    /** Entbannt bzw. Timeout aufgehoben direkt in Discord. */
+    /** Unbanned or timeout removed directly in Discord. */
     fun recordRevokeFromDiscord(type: DiscordSanctionType, target: DiscordId, targetName: String?, actor: DiscordId, reason: String?) {
         val affected = userService.checkUserAndCreateByDiscordIdLong(target, targetName) ?: return
         val by = userService.checkUserAndCreateByDiscordIdLong(actor) ?: return
@@ -247,9 +247,9 @@ class DiscordSanctionService(
     }
 
     /**
-     * Gleicht **einen** User mit seinem Live-Status ab (beim Öffnen der Akte): Was in Discord aktiv
-     * ist, aber im Panel fehlt, wird nachgetragen; was im Panel aktiv ist, in Discord aber nicht mehr,
-     * wird als aufgehoben markiert. Ohne Meldung in den Sanktionschat.
+     * Syncs **one** user with their live status (when the record is opened): what is active in
+     * Discord but missing in the panel is added; what is active in the panel but no longer in
+     * Discord is marked revoked. No post in the sanction chat.
      */
     fun syncUser(user: User, live: LiveStatus) {
         if (!discordGateway.sendsToDiscord()) return
@@ -260,15 +260,15 @@ class DiscordSanctionService(
         }
     }
 
-    /** Gleicht den **ganzen** Server ab (Start + nachts, `DiscordSanctionSyncScheduler`). */
+    /** Syncs the **whole** server (startup + nightly, `DiscordSanctionSyncScheduler`). */
     fun syncAll() {
         if (!discordGateway.sendsToDiscord()) return
         sync.syncAll()
     }
 
     /**
-     * Import-Bereich (`ImportWriter`): ein Bann oder Timeout, der in Discord aktiv ist, aber im Panel
-     * fehlt. Ohne Meldung in den Sanktionschat; der echte Zeitpunkt ist unbekannt.
+     * Import (`ImportWriter`): a ban or timeout active in Discord but missing in the panel.
+     * No post in the sanction chat; the real time is unknown.
      */
     fun recordImported(affected: User, from: User, type: DiscordSanctionType, reason: String, until: LocalDateTime?): UserDiscordSanction =
         repository.save(UserDiscordSanction(
@@ -281,7 +281,7 @@ class DiscordSanctionService(
             endTimeStamp = until,
         ))
 
-    /** Markiert alle noch aktiven Einträge des Typs als aufgehoben; abgelaufene Timeouts bleiben unberührt. */
+    /** Marks all still active entries of the type as revoked; expired timeouts stay untouched. */
     private fun revokeActive(affected: User, type: DiscordSanctionType, by: User, reason: String) {
         val now = utcNow()
         repository.findByAffectedUserAndTypeAndRevokedFalse(affected, type)
@@ -305,7 +305,7 @@ class DiscordSanctionService(
         }
     }
 
-    /** Zusatzzeilen für die Sanktionschat-Meldung; `null` ohne Beweise. */
+    /** Extra lines for the sanction chat post; `null` without evidence. */
     private fun evidenceDetails(evidence: Evidence): String? {
         val lines = mutableListOf<String>()
         if (evidence.links.isNotEmpty()) {
@@ -315,7 +315,7 @@ class DiscordSanctionService(
         return lines.takeIf { it.isNotEmpty() }?.joinToString("\n")
     }
 
-    /** Discord-Aktion gescheitert → eigene Beweis-Nachrichten wieder entfernen (keine Waisen im Sanktionschat). */
+    /** Discord action failed → remove our own evidence messages again (no orphans in the sanction chat). */
     private fun discardEvidence(evidence: Evidence) {
         evidence.posted.forEach { message ->
             message.delete().queue(null) { logger.warn("Evidence message ${message.id} not deleted: ${it.message}") }
@@ -334,7 +334,7 @@ class DiscordSanctionService(
 
     private fun isBanned(discordId: DiscordId): Boolean? = lookupBan(discordId).banned
 
-    /** [banned] `null` = unbekannt (Discord nicht erreichbar oder Bot ohne Bann-Recht). */
+    /** [banned] `null` = unknown (Discord unreachable or bot without ban permission). */
     private class BanLookup(val banned: Boolean?, val reason: String? = null)
 
     private fun lookupBan(discordId: DiscordId): BanLookup = try {
@@ -346,7 +346,7 @@ class DiscordSanctionService(
         BanLookup(null)
     }
 
-    /** Im Discord-Audit-Log steht sonst nur der Bot — so sieht man dort, wer im Panel geklickt hat. */
+    /** Otherwise the Discord audit log shows only the bot; this shows who clicked in the panel. */
     private fun auditReason(by: User, reason: String) = "${by.username} (Panel): $reason".take(MAX_AUDIT_REASON)
 
     private fun runDiscord(what: String, action: () -> Result): Result = try {
@@ -360,9 +360,9 @@ class DiscordSanctionService(
 
     private companion object {
         const val BAN_LOOKUP_TIMEOUT_SECONDS = 5L
-        /** Discords Grenze: Nachrichten der letzten 7 Tage. */
+        /** Discord's limit: messages of the last 7 days. */
         const val MAX_DELETE_MESSAGE_HOURS = 168
-        /** Discords Grenze für den Grund im Audit-Log. */
+        /** Discord's limit for the reason in the audit log. */
         const val MAX_AUDIT_REASON = 512
         const val SPAM_CONTENT_MAX = 1000
     }

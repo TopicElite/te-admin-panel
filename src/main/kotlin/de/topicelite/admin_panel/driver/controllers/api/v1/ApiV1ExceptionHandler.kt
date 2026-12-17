@@ -15,9 +15,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 
 /**
- * JSON-Fehler für `/api/v1`. Nur für die Controller in diesem Paket, damit die Browser-Seiten ihre Weiterleitungen behalten.
- * Unerwartete Fehler werden 422 statt 500 — Cloudflare ersetzte den Rumpf einer 5xx-Antwort durch eine eigene Seite.
- * Jeder Handler legt den Fehler-Code für das Nutzungsprotokoll ab (`ApiTokenAuthenticationFilter.DETAIL_ATTRIBUTE`).
+ * JSON errors for `/api/v1`. Only for the controllers in this package, so the browser pages keep their redirects.
+ * Unexpected errors become 422 instead of 500 — a proxy like Cloudflare replaces the body of a 5xx with its own page.
+ * Every handler stores the error code for the usage log (`ApiTokenAuthenticationFilter.DETAIL_ATTRIBUTE`).
  */
 @RestControllerAdvice(basePackages = ["de.topicelite.admin_panel.driver.controllers.api.v1"])
 @Order(Ordered.HIGHEST_PRECEDENCE)

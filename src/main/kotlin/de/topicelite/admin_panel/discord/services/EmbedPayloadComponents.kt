@@ -19,8 +19,8 @@ import net.dv8tion.jda.api.components.thumbnail.Thumbnail
 import java.awt.Color
 
 /**
- * Builder-Payload ↔ Components V2, in beide Richtungen. [read] ist streng: `null` bei allem, was
- * [build] nicht erzeugen kann — lieber „nicht bearbeitbar" als beim Speichern still etwas verlieren.
+ * Builder payload <-> Components V2, both directions. [read] is strict: `null` for anything [build]
+ * cannot produce. Better "not editable" than silently losing something on save.
  */
 internal object EmbedPayloadComponents {
     private val DEFAULT_COLOR = Color(0x5865F2)
@@ -67,7 +67,7 @@ internal object EmbedPayloadComponents {
         return if (buttons.isNotEmpty()) ActionRow.of(buttons) else null
     }
 
-    /** Ein V2-Container → Builder-Payload, `null` bei Unbekanntem. */
+    /** A V2 container to builder payload, `null` on anything unknown. */
     fun read(container: Container): EmbedPayloadDto? {
         if (container.isSpoiler) return null
         val blocks = container.components.map { child -> readChild(child) ?: return null }
@@ -95,7 +95,7 @@ internal object EmbedPayloadComponents {
         return EmbedComponentDto(type = "image", imageItems = items.map { EmbedImageItemDto(it.url) })
     }
 
-    /** Der Builder kennt nur Thumbnail + genau einen Text; ein Button als Accessory (Ticket-Stil) passt nicht. */
+    /** The builder only knows a thumbnail plus exactly one text; a button accessory (ticket style) does not fit. */
     private fun readSection(section: Section): EmbedComponentDto? {
         val thumb = section.accessory as? Thumbnail ?: return null
         if (thumb.isSpoiler || !thumb.description.isNullOrBlank()) return null
@@ -103,7 +103,7 @@ internal object EmbedPayloadComponents {
         return EmbedComponentDto(type = "section", content = text.content, thumbnailUrl = thumb.url)
     }
 
-    /** Nur Link-Buttons ohne Emoji; Custom-ID-Buttons (Ticket-Panel) oder Selects passen nicht. */
+    /** Only link buttons without emoji; custom-ID buttons (ticket panel) or selects do not fit. */
     private fun readLinkButtons(row: ActionRow): EmbedComponentDto? {
         val buttons = row.components.map { component ->
             val button = component as? Button ?: return null

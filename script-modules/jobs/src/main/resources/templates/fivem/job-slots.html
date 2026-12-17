@@ -71,8 +71,8 @@
           th:with="fv=${@jobFactionView.of(faction.jobName, webUser)}, jobDetail=${fv.detail},
                    canViewJobs=${fv.canViewJobs}, canManageJobs=${fv.canManageJobs}">
     <!-- ─── Job (te_jobs) ──────────────────────────────────────── -->
-    <!-- Nur Überblick: bearbeitet wird auf /fivem/jobs/{name}, damit es genau EINEN
-         Bearbeitungsweg gibt (siehe docs/jobs-world.md). -->
+    <!-- Overview only: editing happens on /fivem/jobs/{name}, so there is exactly ONE
+         way to edit (see docs/jobs-world.md). -->
     <div id="faction-tab-job" class="fivem-tab-content" style="display:none;" th:if="${canViewJobs}">
         <div th:if="${jobDetail == null}" class="text-hint" th:text="#{jobs.faction.no-data(${faction.jobName})}">
             Zum Job … liegen keine Daten vor — te_jobs lief auf diesem

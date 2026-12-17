@@ -25,14 +25,14 @@ import java.time.LocalDateTime
 import java.util.HexFormat
 import java.util.concurrent.ConcurrentHashMap
 
-/** Fachlicher Fehler beim Erstellen/Ändern/Widerrufen — [userMessage] geht übersetzt an den Nutzer (`PanelMessages`). */
+/** Domain error on create/update/revoke; [userMessage] goes to the user translated (`PanelMessages`). */
 class ApiTokenException(val userMessage: UiMessage) : RuntimeException(userMessage.toString())
 
 /**
- * Persönliche API-Tokens: Erzeugen (Klartext genau einmal), Prüfen je Anfrage, Widerrufen, Protokoll.
- * Tiefe: `docs/api.md`.
+ * Personal API tokens: creation (plain text exactly once), check per request, revocation, log.
+ * Details: `docs/api.md`.
  *
- * ⚠️ Speichert **nie** den Klartext und schreibt ihn nie ins Log — nur Hash und [ApiToken.displayPrefix].
+ * **Never** stores the plain text and never logs it; only the hash and [ApiToken.displayPrefix].
  */
 @Service
 class ApiTokenService(
@@ -64,9 +64,9 @@ class ApiTokenService(
     }
 
     /**
-     * [owner] = WebUser aus `DiscordOAuth2Service.getWebUser` (Kopie mit **effektiven** Rechten).
-     * Nur Scopes, deren Recht der Besitzer jetzt hat. [allowedIps] = Freitext ([ApiTokenIpAllowList.normalize]),
-     * **Pflicht für jeden Token**.
+     * [owner] = WebUser from `DiscordOAuth2Service.getWebUser` (copy with **effective** rights). Only scopes
+     * whose right the owner has now. [allowedIps] = free text ([ApiTokenIpAllowList.normalize]), **required for
+     * every token**.
      */
     @Transactional
     fun create(
@@ -90,7 +90,7 @@ class ApiTokenService(
         val raw = generateRaw()
         val token = tokenRepository.save(
             ApiToken(
-                // Das geladene Entity, nicht die Kopie mit effektiven Rechten aus getWebUser
+                // The loaded entity, not the copy with effective rights from getWebUser
                 owner = webUserRepository.findById(ownerId).orElseThrow { ApiTokenException(UiMessage("api-token.error.unknown-user")) },
                 name = trimmedName,
                 tokenHash = hash(raw),
@@ -116,14 +116,14 @@ class ApiTokenService(
     }
 
     /**
-     * Scopes und IP-Bindung eines bestehenden Tokens ändern; Hash, Präfix, Name und Ablauf bleiben. **Nur der
-     * Besitzer** — Administratoren widerrufen fremde Tokens, ändern sie aber nicht. Dieselben Regeln wie [create].
-     * [actor] = WebUser aus `getWebUser` (effektive Rechte). Gibt `false` zurück, wenn sich nichts ändert.
+     * Changes scopes and IP binding of an existing token; hash, prefix, name and expiry stay. **Owner only**:
+     * administrators revoke other people's tokens but do not change them. Same rules as [create].
+     * [actor] = WebUser from `getWebUser` (effective rights). Returns `false` when nothing changes.
      */
     @Transactional
     fun update(tokenId: Long, actor: WebUser, scopes: Set<ApiTokenScope>, allowedIps: String?, actorIp: String? = null): Boolean {
         val token = tokenRepository.findById(tokenId).orElse(null)
-        // Fremde Tokens wie unbekannte behandeln: verrät nicht, dass es die ID gibt
+        // Treat other people's tokens like unknown ones: does not reveal that the ID exists
         if (token == null || actor.id == null || token.owner.id != actor.id) throw ApiTokenException(UiMessage("api-token.error.not-found"))
         val now = utcNow()
         if (token.revokedAt != null) throw ApiTokenException(UiMessage("api-token.error.revoked-not-editable"))
@@ -137,7 +137,7 @@ class ApiTokenService(
         val oldIps = token.allowedIps
         if (oldScopes == scopes && oldIps == ips) return false
 
-        // Dieselbe Collection-Instanz behalten: Hibernate gleicht api_token_scope dann sauber ab
+        // Keep the same collection instance so Hibernate reconciles api_token_scope cleanly
         token.scopes.clear()
         token.scopes.addAll(scopes)
         token.allowedIps = ips
@@ -159,7 +159,7 @@ class ApiTokenService(
         return true
     }
 
-    /** Besitzer widerruft den eigenen, ein Administrator jeden. */
+    /** The owner revokes their own token, an administrator any token. */
     @Transactional
     fun revoke(tokenId: Long, actor: WebUser, reason: String?) {
         val token = tokenRepository.findById(tokenId).orElseThrow { ApiTokenException(UiMessage("api-token.error.not-found")) }
@@ -179,7 +179,7 @@ class ApiTokenService(
         log.info("API token {} ({}) revoked by WebUser {}: {}", tokenId, token.displayPrefix, actor.id, token.revokeReason)
     }
 
-    /** Sperre des Besitzers: alle Tokens endgültig widerrufen. Entsperren holt sie nicht zurück. */
+    /** Owner blocked: revoke all tokens for good. Unblocking does not bring them back. */
     @Transactional
     fun revokeAllForOwner(ownerId: Long, reason: String) {
         val ids = tokenRepository.findUnrevokedIds(ownerId)
@@ -194,8 +194,8 @@ class ApiTokenService(
     }
 
     /**
-     * Prüfung je Anfrage (`ApiTokenAuthenticationFilter`). Lädt Token und Besitzer frisch aus der DB, damit
-     * Widerruf, Sperre, Team-Rolle und Rechteentzug **sofort** wirken.
+     * Check per request (`ApiTokenAuthenticationFilter`). Loads token and owner fresh from the database so
+     * revocation, block, team role and loss of rights take effect **immediately**.
      */
     @Transactional(readOnly = true)
     fun authenticate(raw: String?, ip: String? = null): AuthResult {
@@ -216,7 +216,7 @@ class ApiTokenService(
         return AuthResult.Ok(principalOf(token, tokenId, owner, permissions))
     }
 
-    /** Widerruf, Ablauf und IP-Bindung des Tokens selbst. Ohne gültige Bindung gilt er nirgends (fail-closed). */
+    /** Revocation, expiry and IP binding of the token itself. Without a valid binding it is valid nowhere (fail-closed). */
     private fun refusal(token: ApiToken, tokenId: Long, ip: String?): AuthResult.Denied? {
         if (token.revokedAt != null) return AuthResult.Denied(401, "TOKEN_REVOKED", "Token wurde widerrufen.", tokenId)
         if (!token.expiresAt.isAfter(utcNow())) return AuthResult.Denied(401, "TOKEN_EXPIRED", "Token ist abgelaufen.", tokenId)
@@ -243,7 +243,7 @@ class ApiTokenService(
         administrator = owner.administrator,
     )
 
-    /** Für die Listen: aktiv, ruhend (Besitzer darf gerade nicht), abgelaufen, widerrufen. */
+    /** For the lists: active, dormant (owner currently lacks the right), expired, revoked. */
     fun stateOf(token: ApiToken, now: LocalDateTime = utcNow()): TokenState = when {
         token.revokedAt != null -> TokenState.REVOKED
         !token.expiresAt.isAfter(now) -> TokenState.EXPIRED
@@ -299,8 +299,8 @@ class ApiTokenService(
     }
 
     /**
-     * Strenger als der Browser-Login: ein Token braucht die Team-Rolle **auch bei Admins**. Nur Owner aus
-     * `panel.owners` brauchen keine.
+     * Stricter than the browser login: a token needs the team role **even for admins**. Only owners from
+     * `panel.owners` need none.
      */
     private fun ownerUsable(owner: WebUser): Boolean =
         owner.panelOwner || (!owner.blocked && !owner.icOnly && owner.webUserActive)
@@ -336,25 +336,25 @@ class ApiTokenService(
         private val TOKEN_REGEX = Regex("^${TOKEN_PREFIX}[0-9A-Za-z]{$RANDOM_LENGTH}$")
         private val secureRandom = SecureRandom()
 
-        /** `tep_` + 40 Zeichen Base62 (≈ 238 Bit). `nextInt(62)` ist gleichverteilt, kein Modulo-Bias. */
+        /** `tep_` + 40 Base62 characters (≈ 238 bits). `nextInt(62)` is uniform, no modulo bias. */
         fun generateRaw(random: SecureRandom = secureRandom): String =
             TOKEN_PREFIX + (1..RANDOM_LENGTH).map { ALPHABET[random.nextInt(ALPHABET.length)] }.joinToString("")
 
-        /** SHA-256, hex. Bei 238 Bit Zufall genügt ein schneller Hash; bcrypt kostete jede Anfrage Zeit. */
+        /** SHA-256, hex. With 238 random bits a fast hash suffices; bcrypt would cost time on every request. */
         fun hash(raw: String): String =
             HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8)))
 
         fun looksLikeToken(raw: String?): Boolean = raw != null && TOKEN_REGEX.matches(raw)
 
-        /** Gespeicherte Scopes ∩ Scopes, deren Recht der Besitzer **jetzt** hat. */
+        /** Stored scopes ∩ scopes whose right the owner has **now**. */
         fun effectiveScopes(stored: Set<ApiTokenScope>, permissions: WebUserPermissions, administrator: Boolean): Set<ApiTokenScope> =
             stored.filter { it.allowedFor(permissions, administrator) }.toSet()
 
-        /** Keys in Katalog-Reihenfolge, kommagetrennt — für [ApiTokenChange]. */
+        /** Keys in catalogue order, comma-separated, for [ApiTokenChange]. */
         fun scopeKeys(scopes: Set<ApiTokenScope>): String =
             ApiTokenScope.entries.filter { it in scopes }.joinToString(",") { it.key }
 
-        /** Kurzfassung für `api_token_usage.detail`: „Scopes +a −b; IP x → y“. Voll steht es in [ApiTokenChange]. */
+        /** Short form for `api_token_usage.detail`: "Scopes +a −b; IP x → y". The full change is in [ApiTokenChange]. */
         fun changeSummary(oldScopes: Set<ApiTokenScope>, newScopes: Set<ApiTokenScope>, oldIps: String?, newIps: String?): String {
             val parts = mutableListOf<String>()
             val added = ApiTokenScope.entries.filter { it in newScopes && it !in oldScopes }

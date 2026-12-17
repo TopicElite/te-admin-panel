@@ -9,11 +9,10 @@ import de.topicelite.admin_panel.services.txadmin.TxAdminService
 import org.springframework.stereotype.Service
 
 /**
- * Neustart-Knöpfe der Inventar-Seiten (Items/Shops/Ankauf/Crafting) für den Testserver.
+ * Test server restart buttons of the inventory pages (items, shops, buyback, crafting).
  *
- * Nur noch eine dünne Schicht über [TxAdminService]: Login, Sitzung und Protokoll liegen dort, damit
- * diese Knöpfe und die txAdmin-Seite (`/fivem/txadmin`) sich **eine** txAdmin-Sitzung teilen und
- * beide im selben Protokoll landen. Recht bleibt `canRestartTestServer`.
+ * Thin layer over [TxAdminService], which owns login, session and audit log, so these buttons and the
+ * txAdmin page share **one** txAdmin session and the same log.
  */
 @Service
 class DevServerService(
@@ -27,14 +26,11 @@ class DevServerService(
     fun onlinePlayers(): TxAdminService.PlayerList =
         server()?.let(txAdminService::onlinePlayers) ?: TxAdminService.PlayerList(emptyList(), 0, namesHidden = false, source = "none")
 
-    /** Startet den FXServer neu (txAdmin läuft weiter). */
+    /** Restarts the FXServer; txAdmin keeps running. */
     fun restartServer(by: User): TxAdminClient.ActionResult =
         server()?.let { txAdminService.restartServer(it, by) } ?: noServer
 
-    /**
-     * Startet eine einzelne Resource neu. [resource] muss vom Aufrufer bereits gegen eine
-     * Positivliste geprüft sein — hier kommt niemals freier Text durch.
-     */
+    /** [resource] must already be checked against an allowlist by the caller; never pass free text. */
     fun restartResource(resource: String, by: User): TxAdminClient.ActionResult =
         server()?.let { txAdminService.resourceCommand(it, TxAdminService.ResourceAction.RESTART, resource, by) } ?: noServer
 

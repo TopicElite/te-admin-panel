@@ -3,11 +3,11 @@ package de.topicelite.admin_panel.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * In welche der vier Tabellen von `devcore_smoke/configs` ein Item gehört.
- * `null` am Item = nicht rauchbar. Ein Item steht in genau einer Tabelle.
+ * Which of the four tables of `devcore_smoke/configs` an item belongs to.
+ * `null` on the item = not smokable. An item is in exactly one table.
  */
 enum class SmokeCategory(override val labelKey: String, val luaTable: String) : Translatable {
-    /** Zigarette, Joint, Zigarre, Bong, Vape — Art steht in `smokeType`. */
+    /** Cigarette, joint, cigar, bong, vape; the kind is in `smokeType`. */
     SMOKING_ITEM("inventory.smoke-category.smoking-item", "SmokingItems"),
     CIGARETTE_PACK("inventory.smoke-category.cigarette-pack", "CigarettePack"),
     LIGHTER("inventory.smoke-category.lighter", "Lighters"),

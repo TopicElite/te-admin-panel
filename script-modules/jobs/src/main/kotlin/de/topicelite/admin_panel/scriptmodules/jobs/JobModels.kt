@@ -4,34 +4,34 @@ import de.topicelite.admin_panel.i18n.Translatable
 import java.util.Locale
 
 /**
- * Jobs aus `te_jobs` (Resource im Panel-Repo, `te_jobs/`). Siehe `docs/jobs-world.md`.
+ * Jobs of `te_jobs` (resource `te_jobs/` in this repository). See `docs/jobs-world.md`.
  *
- * Ein Job besteht aus drei Tabellen der Game-DB, alle von `te_jobs`:
- * - `te_jobs` — Name, Label, Whitelist, `managed`, Einstellungen als JSON (`data`) → [JobSettings]
- * - `te_jobs_grades` — Ränge → [JobGrade]
- * - `te_jobs_points` — Standorte → [JobPoint]
- * Jobs, die nur das Framework kennt, spiegelt `te_jobs` beim Start hinein (`managed = 0`).
+ * A job consists of three tables of the game DB, all owned by `te_jobs`:
+ * - `te_jobs`: name, label, whitelist, `managed`, settings as JSON (`data`) → [JobSettings]
+ * - `te_jobs_grades`: grades → [JobGrade]
+ * - `te_jobs_points`: locations → [JobPoint]
+ * Jobs known only to the framework are mirrored by `te_jobs` at start (`managed = 0`).
  */
 
-/** Zeile der Übersicht `/fivem/jobs`. */
+/** Row of the overview `/fivem/jobs`. */
 data class JobListItem(
     val name: String,
     val label: String,
     val whitelisted: Boolean,
     val grades: Int,
     val points: Int,
-    /** `te_jobs` ist Quelle (einmal über te_jobs gespeichert); sonst Spiegel des Frameworks. */
+    /** `te_jobs` is the source (saved once through te_jobs); otherwise a mirror of the framework. */
     val managed: Boolean,
     val type: JobType,
     val members: Int,
     /** `false` = server not reachable: [members] only from the database, online players may be missing. */
     val membersLive: Boolean = true,
 ) {
-    /** `false` = Name aus dem Framework mit Großbuchstaben o. Ä.: `te_jobs` speichert ihn nicht. */
+    /** `false` = name from the framework with capitals or the like: `te_jobs` does not save it. */
     val validName: Boolean get() = JOB_NAME_PATTERN.matches(name)
 }
 
-/** Wie `NAME_PATTERN` in `te_jobs/server/jobs/grades.lua`. Lua vergleicht Jobnamen mit Groß/klein. */
+/** Like `NAME_PATTERN` in `te_jobs/server/jobs/grades.lua`. Lua compares job names case-sensitively. */
 val JOB_NAME_PATTERN = Regex("^[a-z0-9_]+$")
 
 enum class JobType(val luaValue: String, val color: String) : Translatable {
@@ -54,12 +54,12 @@ data class JobGrade(
 )
 
 /**
- * Einstellungen eines Jobs — Abbild von `te_jobs.data` (`{ type, bossGrades, services }`), geprüft von `SaveJobSettings`
+ * Settings of a job, mirror of `te_jobs.data` (`{ type, bossGrades, services }`), checked by `SaveJobSettings`
  * in `te_jobs/server/jobs/exports.lua`. Which types count as faction (faction ban) is a game rule of te_jobs ([JobRules]).
  */
 data class JobSettings(
     val type: JobType = JobType.LEGAL,
-    /** Rang-**Namen** (nicht Nummern) mit Boss-Recht; QBCore/Qbox bekommen daraus `isboss`. */
+    /** Grade **names** (not numbers) with boss rights; QBCore/Qbox derive `isboss` from them. */
     val bossGrades: List<String> = emptyList(),
     /** Own entry of the services app (`services`); `null` = te_jobs uses `services.directory` of its config. */
     val services: JobServices? = null,
@@ -173,7 +173,7 @@ data class JobPoint(
     val heading: Double,
     val radius: Double,
     val minGrade: Int,
-    // Lager
+    // Stash
     val slots: Int?,
     val maxWeight: Int?,
     val shared: Boolean,
@@ -189,12 +189,12 @@ data class JobDetail(
     val name: String,
     val label: String,
     val whitelisted: Boolean,
-    /** `te_jobs` ist Quelle; `false` = Spiegel, beim ersten Speichern übernommen. */
+    /** `te_jobs` is the source; `false` = mirror, taken over on the first save. */
     val managed: Boolean,
     val grades: List<JobGrade>,
     val settings: JobSettings,
     val points: List<JobPoint>,
-    /** Belegung je Rang (aktiver Job der Charaktere, über die Schema-Zuordnung). */
+    /** Occupancy per grade (active job of the characters, through the schema mapping). */
     val membersByGrade: Map<Int, Int>,
     /** `false` = server not reachable: [membersByGrade] only from the database, online players may be missing. */
     val membersLive: Boolean = true,

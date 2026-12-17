@@ -22,10 +22,9 @@ interface FactionDocEntryRepository : JpaRepository<FactionDocEntry, Long> {
     fun findAllActiveWithFactions(): List<FactionDocEntry>
 
     /**
-     * **`MEMBER OF`, NICHT `JOIN e.factions f WHERE f = :faction`.**
-     * Ein Join in der WHERE-Klausel beschneidet dieselbe Collection, die per `JOIN FETCH`
-     * geladen wird — der Eintrag käme dann nur noch mit der gefilterten Fraktion zurück und
-     * die Chips in der UI würden die übrigen beteiligten Fraktionen verschlucken.
+     * **`MEMBER OF`, NOT `JOIN e.factions f WHERE f = :faction`.**
+     * A join in the WHERE clause trims the same collection that `JOIN FETCH` loads: the entry would come back
+     * with only the filtered faction, and the chips in the UI would drop the other factions involved.
      */
     @Query(
         """

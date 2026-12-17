@@ -8,13 +8,13 @@ import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.UnknownHostException
 
-/** Liest die Antworten von `te_bridge` für [FiveMApiService]. Reine Funktionen ohne Transport. */
+/** Parses the replies of `te_bridge` for [FiveMApiService]. Pure functions without transport. */
 internal object BridgeReplies {
 
-    /** So viele Zeichen einer fremden Antwort landen höchstens in Log oder Meldung. */
+    /** Maximum number of characters of a foreign reply that end up in a log or message. */
     const val PREVIEW_LENGTH = 200
 
-    /** Fehlertext von `te_staff:anticheatUnban`, wenn `WaveShield:unbanPlayer` false liefert (ID unbekannt). */
+    /** Error text of `te_staff:anticheatUnban` when `WaveShield:unbanPlayer` returns false (unknown ID). */
     const val UNBAN_RETURNED_FALSE = "WaveShield unbanPlayer returned false"
 
     const val UNREADABLE = "Antwort des FiveM-Servers nicht lesbar."
@@ -26,7 +26,7 @@ internal object BridgeReplies {
 
     fun serverErrorText(status: Int) = "FiveM-Server meldet einen Fehler (HTTP $status)."
 
-    /** Zieht `{"error":"…"}` aus einem Fehler-Body; fällt auf den Rohtext zurück. */
+    /** Extracts `{"error":"…"}` from an error body; falls back to the raw text. */
     fun errorReason(body: String?): String {
         if (body.isNullOrBlank()) return DEFAULT_REJECTION
         return runCatching { objectMapper.readTree(body).get("error")?.asText() }
@@ -34,8 +34,8 @@ internal object BridgeReplies {
     }
 
     /**
-     * te_staff antwortet auf `/v1/anticheat/unban` immer mit HTTP 200; ob WaveShield entbannt hat,
-     * steht nur im Body (`success`, `error`).
+     * te_staff always answers `/v1/anticheat/unban` with HTTP 200; whether WaveShield unbanned is only in the
+     * body (`success`, `error`).
      */
     fun antiCheatUnban(body: String?): FiveMApiService.AntiCheatUnbanResult {
         val json = parse(body)
@@ -51,7 +51,7 @@ internal object BridgeReplies {
         }
     }
 
-    /** Antwort von `/v1/bundle/grant`; `null` = nicht lesbar oder ohne `success = true`. */
+    /** Reply of `/v1/bundle/grant`; `null` = unreadable or without `success = true`. */
     fun bundleGrant(body: String?): BundleGrantCallResult.Ok? {
         val node = successful(body) ?: return null
         return BundleGrantCallResult.Ok(
@@ -61,8 +61,8 @@ internal object BridgeReplies {
     }
 
     /**
-     * Antwort von `/v1/stash/remove-item`; `null` = nicht lesbar oder ohne `success = true`.
-     * Fehlt `removed`, gilt die angefragte Menge [requested].
+     * Reply of `/v1/stash/remove-item`; `null` = unreadable or without `success = true`.
+     * Without `removed`, the requested amount [requested] counts.
      */
     fun stashRemove(body: String?, requested: Int): StashRemoveCallResult? {
         val node = successful(body) ?: return null
@@ -75,8 +75,8 @@ internal object BridgeReplies {
     fun maxJobs(body: String?): Int? = body?.let { objectMapper.readTree(it).get("maxJobs") }?.takeIf { it.isNumber }?.asInt()
 
     /**
-     * `true` nur, wenn die Verbindung **gar nicht erst zustande kam** — dann kann der Server die
-     * Anfrage nicht gesehen haben. Ein Read-Timeout (`SocketTimeoutException`) zählt nicht dazu.
+     * `true` only when the connection was **never established**: then the server cannot have seen the request.
+     * A read timeout (`SocketTimeoutException`) does not count.
      */
     fun isConnectFailure(e: Throwable): Boolean =
         generateSequence(e) { it.cause }.any {

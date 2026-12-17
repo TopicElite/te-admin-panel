@@ -15,14 +15,14 @@ import jakarta.persistence.GenerationType
 import org.hibernate.Length
 
 /**
- * Bündnis zwischen zwei Fraktionen („Syndikat x Toyami — eingereicht 05.06., genehmigt 05.06.").
+ * Alliance between two factions.
  *
- * **Zwei FKs statt n:m.** Ein Bündnis ist fachlich immer genau ein Paar; eine Zwischentabelle
- * würde Dreier-Bündnisse zulassen, die es nicht gibt, und „alle Bündnisse von X" zum Umweg machen.
- * So ist es ein `WHERE factionA = :f OR factionB = :f`.
+ * **Two FKs instead of n:m.** An alliance is always exactly one pair; a join table would allow three-way
+ * alliances that do not exist and make "all alliances of X" a detour. This way it is
+ * `WHERE factionA = :f OR factionB = :f`.
  *
- * Das Paar wird beim Anlegen im Service deterministisch sortiert (kleinere `id` → [factionA]),
- * sonst entstehen A/B- und B/A-Duplikate, die kein Duplikat-Check mehr findet.
+ * The service sorts the pair deterministically on creation (smaller `id` → [factionA]); otherwise A/B and
+ * B/A duplicates would slip past every duplicate check.
  */
 @Entity
 data class FactionAlliance(
@@ -35,7 +35,7 @@ data class FactionAlliance(
     var submittedAt: LocalDate? = null,
     var approvedAt: LocalDate? = null,
     var endedAt: LocalDate? = null,
-    /** Auflagen als Freitext („Reines Geschäftsbündnis — keine gemeinsamen Aktionen gegen das PD"). */
+    /** Conditions as free text (e.g. "business alliance only, no joint actions against the PD"). */
     @Column(length = Length.LONG32)
     var conditions: String? = null,
     @Column(length = Length.LONG32)
@@ -46,12 +46,10 @@ data class FactionAlliance(
     var decidedBy: WebUser? = null,
     var createdAt: LocalDateTime = utcNow(),
     /**
-     * Discord-Nachricht, aus der dieser Eintrag beim einmaligen Import stammt.
+     * Discord message this entry came from in the one-time import; `null` = created in the panel.
      *
-     * `null` = im Panel angelegt.
-     *
-     * Zugleich der Idempotenz-Schlüssel: der Import überspringt Nachrichten, zu denen schon ein
-     * Eintrag existiert — er lässt sich damit gefahrlos wiederholen.
+     * Also the idempotency key: the import skips messages that already have an entry, so it can be
+     * repeated safely.
      */
     var sourceMessageId: Long? = null,
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)

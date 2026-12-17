@@ -9,9 +9,9 @@ import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 
 /**
- * Arbeitet die offenen Bewertungs-Threads ab: drei Erinnerungen, Löschen nach der Frist (setting
- * `support-ratings.deadline-hours`, default 72 h: reminders after 24 h, 48 h and 60 h). Der Stand liegt in
- * `support_rating`, ein Panel-Neustart verliert also nichts.
+ * Works through the open rating threads: three reminders, deletion after the deadline (setting
+ * `support-ratings.deadline-hours`, default 72 h: reminders after 24 h, 48 h and 60 h). The state lives
+ * in `support_rating`, so a panel restart loses nothing.
  */
 @BelongsToModule("support-ratings")
 @Service
@@ -22,11 +22,11 @@ class SupportRatingScheduler(
 ) {
     private val logger = LoggerFactory.getLogger(SupportRatingScheduler::class.java)
 
-    // fixedDelay statt cron — eine Zeitzone ist hier ohne Bedeutung. initialDelay gibt JDA Zeit.
+    // fixedDelay instead of cron: a time zone is meaningless here. initialDelay gives JDA time.
     @Scheduled(fixedDelay = 5 * 60_000L, initialDelay = 2 * 60_000L)
     fun tick() {
         if (!discordGateway.sendsToDiscord()) return
-        // Ohne Verbindung ist der Thread-Cache leer — dann sähe jeder Thread wie gelöscht aus.
+        // Without a connection the thread cache is empty, and every thread would look deleted.
         if (!supportRatingDiscordService.isConnected()) return
 
         val now = supportRatingService.now()

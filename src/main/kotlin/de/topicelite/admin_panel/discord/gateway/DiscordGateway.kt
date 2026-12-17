@@ -40,7 +40,7 @@ data class DiscordCredentials(val token: String, val guildId: Long)
 
 /**
  * Thrown by [DiscordGateway.requireGuild] while the bot is not connected. Controllers turn it into
- * the page "Bot nicht eingerichtet" (`DiscordUnavailableHandler`), scheduled jobs into one log line
+ * the "bot not set up" page (`DiscordUnavailableHandler`), scheduled jobs into one log line
  * (`DiscordAwareSchedulingConfig`).
  */
 class DiscordUnavailableException(val status: DiscordGatewayStatus) :
@@ -52,7 +52,7 @@ fun interface JdaConnector {
 }
 
 /**
- * The single owner of the JDA connection (replaces the former `JDA`/`Guild` beans).
+ * The single owner of the JDA connection.
  *
  * - Starts after the application is ready, as soon as token **and** guild ID are set, and rebuilds
  *   itself when one of them changes ([SettingChangedEvent]). The panel itself starts without a bot.
@@ -186,7 +186,7 @@ class DiscordGateway internal constructor(
     }
 
     /**
-     * Setting "Diese Instanz sendet an Discord": posting, granting roles, answering interactions and
+     * Setting "This instance sends to Discord": posting, granting roles, answering interactions and
      * syncing slash commands. Off on an instance that shares its bot with another one.
      */
     fun sendsToDiscord(): Boolean = sendsToDiscordSetting()

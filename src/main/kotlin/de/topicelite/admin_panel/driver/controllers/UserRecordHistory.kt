@@ -13,7 +13,7 @@ import de.topicelite.admin_panel.entities.UserWarn
 import de.topicelite.admin_panel.models.ActivityItem
 import org.hibernate.Hibernate
 
-/** Was in der Akte (`/user/{discordIdLong}/view`) als Verlauf zusammenläuft. */
+/** What the record (`/user/{discordIdLong}/view`) combines into its history. */
 internal class UserRecordHistory(
     val warns: List<UserWarn>,
     val tempBans: List<UserTempBan>,
@@ -24,7 +24,7 @@ internal class UserRecordHistory(
     val observations: List<UserObservationHistory>,
     val immigrationLogs: List<ImmigrationLog>,
 ) {
-    /** Avatare der beteiligten Teammitglieder rendert das Template nach dem Ende der Transaktion. */
+    /** The template renders the involved team members' avatars after the transaction ends. */
     fun initializeAvatars() {
         (warns.flatMap { listOfNotNull(it.fromUser, it.revokedBy) } +
             tempBans.flatMap { listOfNotNull(it.fromUser, it.revokedBy) } +
@@ -37,7 +37,7 @@ internal class UserRecordHistory(
             .forEach { Hibernate.initialize(it.webUser) }
     }
 
-    /** Alles aus dem Verlauf und die Discord-/FiveM-Ereignisse des Users, neueste zuerst. */
+    /** Everything from the history plus the user's Discord/FiveM events, newest first. */
     fun activities(user: User): List<ActivityItem> {
         val activities = mutableListOf<ActivityItem>()
         warns.forEach { activities.add(ActivityItem.fromWarn(it)) }
@@ -57,7 +57,7 @@ internal class UserRecordHistory(
     }
 }
 
-/** Reiter „Reports“ der Akte (`user/view.html`): Zähler, Report-Verbot und die letzten Reports. */
+/** "Reports" tab of the record (`user/view.html`): counters, report ban and the latest reports. */
 data class ReportRecordInfo(
     val block: IngameReportBlock?,
     val asReporter: Long,
@@ -67,5 +67,5 @@ data class ReportRecordInfo(
     val rows: List<ReportRecordRow>,
 )
 
-/** Ein Report in der Akte; [reporter] = der Spieler hat ihn selbst gemeldet, sonst wurde er darin erfasst. */
+/** A report in the record; [reporter] = the player filed it, otherwise they were captured in it. */
 data class ReportRecordRow(val report: IngameReport, val reporter: Boolean)

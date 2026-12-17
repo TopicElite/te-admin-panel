@@ -16,15 +16,15 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Führt die beiden Mitglieder-Quellen einer Fraktion zusammen:
+ * Merges the two member sources of a faction:
  *
- *  1. **Job** — live aus der FiveM-Game-DB (`users.job`, exakter Vergleich). Nichts davon wird
- *     im Panel gespiegelt; wer den Job wechselt, verschwindet automatisch aus der Liste.
- *  2. **Manuell** — [FactionMember]-Zeilen. Nötig für illegale Fraktionen (es gibt keine
- *     Gang-Tabelle in der Game-DB) und für Sonderfälle.
+ *  1. **Job**: live from the FiveM game DB (`users.job`, exact match). Nothing is mirrored in the
+ *     panel; whoever changes jobs drops out of the list automatically.
+ *  2. **Manual**: [FactionMember] rows. Needed for illegal factions (the game DB has no gang table)
+ *     and for special cases.
  *
- * Ist ein Charakter in beiden Quellen, erscheint er **einmal** mit Quelle `BOTH`; Rolle und
- * Notiz aus dem manuellen Eintrag gewinnen, der Rang kommt weiter aus `job_grades`.
+ * A character in both sources appears **once** with source `BOTH`; role and note come from the
+ * manual entry, the grade still from `job_grades`.
  */
 @Service
 @Transactional
@@ -39,8 +39,8 @@ class FactionMemberService(
 
     @Transactional(readOnly = true)
     fun getMembers(faction: Faction): FactionMembersDto {
-        // null = FiveM-DB nicht erreichbar (nicht: keine Mitglieder). Die Unterscheidung geht
-        // bis in die UI durch, sonst sieht ein DB-Ausfall aus wie eine leere Fraktion.
+        // null = FiveM DB unreachable (not: no members). Carried through to the UI, otherwise a DB
+        // outage looks like an empty faction.
         val jobRows: List<FactionJobMember>? = faction.jobName?.let { fiveMFactionQueryService.getMembersByJob(it) }
         val dbReachable = faction.jobName == null || jobRows != null
 
@@ -52,7 +52,7 @@ class FactionMemberService(
 
         val rows = mutableListOf<FactionMemberRowDto>()
 
-        // 1) Alles, was über den Job kommt — inkl. der Fälle, die zusätzlich manuell verknüpft sind.
+        // 1) Everything from the job, including characters that are also linked manually.
         jobRows?.forEach { live ->
             val manualEntry = manualByIdentifier[live.identifier]
             rows += toRow(
@@ -62,15 +62,15 @@ class FactionMemberService(
             )
         }
 
-        // 2) Manuelle Einträge, die NICHT schon über den Job drin sind.
+        // 2) Manual entries NOT already covered by the job.
         val jobIdentifiers = jobRows?.map { it.identifier }?.toSet() ?: emptySet()
         manual.filter { it.characterIdentifier !in jobIdentifiers }.forEach { entry ->
             val live = liveByIdentifier[entry.characterIdentifier]
             rows += if (live != null) {
                 toRow(live = live, manualEntry = entry, source = MemberSource.MANUAL)
             } else {
-                // Charakter existiert in der Game-DB nicht mehr → Namens-Snapshot anzeigen,
-                // statt die Zeile stillschweigend zu verlieren.
+                // Character no longer in the game DB: show the name snapshot instead of silently
+                // dropping the row.
                 FactionMemberRowDto(
                     memberId = entry.id,
                     identifier = entry.characterIdentifier,
@@ -106,9 +106,9 @@ class FactionMemberService(
         if (factionMemberRepository.existsByFactionAndCharacterIdentifier(faction, trimmed)) {
             throw FactionException(UiMessage("faction.error.already-linked"))
         }
-        // Existenz prüfen, damit keine Karteileiche entsteht. Ist die Game-DB weg, liefert
-        // findCharacter null — dann bricht das Verknüpfen bewusst ab statt zu raten. Eine Kennung, die das
-        // Format trifft, aber zu lang ist, gilt wie bisher als „nicht gefunden“.
+        // Check existence to avoid dead links. If the game DB is down, findCharacter returns null and
+        // linking aborts instead of guessing. An identifier that matches the format but is too long
+        // counts as "not found".
         val live = CharacterId.parse(trimmed)?.let(fiveMFactionQueryService::findCharacter)
             ?: throw FactionException(UiMessage("faction.error.character-not-found", trimmed))
 
@@ -139,13 +139,13 @@ class FactionMemberService(
     }
 
     /**
-     * „Alle Mitglieder entlassen" — nur bei aufgelösten Fraktionen.
+     * "Dismiss all members", only for dissolved factions.
      *
-     * Job-Mitglieder verlieren die Multijob-Anstellung über [CharacterJobService.removeJob], also
-     * genau den Weg der Charakter-Seite (te_bridge, ohne DB-Rückfall: bei nicht erreichbarem Server
-     * scheitert jeder einzeln); war es ihr aktiver Job, setzt das Multijob-Skript seinen Standard-Job. Manuelle Verknüpfungen werden
-     * gelöscht. Ein Fehlschlag bei einem Charakter bricht die anderen nicht ab — er steht im
-     * Ergebnis. Die Namen landen im Verlauf, damit nachvollziehbar bleibt, wer drin war.
+     * Job members lose the multijob employment via [CharacterJobService.removeJob], the same path as the
+     * character page (te_bridge, no DB fallback: with the server unreachable each one fails); if it was
+     * their active job, the multijob script sets its default job. Manual links are deleted. One failed
+     * character does not stop the others; it is listed in the result. The names go into the history
+     * so it stays traceable who was a member.
      */
     fun dismissAll(faction: Faction, webUser: WebUser): DismissAllResult {
         if (faction.status != FactionStatus.DISSOLVED) throw FactionException(UiMessage("faction.error.only-dissolved"))
@@ -158,7 +158,7 @@ class FactionMemberService(
         val failed = mutableListOf<String>()
         if (jobName != null) {
             members.jobRows.forEach { m ->
-                // Zeilen der Anstellungstabelle, so wie gespeichert; eine, die keine Kennung sein kann, scheitert allein.
+                // Rows of the employment table as stored; one that cannot be an identifier fails on its own.
                 val id = CharacterId.orNull(m.identifier)
                 if (id == null) {
                     failed += "${m.name}: ${messages.get("fivem.common.invalid-character")}"

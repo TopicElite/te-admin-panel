@@ -1,8 +1,8 @@
 /* =============================================
    Import (/import/batch/{id})
 
-   Solange ein Import läuft (data-import-running), lädt die
-   Seite alle 4 s neu und zeigt so Fortschritt und Zähler.
+   While an import runs (data-import-running), the page reloads
+   every 4 s and so shows progress and counters.
    ============================================= */
 (function () {
     document.addEventListener('DOMContentLoaded', function () {

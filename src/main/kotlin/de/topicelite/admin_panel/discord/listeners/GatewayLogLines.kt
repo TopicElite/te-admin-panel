@@ -8,10 +8,10 @@ import net.dv8tion.jda.api.entities.Invite
 import net.dv8tion.jda.api.entities.automod.AutoModResponse
 import net.dv8tion.jda.api.utils.MarkdownSanitizer
 
-/** Zeilen der Discord-Logs aus Gateway-Events ([DiscordLogListener]). */
+/** Discord log lines from gateway events ([DiscordLogListener]). */
 internal object GatewayLogLines {
 
-    /** Massenlöschung: so viele Nachrichten werden mit Text gezeigt, der Rest nur gezählt. */
+    /** Bulk delete: this many messages are shown with text, the rest only counted. */
     const val BULK_SHOWN_MAX = 15
     private const val BULK_LINE_MAX = 150
 
@@ -31,7 +31,7 @@ internal object GatewayLogLines {
         else -> "<@$deleterId>"
     }
 
-    /** [cached] = die Nachrichten, die der Zwischenspeicher kennt; [total] = alle gelöschten. */
+    /** [cached] = the messages the cache knows; [total] = all deleted ones. */
     fun bulkDeleteLines(bot: BotTexts, channelId: Long, total: Int, cached: List<DiscordCachedMessage>): List<String> {
         val shown = cached.sortedBy { it.createdAt }.take(BULK_SHOWN_MAX)
         return buildList {
@@ -50,7 +50,7 @@ internal object GatewayLogLines {
         "**" + bot.get("bot.logs.field.after") + ":** " + (new?.let { MarkdownSanitizer.escape(it) } ?: missing),
     )
 
-    /** Laufzeit und Nutzungen kennt nur eine „expandierte" Einladung (Gateway-Create ist es normalerweise). */
+    /** Only an "expanded" invite knows duration and uses (a gateway create usually is one). */
     fun inviteLines(bot: BotTexts, invite: Invite, channelId: Long): List<String> {
         val expanded = invite.isExpanded
         val inviter = invite.inviter

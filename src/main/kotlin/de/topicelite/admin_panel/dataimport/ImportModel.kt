@@ -21,7 +21,7 @@ enum class ImportSource(val defaultPrefix: String, override val labelKey: String
     TXADMIN("[Import txAdmin]", "import.source.txadmin"),
     DISCORD("[Import Discord]", "import.source.discord"),
     /**
-     * Earlier anti-cheat follow-up import (removed 03.12.2026). Kept only so that older batches still
+     * Former anti-cheat follow-up import. Kept only so that older batches still
      * load, show their source and can be undone; nothing creates such a batch any more.
      */
     ANTICHEAT("[Import Anti-Cheat]", "import.source.anticheat"),
@@ -99,7 +99,7 @@ data class ImportRecord(
     val firstJoin: LocalDateTime? = null,
     /** Anti-cheat ban id, kept on the ban so that unbanning reaches the anti-cheat. */
     val antiCheatId: String? = null,
-    /** Extra line under the reason, e.g. "Auslöser unbekannt" for Discord bans older than the audit log. */
+    /** Extra line under the reason, e.g. "trigger unknown" for Discord bans older than the audit log. */
     val remark: String? = null,
 ) {
     /** The Discord ID among the identifiers; only a positive number is one ([hasInvalidDiscordId]). */

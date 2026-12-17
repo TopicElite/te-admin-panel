@@ -5,17 +5,16 @@ import jakarta.persistence.Embeddable
 import org.hibernate.Length
 
 /**
- * Gestaltung einer Components-V2-Nachricht (Begrüßung, Verifizierung, Rollenvergabe):
- * eine Textzeile über dem Kasten ([content]) und darunter ein Container mit Akzentfarbe,
- * Titel, Beschreibung, Thumbnail, Banner und Fußzeile. Platzhalter (`{user}` …) sind in allen
- * Textfeldern und in den Bild-URLs erlaubt — siehe `DiscordPlaceholderService`.
+ * Design of a Components V2 message (welcome, verification, role panel): a text line above the box ([content]) and
+ * below it a container with accent color, title, description, thumbnail, banner and footer. Placeholders (`{user}`
+ * …) are allowed in all text fields and image URLs, see `DiscordPlaceholderService`.
  *
- * Wird je Entity höchstens **einmal** eingebettet; die Spalten heißen daher ohne Präfix
- * (`content`, `title`, …). Bauen tut die Nachricht `DiscordCommunityMessageBuilder`.
+ * Embedded at most **once** per entity, so the columns carry no prefix (`content`, `title`, …).
+ * `DiscordCommunityMessageBuilder` builds the message.
  */
 @Embeddable
 class DiscordMessageDesign(
-    /** Zeile über dem Kasten — z. B. die Begrüßung mit Erwähnung. */
+    /** Line above the box, e.g. the welcome with a mention. */
     @Column(length = Length.LONG32)
     var content: String = "",
 
@@ -25,11 +24,11 @@ class DiscordMessageDesign(
     @Column(length = Length.LONG32)
     var description: String = "",
 
-    /** Kleines Bild rechts neben Titel/Beschreibung; `{user_avatar}` erlaubt. */
+    /** Small image beside title and description; `{user_avatar}` allowed. */
     @Column(length = 1024)
     var thumbnailUrl: String = "",
 
-    /** Banner unter der Beschreibung. */
+    /** Banner below the description. */
     @Column(length = 1024)
     var imageUrl: String = "",
 
@@ -39,11 +38,11 @@ class DiscordMessageDesign(
     @Column(length = 7)
     var accentColor: String = DEFAULT_ACCENT,
 
-    /** false = alle Teile ohne Container (ohne Farbleiste) direkt untereinander. */
+    /** false = all parts stacked without a container (no color bar). */
     var showContainer: Boolean = true,
 ) {
 
-    /** Übernimmt alle Felder aus [other] (für Speichern auf die verwaltete Entity). */
+    /** Copies all fields from [other] (to save onto the managed entity). */
     fun copyFrom(other: DiscordMessageDesign) {
         if (other === this) return
         content = other.content
@@ -57,8 +56,8 @@ class DiscordMessageDesign(
     }
 
     /**
-     * Kürzt alle Texte auf die Spaltenlängen bzw. das Discord-Limit und bringt die Farbe in die
-     * Form `#RRGGBB` (ungültig → Discord-Blau). Rufen die Config-Services vor dem Speichern auf.
+     * Truncates all texts to the column lengths or the Discord limit and normalizes the color to `#RRGGBB` (invalid
+     * → Discord blurple). The config services call it before saving.
      */
     fun normalize() {
         content = content.trim().take(MAX_TEXT)
@@ -75,12 +74,12 @@ class DiscordMessageDesign(
         const val MAX_TITLE = 256
         const val MAX_URL = 1024
         const val MAX_FOOTER = 512
-        /** Discord erlaubt 4000 Zeichen Text je Components-V2-Nachricht. */
+        /** Discord allows 4000 characters of text per Components V2 message. */
         const val MAX_TEXT = 4000
 
         private val HEX = Regex("^#?([0-9a-fA-F]{6})$")
 
-        /** `#rrggbb`/`rrggbb` → `#RRGGBB`, alles andere → [DEFAULT_ACCENT]. */
+        /** `#rrggbb`/`rrggbb` → `#RRGGBB`, anything else → [DEFAULT_ACCENT]. */
         fun normalizeColor(raw: String?): String {
             val match = HEX.matchEntire(raw?.trim() ?: "") ?: return DEFAULT_ACCENT
             return "#" + match.groupValues[1].uppercase()

@@ -6,10 +6,10 @@ import org.springframework.stereotype.Service
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Ticketsuche für das Feld „Plane-Tickets“ an der Deploy-Anfrage.
+ * Ticket search for the "Plane tickets" field of a deploy request.
  *
- * Die Tickets der Deploy-Projekte liegen als Index im Speicher und werden höchstens alle
- * [INDEX_TTL_MS] neu geladen (etwa 8 Anfragen an Plane). Gesucht wird lokal.
+ * The tickets of the deploy projects are kept as an in-memory index, reloaded at most every
+ * [INDEX_TTL_MS] (about 8 requests to Plane). The search itself is local.
  */
 @Service
 class PlaneIssueSearchService(
@@ -78,7 +78,7 @@ class PlaneIssueSearchService(
             .map { it.hit }
     }
 
-    /** Offene Tickets, die zu Changelog-Text oder Pfaden passen. */
+    /** Open tickets matching the changelog text or paths. */
     fun suggest(text: String, paths: List<String>, exclude: Set<String>, limit: Int = 3): List<TicketHit> {
         val resourceNames = paths.flatMap { resourceNamesOf(it) }.toSet()
         val textWords = words(text)
@@ -89,7 +89,7 @@ class PlaneIssueSearchService(
         ) { score(it, resourceNames, textWords) }
     }
 
-    /** Ein Resource-Name aus den Pfaden im Titel zählt stark, gemeinsame Wörter schwächer. */
+    /** A resource name from the paths in the title weighs heavily, shared words less. */
     private fun score(entry: Entry, resourceNames: Set<String>, textWords: Set<String>): Int {
         var score = 0
         resourceNames.forEach { r ->
@@ -100,8 +100,8 @@ class PlaneIssueSearchService(
     }
 
     /**
-     * Doppelte für die Ticket-Übergabe, **ohne zu warten**: das Modal muss binnen 3 Sekunden raus.
-     * Ein veralteter Index wird im Hintergrund neu geladen, diesmal gilt der vorhandene Stand.
+     * Duplicates for the ticket handover, **without waiting**: the modal must go out within 3 seconds.
+     * A stale index is reloaded in the background; this call uses what is there.
      */
     fun suggestCached(text: String, limit: Int = 3): List<TicketHit> {
         if (System.currentTimeMillis() - indexAt >= INDEX_TTL_MS && refreshing.compareAndSet(false, true)) {
@@ -177,7 +177,7 @@ class PlaneIssueSearchService(
         }
     }
 
-    /** Offen = noch nicht begonnen/in Arbeit oder auf einem Schritt der Deploy-Rückmeldung vor „Live“. */
+    /** Open = not started/in progress, or on a deploy feedback step before "Live". */
     private fun isOpen(state: PlaneApiService.StateEntry?): Boolean {
         if (state == null) return false
         val deploySteps = planeConfig.deployStates.let { setOfNotNull(it.testDone, it.deployOpen, it.deployed) }

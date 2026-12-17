@@ -3,15 +3,13 @@ package de.topicelite.admin_panel.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Akzentfarbe des Panels, je WebUser waehlbar.
+ * Accent colour of the panel, chosen per WebUser.
  *
- * Der Enum-Name landet kleingeschrieben als `data-accent` am `<html>`-Element; die tatsaechlichen
- * Farbwerte (`--accent`, abgeleitete Toene via `color-mix()`) stehen ausschliesslich in
- * `static/css/main.css` — [swatchHex] dient NUR den Vorschau-Kacheln auf `/profile/design`
- * und muss mit dem CSS-Wert uebereinstimmen.
+ * The lowercase enum name becomes `data-accent` on the `<html>` element; the actual colour values
+ * (`--accent`, derived shades via `color-mix()`) live only in `static/css/main.css`. [swatchHex] is
+ * ONLY for the preview tiles on `/profile/design` and must match the CSS value.
  *
- * [PANEL] ist der Default: die Akzentfarbe aus Einstellungen → Erscheinungsbild.
- * Name auf der Seite: Nachricht `design.accent.<name>`.
+ * [PANEL] is the default: the accent colour from Settings → Appearance.
  */
 enum class DesignAccent(val swatchHex: String) : Translatable {
     PANEL("#9fb0c6"),

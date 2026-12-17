@@ -11,13 +11,12 @@ interface FactionRepository : JpaRepository<Faction, Long> {
 
     fun existsByNameIgnoreCase(name: String): Boolean
 
-    /** Für die Duplikat-Prüfung beim Umbenennen — die eigene Zeile darf nicht mitzählen. */
+    /** For the duplicate check on rename; the own row must not count. */
     fun existsByNameIgnoreCaseAndIdNot(name: String, id: Long): Boolean
 
     /**
-     * Bewusst `List`, nicht `Optional`: mehrere Fraktionen dürfen denselben Job tragen
-     * (z. B. PD und State Police in einer Übergangsphase) — ein `Optional` würde hier mit
-     * `NonUniqueResultException` fliegen.
+     * Deliberately `List`, not `Optional`: several factions may carry the same job (e.g. PD and State Police
+     * during a transition); an `Optional` would throw `NonUniqueResultException` here.
      */
     fun findByJobName(jobName: String): List<Faction>
 

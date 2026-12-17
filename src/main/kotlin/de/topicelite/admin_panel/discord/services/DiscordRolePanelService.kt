@@ -15,12 +15,12 @@ import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
-/** Ein Button im Speicher-Stand eines Panels (Reihenfolge wie im Panel). */
+/** A button in a panel's in-memory state (order as in the panel). */
 data class RolePanelButtonSnapshot(val id: Long, val roleId: Long, val label: String, val emoji: String)
 
 /**
- * Unveränderlicher Speicher-Stand eines Panels für den Klickpfad vor `replyModal`
- * ([DiscordRolePanelService.snapshot]). Nach dem Absenden liest der Pfad frisch aus der DB.
+ * Immutable in-memory state of a panel for the click path before `replyModal`
+ * ([DiscordRolePanelService.snapshot]). After submit the path reads fresh from the DB.
  */
 data class RolePanelSnapshot(
     val id: Long,
@@ -33,13 +33,13 @@ data class RolePanelSnapshot(
     val dialogDescription: String,
 )
 
-/** Ungültige Eingabe an einem Rollen-Panel; [problem] ist der Text für die Seite. */
+/** Invalid input on a role panel; [problem] is the text for the page. */
 class RolePanelRejected(val problem: UiMessage) : IllegalArgumentException(problem.key)
 
 /**
- * CRUD für Rollenvergabe-Panels und ihre Buttons; Eingabefehler als [RolePanelRejected]. Die
- * Nachrichten-Referenz setzt nur der Publisher über [updateMessageRef]. [snapshot] ist der
- * Speicher-Stand für den Klickpfad vor `replyModal`, jede Änderung verwirft ihn nach dem Commit.
+ * CRUD for role panels and their buttons; input errors as [RolePanelRejected]. Only the publisher
+ * sets the message reference, via [updateMessageRef]. [snapshot] is the in-memory state for the
+ * click path before `replyModal`; every change drops it after the commit.
  */
 @Service
 class DiscordRolePanelService(
@@ -56,7 +56,7 @@ class DiscordRolePanelService(
     @EventListener(ApplicationReadyEvent::class)
     fun warmUpSnapshots() = cache.warmUp()
 
-    /** Speicher-Stand eines Panels — nur im Notfall (leer nach Start/Änderung) ein DB-Zugriff. */
+    /** In-memory state of a panel; DB access only as emergency path (empty after startup/change). */
     fun snapshot(panelId: Long): RolePanelSnapshot? = cache.get()[panelId]
 
     fun getAll(): List<DiscordRolePanel> = repository.findAllByOrderBySortOrderAscIdAsc()
@@ -83,8 +83,8 @@ class DiscordRolePanelService(
     }
 
     /**
-     * Übernimmt nur die Einstellungen auf die gespeicherte Zeile — ein veraltetes Formular kann so
-     * weder Buttons verwerfen noch die Nachrichten-Referenz überschreiben.
+     * Copies only the settings onto the stored row, so a stale form can neither drop buttons nor
+     * overwrite the message reference.
      */
     @Transactional
     fun save(panel: DiscordRolePanel, editorName: String): DiscordRolePanel {
@@ -120,7 +120,7 @@ class DiscordRolePanelService(
         return managed
     }
 
-    /** Löscht Panel samt Buttons (Cascade). Die Discord-Nachricht löscht vorher der Publisher. */
+    /** Deletes the panel with its buttons (cascade). The publisher deletes the Discord message first. */
     @Transactional
     fun delete(id: Long) {
         repository.deleteById(id)
@@ -173,7 +173,7 @@ class DiscordRolePanelService(
         return button
     }
 
-    /** Entfernt den Button und nummeriert die restlichen lückenlos neu (0, 1, 2 …). */
+    /** Removes the button and renumbers the rest without gaps (0, 1, 2 …). */
     @Transactional
     fun deleteButton(buttonId: Long) {
         val button = buttonRepository.findWithPanel(buttonId) ?: return
@@ -184,7 +184,7 @@ class DiscordRolePanelService(
         cache.invalidateAfterCommit()
     }
 
-    /** Verschiebt den Button eine Position nach oben/unten; am Rand passiert nichts. */
+    /** Moves the button one position up/down; does nothing at the edge. */
     @Transactional
     fun moveButton(buttonId: Long, up: Boolean) {
         val button = buttonRepository.findWithPanel(buttonId) ?: return
@@ -198,13 +198,13 @@ class DiscordRolePanelService(
         cache.invalidateAfterCommit()
     }
 
-    /** Für den Klick-Handler: Button samt Panel (inkl. Buttons und Pflichtrollen) in einem Zug. */
+    /** For the click handler: button with panel (including buttons and required roles) in one go. */
     fun getButtonWithPanel(buttonId: Long): DiscordRolePanelButton? = buttonRepository.findWithPanel(buttonId)
 
     fun findByMessageId(messageId: Long): DiscordRolePanel? =
         if (messageId == 0L) null else repository.findByMessageId(messageId)
 
-    /** Vom Publisher nach Senden/Neu-Senden/Löschen (0/0) aufgerufen. */
+    /** Called by the publisher after send/resend/delete (0/0). */
     @Transactional
     fun updateMessageRef(panelId: Long, channelId: Long, messageId: Long) {
         val panel = repository.findById(panelId).orElse(null) ?: return
@@ -244,7 +244,7 @@ class DiscordRolePanelService(
     }
 
     companion object {
-        /** 20 Buttons = 4 Reihen à 5; mit Container, Texten und Trennern bleibt Luft bis Discords 40 Komponenten. */
+        /** 20 buttons = 4 rows of 5; with container, texts and separators this stays below Discord's 40 components. */
         const val MAX_BUTTONS = 20
     }
 }

@@ -21,12 +21,12 @@ class RoadmapService(
 
     companion object {
         /**
-         * `releasedBy`, wenn der Abgleich den Punkt beim Wechsel auf den Live-Status (`roadmapConfig.liveState`)
-         * gesetzt hat. Shown as "released by Plane"; the state names belong to each installation.
+         * `releasedBy` when the sync set the item on switching to the live state (`roadmapConfig.liveState`).
+         * Shown as "released by Plane"; the state names belong to each installation.
          */
         const val AUTO_RELEASED = "Plane"
 
-        /** Marker written by earlier versions, still recognised so their automatic releases can be taken back. */
+        /** Legacy marker, still recognised so automatic releases carrying it can be taken back. */
         private const val FORMER_AUTO_RELEASED = "Plane: Auf Dem Live"
 
         fun isAutoReleased(releasedBy: String?): Boolean = releasedBy == AUTO_RELEASED || releasedBy == FORMER_AUTO_RELEASED
@@ -35,11 +35,10 @@ class RoadmapService(
     private fun isLive(state: String?) = state != null && state.equals(roadmapConfig.liveState, ignoreCase = true)
 
     /**
-     * Vom Abgleich aufgerufen, **bevor** `planeState` überschrieben wird. Wechselt das Ticket auf
-     * „Auf Dem Live“, gilt der Punkt als erschienen, genau wie mit dem Knopf. Verlässt es den Status
-     * wieder, wird nur ein automatisch gesetztes „Erschienen“ zurückgenommen, ein händisches bleibt.
-     * Nur der Wechsel zählt: wer „Doch nicht erschienen“ klickt, wird beim nächsten Abgleich nicht
-     * überstimmt.
+     * Called by the sync **before** `planeState` is overwritten. When the ticket switches to the live
+     * state, the item counts as released, just like with the button. When it leaves that state again,
+     * only an automatic release is taken back; a manual one stays. Only the transition counts, so
+     * someone who clicks "not released after all" is not overruled by the next sync.
      */
     fun applyPlaneState(item: RoadmapItem, newState: String?) {
         val wasLive = isLive(item.planeState)
@@ -52,7 +51,7 @@ class RoadmapService(
         }
     }
 
-    /** Fingerabdruck des sichtbaren Stands für das Selbst-Aktualisieren von `/roadmap`. */
+    /** Fingerprint of the visible state for the self-refresh of `/roadmap`. */
     fun stamp(): String =
         repository.findAll().sortedBy { it.id ?: 0 }.joinToString("|") {
             listOf(
@@ -80,7 +79,7 @@ class RoadmapService(
     fun rows(): List<Row> =
         repository.findAll().map { Row(it, section(it)) }
 
-    /** Grund, warum ein Punkt nicht freigeschaltet werden kann, oder null. */
+    /** Reason why an item cannot be released, or null. */
     fun publishBlocker(item: RoadmapItem): UiMessage? = when {
         item.area.isNullOrBlank() -> UiMessage("deploy.roadmap.blocker.area")
         item.area !in roadmapConfig.areas -> UiMessage("deploy.roadmap.blocker.unknown-area", item.area)
@@ -130,14 +129,14 @@ class RoadmapService(
 
     fun delete(item: RoadmapItem) = repository.delete(item)
 
-    /** Von Hand als erschienen markieren, z. B. für Punkte, die vor der Anbindung live gingen. */
+    /** Marks as released by hand, e.g. for items that went live before the integration existed. */
     fun markReleased(item: RoadmapItem, released: Boolean, by: String) {
         item.changelogSentAt = if (released) utcNow() else null
         item.releasedBy = if (released) by else null
         repository.save(item)
     }
 
-    /** Aus „Changelog senden“: Tickets der veröffentlichten Anfragen gelten als angekündigt. */
+    /** From "send changelog": tickets of the published requests count as announced. */
     fun markChangelogSent(ticketKeys: Collection<String>) {
         if (ticketKeys.isEmpty()) return
         repository.findByTicketKeyIn(ticketKeys.toSet()).forEach {

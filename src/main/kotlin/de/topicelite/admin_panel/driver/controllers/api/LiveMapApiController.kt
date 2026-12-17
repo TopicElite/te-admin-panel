@@ -24,7 +24,6 @@ class LiveMapApiController(
     private val settings: de.topicelite.admin_panel.settings.SettingsService,
 ) {
 
-    /** Live-Positionen der Spieler als SSE-Strom. */
     @GetMapping("/sse", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
     fun subscribe(authentication: Authentication, response: HttpServletResponse): SseEmitter {
         val webUser = discordOAuth2Service.getWebUser(authentication)
@@ -35,7 +34,7 @@ class LiveMapApiController(
         return liveMapSseService.subscribe()
     }
 
-    // Benannte Orte aus der Einstellung livemap.locations — einmalig beim Seitenaufruf geladen, kein Push nötig
+    // Named places from the setting livemap.locations — loaded once per page view, no push needed
     @GetMapping("/locations")
     fun getLocations(authentication: Authentication): ResponseEntity<List<MapLocation>> {
         val webUser = discordOAuth2Service.getWebUser(authentication)

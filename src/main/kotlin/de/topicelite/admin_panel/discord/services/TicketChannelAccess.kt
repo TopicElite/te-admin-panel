@@ -8,11 +8,11 @@ import net.dv8tion.jda.api.entities.IPermissionHolder
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel
 import org.slf4j.LoggerFactory
 
-/** Rechte im Ticket-Kanal: Ersteller, eingetragene User/Rollen und Kategorie-Rollen. Gebaut von [TicketService]. */
+/** Permissions in the ticket channel: creator, added users/roles and category roles. Built by [TicketService]. */
 internal class TicketChannelAccess(private val guild: () -> Guild) {
     private val logger = LoggerFactory.getLogger(TicketService::class.java)
 
-    /** Ersteller und eingetragene User/Rollen sehen und beschreiben den Kanal ([visible]) oder nicht mehr. */
+    /** Creator and added users/roles can see and write in the channel ([visible]) or no longer. */
     fun setParticipantAccess(channel: TextChannel, ticket: Ticket, visible: Boolean, logPrefix: String) {
         val mode = if (visible) "Grant" else "Deny"
         fun change(holder: IPermissionHolder, what: String, id: Long) {
@@ -29,7 +29,7 @@ internal class TicketChannelAccess(private val guild: () -> Guild) {
         ticket.additionalUserIds.forEach { userId -> guild().getMemberById(userId)?.let { change(it, "User", userId) } }
     }
 
-    /** Rechte eines eingetragenen Users oder einer Rolle setzen; Rückgabe = Erwähnung, `null`, wenn es ihn nicht mehr gibt. */
+    /** Sets the permissions of an added user or role; returns the mention, `null` if it no longer exists. */
     fun setTargetAccess(channel: TextChannel, targetId: Long, isRole: Boolean, visible: Boolean): String? {
         val (holder, mention) = target(targetId, isRole) ?: return null
         setAccess(channel, holder, visible).queue()
@@ -41,7 +41,7 @@ internal class TicketChannelAccess(private val guild: () -> Guild) {
         return guild().getMemberById(targetId)?.let { it to it.asMention }
     }
 
-    /** Nach dem Verschieben in [newCategory]: deren Rollen rein, die alten raus, eingetragene bleiben. */
+    /** After moving to [newCategory]: its roles in, the old ones out, added ones stay. */
     fun applyCategory(channel: TextChannel, ticket: Ticket, newCategory: TicketCategory) {
         swapCategoryRoles(channel, ticket, newCategory)
         ticket.additionalRoleIds.forEach { roleId ->
@@ -52,7 +52,7 @@ internal class TicketChannelAccess(private val guild: () -> Guild) {
         }
     }
 
-    /** Rollen der alten Kategorie fallen weg, außer sie gelten weiter (neue Kategorie oder eingetragen). */
+    /** Roles of the old category are dropped unless they still apply (new category or added). */
     private fun swapCategoryRoles(channel: TextChannel, ticket: Ticket, newCategory: TicketCategory) {
         val rolesToRemove = ticket.category.permittedRoleIds - newCategory.permittedRoleIds - ticket.additionalRoleIds
         rolesToRemove.forEach { roleId ->
@@ -69,7 +69,7 @@ internal class TicketChannelAccess(private val guild: () -> Guild) {
         channel.upsertPermissionOverride(holder).let { if (visible) it.grant(PARTICIPANT_PERMISSIONS) else it.deny(PARTICIPANT_PERMISSIONS) }
 
     private companion object {
-        /** Rechte von Ersteller und eingetragenen Usern/Rollen im Ticket-Kanal. */
+        /** Permissions of creator and added users/roles in the ticket channel. */
         val PARTICIPANT_PERMISSIONS = listOf(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_HISTORY)
     }
 }

@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import kotlin.test.assertTrue
 
 /**
- * Every background function and every controller route belongs to a module (plan section 2.6, phase 5):
+ * Every background function and every controller route belongs to a module:
  * `@Scheduled` methods, `SchedulingConfigurer`s, JDA listeners and ready callbacks carry [BelongsToModule]
  * with an existing key, every request mapping matches a route of a module in [PanelModules]. Something new
  * without a module fails here, so switching its module off cannot miss it.

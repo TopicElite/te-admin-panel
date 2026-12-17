@@ -21,14 +21,14 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 
 /**
- * Buttons und Modal im Bewertungs-Thread (Sterne, Formular, „Fertig", „Nicht bewerten").
+ * Buttons and modal in the rating thread (stars, form, "Done", "Don't rate").
  *
- * Eigene Component-IDs mit Präfix `support_rating_` — der Thread liegt im selben Kanal wie die
- * Sanktions-Infos, deren `notifyRead`-Button jeden Thread ungeprüft löscht.
+ * Own component IDs with prefix `support_rating_`: the thread lives in the same channel as the
+ * sanction notices, whose `notifyRead` button deletes any thread unchecked.
  *
- * Stern-Klick: Antwort ist das Formular (`replyModal`), die Sterne werden **danach** gespeichert
- * und die Nachricht per `editMessageById` aktualisiert — so zählt die Bewertung auch, wenn der
- * Spieler das Formular wegklickt oder sein Client es nicht anzeigen kann.
+ * Star click: the reply is the form (`replyModal`), the stars are saved **afterwards** and the
+ * message is updated via `editMessageById`, so the rating counts even if the player dismisses the
+ * form or their client cannot show it.
  */
 @BelongsToModule("support-ratings")
 @Component
@@ -44,7 +44,7 @@ class SupportRatingListener(
     override fun onButtonInteraction(event: ButtonInteractionEvent) {
         val id = event.componentId
         if (!id.startsWith(ID_PREFIX)) return
-        // Eine zweite Instanz mit demselben Bot bekommt denselben Klick — sonst antworten beide.
+        // A second instance with the same bot gets the same click; otherwise both answer.
         if (!discordGateway.sendsToDiscord()) return
 
         when {
@@ -55,7 +55,7 @@ class SupportRatingListener(
         }
     }
 
-    /** `<ratingId>-<sterne>` */
+    /** `<ratingId>-<stars>` */
     private fun onStar(event: ButtonInteractionEvent, rawId: String) {
         val parts = rawId.split("-")
         val stars = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..SupportRatingModal.MAX_STARS } ?: return
@@ -64,12 +64,12 @@ class SupportRatingListener(
         if (rating.isFinished()) return event.replyEphemeral(bot.get("bot.support.rating.already-finished"))
         val modal = detailsModal(rating, stars)
         if (modal == null) {
-            // Rückfallweg ohne Formular: speichern und die Nachricht direkt editieren.
+            // Fallback without form: save and edit the message directly.
             val saved = supportRatingService.rate(ratingId, stars) ?: return event.replyEphemeral(bot.get("bot.support.rating.already-finished"))
             event.editComponents(supportRatingDiscordService.buildMessage(saved)).useComponentsV2().queue()
             return
         }
-        // Erst das Modal (3-Sekunden-Frist), dann speichern — unabhängig davon, ob es abgeschickt wird.
+        // Modal first (3-second limit), then save, whether or not it is submitted.
         event.replyModal(modal).queue()
         val saved = supportRatingService.rate(ratingId, stars) ?: return
         supportRatingDiscordService.updateMessage(saved)
@@ -108,7 +108,7 @@ class SupportRatingListener(
 
         val rating = supportRatingService.findById(ratingId)
             ?: return hook.editOriginal(bot.get("bot.support.rating.not-found")).queue()
-        // Das Modal kann lange offen gewesen sein — Spieler und Stand erneut prüfen.
+        // The modal may have been open for a long time, so check player and state again.
         if (event.user.idLong != rating.playerDiscordIdLong) {
             return hook.editOriginal(bot.get("bot.support.rating.only-player-submit")).queue()
         }
@@ -123,13 +123,13 @@ class SupportRatingListener(
         close(saved)
     }
 
-    /** Das Formular, oder `null`, wenn es sich nicht bauen lässt (dann gilt der Weg ohne Formular). */
+    /** The form, or `null` if it cannot be built (then the path without form applies). */
     private fun detailsModal(rating: SupportRating, stars: Int): Modal? =
         runCatching { SupportRatingModal.build(rating, stars, bot) }
             .onFailure { logger.error("Rating form for {} could not be built", rating.id, it) }
             .getOrNull()
 
-    /** Lädt die Bewertung und prüft, dass der Klick vom angefragten Spieler kommt. */
+    /** Loads the rating and checks that the click comes from the requested player. */
     private fun ownRating(event: ButtonInteractionEvent, rawId: String?): SupportRating? {
         val rating = rawId?.toLongOrNull()?.let { supportRatingService.findById(it) }
         if (rating == null) {
@@ -152,7 +152,7 @@ class SupportRatingListener(
 
     private companion object {
         const val ID_PREFIX = "support_rating_"
-        /** Die Danke-Antwort bleibt kurz stehen, bevor der Thread verschwindet. */
+        /** The thank-you reply stays briefly before the thread disappears. */
         const val CLOSE_DELAY_SECONDS = 10L
     }
 }

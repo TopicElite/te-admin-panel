@@ -458,7 +458,7 @@
                 </div>
             </div>
 
-            <!-- ── Alles Weitere in Tabs ───────────────────────────────────── -->
+            <!-- ── Everything else in tabs ───────────────────────────────────── -->
             <div class="fivem-details-section">
                 <div class="fivem-tabs">
                     <button class="fivem-tab" data-action="switchFactionTab" data-tab="members">
@@ -481,7 +481,7 @@
                     <th:block th:each="slot : ${@pageSlots.of('faction.tabs', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>
                 </div>
 
-                <!-- ─── Mitglieder ─────────────────────────────────────────── -->
+                <!-- ─── Members ─────────────────────────────────────────── -->
                 <div id="faction-tab-members" class="fivem-tab-content" style="display:none;">
                     <div class="fk-section-head">
                         <h2 class="t-h3" style="margin:0;" th:text="#{faction.col.members}">Mitglieder</h2>
@@ -661,7 +661,7 @@
                     </table>
                 </div>
 
-                <!-- ─── Dokumentation ──────────────────────────────────────── -->
+                <!-- ─── Documentation ──────────────────────────────────────── -->
                 <div id="faction-tab-documentation" class="fivem-tab-content" style="display:none;">
                     <div class="fk-section-head">
                         <div>
@@ -713,7 +713,7 @@
                     </div>
                 </div>
 
-                <!-- ─── Bekanntmachungen ───────────────────────────────────── -->
+                <!-- ─── Announcements ───────────────────────────────────── -->
                 <div id="faction-tab-announcements" class="fivem-tab-content" style="display:none;">
                     <div class="fk-section-head">
                         <div>
@@ -848,7 +848,7 @@
     <!-- ══ Modals ═══════════════════════════════════════════════════════════ -->
     <th:block th:if="${canManage}">
 
-        <!-- Testphase -->
+        <!-- Trial -->
         <div id="trialModal" class="modal-overlay">
             <div class="modal">
                 <div class="modal-header">
@@ -936,7 +936,7 @@
             </div>
         </div>
 
-        <!-- Warn aussprechen -->
+        <!-- Issue warn -->
         <div id="warnModal" class="modal-overlay">
             <div class="modal">
                 <div class="modal-header">
@@ -970,7 +970,7 @@
             </div>
         </div>
 
-        <!-- Warn aufheben -->
+        <!-- Revoke warn -->
         <div id="revokeWarnModal" class="modal-overlay">
             <div class="modal">
                 <div class="modal-header">
@@ -1084,7 +1084,7 @@
             </div>
         </div>
 
-        <!-- Dokumentations-Eintrag -->
+        <!-- Documentation entry -->
         <div id="docModal" class="modal-overlay">
             <div class="modal">
                 <div class="modal-header">
@@ -1125,7 +1125,7 @@
             </div>
         </div>
 
-        <!-- Bekanntmachung -->
+        <!-- Announcement -->
         <div id="announcementModal" class="modal-overlay">
             <div class="modal">
                 <div class="modal-header">

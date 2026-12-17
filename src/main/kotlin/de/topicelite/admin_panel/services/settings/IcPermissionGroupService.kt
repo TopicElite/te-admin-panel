@@ -34,8 +34,8 @@ class IcPermissionGroupService(
     }
 
     /**
-     * Speichert und zieht die Mitglieder live nach. Ohne den Refresh sperrt der Negativ-Cache von
-     * te_staff ein Mitglied, das zwischenzeitlich kein IC-Recht hatte, fünf Minuten aus.
+     * Saves and refreshes the members live. Without the refresh, te_staff's negative cache locks out
+     * a member who briefly had no IC right for five minutes.
      */
     fun save(group: IcPermissionGroup): IcPermissionGroup {
         val saved = groupRepository.save(group)
@@ -44,9 +44,9 @@ class IcPermissionGroupService(
     }
 
     /**
-     * IC-Refresh an alle Mitglieder (Teammitglieder und Charaktere) auf einem eigenen Thread, damit ein
-     * hängender FiveM-Server das Speichern nicht blockiert. Die Discord-IDs werden vorher in der
-     * Transaktion gesammelt, im Thread ist die JPA-Session zu.
+     * IC refresh for all members (team members and characters) on a separate thread so a hanging
+     * FiveM server does not block saving. Discord IDs are collected inside the transaction first;
+     * the JPA session is closed in the thread.
      */
     fun refreshGroupMembers(groupId: Long?) {
         if (groupId == null) return
@@ -72,7 +72,7 @@ class IcPermissionGroupService(
         return affectedUsers.size
     }
 
-    /** Gruppe als Basis, individuelle Rechte per Oder dazu. */
+    /** Group as the base, individual rights OR-ed on top. */
     fun computeEffectivePermissions(webUser: WebUser): IcPermissions {
         val effective = IcPermissions()
         webUser.icPermissionGroup?.applyTo(effective)
@@ -92,14 +92,14 @@ class IcPermissionGroupService(
         try {
             fiveMApiService.postIcRefresh(discordId)
         } catch (_: Exception) {
-            // Spieler offline oder Server nicht erreichbar: kein Fehler
+            // Player offline or server unreachable: not an error.
         }
     }
 
     /**
-     * Schiebt die Design-Wahl ans IC-Menü, nur wenn der Nutzer es überhaupt öffnen kann. Eigener
-     * Daemon-Thread statt `@Async` (das Projekt hat kein `@EnableAsync`); offline verpufft der Aufruf,
-     * das Menü liest die Werte beim nächsten Öffnen.
+     * Pushes the design choice to the IC menu, only if the user can open it at all. Own daemon thread
+     * instead of `@Async` (no `@EnableAsync` in the project); offline the call is lost, and the menu
+     * reads the values on next open.
      */
     fun pushDesignToOnlinePlayer(webUser: WebUser, theme: String, corners: String, accent: String) {
         if (!hasAnyIcPermission(webUser)) return

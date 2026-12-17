@@ -12,8 +12,8 @@ import de.topicelite.admin_panel.services.database.BanMassRevokeService.Row
 import java.time.LocalDateTime
 
 /**
- * Vorschau der Massen-Entbannung: Einteilung nach Quelle, eine Zeile je WaveShield-ID mit Kopien und
- * Hinweisen. Kein Bean, der [BanMassRevokeService] baut ihn; läuft in dessen Transaktion.
+ * Mass unban preview: classification by source, one row per WaveShield ID with copies and hints.
+ * Not a bean; [BanMassRevokeService] builds it and it runs in that service's transaction.
  */
 internal class MassRevokePreviewer(
     private val userBanRepository: UserBanRepository,
@@ -25,13 +25,13 @@ internal class MassRevokePreviewer(
         const val WS_KEY_PREFIX = "ws:"
     }
 
-    /** Was die Hinweise einer Zeile über die übrigen Banns der betroffenen Spieler wissen müssen. */
+    /** What the hints of a row need to know about the other bans of the affected players. */
     private class PlayerHistory(
         val earlierAntiCheatBans: Map<Long, Long>,
         val activeStaffBans: Map<Long?, List<UserBan>>,
     )
 
-    /** Die erste passende Regel gewinnt (in der Reihenfolge der Zweige im `when`). */
+    /** The first matching rule wins (in the order of the `when` branches). */
     fun classify(ban: UserBan, selfUserId: Long?): BanSource {
         val reason = (ban.reason ?: "").trim()
         return when {

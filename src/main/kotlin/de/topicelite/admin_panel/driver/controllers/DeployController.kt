@@ -283,8 +283,8 @@ class DeployController(
     }
 
     /**
-     * [confirmedPaths]/[confirmedMode] = was der Freigebende im Dialog gesehen hat. Hat der Ersteller
-     * die PENDING-Anfrage seither geaendert, startet nichts (die Seite laedt per done:STALE neu und zeigt den Grund).
+     * [confirmedPaths]/[confirmedMode] = what the approver saw in the dialog. If the creator has changed the
+     * PENDING request since, nothing starts (the page reloads via done:STALE and shows the reason).
      */
     @PostMapping("/{id}/execute")
     fun execute(

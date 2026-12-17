@@ -16,9 +16,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * Lädt die Screenshots gesammelt in den internen Thread. Alles läuft auf dem einen Thread
- * `ingame-report`; der serialisiert die Posts, zwei gleichzeitige Uploads posten deshalb nie dieselbe
- * Datei doppelt. Zeitgeber liegen nur im Speicher.
+ * Posts the screenshots in batches into the internal thread. Everything runs on the single
+ * `ingame-report` thread, which serializes the posts, so two concurrent uploads never post the same file
+ * twice. Timers live in memory only.
  */
 internal class IngameReportImagePoster(
     private val reportRepository: IngameReportRepository,
@@ -36,13 +36,13 @@ internal class IngameReportImagePoster(
         worker.shutdownNow()
     }
 
-    /** Erster Post nach [IngameReportService.FIRST_POST_SECONDS], Schluss nach [IngameReportService.FINAL_SECONDS]. */
+    /** First post after [IngameReportService.FIRST_POST_SECONDS], final one after [IngameReportService.FINAL_SECONDS]. */
     fun scheduleFlushes(reportId: Long) {
         worker.schedule({ flushSafe(reportId, final = false) }, IngameReportService.FIRST_POST_SECONDS, TimeUnit.SECONDS)
         worker.schedule({ flushSafe(reportId, final = true) }, IngameReportService.FINAL_SECONDS, TimeUnit.SECONDS)
     }
 
-    /** Alle da → sofort abschließen; nach dem ersten Post gehen Nachzügler gleich hinterher. */
+    /** All present → finish immediately; after the first post, latecomers follow right away. */
     fun afterShot(reportId: Long, alreadyPosted: Boolean) {
         val pending = playerRepository.findAllByReportId(reportId).count { it.screenshotStatus == IngameReportShot.PENDING }
         when {
@@ -55,7 +55,7 @@ internal class IngameReportImagePoster(
         try { flush(reportId, final) } catch (e: Exception) { logger.error("Report #{}: images not posted", reportId, e) }
     }
 
-    /** [final]: offene Bilder gelten als Zeitüberschreitung, die letzte Nachricht nennt alle Spieler ohne Bild. */
+    /** [final]: pending images count as timed out; the last message names all players without an image. */
     private fun flush(reportId: Long, final: Boolean) {
         val report = reportRepository.findById(reportId).orElse(null) ?: return
         if (report.imagesFinalAt != null) return
@@ -96,7 +96,7 @@ internal class IngameReportImagePoster(
         return FileUpload.fromData(Files.readAllBytes(path), IngameReportTexts.fileName(player, path.fileName.toString().substringAfterLast('.')))
     }
 
-    /** Je Nachricht ≤ 10 Dateien und zusammen ≤ Upload-Limit; ein einzeln zu großes Bild geht nicht (Link im Panel). */
+    /** Per message ≤ 10 files and ≤ the upload limit in total; a single oversized image is skipped (link in the panel). */
     private fun batch(players: List<IngameReportPlayer>): List<List<IngameReportPlayer>> {
         val limit = minOf(discordGateway.requireGuild().maxFileSize, IngameReportService.UPLOAD_BUDGET_BYTES)
         val result = mutableListOf<MutableList<IngameReportPlayer>>()

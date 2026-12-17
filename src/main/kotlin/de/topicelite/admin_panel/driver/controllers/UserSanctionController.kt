@@ -26,8 +26,8 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
 
 /**
- * Sanktionen aus der Akte (`/user/{discordIdLong}/…`): Warn, Zeitbann, Bann, IC-Whitelist und Kick.
- * Angelegt wird über die `execute…`-Methoden der Services
+ * Sanctions from the record (`/user/{discordIdLong}/…`): warn, temp ban, ban, IC whitelist and kick.
+ * Created through the services' `execute…` methods.
  */
 @Controller
 class UserSanctionController(
@@ -99,7 +99,7 @@ class UserSanctionController(
             val fromUser = webUser.user
             if (affectedUser == null || fromUser.discordIdLong == 0L) { return "$redirectUrl?errorCreateTempBan" }
 
-            // Eingabe = Wanduhr der Systemzeitzone, gespeichert wird UTC (docs/development.md#times)
+            // Input = wall clock of the system time zone, stored as UTC (docs/development.md#times)
             val endUtc = model.endTimeStamp?.let(SystemTime::toUtc)
             if (endUtc == null || endUtc.isBefore(utcNow().plusMinutes(MIN_TEMP_BAN_MINUTES))) {
                 return "$redirectUrl?errorTempBanTimeTooShort"
@@ -199,7 +199,7 @@ class UserSanctionController(
         }
     }
 
-    /** „Erneut senden“ an einem aufgehobenen Ban, dessen WaveShield-Entbannung fehlschlug. */
+    /** "Resend" on a revoked ban whose WaveShield unban failed. */
     @PostMapping("/user/{discordIdLong}/ban/{banId}/anticheat-retry")
     fun postRetryAntiCheatUnban(authentication: Authentication, @PathVariable discordIdLong: Long, @PathVariable banId: Long): String {
         val redirectUrl = userView(discordIdLong)
@@ -209,7 +209,7 @@ class UserSanctionController(
         return antiCheatOutcome(redirectUrl, listOf(ban), successKey = "user.msg.success-retry-anti-cheat")
     }
 
-    /** Im Panel aufgehoben, bei WaveShield aber nicht: das muss der Supporter sofort sehen. */
+    /** Revoked in the panel but not in WaveShield: the supporter must see that right away. */
     private fun antiCheatOutcome(redirectUrl: String, bans: List<UserBan>, successKey: String): String =
         if (bans.any { it.antiCheatUnbanStatus == AntiCheatUnbanStatus.FAILED }) "$redirectUrl?warnRevokeBanAntiCheat"
         else Flash.success(successKey, redirectUrl)
@@ -236,7 +236,7 @@ class UserSanctionController(
         if (!webUser.permissions.canRevokeWhitelist) return "$redirectUrl?noPermissionForRevokeWhitelist"
         if (revokeReason.isNullOrBlank()) return "$redirectUrl?errorRevokeWhitelist"
         val affectedUser = userService.findOrCreateForPath(discordIdLong) ?: return "$redirectUrl?errorRevokeWhitelist"
-        // Nur eine Whitelist dieses Spielers: die ID aus dem Formular darf keinen fremden Eintrag treffen.
+        // Only a whitelist of this player: the form's ID must not hit someone else's entry.
         val active = userWhitelistService.findActive(affectedUser)
         if (active?.id != whitelistId) return "$redirectUrl?errorRevokeWhitelist"
         val ok = userWhitelistService.revokeWhitelistFromAffectedUser(affectedUser, webUser.user, whitelistId, revokeReason.trim())
@@ -262,7 +262,7 @@ class UserSanctionController(
     private fun userView(discordIdLong: Long) = "redirect:/user/$discordIdLong/view"
 
     private companion object {
-        /** Ein Zeitbann muss mindestens so weit in der Zukunft enden. */
+        /** A temp ban must end at least this far in the future. */
         const val MIN_TEMP_BAN_MINUTES = 10L
     }
 }

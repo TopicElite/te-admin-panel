@@ -15,10 +15,10 @@ data class FivemAceGroup(
     val sortOrder: Int = 0,
 
     /**
-     * Technischer Name der Elterngruppe, von der diese Gruppe per FiveM-Principal-Vererbung erbt.
-     * `null` = erbt von der Standard-Gruppe (Fallback). Vererbung ist transitiv und wird über
-     * [de.topicelite.admin_panel.services.settings.FivemGroupConfigService] als `inheritsFrom`
-     * in den Startup-/Live-Sync ausgeliefert.
+     * Technical name of the parent group this group inherits from via FiveM principal inheritance.
+     * `null` = inherits from the default group (fallback). Inheritance is transitive and delivered as
+     * `inheritsFrom` in the startup/live sync by
+     * [de.topicelite.admin_panel.services.settings.FivemGroupConfigService].
      */
     val parentName: String? = null,
 

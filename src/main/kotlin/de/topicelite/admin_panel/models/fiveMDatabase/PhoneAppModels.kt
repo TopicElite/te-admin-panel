@@ -6,21 +6,21 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
- * Daten der LB-Phone-Apps eines Charakters für `/fivem/character/{id}/phone`
- * (`FiveMPhoneAppsService`). Alles hängt an der **einen** Nummer aus `phone_phones`
- * (`owner_id` = `char{n}:{hash}`), Krypto ausnahmsweise am Charakter-Identifier.
+ * Data of a character's LB-Phone apps for `/fivem/character/{id}/phone` (`FiveMPhoneAppsService`).
+ * Everything hangs off the **one** number from `phone_phones` (`owner_id` = `char{n}:{hash}`); crypto
+ * is the exception and uses the character identifier.
  */
 
-/** Der Charakter samt Handy — Kopf der Seite und Ausgangspunkt jeder Abfrage. */
+/** The character with its phone: page header and starting point of every query. */
 data class PhoneOwner(
-    /** `null`, wenn sich zur Kennung keine Lizenz finden lässt (dann keine Notiz in der Nutzerakte). */
+    /** `null` if no license can be found for the key (then no note in the user file). */
     val licenseHash: String?,
     val identifier: String,
     val fullName: String,
-    /** `null`, wenn der Charakter kein Handy registriert hat. */
+    /** `null` if the character has no registered phone. */
     val phoneNumber: String?,
     val online: Boolean,
-    /** Slot des Charakters (`GameCharacter.slot`), sonst `null`. */
+    /** Slot of the character (`GameCharacter.slot`), otherwise `null`. */
     val charNum: Int? = null,
 ) {
     val characterPath: String? get() = CharacterLinks.view(identifier)
@@ -29,7 +29,7 @@ data class PhoneOwner(
 /** The key as its type; every [PhoneOwner] is built from one (`PhoneAppReads.owner`), so it is always valid. */
 val PhoneOwner.characterId: CharacterId get() = CharacterId(identifier)
 
-/** Ein Eintrag aus `phone_phone_contacts` des Charakters (PK: `contact_phone_number` + `phone_number`). */
+/** An entry from the character's `phone_phone_contacts` (PK: `contact_phone_number` + `phone_number`). */
 data class PhoneContact(
     val number: String,
     val firstName: String,
@@ -37,25 +37,25 @@ data class PhoneContact(
     val email: String?,
     val address: String?,
     val favourite: Boolean,
-    /** Charakter, dem die Nummer gehört (aus `phone_phones`) — `null` bei fremden/NPC-Nummern. */
+    /** Character owning the number (from `phone_phones`); `null` for foreign/NPC numbers. */
     val ownerName: String?,
 ) {
     val displayName: String get() = "$firstName $lastName".trim().ifBlank { number }
 }
 
-/** Ein Gesprächspartner in einem Chat: Nummer, Kontaktname beim Charakter und echter Charaktername. */
+/** A chat participant: number, contact name at the character and real character name. */
 data class PhoneChatMember(val number: String, val contactName: String?, val ownerName: String?) {
     val label: String get() = contactName ?: ownerName ?: number
 }
 
-/** Ein Chat aus `phone_message_channels`, in dem der Charakter Mitglied ist. */
+/** A chat from `phone_message_channels` the character is a member of. */
 data class PhoneChat(
     val id: Int,
     val isGroup: Boolean,
     val name: String?,
     val lastMessage: String,
     val lastTimestamp: LocalDateTime?,
-    /** Der Charakter hat den Chat in seiner App gelöscht (`phone_message_members.deleted`). */
+    /** The character deleted the chat in the app (`phone_message_members.deleted`). */
     val hiddenByOwner: Boolean,
     val unread: Int,
     val messageCount: Int,
@@ -64,7 +64,7 @@ data class PhoneChat(
     val title: String get() = name?.takeIf { it.isNotBlank() } ?: others.joinToString(", ") { it.label }.ifBlank { "Chat #$id" }
 }
 
-/** Eine Nachricht aus `phone_message_messages`. */
+/** A message from `phone_message_messages`. */
 data class PhoneChatMessage(
     val id: Int,
     val sender: String,
@@ -72,23 +72,23 @@ data class PhoneChatMessage(
     val content: String?,
     val attachments: List<String>,
     val timestamp: LocalDateTime?,
-    /** Vom Handy des Charakters gesendet. */
+    /** Sent from the character's phone. */
     val own: Boolean,
 )
 
-/** Die Social-Apps mit eigenem Konto. `app` ist der Wert in `phone_logged_in_accounts.app`. */
+/** The social apps with their own account. `app` is the value in `phone_logged_in_accounts.app`. */
 enum class PhoneSocialApp(
     val app: String,
     val label: String,
     val table: String,
-    /** Schlüsselspalte des Kontos. */
+    /** Key column of the account. */
     val keyColumn: String,
-    /** Spalte mit dem Anzeigenamen, `null` = die App kennt keinen. */
+    /** Column with the display name; `null` = the app has none. */
     val displayColumn: String?,
     val hasBio: Boolean,
     val hasVerified: Boolean,
     val hasPrivate: Boolean,
-    /** Trägt die Tabelle `phone_number` (= Handy, auf dem das Konto angelegt wurde)? */
+    /** Whether the table has `phone_number` (= the phone the account was created on). */
     val hasPhoneNumber: Boolean,
 ) {
     INSTAGRAM("Instagram", "InstaPic", "phone_instagram_accounts", "username", "display_name", true, true, true, true),
@@ -102,7 +102,7 @@ enum class PhoneSocialApp(
     }
 }
 
-/** Ein Konto einer Social-App, das zu diesem Handy gehört (dort angelegt oder dort angemeldet). */
+/** A social app account belonging to this phone (created or logged in there). */
 data class PhoneSocialAccount(
     val app: PhoneSocialApp,
     val username: String,
@@ -110,17 +110,17 @@ data class PhoneSocialAccount(
     val bio: String?,
     val verified: Boolean,
     val private: Boolean,
-    /** Auf dem Handy des Charakters angelegt (`phone_number` = seine Nummer). */
+    /** Created on the character's phone (`phone_number` = its number). */
     val createdHere: Boolean,
-    /** Steht in `phone_logged_in_accounts` für diese Nummer. */
+    /** Listed in `phone_logged_in_accounts` for this number. */
     val loggedInHere: Boolean,
-    /** Das gerade aktive Konto der App auf diesem Handy. */
+    /** The app's currently active account on this phone. */
     val activeHere: Boolean,
-    /** Followerzahl, sofern die App eine führt. */
+    /** Follower count, if the app keeps one. */
     val followers: Int?,
 )
 
-/** Tinder-Profil (`phone_tinder_accounts`, eins je Nummer). `dob` zieht beim Geburtstag-Ändern mit. */
+/** Tinder profile (`phone_tinder_accounts`, one per number). `dob` follows a birthday change. */
 data class PhoneTinderProfile(
     val name: String,
     val bio: String?,
@@ -129,17 +129,17 @@ data class PhoneTinderProfile(
     val active: Boolean,
 )
 
-/** Krypto-Bestand aus `phone_crypto` (`id` = Charakter-Identifier, nicht die Nummer). */
+/** Crypto holding from `phone_crypto` (`id` = character identifier, not the number). */
 data class PhoneCryptoHolding(val coin: String, val amount: Double, val invested: Int)
 
-/** Buchung aus `phone_wallet_transactions` — nur ein Verlauf, der Kontostand liegt bei ESX. */
+/** Transaction from `phone_wallet_transactions`; only a history, the balance lives in ESX. */
 data class PhoneWalletTransaction(val id: Int, val amount: Int, val company: String, val timestamp: LocalDateTime?)
 
-/** Foto/Video aus `phone_photos`. */
+/** Photo/video from `phone_photos`. */
 data class PhonePhoto(val id: Int, val link: String, val isVideo: Boolean, val favourite: Boolean, val timestamp: LocalDateTime?) {
-    /** Nur `https`-Links werden als Bild/Video eingebettet, alles andere nur als Text gezeigt. */
+    /** Only `https` links are embedded as image/video; anything else is shown as text. */
     val embeddable: Boolean get() = link.startsWith("https://")
 }
 
-/** Ergebnis einer Änderung — die Meldung nennt bei Erfolg den Backup-Dateinamen; übersetzt im Controller. */
+/** Result of a change; on success the message names the backup file. Translated in the controller. */
 data class PhoneAppResult(val success: Boolean, val message: de.topicelite.admin_panel.i18n.UiMessage)

@@ -41,7 +41,7 @@ data class BridgeItem(
 data class SkippedItem(val name: String, val reason: String)
 
 /**
- * What an item may carry on one server: [consumeViaOx] = the extension „Konsum über ox_inventory“ is on (the consume
+ * What an item may carry on one server: [consumeViaOx] = the extension "Consumption through ox_inventory" is on (the consume
  * fields become `client.status` & Co.), [allowCode] = raw Lua with code is allowed (docs/items.md).
  */
 data class ItemOutputOptions(val consumeViaOx: Boolean, val allowCode: Boolean) {

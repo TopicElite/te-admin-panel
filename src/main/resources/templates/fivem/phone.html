@@ -61,7 +61,7 @@
            th:classappend="${tab == 'photos'} ? 'active'" th:attr="aria-current=${tab == 'photos'} ? 'page' : null" th:text="#{fivem.phone.tab.photos}">Fotos</a>
     </nav>
 
-    <!-- ═══ Kontakte ═══ -->
+    <!-- ═══ Contacts ═══ -->
     <div th:if="${tab == 'contacts'}">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <h2 class="t-h3" th:text="#{fivem.phone.contacts.count(${#lists.size(contacts)})}">Kontakte</h2>
@@ -109,7 +109,7 @@
         </div>
     </div>
 
-    <!-- ═══ Nachrichten ═══ -->
+    <!-- ═══ Messages ═══ -->
     <div th:if="${tab == 'messages'}" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:20px;align-items:start;">
         <div style="min-width:0;">
             <h2 class="t-h3" style="margin-bottom:8px;" th:text="#{fivem.phone.chats.count(${#lists.size(chats)})}">Chats</h2>
@@ -174,7 +174,7 @@
         </div>
     </div>
 
-    <!-- ═══ Social-Konten ═══ -->
+    <!-- ═══ Social accounts ═══ -->
     <div th:if="${tab == 'accounts'}">
         <h2 class="t-h3" style="margin-bottom:8px;" th:text="#{fivem.phone.accounts.title}">Konten auf diesem Handy</h2>
         <p class="text-hint" th:text="#{fivem.phone.accounts.hint}">Konten, die auf diesem Handy angelegt wurden oder dort angemeldet sind. Benutzernamen sind nicht änderbar —
@@ -256,7 +256,7 @@
         </form>
     </div>
 
-    <!-- ═══ Wallet & Krypto ═══ -->
+    <!-- ═══ Wallet & crypto ═══ -->
     <div th:if="${tab == 'wallet'}">
         <h2 class="t-h3" style="margin-bottom:8px;" th:text="#{fivem.phone.crypto}">Krypto-Bestände</h2>
         <p th:if="${#lists.isEmpty(crypto)}" class="t-sub" th:text="#{fivem.phone.crypto.empty}">Keine Krypto-Bestände (die Krypto-App ist ggf. auf dem Server abgeschaltet).</p>
@@ -329,7 +329,7 @@
         </div>
     </div>
 
-    <!-- ═══ Fotos ═══ -->
+    <!-- ═══ Photos ═══ -->
     <div th:if="${tab == 'photos'}">
         <h2 class="t-h3" style="margin-bottom:8px;" th:text="#{fivem.phone.photos.count(${photoTotal})}">Fotos</h2>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;">

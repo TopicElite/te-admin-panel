@@ -4,12 +4,10 @@ import de.topicelite.admin_panel.twitch.entities.TwitchStreamSession
 import java.time.Duration
 
 /**
- * Kennzahlen eines Zeitraums, jeweils doppelt: **gesamt** und **mit unserem Titel** (also nur die
- * Zeit, in der der Streamtitel zur Whitelist passte).
+ * Stats of a period, each twice: total and with a matching title (time the title matched the whitelist).
  *
- * ⚠️ Ist die Titel-Whitelist abgeschaltet, liefert `TwitchNotifyConfigService.titleMatches()` immer
- * `true` — beide Spalten sind dann zwangsläufig identisch. Die Detailseite weist darauf hin,
- * sonst liest man die Gleichheit als Zufall.
+ * With the whitelist off, `TwitchNotifyConfigService.titleMatches()` is always `true`, so both columns
+ * are identical. The detail page points this out.
  */
 data class TwitchWeekStats(
     val totalCount: Int,
@@ -27,15 +25,13 @@ data class TwitchWeekStats(
         val EMPTY = TwitchWeekStats(0, 0, 0, 0, 0, 0, 0, 0)
 
         /**
-         * Reine Rechenfunktion ohne DB — deshalb hier statt als JPQL-Aggregat: eine Woche hat eine
-         * Handvoll Sessions, und die Detailseite braucht dieselbe Liste ohnehin für die Historie.
+         * Computed in memory rather than as a JPQL aggregate: a week has a handful of sessions, and the
+         * detail page needs the same list for the history anyway.
          *
-         * - **Dauer gesamt** kommt aus `startedAt`/`endedAt` (Helix-Zeitstempel, exakt), nicht aus
-         *   den aufaddierten Messabständen.
-         * - **Dauer mit unserem Titel** muss dagegen aus `matchedSeconds` kommen: der Titel kann
-         *   mitten im Stream wechseln.
-         * - **Ø Zuschauer** = Summe aller Messwerte / Anzahl Messungen. Die Messungen liegen im
-         *   festen Scheduler-Takt, damit ist das zeitgewichtet und nicht nach Session verzerrt.
+         * - Total duration comes from `startedAt`/`endedAt` (exact Helix timestamps), not summed gaps.
+         * - Matched duration must come from `matchedSeconds`, since the title can change mid-stream.
+         * - Average viewers = sum of samples / sample count. Samples follow the fixed interval, so this
+         *   is time-weighted rather than skewed per session.
          */
         fun aggregate(sessions: List<TwitchStreamSession>): TwitchWeekStats {
             if (sessions.isEmpty()) return EMPTY
@@ -51,8 +47,8 @@ data class TwitchWeekStats(
                     Duration.between(it.startedAt, it.effectiveEnd).seconds.coerceAtLeast(0)
                 },
                 matchedSeconds = sessions.sumOf { it.matchedSeconds },
-                // Ohne Messung keine Division — ein Stream, der zwischen zwei Ticks anfing und
-                // endete, hat eine Dauer, aber keinen einzigen Zuschauerwert.
+                // No samples, no division: a stream that started and ended between two ticks has a
+                // duration but no viewer value.
                 totalAvgViewers = if (viewerSamples > 0) (sessions.sumOf { it.viewerSum } / viewerSamples).toInt() else 0,
                 matchedAvgViewers = if (matchedSamples > 0) (sessions.sumOf { it.matchedViewerSum } / matchedSamples).toInt() else 0,
                 totalPeakViewers = sessions.maxOf { it.peakViewers },

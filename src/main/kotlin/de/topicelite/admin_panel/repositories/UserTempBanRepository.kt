@@ -24,16 +24,15 @@ interface UserTempBanRepository: JpaRepository<UserTempBan, Long> {
     countQuery = "SELECT COUNT(t) FROM UserTempBan t")
     fun findAllPaged(pageable: Pageable): Page<UserTempBan>
 
-    // Ban-Evasion: Prüft ob bereits ein kopierter TempBan von einem bestimmten Original-Ban existiert
+    // Ban evasion: is there already a copy of this original temp ban for the user?
     fun findByAffectedUserAndCopiedFromBan(affectedUser: User, copiedFromBan: UserTempBan): UserTempBan?
 
-    // Ban-Evasion: Findet alle Kopien eines Original-TempBans (für Cascade-Revoke)
+    // Ban evasion: all copies of an original temp ban (cascade revoke)
     fun findByCopiedFromBan(copiedFromBan: UserTempBan): List<UserTempBan>
 
     // Ban evasion: does any copy point at this ban? (decides whether "revoke linked bans" is offered)
     fun existsByCopiedFromBan(copiedFromBan: UserTempBan): Boolean
 
-    // Findet alle aktiven (nicht revoked und nicht abgelaufen) TempBans eines Users
     @Query("""
         SELECT t FROM UserTempBan t
         WHERE t.affectedUser = :affectedUser
@@ -42,7 +41,6 @@ interface UserTempBanRepository: JpaRepository<UserTempBan, Long> {
     """)
     fun findActiveTempBans(affectedUser: User, now: java.time.LocalDateTime): List<UserTempBan>
 
-    // Schnelle Prüfung ob User einen aktiven TempBan hat
     @Query("""
         SELECT CASE WHEN COUNT(t) > 0 THEN true ELSE false END
         FROM UserTempBan t
@@ -52,7 +50,7 @@ interface UserTempBanRepository: JpaRepository<UserTempBan, Long> {
     """)
     fun existsActiveTempBan(affectedUser: User, now: java.time.LocalDateTime): Boolean
 
-    // Findet den ersten aktiven TempBan eines Users (LIMIT 1 verhindert NonUniqueResultException bei Duplikaten)
+    // LIMIT 1 avoids NonUniqueResultException on duplicates
     @Query("""
         SELECT t FROM UserTempBan t
         WHERE t.affectedUser = :affectedUser

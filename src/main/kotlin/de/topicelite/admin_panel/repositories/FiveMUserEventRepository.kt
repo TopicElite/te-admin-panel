@@ -12,8 +12,8 @@ interface FiveMUserEventRepository: CrudRepository<FiveMUserEvent, Long> {
     fun findByTimestampAfter(timestamp: LocalDateTime): MutableList<FiveMUserEvent>
 
     /**
-     * Alle JOIN/LEAVE-Events mehrerer FiveM-User in einem Zeitfenster — **eine** Query für den
-     * ganzen Team-Bestand (kein N+1). Basis der exakten IC-Stunden-Berechnung.
+     * All JOIN/LEAVE events of several FiveM users in a time window, **one** query for the whole team
+     * (no N+1). Basis of the exact IC hours.
      */
     fun findByFiveMUserInAndTimestampBetweenOrderByTimestampAsc(
         fiveMUsers: List<FiveMUser>,

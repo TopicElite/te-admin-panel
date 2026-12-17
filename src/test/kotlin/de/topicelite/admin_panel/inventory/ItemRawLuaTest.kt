@@ -8,7 +8,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Raw Lua split into data fields (go everywhere) and code fields (only with „Raw-Lua mit Code erlauben“). */
+/** Raw Lua split into data fields (go everywhere) and code fields (only with "Allow raw Lua with code"). */
 class ItemRawLuaTest {
     @Test
     fun `data and code are split per top-level field`() {

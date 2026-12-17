@@ -5,8 +5,8 @@ import kotlin.test.Test
 import kotlin.test.assertFailsWith
 
 /**
- * Der Limiter ist die einzige Bremse gegen versehentliche Sanktions-Fluten (Doppelklick,
- * haengendes Formular). Grenzwert: 5 Sanktionen je 60 s und User, in-memory.
+ * The limiter is the only brake against accidental floods of sanctions (double click, hanging
+ * form). Limit: 5 sanctions per 60 s and user, in memory.
  */
 class SanctionRateLimiterTest {
 
@@ -27,7 +27,7 @@ class SanctionRateLimiterTest {
     fun `das Limit gilt pro User, nicht global`() {
         val limiter = SanctionRateLimiter()
         repeat(5) { limiter.checkAndRecord(1L) }
-        // User 2 darf weiterhin - sonst blockiert ein einzelner Admin das ganze Team.
+        // User 2 may still act; otherwise a single admin would block the whole team.
         repeat(5) { limiter.checkAndRecord(2L) }
         assertFailsWith<SanctionRateLimitExceededException> { limiter.checkAndRecord(2L) }
     }

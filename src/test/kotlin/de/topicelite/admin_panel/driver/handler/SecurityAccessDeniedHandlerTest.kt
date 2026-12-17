@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** A lost session (CSRF token without its session, nobody signed in) is no "no access" (ERR-001). */
+/** A lost session (CSRF token without its session, nobody signed in) is no "no access". */
 class SecurityAccessDeniedHandlerTest {
 
     @Test

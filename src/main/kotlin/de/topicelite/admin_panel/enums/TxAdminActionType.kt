@@ -3,8 +3,8 @@ package de.topicelite.admin_panel.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Was im txAdmin-Protokoll (`tx_admin_action_log`) steht. Gespeichert als Text — Namen nie
- * umbenennen, sonst passt der Bestand nicht mehr. Anzeigename: `txadmin.action-type.<name>` ([labelKey]).
+ * Entries of the txAdmin log (`tx_admin_action_log`). Stored as text: never rename, or existing rows
+ * no longer match.
  */
 enum class TxAdminActionType : Translatable {
     SERVER_START,

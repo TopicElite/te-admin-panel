@@ -2,7 +2,7 @@ package de.topicelite.admin_panel.discord.services
 
 import de.topicelite.admin_panel.discord.services.EmbedBuilderService.EmbedPayloadDto
 
-/** Titel eines gesendeten Embeds in der Liste: selbst eingegeben oder aus der ersten Textzeile abgeleitet. */
+/** Title of a sent embed in the list: entered by hand or derived from the first text line. */
 internal object SentEmbedTitles {
     const val NO_TEXT = "(ohne Text)"
     private const val CUSTOM_MAX = 200
@@ -13,7 +13,7 @@ internal object SentEmbedTitles {
     private val inlineMarkdown = Regex("""\*\*|__|~~|\|\||`""")
     private val whitespace = Regex("""\s+""")
 
-    /** Erste nicht-leere Textzeile ohne Markdown-Überschrift, auf [DERIVED_MAX] Zeichen gekürzt. */
+    /** First non-blank text line without a Markdown heading, cut to [DERIVED_MAX] characters. */
     fun derive(payload: EmbedPayloadDto): String {
         val text = payload.components
             .filter { it.type == "text" || it.type == "section" }
@@ -24,24 +24,22 @@ internal object SentEmbedTitles {
         return if (stripped.length > DERIVED_MAX) stripped.take(DERIVED_MAX - 1).trimEnd() + "…" else stripped
     }
 
-    /** Inline-Markdown und Custom-Emojis `<:name:id>` raus — der Titel ist reiner Text. */
+    /** Strips inline Markdown and custom emojis `<:name:id>`; the title is plain text. */
     fun plain(text: String): String = text
         .replace(customEmoji, "")
         .replace(inlineMarkdown, "")
         .replace(whitespace, " ")
         .trim()
 
-    /**
-     * Ältere abgeleitete Titel enthalten noch Markdown (`**…**`), deshalb der Vergleich über [plain].
-     */
+    /** Older derived titles still contain Markdown (`**…**`), hence the comparison via [plain]. */
     fun isDerived(currentTitle: String, storedPayload: EmbedPayloadDto): Boolean =
         currentTitle.isBlank() || plain(currentTitle) == derive(storedPayload)
 
     /**
-     * Ein mitgeschickter Titel gewinnt. Ohne (`null`) bleibt ein früher eingegebener Titel erhalten,
-     * ein abgeleiteter wird neu abgeleitet. Ein leerer String setzt bewusst auf die erste Textzeile
-     * zurück. Der Builder füllt das Titelfeld beim Bearbeiten vor: kommt der abgeleitete Titel
-     * unverändert zurück, bleibt er abgeleitet (sonst friert er beim ersten Speichern ein).
+     * A submitted title wins. Without one (`null`) a title entered earlier is kept and a derived one is
+     * derived again. An empty string deliberately resets to the first text line. The builder prefills the
+     * title field when editing: if the derived title comes back unchanged, it stays derived (otherwise it
+     * would freeze on the first save).
      */
     fun resolve(currentTitle: String, wasDerived: Boolean, requested: String?, payload: EmbedPayloadDto): String {
         val custom = requested?.trim()?.takeIf { it.isNotEmpty() }?.take(CUSTOM_MAX)

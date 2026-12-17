@@ -4,12 +4,12 @@ import de.topicelite.admin_panel.i18n.UiMessage
 import org.springframework.stereotype.Component
 
 /**
- * Changelog-Text einer Deploy-Anfrage bzw. Changelog-Zeile: **ein Punkt je Zeile** (seit 1.97.0).
- * Gespeichert wird weiter ein Textfeld mit Zeilenumbrüchen. Jede Zeile wird im Discord-Post, auf der
- * Website und in den Listen ein eigener Punkt, alte einzeilige Texte sind damit genau ein Punkt.
+ * Changelog text of a deploy request or changelog line: **one point per line**, stored as one text field
+ * with line breaks. Each line becomes its own point in the Discord post, on the website and in the lists;
+ * a single-line text is exactly one point.
  *
- * Ein vorangestelltes `- `, `* ` oder `• ` wird entfernt, weil die Punkte beim Anzeigen ohnehin
- * ein Aufzählungszeichen bekommen. Leere Zeilen fallen weg.
+ * A leading `- `, `* ` or `• ` is removed because the points get a bullet when shown anyway. Blank lines
+ * are dropped.
  */
 object ChangelogLines {
     const val MAX_POINTS = 10
@@ -20,10 +20,10 @@ object ChangelogLines {
     fun points(text: String?): List<String> =
         text.orEmpty().lines().map { it.trim().replace(BULLET, "").trim() }.filter { it.isNotEmpty() }
 
-    /** Text so, wie er gespeichert wird: ein Punkt je Zeile, ohne Aufzählungszeichen und Leerzeilen. */
+    /** The text as stored: one point per line, without bullets and blank lines. */
     fun clean(text: String?): String = points(text).joinToString("\n")
 
-    /** Fehlertext (deutsch, für die API und die Inventar-Seiten), `null` = in Ordnung. Panel-Seiten: [problemMessage]. */
+    /** Error text (German, for the API and the inventory pages), `null` = fine. Panel pages: [problemMessage]. */
     fun problem(text: String?): String? {
         val points = points(text)
         return when {
@@ -51,15 +51,15 @@ object ChangelogLines {
     fun problemMessage(text: String?, previous: String?): UiMessage? =
         if (!previous.isNullOrBlank() && clean(text) == clean(previous)) null else problemMessage(text)
 
-    /** Wie [problem], aber ein unveränderter Alttext (vor 1.97.0 bis 500 Zeichen in einer Zeile) geht durch. */
+    /** Like [problem], but an unchanged old text (up to 500 characters in one line) passes. */
     fun problem(text: String?, previous: String?): String? =
         if (!previous.isNullOrBlank() && clean(text) == clean(previous)) null else problem(text)
 
-    /** Einzeilige Kurzform, z. B. für Plane-Kommentare. */
+    /** Single-line form, e.g. for Plane comments. */
     fun inline(text: String?): String = points(text).joinToString(" · ")
 }
 
-/** Für die Templates: `${@changelogLines.points(text)}` (Thymeleaf erlaubt `T(…)` nur eingeschränkt). */
+/** For the templates: `${@changelogLines.points(text)}` (Thymeleaf restricts `T(…)`). */
 @Component("changelogLines")
 class ChangelogLinesView {
     fun points(text: String?): List<String> = ChangelogLines.points(text)

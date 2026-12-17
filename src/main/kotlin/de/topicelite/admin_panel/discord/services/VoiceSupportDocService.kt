@@ -29,14 +29,14 @@ import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent
 import net.dv8tion.jda.api.modals.Modal
 import org.springframework.stereotype.Service
 
-/** Werte aus dem Doku-Modal, schon geprüft. */
+/** Values from the documentation modal, already validated. */
 data class VoiceSupportDoc(val topic: String, val result: String, val details: String)
 
 /**
- * Voice-Support-Dokumentation — Button „Doku“ an der Warteraum-Meldung, Modal, je ausgewähltem
- * Spieler eine `UserNote` mit **festem Zeilenformat** ([noteText]) und eine Meldung im Doku-Kanal
- * des Teams. Nur Supporter, geprüft beim Öffnen **und** beim Absenden.
- * Tiefe: `docs/handbook/team.md#support-activity`.
+ * Voice support documentation: "Doku" button on the waiting room message, modal, per selected player
+ * one `UserNote` with a **fixed line format** ([noteText]) and a message in the team's documentation
+ * channel. Supporters only, checked on opening **and** on submit.
+ * Details: `docs/handbook/team.md#support-activity`.
  */
 @Service
 class VoiceSupportDocService(
@@ -60,18 +60,18 @@ class VoiceSupportDocService(
         const val RESULT = "result"
         const val DETAILS = "details"
         const val PLAYERS = "players"
-        /** Feld-IDs des alten Formulars (zwei Textfelder) — nur noch erkannt, nicht mehr gebaut. */
+        /** Field IDs of the old form (two text fields), only recognized, no longer built. */
         private const val LEGACY_REASON = "reason"
         private const val LEGACY_RESULT = "result"
 
-        /** Feste Werte der Radio-Optionen, so auch in der Notiz gespeichert (Auswertung); angezeigt wird [optionLabel]. */
+        /** Fixed values of the radio options, stored as such in the note (for evaluation); [optionLabel] is shown. */
         val TOPICS = listOf("Frage", "Bug", "Erstattung", "Regelverstoß", "Entbannung", "Sonstiges")
         val RESULTS = listOf("Gelöst", "Teilweise gelöst", "Weitergeleitet", "Ticket nötig", "Sanktion")
         const val DETAILS_MIN = 10
         const val DETAILS_MAX = 1500
         private const val COPY_TEXT_MAX = 1500
 
-        /** `modal_documentation-1-2` → (1, 2); `null` bei fremder oder kaputter ID. */
+        /** `modal_documentation-1-2` -> (1, 2); `null` for a foreign or broken ID. */
         fun parseId(id: String): Pair<DiscordId, Long>? {
             if (!id.startsWith(PREFIX)) return null
             val parts = id.removePrefix(PREFIX).split("-")
@@ -80,7 +80,7 @@ class VoiceSupportDocService(
             return affected to channel
         }
 
-        /** Höchstens 5 Elemente (Discord): Anliegen, Ergebnis, Details, Spieler. [playerIds] werden auf 25 gekürzt. */
+        /** At most 5 elements (Discord): topic, result, details, players. [playerIds] are cut to 25. */
         fun buildModal(modalId: String, playerIds: List<Long>, bot: BotTexts): Modal {
             val defaults = playerIds.distinct().take(SelectMenu.OPTIONS_MAX_AMOUNT)
             val players = EntitySelectMenu.create(PLAYERS, EntitySelectMenu.SelectTarget.USER)
@@ -111,7 +111,7 @@ class VoiceSupportDocService(
                 .setRequired(true)
                 .build()
 
-        /** Anzeigename eines Werts aus [TOPICS]/[RESULTS] in der Systemsprache; Unbekanntes bleibt, wie es ist. */
+        /** Display name of a value from [TOPICS]/[RESULTS] in the system language; unknown values stay as they are. */
         fun optionLabel(value: String, bot: BotTexts): String = when (value) {
             "Frage" -> bot.get("bot.support.doc.topic.question")
             "Bug" -> bot.get("bot.support.doc.topic.bug")
@@ -127,7 +127,7 @@ class VoiceSupportDocService(
             else -> value
         }
 
-        /** Prüft die Eingaben; Ergebnis: Doku oder Fehlermeldung in der Systemsprache. */
+        /** Validates the input; result: the documentation or an error message in the system language. */
         fun resolve(topic: String?, result: String?, details: String?, bot: BotTexts): Result<VoiceSupportDoc> = when {
             topic == null || topic !in TOPICS -> Result.failure(IllegalArgumentException(bot.get("bot.support.doc.choose-topic")))
             result == null || result !in RESULTS -> Result.failure(IllegalArgumentException(bot.get("bot.support.doc.choose-result")))
@@ -136,7 +136,7 @@ class VoiceSupportDocService(
             else -> Result.success(VoiceSupportDoc(topic, result, details.take(DETAILS_MAX)))
         }
 
-        /** Text der `UserNote` — festes Format, eine Angabe je Zeile, damit sich Notizen später auswerten lassen. */
+        /** Text of the `UserNote`: fixed format, one item per line, so notes can be evaluated later. */
         fun noteText(doc: VoiceSupportDoc, playerNames: List<String>, otherSupporterNames: List<String>): String = buildString {
             append("Support Gespräch:")
             append("\nAnliegen: ").append(doc.topic)
@@ -147,14 +147,14 @@ class VoiceSupportDocService(
         }
     }
 
-    /** Team-Rolle (Cache) oder aktiver Panel-Supporter (COUNT-Query) — wie `VoiceChannelListener`. */
+    /** Team role (cache) or active panel supporter (COUNT query), like `VoiceChannelListener`. */
     private fun isSupporter(member: Member?): Boolean {
         member ?: return false
         if (discordBindingService.isTeam(member)) return true
         return webUserService.isActiveSupporter(member.discordId)
     }
 
-    /** Button „Doku“ → Modal. Vor `replyModal` nur Rechte-Check und die Teilnehmer des Kanals (eine Query). */
+    /** "Doku" button -> modal. Before `replyModal` only the permission check and the channel's participants (one query). */
     fun showModal(event: ButtonInteractionEvent) {
         val (affectedId, channelId) = parseId(event.componentId)
             ?: return event.replyEphemeral(bot.get("bot.support.doc.invalid-button"))
@@ -174,9 +174,9 @@ class VoiceSupportDocService(
     }
 
     /**
-     * Modal absenden: sofort `deferReply`, dann Rechte erneut prüfen, je ausgewähltem Spieler eine
-     * Notiz speichern und die Doku im Team-Kanal melden. Spieler ohne Eintrag in der Datenbank
-     * werden in der Antwort genannt statt still übergangen.
+     * Submits the modal: `deferReply` right away, then checks permissions again, stores one note per
+     * selected player and reports the documentation in the team channel. Players without a database entry
+     * are named in the reply instead of skipped silently.
      */
     fun submit(event: ModalInteractionEvent) {
         event.deferReply(true).queue()
@@ -215,8 +215,8 @@ class VoiceSupportDocService(
     }
 
     /**
-     * Ein altes Formular (Textfelder `reason`/`result`) mit derselben ID, das über ein Update hinweg
-     * offen war: Bitte um Neu-Öffnen samt Text zum Kopieren statt halb gespeichert. `null` = neues Formular.
+     * An old form (text fields `reason`/`result`) with the same ID that stayed open across an update: asks
+     * to reopen it, with the text to copy, instead of saving half. `null` = new form.
      */
     private fun legacyFormReply(event: ModalInteractionEvent): String? {
         if (event.getValue(TOPIC) != null || event.getValue(LEGACY_REASON) == null) return null
@@ -231,7 +231,7 @@ class VoiceSupportDocService(
         return playerIds.map { id -> guild.getMemberById(id)?.effectiveName ?: selectedUsers[id]?.name ?: id.toString() }
     }
 
-    /** Eine Notiz je Spieler; Rückgabe = Namen der Spieler ohne Notiz. */
+    /** One note per player; returns the names of players without a note. */
     private fun saveNotes(players: List<Pair<Long, String>>, fromUser: User, note: String): List<String> =
         players.mapNotNull { (id, name) ->
             val affected = DiscordId.orNull(id)?.let(userService::getUserByDiscordIdLong) ?: return@mapNotNull name
@@ -250,9 +250,8 @@ class VoiceSupportDocService(
     }
 
     /**
-     * Meldung im Kanal der Zuordnung „Voice-Support-Dokumentation“ ([ChannelBindingEvent.VOICE_SUPPORT_DOCS]);
-     * nicht zugeordnet = nur die Notiz in der Akte. Erwähnungen nur zur Anzeige — Details sind frei getippt,
-     * deshalb ohne Pings.
+     * Message in the channel bound to "voice support documentation" ([ChannelBindingEvent.VOICE_SUPPORT_DOCS]);
+     * unbound = only the note in the record. Mentions are display only; details are free text, hence no pings.
      */
     private fun postToTeamChannel(event: ModalInteractionEvent, doc: VoiceSupportDoc, playerIds: List<Long>, supporters: List<Long>) {
         val channel = discordBindingService.textChannel(ChannelBindingEvent.VOICE_SUPPORT_DOCS) ?: return

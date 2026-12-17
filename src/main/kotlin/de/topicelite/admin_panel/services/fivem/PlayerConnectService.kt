@@ -54,11 +54,11 @@ class PlayerConnectService(
     private val logger = LoggerFactory.getLogger(PlayerConnectService::class.java)
 
     /**
-     * Darf der Spieler verbinden? Prüft Discord-Mitgliedschaft (Schalter `discord.membership-required`), Whitelist, eigene Banns, Ban-Evasion
-     * und zuletzt die Sicherheitsprüfung.
+     * May the player connect? Checks Discord membership (switch `discord.membership-required`), whitelist, own bans,
+     * ban evasion and finally the security check.
      *
-     * ⚠️ Reihenfolge: erst die billigen DB-Prüfungen, dann die kostenpflichtige API. Sonst verbrennt
-     * ein gesperrter Spieler, der im Sekundentakt reconnected, bei jedem Versuch CheaterStats-Tokens.
+     * ⚠️ Order: cheap database checks first, then the paid API. Otherwise a banned player reconnecting every second
+     * would burn CheaterStats tokens on every attempt.
      */
     fun checkPlayerConnect(request: PlayerConnectRequest): PlayerConnectCheckResponse =
         decide(request).copy(accountAgeMinDays = accountAgeMinDays())
@@ -84,7 +84,7 @@ class PlayerConnectService(
         val whitelistState = whitelistGate.stateForJoin()
         if (whitelistState.problem != null) return refused(card(GameTextKind.CONNECT_WHITELIST_UNAVAILABLE))
 
-        // Einmal von Discord: Mitgliedschaft, Whitelist-Abgleich, Warteschlange und Wartung nutzen dasselbe.
+        // Fetched from Discord once: membership, whitelist sync, queue and maintenance share it.
         val member = try { guild.retrieveMemberById(discordId.value).complete()?.toDto() } catch (e: Exception) { null }
 
         // Membership is optional (Settings → Discord); the Discord identifier itself stays mandatory (te_staff).
@@ -113,7 +113,7 @@ class PlayerConnectService(
         )
     }
 
-    /** Panel-User zur Discord-ID holen oder anlegen und die Kennungen der Verbindung eintragen. */
+    /** Gets or creates the panel user of the Discord ID and records the identifiers of the connection. */
     private fun getOrCreateUser(request: PlayerConnectRequest): User? {
         val discordId = DiscordId.orNull(request.discordId.removePrefix(DISCORD_PREFIX).toLong()) ?: return null
         val user = userService.getUserByDiscordIdLong(discordId)
@@ -133,7 +133,7 @@ class PlayerConnectService(
         return PlayerConnectCheckResponse(allowed = false, notOnDiscord = true, message = card.plainText(), card = card)
     }
 
-    /** Erst die gespeicherten Rollen, sonst einmal mit den eben geladenen Discord-Rollen abgleichen. */
+    /** Stored roles first, otherwise sync once with the Discord roles just loaded. */
     private fun checkWhitelist(user: User, member: DiscordMemberDto?): PlayerConnectCheckResponse? {
         if (userService.isUserWhitelisted(user)) return null
         logger.debug("User ${user.username} not whitelisted locally, syncing Discord roles...")
@@ -145,7 +145,7 @@ class PlayerConnectService(
         return PlayerConnectCheckResponse(allowed = false, notWhitelisted = true, message = card.plainText(), card = card)
     }
 
-    /** Niedrigster `priority`-Wert der Rollen des Spielers; niedriger = früher dran. */
+    /** Lowest `priority` value among the player's roles; lower = earlier in the queue. */
     private fun resolveQueuePriority(member: DiscordMemberDto?): Int {
         if (!modules.isEnabled(PanelModules.QUEUE)) return DEFAULT_QUEUE_PRIORITY
         val roleIds = member?.roles ?: return DEFAULT_QUEUE_PRIORITY
@@ -156,14 +156,14 @@ class PlayerConnectService(
     }
 
     /**
-     * Card of the connect window from its template (Settings → Discord → Vorlagen). te_staff gets it as
+     * Card of the connect window from its template (Settings → Discord → Templates). te_staff gets it as
      * `card`; `message` carries the same as plain text for `setKickReason`, where no card is drawn.
      */
     private fun card(kind: GameTextKind, values: Map<String, String> = emptyMap()): GameCard = templates.gameCard(kind, values)
 
     private fun refused(card: GameCard) = PlayerConnectCheckResponse(allowed = false, message = card.plainText(), card = card)
 
-    /** Account-Alter und CheaterStats — kostet Tokens, deshalb als letzte Prüfung. */
+    /** Account age and CheaterStats: costs tokens, therefore the last check. */
     private fun checkSecurity(user: User, discordId: DiscordId, connectionId: Int): PlayerConnectCheckResponse? {
         val securityResult = securityCheckService.checkPlayer(user, discordId, connectionId)
         if (securityResult.passed) return null
@@ -197,7 +197,7 @@ class PlayerConnectService(
         return null
     }
 
-    /** Ein anderer Panel-User mit einer gleichen Kennung ist gebannt ⇒ sein Bann gilt auch hier. */
+    /** Another panel user with a shared identifier is banned ⇒ that ban applies here too. */
     private fun checkBanEvasion(user: User, request: PlayerConnectRequest): PlayerConnectCheckResponse? {
         val otherUsers = fiveMUserService.findUsersByIds(request.playerIds(), request.hardwareIds)
             .filter { it.id != user.id }
@@ -216,8 +216,8 @@ class PlayerConnectService(
     }
 
     /**
-     * Kopiert den Bann des anderen Users — einmal je Original-Bann. Gibt es die Kopie schon, zählt nur
-     * sie: aufgehoben (oder abgelaufen) heißt, der Spieler darf verbinden.
+     * Copies the other user's ban, once per original ban. If the copy exists, only it counts: lifted (or expired)
+     * means the player may connect.
      */
     private fun handleBanEvasion(
         user: User,
@@ -304,7 +304,7 @@ class PlayerConnectService(
     private companion object {
         const val DISCORD_PREFIX = "discord:"
 
-        /** Warteschlangen-Platz ohne passende Rolle (niedriger = früher dran). */
+        /** Queue position without a matching role (lower = earlier). */
         const val DEFAULT_QUEUE_PRIORITY = 500000
     }
 }

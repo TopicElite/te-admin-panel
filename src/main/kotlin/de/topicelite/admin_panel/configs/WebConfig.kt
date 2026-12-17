@@ -30,10 +30,10 @@ class WebConfig(
                 "/pictures/**",
                 "/branding/**",
                 "/favicon.ico",
-                // Persönliche API-Tokens: Konto und Rechte prüft der Bearer-Filter selbst (ApiTokenService)
+                // Personal API tokens: the bearer filter checks account and rights itself (ApiTokenService)
                 "/api/v1/**"
             )
-        // Routen abgeschalteter Module → 404, auch unter /api/v1/** (docs/modules.md)
+        // Routes of disabled modules → 404, also below /api/v1/** (docs/modules.md)
         registry.addInterceptor(moduleGuardInterceptor)
             .excludePathPatterns("/error", "/css/**", "/js/**", "/pictures/**", "/branding/**", "/vendor/**")
         // Forms of the setup guide land back on their step (docs/setup-guide.md)

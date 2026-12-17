@@ -7,9 +7,7 @@ import jakarta.persistence.Id
 import jakarta.persistence.Table
 import jakarta.persistence.GenerationType
 
-/**
- * Discord-Rolle, die den Wartungsmodus umgehen darf (Muster: ConfigQueueRanking).
- */
+/** Discord role allowed to bypass the maintenance mode (pattern of ConfigQueueRanking). */
 @Entity
 @Table(name = "config_maintenance_bypass_roles")
 data class ConfigMaintenanceBypassRole(

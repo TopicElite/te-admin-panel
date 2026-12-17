@@ -10,8 +10,8 @@ import java.time.Instant
 import java.time.LocalDateTime
 
 /**
- * Pflegt `cheater_stats_entries` aus den `checkUser`-Treffern: je Server ein Eintrag, Rollen
- * kommen nur hinzu. Daraus speist sich der Fallback bei API-Ausfall.
+ * Maintains `cheater_stats_entries` from `checkUser` hits: one entry per server, roles are only
+ * added. The fallback on API outage reads from it.
  */
 internal class CheaterStatsEntryStore(private val repository: CheaterStatsEntryRepository) {
 

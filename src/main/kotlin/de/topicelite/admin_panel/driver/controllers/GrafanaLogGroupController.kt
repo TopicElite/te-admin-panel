@@ -18,9 +18,9 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
 /**
- * Grafana-Gruppen (`/admin/grafana-groups`, SCRIPTING-285): Organisation mit gefilterter Loki-Datenquelle je
- * Gruppe, Log-Filter, Zuordnung über Tool-Gruppen mit Vorschau, Dashboards. Recht `canManageGrafana` (nur vom
- * Admin vergeben) oder Administrator. Tiefe: `docs/integrations.md` → "Log groups and the log filter".
+ * Grafana groups (`/admin/grafana-groups`): an organisation with a filtered Loki data source per group, log
+ * filter, assignment via tool groups with preview, dashboards. Right `canManageGrafana` (granted by an admin
+ * only) or administrator. Details: `docs/integrations.md` → "Log groups and the log filter".
  */
 @Controller
 class GrafanaLogGroupController(

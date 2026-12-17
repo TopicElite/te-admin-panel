@@ -1,13 +1,12 @@
 package de.topicelite.admin_panel.models.fiveMDatabase
 
 /**
- * Eine Fundstelle des Kennzeichens in der Game-DB.
+ * An occurrence of the plate in the game DB.
  *
- * `embedded = false` heißt: der Spaltenwert **ist** das Kennzeichen (`owned_vehicles.plate`,
- * `impound_records.plate`, …) und wird gesetzt.
- * `embedded = true` heißt: das Kennzeichen steckt **in** einem größeren Text — Props-JSON
- * (`owned_vehicles.vehicle`), `vehicle_parking.tuning`, Item-Metadaten — und wird per `REPLACE`
- * ersetzt.
+ * `embedded = false`: the column value **is** the plate (`owned_vehicles.plate`,
+ * `impound_records.plate`, …) and is set.
+ * `embedded = true`: the plate sits **inside** a larger text (props JSON `owned_vehicles.vehicle`,
+ * `vehicle_parking.tuning`, item metadata) and is replaced via `REPLACE`.
  */
 data class PlateOccurrence(
     val table: String,
@@ -19,10 +18,10 @@ data class PlateOccurrence(
 }
 
 /**
- * Ergebnis des DB-weiten Kennzeichen-Scans.
+ * Result of the database-wide plate scan.
  *
- * @param reachable `false` = die Game-DB war nicht erreichbar. Bewusst getrennt von „keine
- *   Fundstellen": ein DB-Ausfall darf nicht wie „hängt nichts dran" aussehen.
+ * @param reachable `false` = the game DB was unreachable. Deliberately separate from "no occurrences":
+ *   a DB outage must not look like "nothing depends on it".
  */
 data class PlateScanResult(
     val plate: String,
@@ -35,31 +34,31 @@ data class PlateScanResult(
     val embeddedOccurrences: List<PlateOccurrence> get() = occurrences.filter { it.embedded }
 }
 
-/** Antwort der Live-Prüfung im Eingabefeld (`GET …/plate/check`). */
+/** Answer of the live check in the input field (`GET …/plate/check`). */
 data class PlateCheckResult(
     val ok: Boolean,
-    /** Getrimmte Fassung der Eingabe — genau der Wert, der gespeichert würde. */
+    /** Trimmed input: exactly the value that would be stored. */
     val normalized: String,
-    /** Übersetzt der Controller, bevor die Antwort als JSON an die Seite geht. */
+    /** Translated by the controller before the answer goes to the page as JSON. */
     val message: de.topicelite.admin_panel.i18n.UiMessage,
 )
 
 /**
- * Was beim Fahrzeug-Löschen mit einer Fundstelle passiert (`FiveMVehicleDeleteService`).
+ * What happens to an occurrence when a vehicle is deleted (`FiveMVehicleDeleteService`).
  *
- * - `FORCED` — fällt immer mit: `owned_vehicles` (samt Props-JSON, Kofferraum, Handschuhfach) und
- *   `vehicle_parking.tuning`. Ohne sie wäre es kein Löschen.
- * - `OPTIONAL` — eigene Kennzeichen-Spalte in einer anderen Tabelle; Zeile wird gelöscht, außer der
- *   Admin wählt sie im Modal ab. Abwählbar, weil ein Kennzeichen dort zu einem **anderen**
- *   Fahrzeug gehören kann (`lunar_jobscreator_vehicles`, `hex_camper`, …).
- * - `UNTOUCHED` — das Kennzeichen steckt nur eingebettet in einem größeren Wert (Fahrzeugschlüssel
- *   in `ox_inventory.data`); die Zeile ist ein ganzes Lager und bleibt stehen.
+ * - `FORCED`: always removed: `owned_vehicles` (with props JSON, trunk, glovebox) and
+ *   `vehicle_parking.tuning`. Without them it would not be a deletion.
+ * - `OPTIONAL`: a plate column of its own in another table; the row is deleted unless the admin
+ *   deselects it in the modal. Deselectable because a plate there may belong to a **different**
+ *   vehicle (`lunar_jobscreator_vehicles`, `hex_camper`, …).
+ * - `UNTOUCHED`: the plate is only embedded in a larger value (vehicle keys in `ox_inventory.data`);
+ *   the row is a whole stash and stays.
  */
 enum class VehicleDeleteMode { FORCED, OPTIONAL, UNTOUCHED }
 
 data class VehicleDeleteTarget(val occurrence: PlateOccurrence, val mode: VehicleDeleteMode)
 
-/** Ergebnis des Fahrzeug-Löschens; `message` übersetzt der Controller für das Flash-Attribut. */
+/** Result of a vehicle deletion; the controller translates `message` for the flash attribute. */
 data class VehicleDeleteResult(
     val success: Boolean,
     val message: de.topicelite.admin_panel.i18n.UiMessage,
@@ -69,7 +68,7 @@ data class VehicleDeleteResult(
     val backupFileName: String? = null,
 )
 
-/** Ergebnis des Kennzeichen-Wechsels; `message` übersetzt der Controller für das Flash-Attribut. */
+/** Result of a plate change; the controller translates `message` for the flash attribute. */
 data class PlateChangeResult(
     val success: Boolean,
     val message: de.topicelite.admin_panel.i18n.UiMessage,

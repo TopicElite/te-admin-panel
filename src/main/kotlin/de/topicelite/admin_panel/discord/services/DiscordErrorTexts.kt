@@ -7,7 +7,7 @@ import net.dv8tion.jda.api.exceptions.HierarchyException
 import net.dv8tion.jda.api.exceptions.InsufficientPermissionException
 import net.dv8tion.jda.api.requests.ErrorResponse
 
-/** Kurztext zu einem JDA-Fehler in der Systemsprache — für COMMUNITY_ERROR-Einträge in den Discord-Logs. */
+/** Short text for a JDA error in the system language, for COMMUNITY_ERROR entries in the Discord logs. */
 internal fun discordErrorText(bot: BotTexts, t: Throwable): String = when (t) {
     is ErrorResponseException -> when (t.errorResponse) {
         ErrorResponse.MISSING_PERMISSIONS, ErrorResponse.MISSING_ACCESS -> bot.get("bot.community.error.missing-permissions")
@@ -23,7 +23,7 @@ internal fun discordErrorText(bot: BotTexts, t: Throwable): String = when (t) {
     else -> t.message ?: t.javaClass.simpleName
 }
 
-/** [discordErrorText] als Text fürs Panel — Seiten-Meldungen in der Sprache der Anfrage. */
+/** [discordErrorText] as panel text, in the language of the request. */
 internal fun discordErrorMessage(t: Throwable): UiMessage = when (t) {
     is ErrorResponseException -> when (t.errorResponse) {
         ErrorResponse.MISSING_PERMISSIONS, ErrorResponse.MISSING_ACCESS -> UiMessage("discord-admin.discord-error.missing-permissions")

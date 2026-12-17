@@ -32,7 +32,7 @@ data class UserTempBan(
     var txAdminId: String? = "",
     @ManyToOne
     var revokedBy: User? = null,
-    // Verweis auf Original-Ban bei Ban-Evasion (kopierter Ban)
+    // Original ban for ban evasion (copied ban)
     @ManyToOne
     var copiedFromBan: UserTempBan? = null,
     /** Ban id at the anti-cheat (WaveShield), set by the file import; lifting the ban sends the unban there. */

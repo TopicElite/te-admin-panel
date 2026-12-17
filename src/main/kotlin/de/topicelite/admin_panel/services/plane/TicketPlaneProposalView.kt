@@ -14,7 +14,7 @@ import net.dv8tion.jda.api.components.separator.Separator
 import net.dv8tion.jda.api.components.textdisplay.TextDisplay
 import java.awt.Color
 
-/** Antwortvorschlag im internen Thread; [open] = mit Knöpfen. */
+/** Reply proposal in the internal thread; [open] = with buttons. */
 internal object TicketPlaneProposalView {
 
     private val OPEN_COLOR = Color(0x5865F2)
@@ -42,7 +42,7 @@ internal object TicketPlaneProposalView {
         return bot.get("bot.plane.proposal.heading", link.issueKey, head, target, reply.text.lines().joinToString("\n") { "> $it" })
     }
 
-    /** Eine Ablehnung hat keinen Senden-Knopf: sie geht nur über „Bearbeiten“ raus. */
+    /** A rejection has no send button: it only goes out via "Edit". */
     private fun buttons(bot: BotTexts, reply: PlaneTicketReply, playerChannelOpen: Boolean): List<Button> {
         val id = reply.id!!
         val prefix = TicketPlaneIds.REPLY_PREFIX

@@ -37,13 +37,13 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /**
- * „Gesendete Embeds": Posts aus dem Embed Builder, dem Discord-Changelog und `/template-post`
- * (nur mit „Im Panel bearbeitbar machen“), gespeichert mit Message-ID zum späteren Bearbeiten —
- * plus Import älterer Bot-Posts ([SentEmbedImporter]). System-Nachrichten werden weder gespeichert
- * noch beim Import angeboten. Rechte: [SentEmbedAccess].
+ * "Sent embeds": posts from the embed builder, the Discord changelog and `/template-post` (only with
+ * "make editable in the panel"), stored with their message ID for later editing, plus the import of
+ * older bot posts ([SentEmbedImporter]). System messages are neither stored nor offered for import.
+ * Permissions: [SentEmbedAccess].
  *
- * JDA-Aufrufe laufen mit `complete()` und werden hier gefangen — eine Exception durch den
- * Transaktions-Proxy würde sonst auch das Markieren als „in Discord gelöscht" zurückrollen.
+ * JDA calls use `complete()` and are caught here: an exception through the transaction proxy would
+ * otherwise also roll back marking the entry as deleted in Discord.
  */
 @Service
 @Transactional
@@ -69,13 +69,13 @@ class SentEmbedService(
         record(message = message, channel = channel, payload = payload, source = source, createdBy = null, createdAt = createdAt)
     }
 
-    /** Ergebnis einer API-Aktion: Wert oder HTTP-Status + Fehlertext (`deleted` = 410-Fall). */
+    /** Result of an API action: value, or HTTP status plus error text (`deleted` = the 410 case). */
     sealed class Outcome<out T> {
         data class Ok<T>(val value: T) : Outcome<T>()
         data class Fail(val status: Int, val error: UiMessage, val deleted: Boolean = false) : Outcome<Nothing>()
     }
 
-    // Discord-IDs als String — JS verliert bei Long-IDs Präzision.
+    // Discord IDs as strings: JS loses precision on long IDs.
     data class SentEmbedDto(
         val id: Long,
         val channelId: String,
@@ -88,12 +88,12 @@ class SentEmbedService(
         val accentColor: String,
         val componentsJson: String,
         val createdByName: String?,
-        /** ISO ohne Sekunden in der Systemzeitzone (`2026-10-01T14:03`) — das Frontend formatiert selbst. */
+        /** ISO without seconds in the system time zone (`2026-10-01T14:03`); the frontend formats it. */
         val createdAt: String,
         val editedByName: String?,
         val editedAt: String?,
         val deletedInDiscord: Boolean,
-        /** Nur im Builder-Preload gesetzt: `true` = frisch aus Discord gelesen, `false` = gespeicherter Stand. */
+        /** Set only in the builder preload: `true` = freshly read from Discord, `false` = stored state. */
         val liveRead: Boolean? = null,
     )
 
@@ -102,7 +102,7 @@ class SentEmbedService(
         val channelName: String,
         val messageId: String,
         val messageUrl: String,
-        /** ISO ohne Sekunden in der Systemzeitzone (`2026-10-01T14:03`) — das Frontend formatiert selbst. */
+        /** ISO without seconds in the system time zone (`2026-10-01T14:03`); the frontend formats it. */
         val createdAt: String,
         val title: String,
         val accentColor: String,
@@ -114,7 +114,7 @@ class SentEmbedService(
     fun isImportBlockedChannel(channelId: Long, categoryIds: Set<Long> = access.ticketCategoryIds()): Boolean =
         access.isImportBlockedChannel(channelId, categoryIds)
 
-    /** Kanäle, die der Nutzer auf „Gesendete Embeds" durchsuchen darf. */
+    /** Channels the user may browse on "sent embeds". */
     fun getImportChannels(webUser: WebUser): List<GuildChannelDto> {
         val channels = embedBuilderService.getAllowedChannels(webUser).toMutableList()
         if (webUser.permissions.canManageDeployRequests && channels.none { it.id == access.changelogChannelId }) {
@@ -157,7 +157,7 @@ class SentEmbedService(
             .map { toDto(it) }
     }
 
-    /** Nur aus der Liste entfernen — die Nachricht in Discord bleibt unberührt. */
+    /** Removes the entry from the list only; the message in Discord stays untouched. */
     fun remove(id: Long, webUser: WebUser): Outcome<Unit> {
         val entry = when (val found = accessibleEntry(id, webUser)) {
             is Outcome.Fail -> return found
@@ -169,9 +169,9 @@ class SentEmbedService(
     }
 
     /**
-     * Builder-Preload für `/embed?sentId=`: liest die Nachricht live aus Discord neu ein und fällt
-     * auf den gespeicherten Stand zurück, wenn das nicht geht (Kanal weg, gelöscht, nicht abbildbar).
-     * `null` = nicht vorhanden oder keine Rechte.
+     * Builder preload for `/embed?sentId=`: rereads the message live from Discord and falls back to the
+     * stored state when that fails (channel gone, deleted, not representable).
+     * `null` = not found or no permission.
      */
     fun loadForEditor(id: Long, webUser: WebUser): SentEmbedDto? {
         val entry = sentEmbedRepository.findById(id).orElse(null) ?: return null
@@ -182,7 +182,7 @@ class SentEmbedService(
         return if (live != null) dto.copy(accentColor = live.accentColor, componentsJson = componentsJson(live)) else dto
     }
 
-    /** Liest die Nachricht und hält dabei `deletedInDiscord` aktuell; `null`, wenn sie nicht lesbar oder nicht abbildbar ist. */
+    /** Reads the message and keeps `deletedInDiscord` current; `null` when it is unreadable or not representable. */
     private fun readLive(entry: SentEmbed, channel: GuildMessageChannel): EmbedPayloadDto? = try {
         val message = channel.retrieveMessageById(entry.messageId).complete()
         if (entry.deletedInDiscord) {
@@ -204,18 +204,18 @@ class SentEmbedService(
     }
 
     /**
-     * Schreibt den neuen Payload per `editMessageById` in dieselbe Discord-Nachricht. Ist sie dort
-     * gelöscht, wird der Payload trotzdem gespeichert (damit „Neu senden" ihn nutzt), der Eintrag als
-     * gelöscht markiert und 410 gemeldet — **kein** stilles Neu-Posten.
+     * Writes the new payload into the same Discord message via `editMessageById`. If it was deleted there,
+     * the payload is still stored (so "send again" uses it), the entry is marked deleted and 410 is
+     * reported; there is **no** silent repost.
      *
-     * [checkAccess] = false nur für Aufrufer, die das Recht selbst geprüft haben (Roadmap-Post).
-     * [webUser] = null nur für automatische Bearbeitungen (Roadmap-Post nach Plane-Statuswechsel),
-     * dann bleibt `editedBy` leer.
+     * [checkAccess] = false only for callers that checked the permission themselves (roadmap post).
+     * [webUser] = null only for automatic edits (roadmap post after a Plane status change); `editedBy`
+     * then stays empty.
      */
     fun update(id: Long, payloadJson: String, title: String?, webUser: WebUser?, checkAccess: Boolean = true): Outcome<String> {
         val entry = sentEmbedRepository.findById(id).orElse(null) ?: return Outcome.Fail(404, UiMessage("embed.error.entry-not-found"))
         if (checkAccess && (webUser == null || !access.canAccessChannel(webUser, entry.channelId))) return Outcome.Fail(403, UiMessage("embed.error.channel-forbidden"))
-        // Neu senden (repost) sperrt `EmbedBuilderService.sendTo` selbst
+        // `EmbedBuilderService.sendTo` guards the repost itself
         if (!discordGateway.sendsToDiscord()) return Outcome.Fail(409, UiMessage("embed.error.sending-disabled"))
         val payload = embedBuilderService.parsePayload(payloadJson)
         val components = embedBuilderService.buildComponents(payload)
@@ -248,8 +248,8 @@ class SentEmbedService(
     }
 
     /**
-     * Nach 410: als neue Nachricht in denselben Kanal senden und die Message-ID ersetzen.
-     * Ohne [payloadJson] wird der gespeicherte Stand gesendet.
+     * After 410: sends a new message into the same channel and replaces the message ID.
+     * Without [payloadJson] the stored state is sent.
      */
     fun repost(id: Long, payloadJson: String?, title: String?, webUser: WebUser): Outcome<String> {
         val entry = when (val found = accessibleEntry(id, webUser)) {
@@ -270,14 +270,14 @@ class SentEmbedService(
         }
     }
 
-    /** Vorschau für den Import per Nachrichten-Link (Rechtsklick → „Link kopieren"). */
+    /** Preview for the import by message link (right click -> "Copy link"). */
     fun previewLink(link: String, webUser: WebUser): Outcome<ImportCandidateDto> = importer.previewLink(link, webUser)
 
-    /** Die letzten [limit] Nachrichten eines Kanals — nur Bot-eigene, abbildbare und noch nicht aufgenommene. */
+    /** The last [limit] messages of a channel: only own, representable and not yet imported ones. */
     fun scanChannel(channelId: Long, limit: Int, webUser: WebUser): Outcome<List<ImportCandidateDto>> =
         importer.scanChannel(channelId, limit, webUser)
 
-    /** Übernimmt die ausgewählten Nachrichten. Bereits gespeicherte und nicht abbildbare werden übersprungen. */
+    /** Imports the selected messages. Already stored and unrepresentable ones are skipped. */
     fun importMessages(channelId: Long, messageIds: List<Long>, webUser: WebUser): Outcome<Int> =
         importer.importMessages(channelId, messageIds, webUser)
 
@@ -310,8 +310,8 @@ class SentEmbedService(
 
     private fun applyPayload(entry: SentEmbed, payload: EmbedPayloadDto, title: String?) {
         val wasDerived = SentEmbedTitles.isDerived(entry.title, storedPayload(entry))
-        // Als #RRGGBB speichern, genau wie an Discord gesendet — der Wert landet in der Liste in
-        // einem style-Attribut, ungeprüfter Freitext aus dem Request gehört da nicht hin
+        // Store as #RRGGBB, exactly as sent to Discord: the value ends up in a style attribute in the list,
+        // and unchecked free text from the request does not belong there
         entry.accentColor = HexColor.of(embedBuilderService.parseColor(payload.accentColor).rgb)
         entry.componentsJson = componentsJson(payload)
         entry.title = SentEmbedTitles.resolve(entry.title, wasDerived, title, payload)

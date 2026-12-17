@@ -8,8 +8,7 @@ import java.time.LocalDateTime
 interface WebUserAbsenceRepository : JpaRepository<WebUserAbsence, Long> {
     fun findByWebUserOrderByStartAtAsc(webUser: WebUser): List<WebUserAbsence>
 
-    // Overlap-Query: alle Einträge, die den sichtbaren Zeitfenster-Bereich schneiden
-    // (start <= rangeEnd UND end >= rangeStart). Für Kalender-Feed + per-Tag-Expansion.
+    // Overlap: all entries that intersect the visible range (start <= rangeEnd AND end >= rangeStart)
     fun findByStartAtLessThanEqualAndEndAtGreaterThanEqual(
         rangeEnd: LocalDateTime,
         rangeStart: LocalDateTime,

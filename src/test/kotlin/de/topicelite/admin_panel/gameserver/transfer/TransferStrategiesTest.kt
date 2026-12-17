@@ -145,7 +145,7 @@ class TransferStrategiesTest {
             sshd.start()
             remote("mkdir -p /home/panel/.ssh")
             sshd.copyFileToContainer(Transferable.of(Files.readString(keys.resolve("client.pub"))), "/home/panel/.ssh/authorized_keys")
-            // The copy keeps the uid of the user running the tests (rootless Docker: 1011 on the live-server runner);
+            // The copy keeps the uid of the user running the tests (e.g. under rootless Docker);
             // sshd refuses an authorized_keys owned by anyone but root or panel.
             remote("chown -R panel:panel /home/panel/.ssh && chmod 700 /home/panel/.ssh && chmod 600 /home/panel/.ssh/authorized_keys")
             serverKeys = client().scanHostKeys(sshdHost(), sshd.getMappedPort(22))
@@ -158,8 +158,8 @@ class TransferStrategiesTest {
 
         /**
          * Docker may publish the IPv4 and the IPv6 side of a port on different host ports, while
-         * `getMappedPort` names the IPv4 one. Where "localhost" resolves to ::1 first (the CI runner
-         * since its /etc/hosts was rewritten on 08.12.2026), ssh-keyscan then reaches nothing.
+         * `getMappedPort` names the IPv4 one. Where "localhost" resolves to ::1 first,
+         * ssh-keyscan then reaches nothing.
          */
         private fun sshdHost(): String = if (sshd.host == "localhost") "127.0.0.1" else sshd.host
 

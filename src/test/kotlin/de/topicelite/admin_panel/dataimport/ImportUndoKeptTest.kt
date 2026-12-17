@@ -21,7 +21,7 @@ import org.mockito.Mockito.`when`
 import java.util.Optional
 import kotlin.test.assertEquals
 
-/** Why the undo keeps a row is stored as a token, so the protocol reads in every language (scenario find P-001). */
+/** Why the undo keeps a row is stored as a token, so the protocol reads in every language. */
 class ImportUndoKeptTest {
 
     @Test

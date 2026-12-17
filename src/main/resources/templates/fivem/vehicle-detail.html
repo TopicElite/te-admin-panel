@@ -72,10 +72,10 @@
          th:data-towed="${vehicle.isImpounded}">
     </div>
 
-    <!-- Detail Layout: Links Handschuhfach | Mitte Fahrzeugdaten | Rechts Kofferraum -->
+    <!-- Detail layout: left glovebox | middle vehicle data | right trunk -->
     <div class="detail-columns">
 
-        <!-- Links: Handschuhfach -->
+        <!-- Left: glovebox -->
         <div style="min-width:0;">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
                 <span class="storage-label" style="margin-bottom:0;" th:text="#{fivem.vehicle.glovebox}">Handschuhfach</span>
@@ -99,7 +99,7 @@
             </div>
         </div>
 
-        <!-- Mitte: Fahrzeugdaten + Besitzer -->
+        <!-- Middle: vehicle data + owner -->
         <div style="min-width:0;">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
                 <span class="storage-label" style="margin-bottom:0;" th:text="#{fivem.vehicle.data}">Fahrzeugdaten</span>
@@ -217,9 +217,9 @@
                     </a>
                 </div>
             </div>
-        </div><!-- /mitte -->
+        </div><!-- /middle -->
 
-        <!-- Rechts: Kofferraum -->
+        <!-- Right: trunk -->
         <div style="min-width:0;">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
                 <span class="storage-label" style="margin-bottom:0;" th:text="#{fivem.vehicle.trunk}">Kofferraum</span>

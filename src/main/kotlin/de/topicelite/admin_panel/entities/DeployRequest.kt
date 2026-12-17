@@ -80,7 +80,7 @@ data class DeployRequest(
     /** `GameServerFiles.location` of the target when [lastBackupDir] was taken. */
     @Column(length = 600)
     var lastBackupLocation: String? = null,
-    /** Über welchen persönlichen API-Token angelegt (`ApiToken.id`, kein FK); null = im Browser. */
+    /** Personal API token it was created with (`ApiToken.id`, no FK); null = in the browser. */
     var createdViaTokenId: Long? = null,
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -3,12 +3,12 @@ package de.topicelite.admin_panel.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Ausrichtung einer Fraktion. Steuert nur Filter und Badge-Farbe, keine Logik.
+ * Alignment of a faction. Drives only filters and badge colour, no logic.
  *
- * Illegale Fraktionen haben in der Regel **keinen** FiveM-Job (eine Gang-Tabelle gibt es in der
- * Game-DB nicht) — ihre Mitglieder werden manuell verknüpft (`FactionMember`).
+ * Illegal factions usually have **no** FiveM job (the game DB has no gang table); their members are
+ * linked manually (`FactionMember`).
  *
- * Name im Panel über [labelKey]; [displayName] bleibt deutsch für das Fraktions-Protokoll.
+ * [displayName] stays German for the faction log.
  */
 enum class FactionType(val displayName: String, val color: String) : Translatable {
     LEGAL("Legal", "#34d399"),

@@ -7,9 +7,9 @@ import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 
 /**
- * Gleicht Discord-Banns und -Timeouts mit dem Panel ab ([DiscordSanctionService.syncAll]): einmal
- * nach dem Start und jede Nacht. So landen auch Sanktionen in der Akte, die vergeben wurden, bevor es
- * die Protokollierung gab oder während der Bot offline war.
+ * Syncs Discord bans and timeouts with the panel ([DiscordSanctionService.syncAll]) once after
+ * startup and every night, so the record also holds sanctions issued before recording existed
+ * or while the bot was offline.
  */
 @BelongsToModule("discord-sanctions")
 @Service
@@ -20,7 +20,7 @@ class DiscordSanctionSyncScheduler(
 
     override fun onJdaReady() {
         if (!discordGateway.sendsToDiscord()) return
-        // Eigener Thread: die Bann-Liste kann lang sein, der Start soll nicht darauf warten.
+        // Own thread: the ban list can be long and startup should not wait for it.
         Thread({ discordSanctionService.syncAll() }, "discord-sanction-sync").apply { isDaemon = true }.start()
     }
 

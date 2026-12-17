@@ -3,15 +3,14 @@ package de.topicelite.admin_panel.discord.enums
 import de.topicelite.admin_panel.i18n.Translatable
 
 /**
- * Verhalten eines Rollenvergabe-Panels beim Klick.
+ * Behaviour of a role panel on click.
  *
- * Die ersten vier Modi zeigen je Rolle einen Button. Die Dialog-Modi ([dialog] = `true`) zeigen
- * stattdessen **einen** Button, der ein Discord-Fenster (Modal) mit allen Rollen des Panels
- * öffnet — Haken bzw. Optionsfelder, eigene Rollen vorab gewählt. Ihre einzelnen Rollen-Buttons
- * (Ausweichweg „Als Buttons anzeigen“) verhalten sich wie `TOGGLE` (`DIALOG`) bzw. `UNIQUE`
+ * The first four modes show one button per role. The dialog modes ([dialog] = `true`) instead show **one** button
+ * that opens a Discord modal with all roles of the panel: checkboxes or radio buttons, the member's roles
+ * preselected. Their single role buttons (fallback "Show as buttons") behave like `TOGGLE` (`DIALOG`) or `UNIQUE`
  * (`DIALOG_UNIQUE`).
  *
- * Name und Erklärung auf der Seite: `discord-admin.panel-mode.<wert>` und `….description`.
+ * Name and explanation on the page: `discord-admin.panel-mode.<value>` and `….description`.
  */
 enum class DiscordRolePanelMode(val dialog: Boolean = false) : Translatable {
     TOGGLE,

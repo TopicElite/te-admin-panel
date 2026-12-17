@@ -33,7 +33,7 @@ interface UserRepository: JpaRepository<User, Long> {
 
     fun existsByDiscordIdLong(discordIdLong: Long): Boolean
 
-    /** Typeahead über Name, Discord-Tag und Discord-ID (Wartungs-Bypass-Picker). */
+    /** Typeahead over name, Discord tag and Discord ID (maintenance bypass picker). */
     @Query(
         """
         SELECT u FROM User u
@@ -46,9 +46,9 @@ interface UserRepository: JpaRepository<User, Long> {
     fun searchUsersByNameOrDiscord(search: String, pageable: Pageable): List<User>
 
     // Step 1: Paginated query to get user IDs only (no JOIN = real database pagination)
-    // licenseUserIds: listOf(-1L) = kein Filter (Sentinel: -1 IN :licenseUserIds → immer true)
-    //                 listOf(0L)  = Filter aktiv, aber keine Treffer → zeigt nichts
-    //                 [id1, id2]  = Filter aktiv, nur diese IDs
+    // licenseUserIds: listOf(-1L) = no filter (sentinel: -1 IN :licenseUserIds → always true)
+    //                 listOf(0L)  = filter active but no hits → shows nothing
+    //                 [id1, id2]  = filter active, only these IDs
     @Query(
         value = """
             SELECT u.id FROM User u
@@ -90,7 +90,7 @@ interface UserRepository: JpaRepository<User, Long> {
         pageable: Pageable
     ): Page<Long>
 
-    // Step 2: Fetch users with roles for specific IDs (FiveMUser wird separat geladen)
+    // Step 2: Fetch users with roles for specific IDs (FiveMUser is loaded separately)
     @Query("""
         SELECT DISTINCT u FROM User u
         LEFT JOIN FETCH u.userRoles

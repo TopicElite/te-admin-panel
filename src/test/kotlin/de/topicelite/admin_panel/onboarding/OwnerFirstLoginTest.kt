@@ -29,7 +29,7 @@ import kotlin.test.assertFalse
 
 /**
  * The first login of an owner on a fresh panel, through the real login handler and database: it lands
- * on the guide, sees the owner-only step, and after "Führung ausblenden" lands on the dashboard. Runs
+ * on the guide, sees the owner-only step, and after "Hide guide" lands on the dashboard. Runs
  * in order on one database, because the first login is only the first once.
  */
 @SpringBootTest(

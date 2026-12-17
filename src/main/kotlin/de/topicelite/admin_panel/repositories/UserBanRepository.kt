@@ -26,32 +26,28 @@ interface UserBanRepository: JpaRepository<UserBan, Long> {
     countQuery = "SELECT COUNT(b) FROM UserBan b")
     fun findAllPaged(pageable: Pageable): Page<UserBan>
 
-    // Ban-Evasion: Prüft ob bereits ein kopierter Ban von einem bestimmten Original-Ban existiert
+    // Ban evasion: is there already a copy of this original ban for the user?
     fun findByAffectedUserAndCopiedFromBan(affectedUser: User, copiedFromBan: UserBan): UserBan?
 
-    // Ban-Evasion: Findet alle Kopien eines Original-Bans (für Cascade-Revoke)
+    // Ban evasion: all copies of an original ban (cascade revoke)
     fun findByCopiedFromBan(copiedFromBan: UserBan): List<UserBan>
 
     // Ban evasion: does any copy point at this ban? (decides whether "revoke linked bans" is offered)
     fun existsByCopiedFromBan(copiedFromBan: UserBan): Boolean
 
-    // Findet alle aktiven (nicht revoked) Bans eines Users
     fun findByAffectedUserAndRevokedFalse(affectedUser: User): List<UserBan>
 
-    // Schnelle Prüfung ob User einen aktiven Ban hat
     fun existsByAffectedUserAndRevokedFalse(affectedUser: User): Boolean
 
-    // Findet den ersten aktiven Ban eines Users
     fun findFirstByAffectedUserAndRevokedFalseOrderByTimeStampDesc(affectedUser: User): UserBan?
 
-    // Prüft ob ein aktiver Security-Ban existiert
     fun existsByAffectedUserAndSecurityBanTrueAndRevokedFalse(affectedUser: User): Boolean
 
     fun existsByAntiCheatId(antiCheatId: String): Boolean
 
     fun findByAntiCheatId(antiCheatId: String): List<UserBan>
 
-    /** Massen-Entbannung: alle Banns im Zeitfenster, Nutzer gleich mitgeladen (Klassifizierung + Anzeige). */
+    /** Mass unban: all bans in the time window, users loaded along (classification + display). */
     @Query("""
         SELECT b FROM UserBan b
         LEFT JOIN FETCH b.affectedUser
@@ -62,11 +58,11 @@ interface UserBanRepository: JpaRepository<UserBan, Long> {
     """)
     fun findInWindow(@Param("from") from: LocalDateTime, @Param("to") to: LocalDateTime): List<UserBan>
 
-    /** Aktive Banns der genannten Nutzer — für „hat zusätzlich einen Staff-Ban“. */
+    /** Active bans of the given users, for "also has a staff ban". */
     @Query("SELECT b FROM UserBan b WHERE b.revoked = false AND b.affectedUser.id IN :userIds")
     fun findActiveByUserIds(@Param("userIds") userIds: Collection<Long>): List<UserBan>
 
-    /** Wie viele Anti-Cheat-Banns hatte der Nutzer **vor** [before]? (Hinweis „früher schon N AC-Banns“) */
+    /** How many anti-cheat bans did the user have **before** [before]? (hint "N earlier AC bans") */
     @Query("""
         SELECT b.affectedUser.id, COUNT(b) FROM UserBan b
         WHERE b.affectedUser.id IN :userIds AND b.timeStamp < :before

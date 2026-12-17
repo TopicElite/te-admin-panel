@@ -16,15 +16,14 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Hier haengen Ban-Entscheidungen dran. Beide Fehlrichtungen sind teuer: faelschlich `matched`
- * sperrt einen unbeteiligten Spieler aus, faelschlich nicht `matched` laesst einen Cheater durch.
+ * Ban decisions depend on this. Both kinds of error are expensive: a wrong `matched` locks out an
+ * uninvolved player, a wrong miss lets a cheater through.
  *
- * Zwei Faelle sind die wichtigsten:
- * - Eine Stufe ohne gesetzte Schwellen darf niemanden treffen, selbst wenn sie scharf ist. Sonst
- *   wuerde ein frisch freigeschalteter Endpunkt reihenweise bannen, sobald die API irgendetwas
- *   zurueckgibt.
- * - Bei mehreren zutreffenden Stufen muss die **haerteste** gewinnen. Wer „ab 1 abweisen, ab 3
- *   bannen" einstellt, erwartet bei 5 Eintraegen den Bann.
+ * The two most important cases:
+ * - A level without thresholds must hit nobody, even when it is armed. Otherwise a freshly enabled
+ *   endpoint would ban by the dozen as soon as the API returns anything.
+ * - With several matching levels the **harshest** wins. Whoever sets "refuse from 1, ban from 3"
+ *   expects a ban at 5 entries.
  */
 class CheaterStatsSignalEvaluatorTest {
 
@@ -62,7 +61,7 @@ class CheaterStatsSignalEvaluatorTest {
         relatedAccounts = relatedAccounts,
     )
 
-    /** Policy mit **einer** scharfen Stufe — der Normalfall in den Tests unten. */
+    /** Policy with **one** armed level, the normal case in the tests below. */
     private fun policy(
         endpoint: CheaterStatsEndpoint,
         stage: CheaterStatsActionStage = CheaterStatsActionStage.BAN,
@@ -77,7 +76,7 @@ class CheaterStatsSignalEvaluatorTest {
         block: CheaterStatsThreshold.() -> Unit,
     ) = apply { thresholds += CheaterStatsThreshold(stage = stage, enabled = true).apply(block) }
 
-    // ── Schwellen je Endpunkt ────────────────────────────────────────────────
+    // ── Thresholds per endpoint ──────────────────────────────────────────────
 
     @Test
     fun `CHECK_USER schlaegt ab der eingestellten Serverzahl an`() {
@@ -90,12 +89,12 @@ class CheaterStatsSignalEvaluatorTest {
     @Test
     fun `CHECK_USER kann allein auf belastende Rollen schauen`() {
         val p = policy(CheaterStatsEndpoint.CHECK_USER) { minFlaggedServerCount = 1 }
-        // Zehn Eintraege ohne belastende Rolle loesen nichts aus …
+        // Ten entries without an incriminating role trigger nothing …
         assertFalse(
             CheaterStatsSignalEvaluator
                 .evaluate(snapshot(CheaterStatsEndpoint.CHECK_USER, hitCount = 10, flagged = 0), p).matched
         )
-        // … ein einziger mit dagegen schon.
+        // … a single one with such a role does.
         assertTrue(
             CheaterStatsSignalEvaluator
                 .evaluate(snapshot(CheaterStatsEndpoint.CHECK_USER, hitCount = 1, flagged = 1), p).matched
@@ -116,7 +115,7 @@ class CheaterStatsSignalEvaluatorTest {
     @Test
     fun `Trust-Score ist umgekehrt gepolt`() {
         val p = policy(CheaterStatsEndpoint.THREADSCORE) { maxTrustScore = 50 }
-        // Niedriger Trust ist der schlechte Wert — er muss UNTER die Schwelle fallen, um zu treffen.
+        // Low trust is the bad value: it must fall BELOW the threshold to match.
         assertTrue(CheaterStatsSignalEvaluator.evaluate(snapshot(CheaterStatsEndpoint.THREADSCORE, trustScore = 20), p).matched)
         assertTrue(CheaterStatsSignalEvaluator.evaluate(snapshot(CheaterStatsEndpoint.THREADSCORE, trustScore = 50), p).matched)
         assertFalse(CheaterStatsSignalEvaluator.evaluate(snapshot(CheaterStatsEndpoint.THREADSCORE, trustScore = 95), p).matched)
@@ -152,14 +151,13 @@ class CheaterStatsSignalEvaluatorTest {
 
     @Test
     fun `OCEAN wertet verknuepfte Zweitkonten aus`() {
-        // Bis v1.55.0 galt OCEAN als „Schema unbekannt" und schlug nie an; die Prod-Antworten
-        // belegen `relatedAccounts`.
+        // Real OCEAN responses carry `relatedAccounts`.
         val p = policy(CheaterStatsEndpoint.OCEAN) { minRelatedAccounts = 1 }
         assertTrue(CheaterStatsSignalEvaluator.evaluate(snapshot(CheaterStatsEndpoint.OCEAN, relatedAccounts = 2), p).matched)
         assertFalse(CheaterStatsSignalEvaluator.evaluate(snapshot(CheaterStatsEndpoint.OCEAN, relatedAccounts = 0), p).matched)
     }
 
-    // ── Stufen ───────────────────────────────────────────────────────────────
+    // ── Levels ───────────────────────────────────────────────────────────────
 
     @Test
     fun `die haerteste zutreffende Stufe gewinnt`() {
@@ -174,7 +172,7 @@ class CheaterStatsSignalEvaluatorTest {
         val five = CheaterStatsSignalEvaluator.evaluate(snapshot(CheaterStatsEndpoint.CHECK_USER, hitCount = 5), p)
         assertEquals(CheaterStatsActionStage.BAN, five.stage)
         assertTrue(five.autoBan)
-        // Ein Bann weist immer auch ab — sonst muesste man beide Stufen scharf schalten.
+        // A ban always refuses too; otherwise both levels would have to be armed.
         assertTrue(five.blocksConnect)
     }
 
@@ -214,7 +212,7 @@ class CheaterStatsSignalEvaluatorTest {
         assertTrue(signal.label.contains("2"))
     }
 
-    // ── Rollen-Bewertung ─────────────────────────────────────────────────────
+    // ── Role rating ──────────────────────────────────────────────────────────
 
     @Test
     fun `belastende Rollen wirken als Positivliste`() {
@@ -231,7 +229,7 @@ class CheaterStatsSignalEvaluatorTest {
 
     @Test
     fun `Teiltreffer und Schreibweise sind egal`() {
-        // Die Rollennamen der Shop-Server stecken voller Praefixe und Sonderzeichen.
+        // Role names of the shop servers are full of prefixes and special characters.
         val roles = listOf(listOf("» Customers"), listOf("・ RESELLER"), listOf("Member"))
         val hits = CheaterStatsSignalEvaluator.countFlaggedServers(
             roles, flaggedKeywords = setOf("customer", "reseller"), neutralKeywords = emptySet(),
@@ -249,13 +247,13 @@ class CheaterStatsSignalEvaluatorTest {
         val hits = CheaterStatsSignalEvaluator.countFlaggedServers(
             roles, flaggedKeywords = emptySet(), neutralKeywords = setOf("no roles", "member", "verified"),
         )
-        // Nur der dritte Eintrag traegt eine Rolle, die nicht auf der Liste steht.
+        // Only the third entry carries a role that is not on the list.
         assertEquals(1, hits)
     }
 
     @Test
     fun `ohne gepflegte Listen zaehlt jeder Eintrag`() {
-        // Das Verhalten von vor v1.56.0 — die Voreinstellung darf niemanden ueberraschen.
+        // The default must surprise nobody: without lists every entry counts.
         val roles = listOf(listOf("No Roles"), listOf("Member"))
         assertEquals(
             2,
@@ -263,7 +261,7 @@ class CheaterStatsSignalEvaluatorTest {
         )
     }
 
-    // ── Zusammenfuehrung mehrerer Endpunkte ──────────────────────────────────
+    // ── Merging several endpoints ────────────────────────────────────────────
 
     private fun signal(
         endpoint: CheaterStatsEndpoint,

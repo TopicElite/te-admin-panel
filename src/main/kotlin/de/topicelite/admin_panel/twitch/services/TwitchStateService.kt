@@ -9,10 +9,8 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * Kapselt sämtliche Schreibzugriffe auf den Stream-Zustand. Bewusst als eigener Bean:
- * [TwitchNotifyService] ruft die Methoden aus JDA-Callbacks heraus auf — also aus einem fremden
- * Thread ohne laufende Transaktion. Ein Self-Invocation-Aufruf innerhalb desselben Beans würde
- * am Proxy vorbeilaufen und wäre nicht transaktional.
+ * All writes to the stream state. A separate bean on purpose: [TwitchNotifyService] calls these from
+ * JDA callbacks on a thread without a transaction, and a self-invocation would bypass the proxy.
  */
 @Service
 @Transactional
@@ -35,7 +33,7 @@ class TwitchStateService(
         stateRepository.findByStreamer(streamer).ifPresent { stateRepository.delete(it) }
     }
 
-    /** Erster Post einer Session bzw. Repost nach Titel-Korrektur. */
+    /** First post of a session, or repost after a title fix. */
     fun applyPosted(
         stateId: Long,
         messageIdLong: Long,
@@ -55,7 +53,7 @@ class TwitchStateService(
         state.applySnapshot(snapshot)
     }
 
-    /** Live, aber Titel passt nicht — Nachricht ist weg, die Session (und damit `pingedAt`) bleibt. */
+    /** Live but title does not match: message gone, session (and `pingedAt`) kept. */
     fun applySuppressed(stateId: Long, snapshot: TwitchStreamSnapshot) = update(stateId) { state ->
         state.status = TwitchStreamStatus.LIVE_SUPPRESSED
         state.messageIdLong = null
@@ -63,7 +61,7 @@ class TwitchStateService(
         state.applySnapshot(snapshot)
     }
 
-    /** Session zu Ende: Nachrichtenbezug und Ping-Sperre werden zurückgesetzt. */
+    /** Session over: resets message reference and ping lock. */
     fun applyOffline(stateId: Long) = update(stateId) { state ->
         state.status = TwitchStreamStatus.OFFLINE
         state.messageIdLong = null
@@ -74,7 +72,7 @@ class TwitchStateService(
         state.lastUpdatedAt = utcNow()
     }
 
-    /** Nachricht existiert nicht mehr (manuell gelöscht) — Bezug lösen, damit neu gepostet wird. */
+    /** Message was deleted manually: drop the reference so it gets reposted. */
     fun clearMessageReference(stateId: Long) = update(stateId) { state ->
         state.messageIdLong = null
         state.channelIdLong = null

@@ -18,11 +18,11 @@ import org.springframework.stereotype.Component
 
 /**
  * Context menus "Discord sanction", "Add note" (user) and "Sanction" (message,
- * `docs/handbook/discord.md#discord-sanctions`). Hier wird nur geprüft und das Modal geöffnet — die erste
- * Antwort ist immer `replyModal` (3-Sekunden-Regel). Das Absenden (`te_mod_`) läuft über
+ * `docs/handbook/discord.md#discord-sanctions`). Only checks and opens the modal here; the first
+ * reply is always `replyModal` (3-second rule). Submitting (`te_mod_`) goes through
  * [DiscordSanctionCommandListener] → [DiscordModerationService].
  *
- * Discord erlaubt je App höchstens 5 User- und 5 Nachrichten-Befehle; "Open in panel" (`CommandListener`) counts too.
+ * Discord allows at most 5 user and 5 message commands per app; "Open in panel" (`CommandListener`) counts too.
  */
 @BelongsToModule("discord-sanctions")
 @Component
@@ -75,7 +75,7 @@ class DiscordModerationContextListener(
         if (author.idLong == event.user.idLong) return event.replyEphemeral(bot.get("bot.mod.not-yourself"))
         val name = message.member?.effectiveName ?: author.name
 
-        // Inhalt merken (nur Speicher), falls die Nachricht gelöscht wird, solange das Modal offen ist.
+        // Keep the content (memory only) in case the message is deleted while the modal is open.
         moderationService.rememberMessage(message)
         event.replyModal(DiscordSanctionModals.contextModal(bot, author.discordId, name, allowTimeout, allowBan, message)).queue()
     }
@@ -86,7 +86,7 @@ class DiscordModerationContextListener(
         const val USER_NOTE = "Add note"
         const val MESSAGE_SANCTION = "Sanction"
 
-        /** Registriert in `OnReadyListener`. */
+        /** Registered by `OnReadyListener`. */
         fun commandData(): List<CommandData> = listOf(
             CommandTexts.menu(Command.Type.USER, USER_SANCTION, "bot.command.menu.sanction-user"),
             CommandTexts.menu(Command.Type.USER, USER_NOTE, "bot.command.menu.note"),

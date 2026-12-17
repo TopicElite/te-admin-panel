@@ -125,7 +125,7 @@ class DiscordTemplateController(
 
     private fun editor(kind: TemplateKind, language: PanelLanguage) = "redirect:$BASE/${kind.slug}?lang=${language.tag}"
 
-    /** „Spieler verwarnt (Deutsch)“ for the flash messages. */
+    /** "Player warned (German)" for the flash messages. */
     private fun inLanguage(kind: TemplateKind, language: PanelLanguage) =
         UiMessage("discord-templates.kind-in-language", UiMessage(kind.labelKey), UiMessage(language.labelKey))
 

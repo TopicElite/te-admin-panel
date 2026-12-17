@@ -6,54 +6,52 @@ import de.topicelite.admin_panel.enums.SupportRatingSource
 import de.topicelite.admin_panel.enums.SupportRatingTag
 import java.time.LocalDateTime
 
-/** Ø Sterne und Anzahl Bewertungen eines Teamlers in einem Zeitraum. */
+/** Average stars and number of ratings of a staff member in a period. */
 data class RatingAverage(val average: Double, val count: Int)
 
-/** Ein beteiligter Teamler in der Anzeige; `webUserId` ist `null`, wenn es keinen WebUser (mehr) gibt. */
+/** A participating staff member in the view; `webUserId` is `null` if there is no WebUser (any more). */
 data class RatingSupporterRef(val name: String, val webUserId: Long?)
 
-/** Eine Bewertung, fertig für die Tabelle. */
 data class SupportRatingRow(
     val rating: SupportRating,
-    /** Gibt es zum Spieler eine Nutzerakte? Nur dann wird der Name verlinkt. */
+    /** Whether the player has a user record; only then is the name linked. */
     val playerKnown: Boolean,
     val supporters: List<RatingSupporterRef>,
-    /** Stichworte aus dem Formular, gelesen aus `SupportRating.tags`. */
+    /** Tags from the form, read from `SupportRating.tags`. */
     val tags: List<SupportRatingTag> = emptyList(),
 )
 
-/** Ein Stichwort mit seiner Häufigkeit in der Auswertung. */
 data class SupportRatingTagCount(val tag: SupportRatingTag, val count: Int)
 
-/** Kopfzahlen der Bewertungsseite. */
+/** Headline figures of the ratings page. */
 data class SupportRatingOverview(
     val average: Double?,
     val count: Long,
-    /** Anfragen im Zeitraum (bewertet, abgelehnt, abgelaufen, offen). */
+    /** Requests in the period (rated, declined, expired, open). */
     val requested: Long,
-    /** Davon mit Sternen. */
+    /** Of those, with stars. */
     val answered: Long,
-    /** Bewertungen (zum Filter), deren Formular abgeschickt wurde — Nenner für „Problem gelöst?". */
+    /** Ratings (matching the filter) whose form was submitted; denominator for "problem solved?". */
     val withDetails: Int = 0,
-    /** „Problem gelöst?" — immer alle drei Schlüssel in Enum-Reihenfolge. */
+    /** "Problem solved?": always all three keys in enum order. */
     val resolutionCounts: Map<SupportRatingResolution, Int> = SupportRatingResolution.entries.associateWith { 0 },
-    /** Gewählte Stichworte, häufigste zuerst; nie gewählte fehlen. */
+    /** Chosen tags, most frequent first; never chosen ones are absent. */
     val tagCounts: List<SupportRatingTagCount> = emptyList(),
 ) {
-    /** Anteil „Ja" an den abgeschickten Formularen in Prozent; `null` ohne Formular. */
+    /** Share of "yes" among submitted forms in percent; `null` without any form. */
     val resolvedPercent: Int?
         get() = if (withDetails == 0) null else (resolutionCounts[SupportRatingResolution.YES] ?: 0) * 100 / withDetails
 }
 
-/** Zusammenfassung für den Tab beim WebUser: über alle Zeit, nicht je Woche. */
+/** Summary for the WebUser tab: over all time, not per week. */
 data class SupporterRatingSummary(
     val average: Double?,
     val count: Int,
-    /** Schlüssel 5 bis 1 (absteigend), Wert = Anzahl. Immer alle fünf Schlüssel. */
+    /** Keys 5 to 1 (descending), value = count. Always all five keys. */
     val distribution: Map<Int, Int>,
 )
 
-/** Filter der Bewertungsseite. `null` = nicht eingeschränkt. */
+/** Filter of the ratings page. `null` = unrestricted. */
 data class SupportRatingFilter(
     val supporterDiscordIdLong: Long? = null,
     val stars: Int? = null,

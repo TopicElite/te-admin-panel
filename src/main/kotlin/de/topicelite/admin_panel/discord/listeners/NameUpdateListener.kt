@@ -12,11 +12,11 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 
 /**
- * Haelt `User.username` mit dem Discord-Anzeigenamen synchron.
+ * Keeps `User.username` in sync with the Discord display name.
  *
- * Massgeblich ist immer der **effektive** Name (Server-Nickname, sonst globaler Name) --
- * genau das, was auch `RoleUpdateListener`/`MembershipListener` schreiben. Sonst wuerde
- * z.B. eine Aenderung des globalen Namens ein gesetztes "TE | ..." wieder ueberschreiben.
+ * The **effective** name (guild nickname, else global name) always wins, the same that
+ * `RoleUpdateListener`/`MembershipListener` write. Otherwise a change of the global name would
+ * overwrite a set nickname such as "TE | ...".
  */
 @BelongsToModule("users")
 @Component
@@ -27,7 +27,7 @@ class NameUpdateListener(
 
     private val logger = LoggerFactory.getLogger(NameUpdateListener::class.java)
 
-    /** Server-Nickname geaendert (z.B. "TE | Name" gesetzt oder entfernt). */
+    /** Guild nickname changed (e.g. "TE | Name" set or removed). */
     override fun onGuildMemberUpdateNickname(event: GuildMemberUpdateNicknameEvent) {
         val member = event.member
         logger.info(
@@ -37,11 +37,11 @@ class NameUpdateListener(
         applyName(member.discordId, member.effectiveName, member.user.name)
     }
 
-    /** Globaler Discord-Name geaendert -- greift nur durch, wenn kein Nickname gesetzt ist. */
+    /** Global Discord name changed; only applies when no nickname is set. */
     override fun onUserUpdateGlobalName(event: UserUpdateGlobalNameEvent) {
         val user = event.user
-        // Effektiven Namen aus der Guild holen: hat der User einen Nickname, bleibt dieser
-        // massgeblich und der neue globale Name darf ihn nicht verdraengen.
+        // Read the effective name from the guild: a nickname stays authoritative and the new global
+        // name must not replace it.
         val effectiveName = discordUserService.getOrRetrieveDiscordUserByIdLong(user.discordId)?.effectiveName
             ?: event.newGlobalName
             ?: user.name

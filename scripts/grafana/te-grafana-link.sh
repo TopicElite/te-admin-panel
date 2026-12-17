@@ -1,6 +1,6 @@
 #!/bin/bash
 # te-grafana-link — links Grafana accounts to Discord IDs for the TE Admin Panel
-# (Settings → Integrations → Grafana, "Grafana-Zugänge der Teammitglieder verwalten").
+# (Settings → Integrations → Grafana, "Manage the Grafana accounts of team members").
 #
 # Install on the Grafana host as /usr/local/sbin/te-grafana-link (root:root, 0755) and allow the
 # panel user to run it through sudo without a password, nothing else:

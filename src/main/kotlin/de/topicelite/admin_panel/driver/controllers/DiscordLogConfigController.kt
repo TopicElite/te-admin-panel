@@ -24,12 +24,12 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
 /**
- * Konfiguration der Discord-Logs (`/admin/discord/logs`): globale Einstellungen, eine Zeile je
- * [DiscordLogEventType], Prüfung der Bot-Rechte und ein Test-Eintrag.
+ * Discord log configuration (`/admin/discord/logs`): global settings, one row per
+ * [DiscordLogEventType], bot permission check and a test entry.
  *
- * Eigenes Recht `canManageDiscordLogs` — getrennt von der Discord-Community, weil die Log-Kanäle
- * gelöschte Nachrichteninhalte erhalten. Auf Dev wird nur gespeichert (Dev-Datenbank); der Dev-Bot
- * loggt nicht und sendet auch keinen Test-Eintrag.
+ * Own right `canManageDiscordLogs` — separate from the Discord community, because the log channels
+ * receive deleted message contents. An instance that does not send to Discord only saves; it neither
+ * logs nor sends a test entry.
  */
 @Controller
 class DiscordLogConfigController(
@@ -54,20 +54,20 @@ class DiscordLogConfigController(
         val config = logConfigService.get()
         val rows = logConfigService.eventRows()
 
-        // Gruppiert in Deklarationsreihenfolge der Enums — Kategorien ohne Ereignis fallen weg.
+        // Grouped in enum declaration order — categories without an event are dropped.
         val byCategory = rows.groupBy { it.type.category }
         val eventGroups: List<Pair<DiscordLogCategory, List<DiscordLogEventRow>>> =
             DiscordLogCategory.entries.mapNotNull { cat -> byCategory[cat]?.let { cat to it } }
 
-        // Discord-Daten können fehlen (Bot nicht verbunden) — die Seite rendert dann trotzdem.
+        // Discord data may be missing (bot not connected) — the page still renders.
         val channels = safe("Textkanäle") { guildOptionsService.textChannels() } ?: emptyList()
         val categories = safe("Kategorien") { guildOptionsService.categories() } ?: emptyList()
         val roles = safe("Rollen") { guildOptionsService.roles() } ?: emptyList()
         val channelNames = safe("Kanalnamen") { guildOptionsService.channelNames() } ?: emptyMap()
         val roleOptions = roles.map { DiscordOption(it.id, it.name) }
 
-        // Gespeicherte, in Discord inzwischen gelöschte IDs bleiben als Option stehen —
-        // sonst würfe das nächste Speichern sie stillschweigend aus der Konfiguration.
+        // Stored IDs since deleted in Discord stay as options —
+        // otherwise the next save would silently drop them from the configuration.
         val eventChannelIds = rows.map { it.channelId }.filter { it != 0L } + config.defaultChannelId
         val logChannelOptions = withMissing(channels, eventChannelIds, "discord-admin.unknown-channel")
         val ignoredChannelOptions = withMissing(channels, config.ignoredChannelIds, "discord-admin.unknown-channel")
@@ -214,8 +214,8 @@ class DiscordLogConfigController(
     }
 
     /**
-     * Hängt gespeicherte IDs an, die in Discord nicht mehr existieren, damit sie sichtbar bleiben.
-     * [labelKey] ist der Text „Unbekannt… ({0})“.
+     * Appends stored IDs that no longer exist in Discord so they stay visible.
+     * [labelKey] is the "Unknown… ({0})" text.
      */
     private fun withMissing(options: List<DiscordOption>, selected: Collection<Long>, labelKey: String): List<DiscordOption> {
         val known = options.map { it.id }.toSet()
@@ -224,7 +224,7 @@ class DiscordLogConfigController(
         return options + missing
     }
 
-    /** Discord-Abfragen dürfen die Seite nie mit 500 abbrechen. */
+    /** Discord lookups must never break the page with a 500. */
     private fun <T> safe(what: String, block: () -> T): T? =
         try {
             block()

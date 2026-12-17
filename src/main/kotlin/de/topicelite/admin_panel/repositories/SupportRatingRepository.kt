@@ -10,13 +10,13 @@ import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import java.time.LocalDateTime
 
-/** Ø und Anzahl über eine Menge von Bewertungen. `average` ist `null`, wenn es keine gibt. */
+/** Average and count over a set of ratings. `average` is `null` if there are none. */
 interface SupportRatingStats {
     val average: Double?
     val total: Long
 }
 
-/** Antworten aus dem Bewertungs-Formular einer Bewertung — Grundlage der Auswertung „Problem gelöst?"/Stichworte. */
+/** Answers from the form of a rating, the basis of the "Problem solved?"/keyword evaluation. */
 interface SupportRatingDetails {
     val resolution: SupportRatingResolution?
     val tags: String?
@@ -26,13 +26,13 @@ interface SupportRatingRepository : JpaRepository<SupportRating, Long> {
 
     fun existsByChannelIdLongAndPlayerDiscordIdLong(channelIdLong: Long, playerDiscordIdLong: Long): Boolean
 
-    /** Alle Anfragen, deren Thread noch existiert — Arbeitsliste des Schedulers. */
+    /** All requests whose thread still exists, the scheduler's work list. */
     fun findByThreadClosedAtIsNullAndThreadIdLongIsNotNull(): List<SupportRating>
 
     /**
-     * Abgegebene Bewertungen, neueste zuerst. Alle Filter sind Pflichtparameter mit neutralem
-     * Wert (`starsMin = 1`, `starsMax = 5`, `anySupporter = true` …) statt `null` — so bleibt es
-     * bei EINER Query ohne `:param is null`-Konstrukte.
+     * Submitted ratings, newest first. All filters are required parameters with a neutral value
+     * (`starsMin = 1`, `starsMax = 5`, `anySupporter = true` …) instead of `null`, so it stays ONE query
+     * without `:param is null` constructs.
      */
     @Query(
         """
@@ -72,7 +72,7 @@ interface SupportRatingRepository : JpaRepository<SupportRating, Long> {
         pageable: Pageable,
     ): Page<SupportRating>
 
-    /** Ø und Anzahl zu denselben Filtern wie [search]. */
+    /** Average and count for the same filters as [search]. */
     @Query(
         """
         select avg(r.stars) as average, count(r) as total from SupportRating r
@@ -99,8 +99,8 @@ interface SupportRatingRepository : JpaRepository<SupportRating, Long> {
     ): SupportRatingStats
 
     /**
-     * „Problem gelöst?" und Stichworte zu denselben Filtern wie [search] — nur Bewertungen, deren
-     * Formular abgeschickt wurde. Gezählt wird im Service (Stichworte stehen kommagetrennt in einer Spalte).
+     * "Problem solved?" and keywords for the same filters as [search], only ratings whose form was
+     * submitted. Counted in the service (keywords are comma-separated in one column).
      */
     @Query(
         """
@@ -127,9 +127,9 @@ interface SupportRatingRepository : JpaRepository<SupportRating, Long> {
         @Param("supporter") supporter: Long,
     ): List<SupportRatingDetails>
 
-    /** Alle Anfragen im Zeitraum — Nenner der Antwortquote. */
+    /** All requests in the period, the denominator of the response rate. */
     fun countByDeletedFalseAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(from: LocalDateTime, to: LocalDateTime): Long
 
-    /** Davon bewertet — Zähler der Antwortquote. */
+    /** Of those the rated ones, the numerator of the response rate. */
     fun countByDeletedFalseAndStarsIsNotNullAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(from: LocalDateTime, to: LocalDateTime): Long
 }

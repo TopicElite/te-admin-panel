@@ -24,12 +24,11 @@ import org.springframework.stereotype.Service
 import java.util.Locale
 
 /**
- * DEV-TEST-GENERIERUNG: erzeugt die (Draft-inklusiven) Inventar-Lua-Dateien und schreibt sie auf
- * den DEV-Server, wo Admins die Änderungen ingame testen. Der Weg Dev -> Prod läuft danach über
- * den regulären DeployRequest-/Transfer-Flow (DeployTransferService).
+ * Generates the inventory Lua files (drafts included) and writes them to the dev server, where admins test the
+ * changes in game. Dev → live then runs through the regular deploy request/transfer flow (DeployTransferService).
  *
- * Der eigentliche Schreibvorgang (lokal vs. SSH, Path-Traversal-Schutz) liegt in
- * [LuaFileWriteService] — dieselbe Mechanik nutzt `GarageLuaDeployService`.
+ * The write itself (local or SSH, path traversal protection) lives in [LuaFileWriteService], shared with
+ * `GarageLuaDeployService`.
  */
 @Service
 class ItemLuaDeployService(
@@ -71,17 +70,17 @@ class ItemLuaDeployService(
     }
 
     /**
-     * Generiert alle Inventar-Lua-Dateien (Draft-inklusive) und schreibt sie auf den Dev-Server –
-     * lokal oder per SSH, je nach Server. Liefert ein Ergebnis mit Meldung; wirft nur
-     * `IllegalArgumentException`, wenn der Generator einen Wert ablehnt (keine Zahl, Code in einem
-     * Daten-Block) — alle Dateien werden vor dem ersten Write erzeugt, es ist dann nichts geschrieben.
+     * Generates all inventory Lua files (drafts included) and writes them to the dev server, locally or via SSH
+     * depending on the server. Returns a result with a message; throws only `IllegalArgumentException` when the
+     * generator refuses a value (not a number, code in a data block). All files are generated before the first
+     * write, so nothing is written then.
      *
-     * Die Pfade kommen je Server aus [ItemFilePaths]: ohne Pfad (Ankauf und Crafting haben keinen Standard) geht
-     * die Datei nicht raus, mit Hinweis. Vor dem Schreiben prüft [LuaFileWriteService.loadCheck] jede Datei: fehlt
-     * ihre Resource auf dem Server, wird sie übersprungen (Skript nicht installiert); lädt die Resource sie nicht,
-     * bricht alles ab. Nutzt der Arbeitsserver für Items den Datenbank-Weg ([ItemRoutes]), geht die Item-Datei
-     * nicht raus, stattdessen veröffentlicht [ItemPublicationService] die Items in seine Game-DB.
-     * „Geschrieben“ meldet das Ergebnis nur, wenn wirklich etwas auf dem Server angekommen ist.
+     * Paths come per server from [ItemFilePaths]: without a path (sell shops and crafting have no default) the file is
+     * not sent, with a note. Before writing, [LuaFileWriteService.loadCheck] checks every file: if its resource is
+     * missing on the server it is skipped (script not installed); if the resource does not load it, everything aborts.
+     * When the work server uses the database route for items ([ItemRoutes]), the item file is not sent; instead
+     * [ItemPublicationService] publishes the items into its game database. The result reports "written" only when
+     * something actually reached the server.
      */
     fun regenerateDev(actor: String = "Panel"): DevWriteResult {
         val target = luaFileWriteService.target()
@@ -142,15 +141,15 @@ class ItemLuaDeployService(
         }
     }
 
-    /** Erweiterungen mit eigener Datei, nur die am Arbeitsserver eingeschalteten. */
+    /** Extensions with their own file, only those enabled on the work server. */
     private fun generateExtensionFiles(states: List<ItemExtensionState>, items: List<ItemDefinition>): List<Pair<String, String>> =
         states.filter { it.enabled && it.path != null }.mapNotNull { state ->
             state.extension.generate(luaGeneratorService, items, includeDrafts = true)?.let { state.path!! to it }
         }
 
     /**
-     * Abgeschaltete Erweiterungen, deren Werte verloren gehen. Deckt eine andere ihren Abschnitt ab
-     * (Konsum: ox oder esx_basicneeds), ist das kein Verlust.
+     * Disabled extensions whose values get lost. Not a loss when another one covers their section (consume: ox or
+     * esx_basicneeds).
      */
     private fun lostExtensionValues(states: List<ItemExtensionState>, items: List<ItemDefinition>, server: String): List<UiMessage> {
         val covered = states.filter { it.enabled }.flatMap { it.extension.sections }.toSet()
@@ -162,7 +161,7 @@ class ItemLuaDeployService(
 
     private class ShopConfigs(val files: List<Pair<InventoryFile, String>>, val shops: Int, val sellShops: Int, val recipes: Int)
 
-    /** Shops, Ankauf und Crafting, jeweils mit Entwürfen. */
+    /** Shops, sell shops and crafting, each with drafts. */
     private fun shopConfigs(): ShopConfigs {
         val shops = shopDefinitionRepository.findAll()
         val shopItemsMap = shops.associate { it.id!! to shopItemRepository.findByShopOrderBySortOrderAsc(it) }

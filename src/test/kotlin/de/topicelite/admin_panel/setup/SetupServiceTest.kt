@@ -42,7 +42,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * First-run setup and recovery (plan 2.10, S3): code handling, setup session, probe login, adoption
+ * First-run setup and recovery: code handling, setup session, probe login, adoption
  * of an owner, recovery and the setup-mode filter.
  */
 class SetupServiceTest {
@@ -290,7 +290,7 @@ class SetupServiceTest {
         verify(settings, never()).update(TimeZoneSettings.TIME_ZONE, "America/New_York", "Wiederherstellung (Code)")
     }
 
-    // ── Two browsers (ERR-001) ───────────────────────────────────────────────
+    // ── Two browsers ────────────────────────────────────────────────────
 
     @Test
     fun `the first owner login in another browser completes the setup, language and time zone stay`() {

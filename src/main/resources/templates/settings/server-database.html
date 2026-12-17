@@ -26,7 +26,7 @@
                th:aria-current="${t.slug == activeTab} ? 'page' : null"></a>
         </nav>
 
-        <!-- ─── Profile ─── -->
+        <!-- ─── Profiles ─── -->
         <div class="panel-card panel-card--padded">
             <h2 class="t-h3" th:text="#{game-schema.profiles.heading}">Profile</h2>
             <p class="t-body t-muted" style="max-width:760px;" th:text="#{settings.server-database.profiles.intro}"></p>
@@ -199,7 +199,7 @@
             </th:block>
         </div>
 
-        <!-- ─── Kennzeichen (PlateSettings, PlateLocations; docs/game-database.md → Plates) ─── -->
+        <!-- ─── Plates (PlateSettings, PlateLocations; docs/game-database.md → Plates) ─── -->
         <div class="panel-card panel-card--padded" id="plates">
             <h2 class="t-h3" th:text="#{game-schema.plates.heading}">Kennzeichen</h2>
             <p class="t-body t-muted" style="max-width:760px;" th:text="#{game-schema.plates.intro}">
@@ -309,7 +309,7 @@
             </th:block>
         </div>
 
-        <!-- ─── Probelauf ─── -->
+        <!-- ─── Dry run ─── -->
         <div th:if="${probe != null}" class="panel-card panel-card--padded">
             <h2 class="t-h3" th:text="#{game-schema.probe.heading}">Probelauf</h2>
             <p class="t-body t-muted" th:text="#{game-schema.probe.intro}">So liest das Panel die Daten mit der jetzigen Zuordnung.</p>
@@ -415,7 +415,7 @@
             </div>
         </div>
 
-        <!-- ─── Verweise ─── -->
+        <!-- ─── References ─── -->
         <div th:if="${check != null}" class="panel-card panel-card--padded">
             <h2 class="t-h3" th:text="#{game-schema.references.heading}">Verweis-Listen</h2>
             <p class="t-body t-muted" style="max-width:760px;" th:text="#{game-schema.references.intro}">

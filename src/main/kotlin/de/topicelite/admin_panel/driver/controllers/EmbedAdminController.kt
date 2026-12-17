@@ -62,7 +62,7 @@ class EmbedAdminController(
         }
         val targetUser = runCatching { webUserService.getById(body.webUserId) }.getOrNull()
             ?: return ResponseEntity.badRequest().build()
-        // Eigene Kanal-Freigaben vergibt nur ein Admin (wie /webuser/{id}/edit/embed-channels).
+        // Only an admin grants their own channel permissions (like /webuser/{id}/edit/embed-channels).
         if (!webUser.administrator && targetUser.id == webUser.id) return ResponseEntity.status(403).build()
         val channelId = body.channelId.toLongOrNull() ?: return ResponseEntity.badRequest().build()
         val perm = embedChannelPermissionService.addPermission(targetUser, channelId, body.channelName)

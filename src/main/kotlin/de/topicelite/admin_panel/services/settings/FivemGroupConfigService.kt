@@ -42,8 +42,8 @@ class FivemGroupConfigService(
     }
 
     /**
-     * Die **eine** Stelle, die bestimmt, von wem eine Gruppe erbt (`inheritsFrom` beim Start und Live-Sync):
-     * [FivemAceGroup.parentName], sonst die Standard-Gruppe. Die Standard-Gruppe selbst erbt von niemandem.
+     * The **single** place deciding whom a group inherits from (`inheritsFrom` in startup and live sync):
+     * [FivemAceGroup.parentName], otherwise the default group. The default group itself inherits from nobody.
      */
     private fun effectiveParentOf(group: FivemAceGroup, defaultName: String?): String? {
         if (group.isDefault) return null
@@ -66,8 +66,8 @@ class FivemGroupConfigService(
     }
 
     /**
-     * [sortOrder] entscheidet bei mehreren Zuweisungen über die ESX-Primärgruppe (niedriger gewinnt).
-     * Es gibt immer genau eine Standard-Gruppe: wird [isDefault] gesetzt, verliert die bisherige es.
+     * With several assignments, [sortOrder] decides the ESX primary group (lower wins).
+     * There is always exactly one default group: setting [isDefault] clears it on the previous one.
      */
     @Transactional
     fun updateGroup(id: Long, displayName: String, sortOrder: Int, isDefault: Boolean, parentName: String?): GroupUpdate {
@@ -95,22 +95,22 @@ class FivemGroupConfigService(
             .forEach { groupRepository.save(it.copy(isDefault = false)) }
     }
 
-    /** Fallback für Spieler ohne Zuweisung und Anker der ACE-Vererbung. */
+    /** Fallback for players without an assignment and anchor of ACE inheritance. */
     fun getDefaultGroup(): FivemAceGroup? =
         groupRepository.findByOrderBySortOrderAscNameAsc().firstOrNull { it.isDefault }
 
     fun defaultGroupName(): String = getDefaultGroup()?.name ?: FALLBACK_GROUP
 
     /**
-     * Jeder Endpunkt, aus dem te_staff Principals ableitet, muss die Standard-Gruppe mitliefern:
-     * te_staff setzt die Principals per Diff, sonst entfernt der eine Endpunkt, was der andere gesetzt hat.
+     * Every endpoint te_staff derives principals from must include the default group: te_staff applies
+     * principals as a diff, otherwise one endpoint removes what the other set.
      */
     fun withDefaultGroup(groups: List<String>): List<String> =
         (groups + defaultGroupName()).distinct()
 
     /**
-     * Löscht die Gruppe samt Zuweisungen; die müssen zuerst weg, sonst bricht der Fremdschlüssel auf
-     * `config_fivem_groups` das Löschen ab. Kind-Gruppen erben danach wieder von der Standard-Gruppe.
+     * Deletes the group with its assignments; those go first, otherwise the foreign key on
+     * `config_fivem_groups` aborts the delete. Child groups then inherit from the default group again.
      */
     @Transactional
     fun deleteGroup(id: Long): GroupDeletion {
@@ -146,8 +146,8 @@ class FivemGroupConfigService(
     fun removeAce(id: Long) = aceRepository.deleteById(id)
 
     /**
-     * Läuft über die Gruppen, nicht über die ACE-Zeilen: Auch eine Gruppe ohne ACE muss in der Antwort
-     * stehen, sonst setzt te_staff für sie weder Vererbung noch Marker-ACE und sie bleibt unsichtbar.
+     * Iterates groups, not ACE rows: a group without ACEs must appear too, otherwise te_staff sets
+     * neither inheritance nor marker ACE for it and it stays invisible.
      */
     fun getAllGroupsWithAces(): Map<String, List<FivemGroupAce>> {
         val acesByGroupId = aceRepository.findAllByOrderByGroupNameAscAceAsc().groupBy { it.group.id }
@@ -166,8 +166,8 @@ class FivemGroupConfigService(
     )
 
     /**
-     * Wie [getAllGroupsWithAces], dazu Priorität, Vererbung und je Gruppe der Marker-ACE: FiveM kann
-     * Principals nicht auflisten, Zugehörigkeit lässt sich nur per `IsPlayerAceAllowed` prüfen.
+     * Like [getAllGroupsWithAces], plus priority, inheritance and a marker ACE per group: FiveM cannot
+     * list principals, membership can only be checked via `IsPlayerAceAllowed`.
      */
     fun getGroupSyncPayload(): List<GroupSyncEntry> {
         val acesByGroupId = aceRepository.findAllByOrderByGroupNameAscAceAsc().groupBy { it.group.id }
@@ -187,7 +187,7 @@ class FivemGroupConfigService(
         }
     }
 
-    /** ESX-Primärgruppe: niedrigster sortOrder, bei Gleichstand der erste Name; unbekannte Namen zählen nicht. */
+    /** ESX primary group: lowest sortOrder, on a tie the first name; unknown names do not count. */
     fun resolvePrimaryGroup(groupNames: List<String>): String {
         val known = groupRepository.findByOrderBySortOrderAscNameAsc()
         val fallback = known.firstOrNull { it.isDefault }?.name ?: FALLBACK_GROUP
@@ -212,10 +212,10 @@ class FivemGroupConfigService(
         private val GROUP_NAME_PATTERN = Regex("^[a-z0-9_-]+$")
         private const val MAX_INHERITANCE_DEPTH = 100
 
-        /** Rückfall ohne Standard-Gruppe, entspricht dem ESX-Default. */
+        /** Fallback without a default group, matches the ESX default. */
         const val FALLBACK_GROUP = "user"
 
-        /** Marker-ACE, mit dem te_staff und ESX die Zugehörigkeit zu group.<name> prüfen können. */
+        /** Marker ACE that te_staff and ESX use to check membership in group.<name>. */
         fun markerAce(groupName: String): String = "esx.group.$groupName"
     }
 }

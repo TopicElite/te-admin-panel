@@ -23,12 +23,11 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * Status-Rückmeldung der Deploy-Anfragen an ihre Plane-Tickets (Zuordnung der Schritte: `docs/integrations.md` →
- * "Mappings", Deploy feedback). Einen von Hand geänderten Status überschreibt das Panel nie, außer beim
- * Verknüpfen selbst.
+ * Reports the state of deploy requests back to their Plane tickets (step mapping: `docs/integrations.md` →
+ * "Mappings", Deploy feedback). The panel never overwrites a state changed by hand, except when linking.
  *
- * Alle Plane-Aufrufe laufen nacheinander auf einem eigenen Thread, damit das Formular nicht auf
- * Plane wartet und Ereignisse zu einem Ticket in ihrer Reihenfolge ankommen.
+ * All Plane calls run one after another on a dedicated thread, so the form does not wait for Plane and
+ * events for one ticket arrive in order.
  */
 @BelongsToModule("plane")
 @Service
@@ -103,7 +102,7 @@ class PlaneDeploySyncService(
         }
     }
 
-    /** Die Anfrage ist zu diesem Zeitpunkt schon gelöscht, deshalb kommen ID und Tickets einzeln. */
+    /** The request is already deleted at this point, so ID and tickets are passed separately. */
     fun onWithdrawn(requestId: Long, keys: Set<String>) {
         if (keys.isEmpty()) return
         submit {
@@ -155,7 +154,7 @@ class PlaneDeploySyncService(
         candidates.forEach(::promote)
     }
 
-    /** Setzt `live_at` für übertragene Anfragen, deren Zielserver seitdem neu gestartet ist. */
+    /** Sets `live_at` for transferred requests whose target server has restarted since. */
     private fun markLive(waiting: List<DeployRequest>) {
         waiting.groupBy { it.targetServer }.forEach { (target, requests) ->
             val startedAt = target?.let(::startedAt)
@@ -172,7 +171,7 @@ class PlaneDeploySyncService(
         }
     }
 
-    /** Live, wenn alle Anfragen des Tickets live sind; holt ein verpasstes „Deployed“ nach. */
+    /** Live once all requests of the ticket are live; catches up on a missed "Deployed". */
     private fun promote(ticket: PlaneDeployTicket) {
         val active = linked(ticket.ticketKey).filter { it.status in OPEN || it.status in DONE }
         if (active.isEmpty() || active.any { it.status in OPEN }) return
@@ -248,9 +247,9 @@ class PlaneDeploySyncService(
     }
 
     /**
-     * Setzt [target] samt Kommentar. Ohne [force] nur, wenn der Status noch auf dem vom Panel
-     * zuletzt gesetzten steht. Ein Ticket in der Gruppe „cancelled“ bleibt immer, wie es ist.
-     * Ist dem Schritt kein Status zugeordnet ([target] `null`), schreibt das Panel nur den Kommentar.
+     * Sets [target] with a comment. Without [force] only if the state is still the one the panel set
+     * last. A ticket in the "cancelled" group always stays as it is. Without a mapped state ([target]
+     * `null`) the panel only writes the comment.
      */
     internal fun apply(key: String, target: String?, text: String, force: Boolean = false) {
         val ticket = ticket(key) ?: return
@@ -283,7 +282,7 @@ class PlaneDeploySyncService(
         logger.info("Plane ticket {} set to '{}'", key, target)
     }
 
-    /** `manual:<Status>` nimmt das Ticket aus dem Job, der sonst alle 5 Minuten denselben Kommentar schriebe. */
+    /** `manual:<state>` takes the ticket out of the job, which would otherwise write the same comment every 5 minutes. */
     private fun keepState(ticket: PlaneDeployTicket, key: String, currentName: String, target: String, text: String, cancelled: Boolean) {
         logger.info("Plane ticket {} is at '{}', Panel does not set '{}'", key, currentName, target)
         remember(ticket, MANUAL_PREFIX + currentName)

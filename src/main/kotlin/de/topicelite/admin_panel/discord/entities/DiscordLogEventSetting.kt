@@ -8,9 +8,8 @@ import jakarta.persistence.Table
 import jakarta.persistence.GenerationType
 
 /**
- * Einstellung je Log-Ereignis. [eventKey] ist `DiscordLogEventType.name` als **String** — bewusst
- * keine Enum-Spalte: kein CHECK-Constraint, und Schlüssel entfernter Ereignisse werden einfach
- * ignoriert. Fehlt die Zeile zu einem Ereignis, gelten die Vorgaben aus dem Enum.
+ * Setting per log event. [eventKey] is `DiscordLogEventType.name` as a **string**, deliberately not an enum column:
+ * no CHECK constraint, and keys of removed events are simply ignored. Without a row the enum defaults apply.
  */
 @Entity
 @Table(name = "discord_log_event_setting")
@@ -20,10 +19,10 @@ class DiscordLogEventSetting(
 
     var enabled: Boolean = false,
 
-    /** 0 = Standard-Kanal aus [DiscordLogConfig.defaultChannelId]. */
+    /** 0 = default channel from [DiscordLogConfig.defaultChannelId]. */
     var channelId: Long = 0L,
 
-    /** Aktionen unseres eigenen Bots mitloggen. */
+    /** Also log actions of our own bot. */
     var includeOwnBot: Boolean = true,
 
     @Id

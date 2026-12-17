@@ -55,7 +55,7 @@
             </div>
         </div>
 
-        <!-- Texte -->
+        <!-- Texts -->
         <div class="panel-card panel-card--padded" style="margin-bottom: 20px;">
             <h2 class="t-body t-muted" style="text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 14px;" th:text="#{txadmin.maintenance.texts.title}"></h2>
             <form th:action="@{/admin/maintenance/texts}" method="post" style="display: flex; flex-direction: column; gap: 14px;">
@@ -74,7 +74,7 @@
             </form>
         </div>
 
-        <!-- Freigegebene Rollen -->
+        <!-- Allowed roles -->
         <div class="page-header" style="margin-top: 28px;">
             <div>
                 <h2 class="t-h2" th:text="#{txadmin.maintenance.roles.title}"></h2>
@@ -111,7 +111,7 @@
             </table>
         </div>
 
-        <!-- Freigegebene Benutzer -->
+        <!-- Allowed users -->
         <div class="page-header" style="margin-top: 28px;">
             <div>
                 <h2 class="t-h2" th:text="#{txadmin.maintenance.users.title}"></h2>
@@ -150,7 +150,7 @@
             </table>
         </div>
 
-        <!-- Hinweise -->
+        <!-- Notes -->
         <div class="panel-card panel-card--padded" style="margin-top: 20px;">
             <h2 class="t-body t-muted" style="text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 12px;" th:text="#{txadmin.maintenance.notes}"></h2>
             <ul class="t-muted t-ui" style="margin: 0; padding-left: 20px; line-height: 1.8;">
@@ -163,7 +163,7 @@
 </th:block>
 
 <th:block th:fragment="modals">
-    <!-- Modal: Rolle freigeben -->
+    <!-- Modal: allow role -->
     <div id="addRoleModal" class="modal-overlay">
         <div class="modal">
             <div class="modal-header">
@@ -188,7 +188,7 @@
         </div>
     </div>
 
-    <!-- Modal: Benutzer freigeben -->
+    <!-- Modal: allow user -->
     <div id="addUserModal" class="modal-overlay">
         <div class="modal">
             <div class="modal-header">
@@ -222,7 +222,7 @@
 
 <th:block th:fragment="script">
     <script th:nonce="${cspNonce}">
-        // Benutzer-Typeahead (Muster: twitch/overview.html)
+        // User typeahead (pattern: twitch/overview.html)
         (function () {
             const input = document.getElementById('userSearchInput');
             if (!input) return;

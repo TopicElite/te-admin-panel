@@ -10,14 +10,14 @@ import de.topicelite.admin_panel.models.fiveMDatabase.JobVec3
 import org.springframework.stereotype.Service
 
 /**
- * Welt aus `te_world` (Karten-Blips, NPCs, Fahrstühle) — siehe `docs/jobs-world.md`.
+ * World of `te_world` (map blips, NPCs, elevators), see `docs/jobs-world.md`.
  *
- * Wie bei den Jobs: **lesen direkt aus der Game-DB, schreiben nur über den FiveM-Server**
+ * As with jobs: **reads straight from the game DB, writes only through the FiveM server**
  * ([FiveMApiService.worldSave]/[FiveMApiService.worldDelete] → `te_staff` → `exports.te_world`).
- * `te_world` hält alles im Speicher und schickt jede Änderung sofort an alle Clients — ein
- * DB-Write daran vorbei wäre bis zum Neustart unsichtbar. Kein DB-Fallback.
+ * `te_world` keeps everything in memory and pushes every change to all clients at once; a
+ * DB write past it would stay invisible until the restart. No DB fallback.
  *
- * `null` heißt „Game-DB nicht erreichbar", nicht „leer".
+ * `null` means "game DB not reachable", not "empty".
  */
 @Service
 class FiveMWorldService(
@@ -26,7 +26,7 @@ class FiveMWorldService(
 ) {
     private val mapper = jacksonObjectMapper()
 
-    /** Die Tabellen von `te_world` gibt es in der Game-DB (`null` = nicht erreichbar). */
+    /** The tables of `te_world` exist in the game DB (`null` = not reachable). */
     fun installed(): Boolean? =
         fiveMMySQLService.onQuery(
             """
@@ -35,7 +35,7 @@ class FiveMWorldService(
             """.trimIndent()
         ) { rs -> rs.next() && rs.getInt(1) == 3 }
 
-    // ══════════════ Lesen ══════════════
+    // ══════════════ Read ══════════════
 
     fun blips(): List<WorldBlip>? =
         fiveMMySQLService.onQuery("SELECT * FROM te_world_blips ORDER BY title, id") { rs ->
@@ -81,8 +81,8 @@ class FiveMWorldService(
         }
 
     /**
-     * Bevölkerung (`te_world_population`, eine Zeile). `null` = Tabelle fehlt oder DB nicht erreichbar — beides
-     * zeigt die Seite als Hinweis.
+     * Population (`te_world_population`, one row). `null` = table missing or DB not reachable; the page
+     * shows both as a notice.
      */
     fun population(): WorldPopulation? {
         val exists = fiveMMySQLService.onQuery(
@@ -119,7 +119,7 @@ class FiveMWorldService(
         }
     }
 
-    // ══════════════ Schreiben (nur über den FiveM-Server) ══════════════
+    // ══════════════ Write (only through the FiveM server) ══════════════
 
     data class Actor(val name: String, val id: String)
 
@@ -183,9 +183,9 @@ class FiveMWorldService(
         private val JOB_NAME = Regex("^[A-Za-z0-9_-]{1,50}$")
 
         /**
-         * Jobsperre aus dem Formular: `ambulance:0, police 2` (Trenner `,` `;` oder Zeilenumbruch,
-         * Rang nach `:` `=` oder Leerzeichen, ohne Rang = 0). Dieselbe Regel wie `TeWorldClean.jobs` in
-         * `te_world/server/validate.lua`. `null` = ungültig.
+         * Job restriction from the form: `ambulance:0, police 2` (separator `,` `;` or line break,
+         * grade after `:` `=` or a space, without grade = 0). Same rule as `TeWorldClean.jobs` in
+         * `te_world/server/validate.lua`. `null` = invalid.
          */
         fun parseJobs(text: String): Map<String, Int>? {
             val out = linkedMapOf<String, Int>()
@@ -199,11 +199,11 @@ class FiveMWorldService(
         }
 
         /**
-         * Etagen aus dem Dialog (`floorsJson`, von world.js aus den Zeilen gebaut):
-         * `[{label, x, y, z, heading, description, jobs, arrivalOnly}]`, jobs als Text.
-         * Leere Zeilen sind dort schon weggelassen. [defaultLabel] benennt eine Etage ohne Bezeichnung (Nummer ab 1);
-         * der Name geht so ins Spiel.
-         * @return Etagen, oder [InvalidFloors] mit der Nummer der ersten fehlerhaften Etage
+         * Floors from the dialog (`floorsJson`, built by world.js from the rows):
+         * `[{label, x, y, z, heading, description, jobs, arrivalOnly}]`, jobs as text.
+         * Empty rows are already left out there. [defaultLabel] names a floor without a label (number from 1);
+         * that name goes into the game.
+         * @return floors, or [InvalidFloors] with the number of the first faulty floor
          */
         fun parseFloorsJson(json: String?, defaultLabel: (Int) -> String): Result<List<WorldFloor>> {
             val node = runCatching { mapper.readTree(json ?: "[]") }.getOrNull()

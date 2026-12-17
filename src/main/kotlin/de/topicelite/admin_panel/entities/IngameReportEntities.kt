@@ -17,10 +17,10 @@ import java.time.LocalDateTime
 import jakarta.persistence.GenerationType
 
 /**
- * Ein `/report` aus dem Spiel (Panel-DB). Hält den Schnappschuss fest — unabhängig von Discord,
- * auch abgelehnte Versuche (`status = REJECTED`), damit Spam sichtbar wird.
- * `status` und Bild-Status bewusst als Text (Konstanten in [IngameReportStatus] /
- * [IngameReportShot]), keine Enum-Spalte — keine CHECK-Constraints. Tiefe: `docs/handbook/discord.md#reports`.
+ * A `/report` from the game (panel DB). Keeps the snapshot independent of Discord, including rejected
+ * attempts (`status = REJECTED`) so spam becomes visible. `status` and image status are deliberately text
+ * (constants in [IngameReportStatus] / [IngameReportShot]), not an enum column, so no CHECK constraints.
+ * See `docs/handbook/discord.md#reports`.
  */
 @Entity
 @Table(name = "ingame_report", indexes = [Index(name = "idx_ingame_report_reporter", columnList = "reporterDiscordId,createdAt")])
@@ -42,17 +42,17 @@ class IngameReport(
     var posZ: Double = 0.0,
     var bucket: Int = 0,
     var radius: Int = 0,
-    /** Spieler im Umkreis, die wegen der Höchstzahl weggelassen wurden. */
+    /** Players in range left out because of the maximum count. */
     var omittedCount: Int = 0,
     var ticketId: Long? = null,
     var ticketNumber: Long? = null,
     var ticketChannelId: Long? = null,
     var threadId: Long? = null,
-    /** Erste Bildnachricht im Thread gesendet (danach gehen Nachzügler einzeln hinterher). */
+    /** First image message sent to the thread (stragglers follow one by one afterwards). */
     var imagesPostedAt: LocalDateTime? = null,
-    /** Alle Bilder abgeschlossen: offene gelten als Zeitüberschreitung, Nachzügler werden abgewiesen. */
+    /** All images finished: open ones count as timed out, stragglers are rejected. */
     var imagesFinalAt: LocalDateTime? = null,
-    /** Bilddateien gelöscht (Aufbewahrung abgelaufen) — die Zeilen bleiben. */
+    /** Image files deleted (retention expired); the rows stay. */
     var imagesDeletedAt: LocalDateTime? = null,
     @OneToMany(mappedBy = "report", cascade = [CascadeType.ALL], orphanRemoval = true, fetch = FetchType.LAZY)
     @OrderBy("distance ASC")
@@ -62,7 +62,7 @@ class IngameReport(
     var id: Long? = null,
 )
 
-/** Ein erfasster Spieler eines [IngameReport] (Melder eingeschlossen, `reporter = true`). */
+/** A captured player of an [IngameReport] (reporter included, `reporter = true`). */
 @Entity
 @Table(name = "ingame_report_player")
 class IngameReportPlayer(
@@ -75,7 +75,7 @@ class IngameReportPlayer(
     var fivemName: String = "",
     @Column(length = 100)
     var charName: String = "",
-    /** `charN:hash` aus `users.identifier` — Link zum Charakter im Panel. */
+    /** `charN:hash` from `users.identifier`; link to the character in the panel. */
     @Column(length = 64)
     var charIdentifier: String = "",
     @Column(length = 100)
@@ -86,13 +86,13 @@ class IngameReportPlayer(
     var posY: Double = 0.0,
     var posZ: Double = 0.0,
     var distance: Double = 0.0,
-    /** z des Spielers minus z des Melders. */
+    /** Player's z minus the reporter's z. */
     var heightDiff: Double = 0.0,
     @Column(length = 64)
     var vehicleModel: String? = null,
     @Column(length = 16)
     var vehiclePlate: String? = null,
-    /** -1 = Fahrer, 0… = Beifahrer/hinten; null = zu Fuß. */
+    /** -1 = driver, 0… = passenger/rear; null = on foot. */
     var vehicleSeat: Int? = null,
     @Column(length = 64)
     var weapon: String? = null,
@@ -112,7 +112,7 @@ class IngameReportPlayer(
     var id: Long? = null,
 )
 
-/** Report-Verbot eines Spielers (gesetzt in der Akte bzw. auf `/support/reports`, Recht `canBlockReports`). */
+/** Report ban of a player (set in the user file or on `/support/reports`, right `canBlockReports`). */
 @Entity
 @Table(name = "ingame_report_block")
 class IngameReportBlock(
@@ -130,13 +130,13 @@ class IngameReportBlock(
 )
 
 object IngameReportStatus {
-    /** Gespeichert ohne Ticket (Dev-Panel, gleicher Bot wie Prod). */
+    /** Saved without ticket (instance that does not send to Discord). */
     const val SAVED = "SAVED"
-    /** Ticket in Discord eröffnet. */
+    /** Ticket opened in Discord. */
     const val TICKET = "TICKET"
-    /** Angenommen, aber das Ticket scheiterte (Discord-Sperre, Kategorie fehlt). */
+    /** Accepted, but the ticket failed (Discord restriction, category missing). */
     const val TICKET_FAILED = "TICKET_FAILED"
-    /** Abgelehnt (Abklingzeit, Grenze, Verbot …) — Grund in `rejectReason`. */
+    /** Rejected (cooldown, limit, ban …); reason in `rejectReason`. */
     const val REJECTED = "REJECTED"
 }
 
@@ -145,9 +145,9 @@ object IngameReportShot {
     const val OK = "OK"
     const val TIMEOUT = "TIMEOUT"
     const val FAILED = "FAILED"
-    /** Screenshots ausgeschaltet bzw. Teamler im Dienst ausgenommen. */
+    /** Screenshots switched off or on-duty staff exempted. */
     const val SKIPPED = "SKIPPED"
-    /** Datei nach Ablauf der Aufbewahrung gelöscht. */
+    /** File deleted after the retention period. */
     const val DELETED = "DELETED"
 
     fun label(status: String): String = when (status) {

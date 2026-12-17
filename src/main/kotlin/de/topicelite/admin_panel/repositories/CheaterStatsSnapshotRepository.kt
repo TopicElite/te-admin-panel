@@ -10,12 +10,10 @@ import org.springframework.data.repository.query.Param
 interface CheaterStatsSnapshotRepository : JpaRepository<CheaterStatsSnapshot, Long> {
 
     /**
-     * Der **jeweils letzte** Snapshot je Endpunkt für einen Spieler — die Grundlage der Karten
-     * im Security-Tab.
+     * The **latest** snapshot per endpoint for a player, the basis of the cards in the security tab.
      *
-     * Bewusst **eine** Query statt sieben Einzelabfragen (eine je Endpunkt): die Nutzerakte lädt
-     * ohnehin schon reichlich, und die Kartenanzahl wächst mit jedem neuen Endpunkt mit.
-     * Der Service nimmt daraus je Endpunkt den ersten Treffer.
+     * Deliberately **one** query instead of one per endpoint: the player file loads plenty already, and the
+     * number of cards grows with every new endpoint. The service takes the first hit per endpoint.
      */
     @Query(
         """
@@ -34,21 +32,21 @@ interface CheaterStatsSnapshotRepository : JpaRepository<CheaterStatsSnapshot, L
     fun countByUser(user: User): Long
 
     /**
-     * Wann dieser Spieler je Endpunkt **zuletzt** geprüft wurde.
+     * When this player was **last** checked, per endpoint.
      *
-     * Beantwortet die zwei Fragen des Connect-Pfads in **einer** Query — er ist der heißeste im
-     * Projekt, eine Abfrage je Endpunkt käme nicht in Frage:
+     * Answers both questions of the connect path in **one** query; it is the hottest path, one query per
+     * endpoint is out of the question:
      *
-     * 1. **Ob überhaupt schon geprüft wurde** (die Schlüsselmenge). Grundlage der Stufe
-     *    [de.topicelite.admin_panel.enums.CheaterStatsCheckMode.AUTO_ON_FIRST_CONNECT]: Sie darf
-     *    je Spieler und Endpunkt nur **einmal** auslösen. `FiveMUser.firstJoin` allein reicht dafür
-     *    nicht — es wird erst gesetzt, wenn der Spieler wirklich hereinkommt, ein abgewiesener
-     *    bliebe also dauerhaft „neu" (siehe `CheaterStatsPolicyService.runsOnThisConnect`).
-     * 2. **Wie lange das her ist** (der Wert). Grundlage des Wiederhol-Cooldowns für die Stufe
-     *    `AUTO_ON_CONNECT` (`CheaterStatsConfig.recheckCooldownMinutes`).
+     * 1. **Whether it was checked at all** (the key set). Basis of
+     *    [de.topicelite.admin_panel.enums.CheaterStatsCheckMode.AUTO_ON_FIRST_CONNECT]: it may fire only
+     *    **once** per player and endpoint. `FiveMUser.firstJoin` alone is not enough: it is set only when the
+     *    player really gets in, so a rejected player would stay "new" forever (see
+     *    `CheaterStatsPolicyService.runsOnThisConnect`).
+     * 2. **How long ago** (the value). Basis of the recheck cooldown of `AUTO_ON_CONNECT`
+     *    (`CheaterStatsConfig.recheckCooldownMinutes`).
      *
-     * Gibt Paare zurück statt einer Map: JPQL kennt keine Map-Projektion, und ein eigener
-     * DTO-Typ wäre für zwei Spalten ohne Wiederverwendung zu viel. Umgewandelt wird beim Aufrufer.
+     * Returns pairs instead of a map: JPQL has no map projection, and a DTO for two columns used once would be
+     * too much. The caller converts them.
      */
     @Query(
         """
@@ -61,12 +59,10 @@ interface CheaterStatsSnapshotRepository : JpaRepository<CheaterStatsSnapshot, L
     fun findLastCheckedPerEndpoint(@Param("user") user: User): List<Array<Any>>
 
     /**
-     * Der Verlauf **eines** Endpunkts fuer einen Spieler — fuer den Reiter „Verlauf" in der
-     * Nutzerakte.
+     * The history of **one** endpoint for a player, for the "History" tab of the player file.
      *
-     * Auf 25 Zeilen begrenzt: Bei automatischen Connect-Pruefungen sammeln sich schnell hunderte
-     * Snapshots je Spieler an (auf Produktiv stehen 8000 `checkUser`-Zeilen fuer 514 Spieler).
-     * Wer weiter zurueck muss, hat die Rohdaten in der Datenbank.
+     * Limited to 25 rows: automatic connect checks pile up hundreds of snapshots per player quickly. Anything
+     * older is still in the database.
      */
     fun findTop25ByUserAndEndpointOrderByFetchedAtDesc(
         user: User,

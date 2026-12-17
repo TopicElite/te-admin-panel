@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component
 
 /**
  * Address and token of CheaterStats, read live from the settings ([CheaterStatsSettings]). [enabled] is the
- * module switch `cheaterstats` plus a token; it replaces the former switch in `config_cheater_stats`.
+ * module switch `cheaterstats` plus a token.
  */
 @Component
 class CheaterStatsConnection(
@@ -28,7 +28,7 @@ class CheaterStatsConnection(
     fun enabled(): Boolean = modules.isEnabled(PanelModules.CHEATERSTATS) && apiToken.isNotBlank() && baseUrl.isNotBlank()
 }
 
-/** "Verbindung testen": `apikeystats` costs no tokens and refreshes the quota card on the way. */
+/** Connection test: `apikeystats` costs no tokens and refreshes the quota card on the way. */
 @Component
 class CheaterStatsCheck(
     private val connection: CheaterStatsConnection,

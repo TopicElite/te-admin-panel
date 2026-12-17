@@ -1,5 +1,5 @@
-// Lager-Detailseite (fivem/stash-detail.html). Baut auf fivem-char-shared.js auf: Slot-Raster,
-// Item-Bilder und die Item-Suche (`filterInv`, hängt an #invGrid / #invMeta) kommen von dort.
+// Stash detail page (fivem/stash-detail.html). Builds on fivem-char-shared.js: slot grid,
+// item images and the item search (`filterInv`, bound to #invGrid / #invMeta) come from there.
 
 function initStashItemRemove() {
     const cfg = document.getElementById('stashConfig');
@@ -24,7 +24,7 @@ function initStashItemRemove() {
 
 function openStashItemRemoveModal(slot, name, label, count) {
     document.getElementById('removeStashItemSlot').value = slot;
-    // Der Name geht mit an den Server: liegt im Slot inzwischen etwas anderes, wird abgelehnt.
+    // The name goes to the server too: if the slot holds something else by now, it is refused.
     document.getElementById('removeStashItemName').value = name;
     document.getElementById('removeStashItemCount').value = count;
     document.getElementById('removeStashItemCount').max = count;

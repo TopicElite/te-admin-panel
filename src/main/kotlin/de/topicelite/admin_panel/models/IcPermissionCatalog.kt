@@ -1,30 +1,27 @@
 package de.topicelite.admin_panel.models
 
 /**
- * Gliederung der IC-Rechte (te_staff) für die Rechte-Ansichten — **eine** Quelle für
- * `admin/ic-groups.html` und die beiden IC-Formulare in `webuser/view.html` (global + je Charakter).
+ * Layout of the IC rights (te_staff) for the rights views: the **single** source for
+ * `admin/ic-groups.html` and both IC forms in `webuser/view.html` (global + per character).
  *
- * Aufbau wie die Panel-Rechte (`templates.md` → „Rechte-Ansicht"): ein Block je Bereich des
- * IC-Menüs, kleinere Bereiche als Untergruppe. Die Templates rendern daraus Kacheln mit
- * `name = field`; Spring bindet sie unverändert an `IcPermissions` bzw. die Gruppen-Parameter.
+ * Built like the panel rights: one block per area of the IC menu, smaller areas as subgroups. The
+ * templates render tiles with `name = field`; Spring binds them unchanged to `IcPermissions` or the
+ * group parameters.
  *
- * **Neues IC-Recht = eine Zeile hier** (plus das Feld in `IcPermissions`/`IcPermissionGroup` und
- * den Namen `team.ic.right.<feld>` in `i18n/team.properties` und `team_de.properties`).
- * Bis 23.10.2026 standen die Kacheln dreimal von Hand in den Templates — je Charakter fehlten dabei elf
- * Rechte, die sich dort gar nicht setzen ließen.
+ * **New IC right = one line here** (plus the field in `IcPermissions`/`IcPermissionGroup` and the name
+ * `team.ic.right.<field>` in `i18n/team.properties` and `team_de.properties`).
  */
 object IcPermissionCatalog {
 
     /**
-     * @param userOnly nur in den WebUser-Formularen (Feld gibt es in `IcPermissionGroup` nicht)
-     * Name auf der Seite: Nachricht [labelKey] (`i18n/team.properties`).
+     * @param userOnly only in the WebUser forms (`IcPermissionGroup` has no such field)
      */
     data class Item(val field: String, val userOnly: Boolean = false) {
         // this.field: a bare `field` inside a getter is the backing field
         val labelKey: String get() = "team.ic.right." + this.field
     }
 
-    /** [id] `null` = ohne Zwischenüberschrift; sonst Name = Nachricht [titleKey]. */
+    /** [id] `null` = no subheading. */
     data class Group(val id: String?, val items: List<Item>) {
         val titleKey: String? get() = id?.let { "team.ic.group.$it" }
     }
@@ -140,7 +137,7 @@ object IcPermissionCatalog {
         )),
     )
 
-    /** Für die Gruppen-Ansicht: ohne die Felder, die nur WebUser haben. */
+    /** For the group view: without the fields only WebUsers have. */
     val groupSections: List<Section> = sections.map { s ->
         s.copy(groups = s.groups.map { g -> g.copy(items = g.items.filterNot { it.userOnly }) }.filter { it.items.isNotEmpty() })
     }.filter { it.groups.isNotEmpty() }

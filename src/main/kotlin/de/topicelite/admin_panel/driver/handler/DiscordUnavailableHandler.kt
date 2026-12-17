@@ -13,7 +13,7 @@ import org.springframework.web.servlet.ModelAndView
 
 /**
  * A page or endpoint that needs Discord while the bot is not connected: HTML requests get the page
- * "Bot nicht eingerichtet → Einstellungen" (`discord-unavailable.html`), API calls `503` as JSON.
+ * "bot not set up → settings" (`discord-unavailable.html`), API calls `503` as JSON.
  * Thrown by `DiscordGateway.requireGuild()`.
  */
 @ControllerAdvice

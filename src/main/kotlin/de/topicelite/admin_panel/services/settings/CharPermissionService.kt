@@ -40,7 +40,7 @@ class CharPermissionService(
 
     fun deleteIcPermission(id: Long) = charIcPermissionRepository.deleteById(id)
 
-    /** Gruppe als Basis, individuelle Rechte des Charakters per Oder dazu. */
+    /** Group as the base, the character's individual rights OR-ed on top. */
     fun computeEffectiveCharIcPermissions(charIcPermission: CharIcPermission): IcPermissions {
         val effective = IcPermissions()
         charIcPermission.icPermissionGroup?.applyTo(effective)
@@ -146,9 +146,9 @@ class CharPermissionService(
     )
 
     /**
-     * Alle Rechte eines Charakters ([charIdentifier], z. B. `char1:abc123`) für te_staff beim Laden
-     * des Charakters: die globalen Rechte des Teammitglieds und die des Charakters per Oder bzw.
-     * vereinigt. `null`, wenn dem Charakter selbst nichts zugewiesen ist.
+     * All rights of a character ([charIdentifier], e.g. `char1:abc123`) for te_staff when the
+     * character loads: the team member's global rights and the character's, OR-ed or merged.
+     * `null` if nothing is assigned to the character itself.
      */
     fun getCharConfig(charIdentifier: String): CharConfigDto? {
         val icPerm = charIcPermissionRepository.findByCharIdentifier(charIdentifier)
@@ -176,7 +176,7 @@ class CharPermissionService(
         return combined
     }
 
-    /** Pflicht, wenn eine der beiden Gruppen sie verlangt — es sei denn, global oder am Charakter gilt die Ausnahme. */
+    /** Required if either group requires it, unless the exemption applies globally or on the character. */
     private fun combinedDutyRequired(webUser: WebUser?, icPerm: CharIcPermission?): Boolean {
         val exempt = icPerm?.icPermissions?.dutyExempt == true || webUser?.icPermissions?.dutyExempt == true
         val charRequires = icPerm?.icPermissionGroup?.dutyRequired ?: false
@@ -194,7 +194,7 @@ class CharPermissionService(
         return (global + charAces.map { AceEntry(it.ace, it.value) }).distinctBy { "${it.ace}|${it.value}" }
     }
 
-    /** Alle Charakter-Nummern des Nutzers, an denen irgendein Recht hängt, sortiert. */
+    /** All character numbers of the user that carry any right, sorted. */
     fun getKnownCharIds(user: User): List<Int> {
         val fromIc = charIcPermissionRepository.findByUserOrderByCharIdAsc(user).map { it.charId }
         val fromGroups = charFivemGroupRepository.findByUserOrderByCharIdAscAssignedAtDesc(user).map { it.charId }

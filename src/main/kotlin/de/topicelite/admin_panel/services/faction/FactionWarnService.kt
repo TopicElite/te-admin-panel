@@ -14,18 +14,15 @@ import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
 /**
- * Fraktions-Warns.
+ * Faction warns.
  *
- * Zwei Dinge, die man beim Lesen im Kopf haben muss:
+ * **1. Warns are never deleted**, neither expired nor revoked ones. There is no cleanup job and no
+ * persisted "expired" flag: [FactionWarn.expiresAt] against `now`, evaluated in [getWarns], decides.
+ * "This is their 3rd warn" relies on that.
  *
- * **1. Warns werden nie gelöscht.** Weder abgelaufene noch aufgehobene. Es gibt keinen
- * Cleanup-Job und kein persistiertes „abgelaufen"-Flag — maßgeblich ist [FactionWarn.expiresAt]
- * gegen `now`, ausgewertet in [getWarns]. Genau darauf stützt sich „das ist ihr 3. Warn".
- *
- * **2. Die laufende Nummer wird berechnet, nicht gespeichert.** Sie ist die Position in der nach
- * `issuedAt` sortierten Historie. Aufgehobene Warns zählen nicht mit und bekommen keine Nummer;
- * dadurch heilt sich die Zählung nach einem Revoke selbst (aus „3." wird korrekt „2."). Ein
- * persistierter Zähler bräche, sobald jemand einen alten Warn nachträgt.
+ * **2. The ordinal is computed, not stored.** It is the position in the history sorted by `issuedAt`.
+ * Revoked warns do not count and get no number, so the count heals itself after a revoke. A persisted
+ * counter would break as soon as someone backdates an old warn.
  */
 @Service
 @Transactional
@@ -35,7 +32,7 @@ class FactionWarnService(
     private val rules: FactionRules,
 ) {
 
-    /** Neueste zuerst — die Nummerierung entsteht trotzdem aufsteigend über die Historie. */
+    /** Newest first; the numbering still runs ascending over the history. */
     @Transactional(readOnly = true)
     fun getWarns(faction: Faction): List<FactionWarnDto> {
         val now = utcNow()
@@ -54,7 +51,7 @@ class FactionWarnService(
     fun getEntity(warnId: Long): FactionWarn =
         factionWarnRepository.findById(warnId).orElseThrow { FactionException(UiMessage("faction.error.warn-not-found")) }
 
-    /** Nummer eines einzelnen Warns — für die Vorbelegung des Bekanntmachungs-Textes. */
+    /** Ordinal of a single warn, for the announcement draft. */
     @Transactional(readOnly = true)
     fun getOrdinal(warn: FactionWarn): Int? {
         val faction = warn.faction ?: return null
@@ -80,8 +77,7 @@ class FactionWarnService(
         if (durationDays !in 1..365) throw FactionException(UiMessage("faction.error.warn-days"))
         if (faction.status == FactionStatus.DISSOLVED) throw FactionException(UiMessage("faction.error.warn-dissolved"))
 
-        // Nachträge mit älterem Datum sind ausdrücklich erlaubt (Discord-Historie) — expiresAt
-        // rechnet deshalb ab issuedAt, nicht ab jetzt.
+        // Backdated warns are allowed, so expiresAt counts from issuedAt, not from now.
         val issued = issuedAt ?: utcNow()
         return factionWarnRepository.save(
             FactionWarn(
@@ -95,7 +91,7 @@ class FactionWarnService(
         )
     }
 
-    /** Hebt einen Warn auf. Löscht nichts — der Datensatz bleibt als Historie stehen. */
+    /** Deletes nothing: the record stays as history. */
     fun revokeWarn(warnId: Long, reason: String, webUser: WebUser) {
         rules.requireWarns()
         val trimmed = reason.trim()

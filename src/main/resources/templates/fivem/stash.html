@@ -24,7 +24,7 @@
         </div>
     </div>
 
-    <!-- Suchformular -->
+    <!-- Search form -->
     <form method="get" action="/fivem/stash">
         <div class="filter-bar">
             <div>
@@ -59,7 +59,7 @@
         </div>
     </form>
 
-    <!-- Ergebnistabelle -->
+    <!-- Result table -->
     <div class="user-table-container" th:if="${!#lists.isEmpty(stashes)}">
         <table class="user-table">
             <thead>
@@ -96,7 +96,7 @@
             </tbody>
         </table>
 
-        <!-- Paginierung -->
+        <!-- Pagination -->
         <div th:if="${totalPages > 1}"
              style="display:flex;gap:8px;align-items:center;padding:16px 20px;border-top:1px solid var(--border);">
             <a th:if="${currentPage > 0}"

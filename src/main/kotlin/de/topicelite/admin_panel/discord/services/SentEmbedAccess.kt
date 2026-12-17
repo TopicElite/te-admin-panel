@@ -14,9 +14,9 @@ import net.dv8tion.jda.api.entities.channel.attribute.ICategorizableChannel
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel
 
 /**
- * Rechte auf „Gesendete Embeds": Admin überall, sonst `EmbedChannelPermission` für den Kanal; den
- * Changelog-Kanal zusätzlich alle mit `canManageDeployRequests`. Für den Import gesperrt sind
- * System- und Ticket-Kanäle. Gebaut von [SentEmbedService].
+ * Permissions on "sent embeds": admins everywhere, otherwise `EmbedChannelPermission` for the channel;
+ * the changelog channel additionally for everyone with `canManageDeployRequests`. System and ticket
+ * channels are blocked for import. Built by [SentEmbedService].
  */
 internal class SentEmbedAccess(
     private val discordGateway: DiscordGateway,
@@ -36,7 +36,7 @@ internal class SentEmbedAccess(
             || (channelId == changelogChannelId && webUser.permissions.canManageDeployRequests)
             || embedChannelPermissionService.hasPermissionForChannel(webUser, channelId)
 
-    /** `null` = alle Kanäle (Admin). */
+    /** `null` = all channels (admin). */
     fun accessibleChannelIds(webUser: WebUser): Set<Long>? {
         if (webUser.administrator) return null
         val ids = embedChannelPermissionService.getPermissionsForUser(webUser).map { it.channelId }.toMutableSet()
@@ -44,7 +44,7 @@ internal class SentEmbedAccess(
         return ids
     }
 
-    /** Ticket-Kategorien (offen + geschlossen) — einmal laden statt je Kanal. */
+    /** Ticket categories (open + closed), loaded once instead of per channel. */
     fun ticketCategoryIds(): Set<Long> {
         val ids = ticketCategoryRepository.findAll().map { it.discordCategoryId }.filter { it != 0L }.toMutableSet()
         ticketSystemConfigRepository.findAll().firstOrNull()?.closedCategoryId?.takeIf { it != 0L }?.let { ids += it }
@@ -52,8 +52,8 @@ internal class SentEmbedAccess(
     }
 
     /**
-     * Gesperrt: alle als System-Kanal zugeordneten Kanäle ([ChannelBindingEvent.system]) außer dem
-     * Changelog-Kanal sowie Ticket-Kanäle (in Ticket-Kategorien, Ticket-Textkanäle samt Threads).
+     * Blocked: every channel bound as a system channel ([ChannelBindingEvent.system]) except the changelog
+     * channel, and ticket channels (in ticket categories, ticket text channels including threads).
      */
     fun isImportBlockedChannel(channelId: Long, categoryIds: Set<Long> = ticketCategoryIds()): Boolean {
         if (channelId in systemChannelIds) return true

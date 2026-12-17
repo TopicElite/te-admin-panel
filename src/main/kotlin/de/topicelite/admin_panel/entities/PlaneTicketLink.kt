@@ -9,13 +9,13 @@ import java.time.LocalDateTime
 import jakarta.persistence.GenerationType
 
 /**
- * Support-Ticket ↔ Plane-Arbeitselement („An Plane übergeben“, `TicketPlaneService`).
+ * Support ticket ↔ Plane work item ("hand over to Plane", `TicketPlaneService`).
  *
- * n:1 — eindeutig je Ticket, nicht je Arbeitselement: mehrere Tickets können am selben Element
- * hängen, ein Statuswechsel geht dann an alle. Nicht verwechseln mit [PlaneBugLink] (Bug-Forum).
+ * n:1, unique per ticket, not per work item: several tickets may hang on the same item, and a status change
+ * then goes to all of them. Not to be confused with [PlaneBugLink] (bug forum).
  *
- * [resolvedAt] ≠ null heißt „Verknüpfung gelöst“ (Element in Plane gelöscht oder nicht mehr
- * lesbar). Die Zeile bleibt stehen; eine neue Übergabe desselben Tickets benutzt sie wieder.
+ * [resolvedAt] ≠ null means "link dissolved" (item deleted in Plane or no longer readable). The row stays;
+ * a new handover of the same ticket reuses it.
  */
 @Entity
 data class PlaneTicketLink(
@@ -26,14 +26,14 @@ data class PlaneTicketLink(
     var planeIssueId: String = "",
     @Column(length = 36)
     var planeProjectId: String = "",
-    /** Kürzel wie `SCRIPTING-170`. */
+    /** Key like `PROJ-170`. */
     @Column(length = 40)
     var issueKey: String = "",
-    /** Hat diese Übergabe das Element angelegt (sonst: an ein vorhandenes gehängt)? */
+    /** Whether this handover created the item (otherwise attached to an existing one). */
     var createdIssue: Boolean = false,
     var linkedByDiscordIdLong: Long = 0,
     var linkedAt: LocalDateTime = utcNow(),
-    /** Zuletzt in den internen Thread gemeldeter Status — je (Element, Status) nur eine Meldung. */
+    /** Status last reported to the internal thread; only one notice per (item, status). */
     var lastNotifiedState: String? = null,
     var resolvedAt: LocalDateTime? = null,
     @Id

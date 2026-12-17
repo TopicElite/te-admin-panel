@@ -101,11 +101,8 @@ class ProjectPrefixTest {
         )
 
         /**
-         * ⚠️ Exceptions until the core release: tables and resources of the community's own scripts, which the panel
-         * still reads and writes. They left with the core release (modules in their own packages) and te_jobs/te_world
-         * (`jobs`/`world` are gone from the list); the entry office is generic since (profile and provider private);
-         * buyback shops and crafting have a path per server without a default. Whoever renames one of them deletes its
-         * entry here. In a path ([inPath]) no exception applies.
+         * ⚠️ Exceptions: tables and resources of scripts that the panel still reads and writes. Whoever renames one
+         * of them deletes its entry here. In a path ([inPath]) no exception applies.
          */
         val ALLOWED_SCRIPTS = listOf(
             "tablet", "phone", "apps", "instapic", "lifeinvader", "coinshop", "economy",

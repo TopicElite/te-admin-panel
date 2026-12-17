@@ -49,7 +49,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Rights paths the crawler run of 14.12.2026 found answering wrongly (CR-001 to CR-007): a page without the right
+ * Rights paths that must answer correctly: a page without the right
  * of its data redirects like every other page, the deploy progress stream refuses with 403 before it opens, the
  * file browser without a server answers 400.
  */
@@ -62,7 +62,7 @@ class RightsPathsTest {
 
     private val nobody = WebUser(user = User(username = "Nobody"))
 
-    /** Like the crawler's "partial rights" level: player pages and deploy requests, but not managing them. */
+    /** A "partial rights" user: player pages and deploy requests, but not managing them. */
     private val partial = WebUser(
         user = User(username = "Partial"),
         permissions = WebUserPermissions(canViewUser = true, canCreateDeployRequest = true),

@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 import java.time.LocalDate
 
-/** Support-Bewertungen: Liste mit Filtern und Löschen. Tab beim WebUser: `WebUserController`. */
+/** Support ratings: list with filters and deletion. Tab on the web user: `WebUserController`. */
 @Controller
 class SupportRatingController(
     private val discordOAuth2Service: DiscordOAuth2Service,
@@ -32,13 +32,13 @@ class SupportRatingController(
     fun index(
         model: Model,
         authentication: Authentication,
-        /** WebUser-ID des Teamlers. */
+        /** Web user ID of the team member. */
         @RequestParam(required = false) supporter: Long?,
         @RequestParam(required = false) stars: Int?,
         @RequestParam(required = false) from: String?,
         @RequestParam(required = false) to: String?,
         @RequestParam(defaultValue = "false") withComment: Boolean,
-        /** `VOICE` oder `TICKET`; leer = beides. */
+        /** `VOICE` or `TICKET`; empty = both. */
         @RequestParam(required = false) source: String?,
         @RequestParam(defaultValue = "0") page: Int,
     ): String {
@@ -48,7 +48,7 @@ class SupportRatingController(
         val teamMembers = webUserService.getAll()
             .filter { it.webUserActive }
             .sortedBy { it.user.username.lowercase() }
-        // Auch ein inzwischen inaktiver Teamler bleibt filterbar (Link aus seinem Profil).
+        // A team member who has since become inactive stays filterable (link from their profile).
         val selectedSupporter = supporter?.let { id ->
             teamMembers.firstOrNull { it.id == id } ?: runCatching { webUserService.getById(id) }.getOrNull()
         }
@@ -61,9 +61,9 @@ class SupportRatingController(
         val filter = SupportRatingFilter(
             supporterDiscordIdLong = selectedSupporter?.user?.discordIdLong,
             stars = selectedStars,
-            // Tage der Systemzeitzone als UTC-Grenzen (docs/development.md#times)
+            // Days of the system time zone as UTC bounds (docs/development.md#times)
             from = fromDate?.let(SystemTime::startOfDayUtc),
-            // "bis" ist inklusive gemeint, die Query rechnet mit exklusivem Ende.
+            // "to" is meant inclusively, the query uses an exclusive end.
             to = toDate?.plusDays(1)?.let(SystemTime::startOfDayUtc),
             withComment = withComment,
             source = selectedSource,
@@ -91,7 +91,7 @@ class SupportRatingController(
     @PostMapping("/activity/ratings/{id}/delete")
     fun delete(
         @PathVariable id: Long,
-        /** Gesetzt, wenn aus dem Tab beim WebUser gelöscht wird — dann geht es dorthin zurück. */
+        /** Set when deleting from the web user's tab — then the redirect goes back there. */
         @RequestParam(required = false) webUserId: Long?,
         authentication: Authentication,
         redirectAttributes: RedirectAttributes,
@@ -104,7 +104,7 @@ class SupportRatingController(
         if (deleted == null) {
             redirectAttributes.addFlashAttribute("error", messages.get("activity.ratings.gone"))
         } else {
-            // Läuft der Thread noch, hätte der Spieler sonst weiter Buttons zu einer gelöschten Bewertung.
+            // If the thread is still open, the player would otherwise keep buttons for a deleted rating.
             if (deleted.threadClosedAt == null) {
                 supportRatingService.markThreadClosed(id)
                 supportRatingDiscordService.deleteThread(deleted)

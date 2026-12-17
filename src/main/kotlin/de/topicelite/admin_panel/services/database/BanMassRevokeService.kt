@@ -34,14 +34,13 @@ import java.time.Duration
 import java.time.LocalDateTime
 
 /**
- * Massen-Entbannung (`/bans/mass-unban`): Banns nach Zeitfenster, Quelle und Erkennung sammeln, in
- * einer Vorschau prüfen und gesammelt aufheben, im Panel **und** bei WaveShield.
- * Tiefe: `docs/handbook/sanctions.md#mass-unban`.
+ * Mass unban: collect bans by time window, source and detection, check them in a preview and revoke
+ * them together, in the panel **and** in WaveShield.
  *
- * - **Staff-Banns sind nie wählbar** ([BanSource.massRevocable]); sie stehen nur als „geschützt“
- *   in der Vorschau.
- * - Der Lauf ([MassRevokeRun]) versucht fehlgeschlagene WaveShield-Aufrufe bis zu [MAX_ROUNDS]-mal
- *   im Abstand von [RETRY_DELAY] erneut; offene Aktionen laufen nach einem Panel-Neustart weiter.
+ * - **Staff bans are never selectable** ([BanSource.massRevocable]); the preview only lists them as
+ *   protected.
+ * - The run ([MassRevokeRun]) retries failed WaveShield calls up to [MAX_ROUNDS] times, [RETRY_DELAY]
+ *   apart; open actions resume after a panel restart.
  */
 @Service
 class BanMassRevokeService(
@@ -63,14 +62,14 @@ class BanMassRevokeService(
         val UNDO_WINDOW: Duration = Duration.ofDays(7)
         const val MAX_ROUNDS = 5
         val RETRY_DELAY: Duration = Duration.ofSeconds(60)
-        /** Abstand zwischen zwei WaveShield-Aufrufen — schont FiveM-Hauptthread und WaveShield-Cloud. */
+        /** Gap between two WaveShield calls, sparing the FiveM main thread and the WaveShield cloud. */
         const val WS_THROTTLE_MS = 250L
         private const val DETECTION_MAX_LENGTH = 120
         private val RESUME_DELAY: Duration = Duration.ofSeconds(30)
-        /** Nachzügler: das Fenster reicht etwas über „jetzt“ hinaus, damit gerade eingegangene Banns mitzählen. */
+        /** Stragglers: the window reaches a bit past "now" so bans that just came in count too. */
         private val STRAGGLER_LOOKAHEAD: Duration = Duration.ofMinutes(1)
 
-        /** Erste Zeile des Grunds, gekürzt — bei Anti-Cheat-Banns die Erkennung („Invisible Explosion Detected“). */
+        /** First line of the reason, truncated; for anti-cheat bans the detection ("Invisible Explosion Detected"). */
         fun detectionOf(ban: UserBan): String =
             (ban.reason ?: "").trim().lineSequence().firstOrNull()?.trim()?.take(DETECTION_MAX_LENGTH)?.ifBlank { null } ?: "—"
     }
@@ -85,14 +84,14 @@ class BanMassRevokeService(
     @PreDestroy
     fun shutdown() { run.shutdown() }
 
-    /** Woher stammt der Ban? Abgeleitet, nicht gespeichert — siehe [BanSource]. */
+    /** Where the ban comes from; derived, not stored (see [BanSource]). */
     fun classify(ban: UserBan, selfUserId: Long?): BanSource = previewer.classify(ban, selfUserId)
 
     data class Filter(
         val from: LocalDateTime,
         val to: LocalDateTime,
         val sources: Set<BanSource>,
-        /** Leer = alle Erkennungen. */
+        /** Empty = all detections. */
         val detections: Set<String>,
     ) {
         fun validate(): UiMessage? = when {
@@ -104,10 +103,10 @@ class BanMassRevokeService(
         }
     }
 
-    /** Hinweis an einer Zeile der Vorschau; [text] übersetzt die Seite (`@panelMessages`). */
+    /** Hint on a preview row; the page translates [text] (`@panelMessages`). */
     data class Hint(val level: String, val text: UiMessage)
 
-    /** Eine Zeile der Vorschau = eine WaveShield-ID (oder ein einzelner Ban ohne ID). */
+    /** One preview row = one WaveShield ID (or a single ban without ID). */
     data class Row(
         val key: String,
         val antiCheatId: String?,
@@ -125,11 +124,11 @@ class BanMassRevokeService(
     data class Preview(
         val filter: Filter,
         val rows: List<Row>,
-        /** Aktive Staff-Banns im Zeitfenster — werden nie angefasst. */
+        /** Active staff bans in the window; never touched. */
         val protectedBans: List<UserBan>,
-        /** Erkennung → Anzahl aktiver Banns (für die gewählten Quellen, ohne Erkennungsfilter). */
+        /** Detection → number of active bans (for the chosen sources, without the detection filter). */
         val detectionCounts: Map<String, Int>,
-        /** Zeitpunkt der jüngsten passenden Bann-Meldung — für den Hinweis „Erkennung erst abschalten“. */
+        /** Time of the latest matching ban, for the hint "turn off the detection first". */
         val latestAt: LocalDateTime?,
     ) {
         val playerCount get() = rows.flatMap { r -> (r.bans + r.copies).mapNotNull { it.affectedUser?.id } }.toSet().size
@@ -142,16 +141,16 @@ class BanMassRevokeService(
     fun preview(filter: Filter, excludeBanIds: Set<Long> = emptySet()): Preview =
         tx.execute { _ -> previewer.preview(filter, excludeBanIds) }
 
-    /** Problem für die Seite; [ui] übersetzt der Controller, die Meldung ist nur der Schlüssel fürs Log. */
+    /** The controller translates [ui]; the exception message is only the key for the log. */
     class MassRevokeException(val ui: UiMessage) : RuntimeException(ui.toString())
 
     /**
-     * Legt die Aktion an und startet sie im Hintergrund. [banIds] werden **gegen eine frisch
-     * berechnete Vorschau** geprüft — was nicht (mehr) passt, etwa ein Staff-Ban oder ein
-     * inzwischen aufgehobener Ban, wird abgelehnt statt still übernommen.
+     * Creates the action and starts it in the background. [banIds] are checked **against a freshly
+     * computed preview**: anything that no longer matches (a staff ban, a ban revoked meanwhile) is
+     * refused instead of silently taken over.
      *
-     * @param confirmCount vom Nutzer eingetippte Anzahl der Panel-Banns
-     * @return ID der Aktion
+     * @param confirmCount number of panel bans typed in by the user
+     * @return ID of the action
      */
     fun start(filter: Filter, banIds: Set<Long>, reason: String, notifyPlayers: Boolean, confirmCount: String?, by: User): Long {
         filter.validate()?.let { throw MassRevokeException(it) }
@@ -191,7 +190,7 @@ class BanMassRevokeService(
         if (confirmCount?.trim() != total.toString()) throw MassRevokeException(UiMessage("mass-unban.error.confirm", total.toString()))
     }
 
-    /** Abgewählte Zeilen kommen als `skipped` ins Protokoll, damit sie später nicht als „Nachzügler“ auftauchen. */
+    /** Deselected rows are logged as `skipped` so they do not show up as stragglers later. */
     private fun saveSelection(action: BanMassRevoke, preview: Preview, rows: List<Row>, straggler: Boolean) {
         saveItems(action, rows, straggler)
         saveItems(action, preview.rows.filter { r -> rows.none { it.key == r.key } }, straggler, skipped = true)
@@ -216,7 +215,7 @@ class BanMassRevokeService(
         }
     }
 
-    /** Offene Aktionen nach einem Panel-Neustart fortsetzen — oder sobald das Modul wieder an ist. */
+    /** Resumes open actions after a panel restart, or once the module is back on. */
     @EventListener(ApplicationReadyEvent::class)
     fun resumeOpen() {
         if (!modules.isEnabled(PanelModules.MASS_UNBAN)) return
@@ -231,7 +230,7 @@ class BanMassRevokeService(
         if (event.key == PanelModules.MASS_UNBAN.key && event.enabled) resumeOpen()
     }
 
-    /** Fehlgeschlagene WaveShield-Aufrufe erneut senden (Knopf auf der Detailseite). */
+    /** Resends failed WaveShield calls (button on the detail page). */
     fun retryFailed(actionId: Long) {
         val ok = tx.execute { _ ->
             val a = actionRepository.findById(actionId).orElse(null) ?: return@execute false
@@ -244,7 +243,7 @@ class BanMassRevokeService(
         run.restart(actionId)
     }
 
-    /** Banns, die **nach** dem Ausführen hereinkamen und genauso passen (Welle lief weiter). */
+    /** Bans that came in **after** the run and match the same filter (the wave went on). */
     fun stragglers(action: BanMassRevoke): Preview {
         val to = minOf(utcNow().plus(STRAGGLER_LOOKAHEAD), action.filterFrom.plus(MAX_WINDOW))
         val filter = filterOf(action).copy(to = maxOf(to, action.filterTo))
@@ -272,9 +271,9 @@ class BanMassRevokeService(
     }
 
     /**
-     * Rückgängig: setzt die Panel-Banns wieder aktiv. **WaveShield bleibt frei** — `banPlayer`
-     * geht nur für Online-Spieler. Die Panel-Sperre reicht, weil `PlayerConnectService.checkOwnBans`
-     * den Connect ablehnt. Wer gerade online ist, wird gekickt.
+     * Undo: reactivates the panel bans. **WaveShield stays unbanned**, since `banPlayer` only works for
+     * online players. The panel ban suffices because `PlayerConnectService.checkOwnBans` refuses the
+     * connect. Players currently online are kicked.
      */
     fun undo(actionId: Long, by: User, confirmCount: String?): Int {
         val (count, kicks) = tx.execute { _ ->
@@ -304,7 +303,7 @@ class BanMassRevokeService(
             throw MassRevokeException(UiMessage("mass-unban.error.undo-window", UNDO_WINDOW.toDays()))
     }
 
-    /** Setzt den Ban wieder aktiv; liefert den Kick, wenn der Spieler gerade online ist. */
+    /** Reactivates the ban; returns the kick if the player is online. */
     private fun restoreBan(item: BanMassRevokeItem): Kick? {
         val ban = item.ban ?: return null
         ban.revoked = false
@@ -330,7 +329,7 @@ class BanMassRevokeService(
     fun filterOf(a: BanMassRevoke) = Filter(
         from = a.filterFrom,
         to = a.filterTo,
-        // LinkedHashSet: siehe BanMassRevokeController.buildFilter (SpEL und Kotlins leeres Set)
+        // LinkedHashSet: see BanMassRevokeController.buildFilter (SpEL and Kotlin's empty set)
         sources = a.filterSources.split(",").mapNotNull { s -> BanSource.entries.find { it.name == s.trim() } }.toCollection(LinkedHashSet()),
         detections = a.filterDetections.lines().map { it.trim() }.filter { it.isNotEmpty() }.toCollection(LinkedHashSet()),
     )

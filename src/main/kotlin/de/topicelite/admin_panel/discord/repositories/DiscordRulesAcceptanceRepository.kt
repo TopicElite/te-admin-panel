@@ -7,6 +7,6 @@ interface DiscordRulesAcceptanceRepository : JpaRepository<DiscordRulesAcceptanc
 
     fun findByDiscordId(discordId: Long): DiscordRulesAcceptance?
 
-    /** Für die Verifizierungs-Seite: die letzten Bestätigungen. */
+    /** For the verification page: the latest confirmations. */
     fun findTop10ByOrderByAcceptedAtDesc(): List<DiscordRulesAcceptance>
 }

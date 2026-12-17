@@ -12,12 +12,11 @@ import java.util.concurrent.CopyOnWriteArrayList
 private data class BufferedEvent(val event: String, val data: String)
 
 /**
- * SSE-Fortschritt je Deploy-Anfrage.
+ * SSE progress per deploy request.
  *
- * Gesendete Events werden je Anfrage gepuffert: ein schneller Transfer (etwa `DELETE_ONLY`) kann fertig
- * sein, bevor der Browser verbunden ist, und ohne Puffer hinge die Anzeige bis zum Neuladen. Ein neuer
- * Emitter bekommt deshalb zuerst alles nachgeliefert. `percent` kommt bei großen Dateien sehr oft und wird
- * nicht gepuffert, aufgehoben wird nur der letzte Stand.
+ * Sent events are buffered per request: a fast transfer (e.g. `DELETE_ONLY`) can finish before the browser
+ * connects, and without the buffer the view would hang until reload. A new emitter therefore gets everything
+ * replayed first. `percent` comes very often for large files and is not buffered; only the latest value is kept.
  */
 @BelongsToModule("deploy")
 @Service
@@ -30,13 +29,13 @@ class DeployTransferSseService {
 
     private companion object {
         const val EMITTER_TIMEOUT_MS = 30 * 60 * 1000L
-        /** So lange bleibt der Puffer nach „done“, für einen Browser, der erst danach verbindet. */
+        /** How long the buffer stays after "done", for a browser that connects only afterwards. */
         const val BUFFER_GRACE_MS = 30_000L
     }
 
     /**
-     * [running] = laut DB läuft gerade ein Transfer/Rollback. Wenn nicht und auch kein Puffer mehr
-     * vorliegt (Browser verbindet nach dem Ende neu), kommt sofort `done: STALE`, statt ewig zu warten.
+     * [running] = according to the database a transfer/rollback is running. If not and no buffer is left
+     * (browser reconnects after the end), `done: STALE` comes right away instead of waiting forever.
      */
     fun subscribe(requestId: Long, running: Boolean): SseEmitter {
         val list = clients.computeIfAbsent(requestId) { SseClients(EMITTER_TIMEOUT_MS) }
@@ -65,13 +64,13 @@ class DeployTransferSseService {
         }
     }
 
-    /** Zu Beginn eines neuen Transfer-Versuchs, damit kein alter Puffer nachgeliefert wird. */
+    /** At the start of a new transfer attempt, so no old buffer is replayed. */
     fun reset(requestId: Long) {
         eventBuffer.remove(requestId)
         latestPercent.remove(requestId)
     }
 
-    /** Fortschritt in Prozent; nur der letzte Stand wird aufgehoben. */
+    /** Progress in percent; only the latest value is kept. */
     fun emitPercent(requestId: Long, data: String) {
         latestPercent[requestId] = data
         send(requestId, "percent", data)
