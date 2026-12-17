@@ -12,6 +12,8 @@ import de.topicelite.admin_panel.gameserver.GameServerKind
 import de.topicelite.admin_panel.gameserver.GameServerSaveResult
 import de.topicelite.admin_panel.gameserver.GameServerSecret
 import de.topicelite.admin_panel.gameserver.GameServerService
+import de.topicelite.admin_panel.gameserver.ResourceUpdates
+import de.topicelite.admin_panel.gameserver.RunningResources
 import de.topicelite.admin_panel.gameserver.ServerKey
 import de.topicelite.admin_panel.gameserver.ServerRole
 import de.topicelite.admin_panel.gameserver.serverKey
@@ -254,6 +256,8 @@ class GameServerController(
         model.addAttribute("secrets", GameServerSecret.entries.associate { it.name to SecretRow(it.name, it.labelKey, server != null && it.isSet(server)) })
         model.addAttribute("hostKeys", HostKey.parseStored(server?.sshHostKeys))
         model.addAttribute("integrations", DetectedIntegrations.read(server?.integrations))
+        model.addAttribute("incompatibleResources", RunningResources.read(server?.resources).orEmpty().filter { it.compatible == false && it.bridgeMin != null })
+        model.addAttribute("resourceUpdates", ResourceUpdates.read(server?.resourceUpdates))
         model.addAttribute("bridgeRefusal", server?.let { refusals.lastRefusal(it.key) })
         model.addAttribute("bridgeAllowable", server?.let { refusals.openOriginRefusal(it.key) })
         model.addAttribute("bridgeAdmitted", server?.let { refusals.lastAdmitted(it.key) })

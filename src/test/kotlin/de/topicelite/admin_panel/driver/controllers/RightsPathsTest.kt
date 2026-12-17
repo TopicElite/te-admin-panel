@@ -75,6 +75,7 @@ class RightsPathsTest {
     private val mvc: MockMvc = MockMvcBuilders.standaloneSetup(
         DashboardController(
             login, mock(QuickLinkService::class.java), mock(SetupGuide::class.java), mock(UpdateCheckService::class.java),
+            mock(de.topicelite.admin_panel.services.update.ResourceUpdateNotices::class.java),
             de.topicelite.admin_panel.services.fivem.BridgeRefusals(), mock(de.topicelite.admin_panel.gameserver.GameServerService::class.java),
             mock(de.topicelite.admin_panel.modules.ModuleService::class.java),
         ),

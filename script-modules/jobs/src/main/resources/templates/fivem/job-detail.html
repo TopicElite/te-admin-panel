@@ -173,6 +173,58 @@
                         <p class="text-hint" style="margin:0;"><th:block th:text="${factionBanHint}">Als Fraktion zählen: …</th:block>
                             <th:block th:text="#{jobs.settings.type.hint}">QBCore/Qbox bekommen „Staatlich“ als Typ leo.</th:block></p>
                     </section>
+                    <!-- Services app of te_apps (te_jobs.data.services). "default" = no own entry: te_jobs uses
+                         services.directory of its config.lua. jobs.js disables the fields while "default" is chosen. -->
+                    <section class="panel-card job-card" aria-labelledby="h-services">
+                        <h2 id="h-services" class="t-h3" th:text="#{jobs.services.title}">Dienste-App</h2>
+                        <div><label for="s-services-mode" class="form-label" th:text="#{jobs.services.mode}">Angaben</label>
+                            <select id="s-services-mode" name="servicesMode" class="form-input" data-services-mode>
+                                <option value="default" th:selected="${!servicesOwn}" th:text="#{jobs.services.mode.default}">Standard aus der config.lua von te_jobs</option>
+                                <option value="own" th:selected="${servicesOwn}" th:text="#{jobs.services.mode.own}">Eigene Angaben für diesen Job</option>
+                            </select></div>
+                        <fieldset id="s-services-fields" style="border:0;padding:0;margin:0;display:grid;gap:12px;" th:disabled="${!servicesOwn}">
+                            <legend class="sr-only" th:text="#{jobs.services.title}">Dienste-App</legend>
+                            <div><label for="s-services-label" class="form-label" th:text="#{jobs.services.label}">Name in der App</label>
+                                <input id="s-services-label" type="text" name="servicesLabel" class="form-input" maxlength="50" th:value="${services.label}" th:placeholder="#{jobs.services.label.placeholder}"/></div>
+                            <div><label for="s-services-logo" class="form-label" th:text="#{jobs.services.logo}">Firmenbild (Link)</label>
+                                <input id="s-services-logo" type="url" name="servicesLogo" class="form-input" maxlength="500" pattern="https://.*" th:value="${services.logo}" th:placeholder="#{jobs.services.logo.placeholder}"/></div>
+                            <label class="permission-item"><input type="checkbox" name="servicesShow" value="true" th:checked="${services.show}"/><span class="permission-label" th:text="#{jobs.services.show}">In der Dienste-App anzeigen</span></label>
+                            <label class="permission-item"><input type="checkbox" name="servicesCall" value="true" th:checked="${services.call}"/><span class="permission-label" th:text="#{jobs.services.call}">Anrufbar</span></label>
+                            <label class="permission-item"><input type="checkbox" name="servicesMessage" value="true" th:checked="${services.message}"/><span class="permission-label" th:text="#{jobs.services.message}">Anschreibbar</span></label>
+                            <div><label for="s-services-place" class="form-label" th:text="#{jobs.services.place}">Ort</label>
+                                <input id="s-services-place" type="text" name="servicesPlace" class="form-input" maxlength="60" th:value="${services.place}" th:placeholder="#{jobs.services.place.placeholder}"/></div>
+                            <div><label for="s-services-blips" class="form-label" th:text="#{jobs.services.blips}">Standorte auf der Karte</label>
+                                <textarea id="s-services-blips" name="servicesBlips" class="form-input" rows="3" th:text="${services.blipsText}" th:placeholder="#{jobs.services.blips.placeholder}" aria-describedby="s-services-hint"></textarea></div>
+                            <!-- three-way: "default" = value of services.directory in the config.lua, yes/no = own value -->
+                            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+                                <div><label for="s-services-top" class="form-label" th:text="#{jobs.services.top}">Oben in der Liste</label>
+                                    <select id="s-services-top" name="servicesTop" class="form-input" th:with="v=${services.flags['top']}">
+                                        <option value="default" th:selected="${v == 'default'}" th:text="#{jobs.services.flag.default}">Standard aus der config.lua</option>
+                                        <option value="yes" th:selected="${v == 'yes'}" th:text="#{jobs.services.flag.yes}">Ja</option>
+                                        <option value="no" th:selected="${v == 'no'}" th:text="#{jobs.services.flag.no}">Nein</option>
+                                    </select></div>
+                                <div><label for="s-services-shop" class="form-label" th:text="#{jobs.services.shop}">Von Hand geöffnet</label>
+                                    <select id="s-services-shop" name="servicesShop" class="form-input" th:with="v=${services.flags['shop']}">
+                                        <option value="default" th:selected="${v == 'default'}" th:text="#{jobs.services.flag.default}">Standard aus der config.lua</option>
+                                        <option value="yes" th:selected="${v == 'yes'}" th:text="#{jobs.services.flag.yes}">Ja</option>
+                                        <option value="no" th:selected="${v == 'no'}" th:text="#{jobs.services.flag.no}">Nein</option>
+                                    </select></div>
+                                <div><label for="s-services-menu" class="form-label" th:text="#{jobs.services.menu}">Speisekarte im Chef-Menü</label>
+                                    <select id="s-services-menu" name="servicesMenu" class="form-input" th:with="v=${services.flags['menu']}">
+                                        <option value="default" th:selected="${v == 'default'}" th:text="#{jobs.services.flag.default}">Standard aus der config.lua</option>
+                                        <option value="yes" th:selected="${v == 'yes'}" th:text="#{jobs.services.flag.yes}">Ja</option>
+                                        <option value="no" th:selected="${v == 'no'}" th:text="#{jobs.services.flag.no}">Nein</option>
+                                    </select></div>
+                                <div><label for="s-services-autoduty" class="form-label" th:text="#{jobs.services.autoDuty}">Immer im Dienst</label>
+                                    <select id="s-services-autoduty" name="servicesAutoDuty" class="form-input" th:with="v=${services.flags['autoDuty']}">
+                                        <option value="default" th:selected="${v == 'default'}" th:text="#{jobs.services.flag.default}">Standard aus der config.lua</option>
+                                        <option value="yes" th:selected="${v == 'yes'}" th:text="#{jobs.services.flag.yes}">Ja</option>
+                                        <option value="no" th:selected="${v == 'no'}" th:text="#{jobs.services.flag.no}">Nein</option>
+                                    </select></div>
+                            </div>
+                        </fieldset>
+                        <p id="s-services-hint" class="text-hint" style="margin:0;" th:text="#{jobs.services.hint}">…</p>
+                    </section>
                     <!-- Karten der Skript-Module (PageSlot „job.settings“): ihre Felder gehen mit diesem Formular ab,
                          gespeichert über SlotFormSavedEvent (docs/modules.md); Variable job -->
                     <th:block th:each="slot : ${@pageSlots.of('job.settings', webUser)}" th:with="slotModel=${slot.model}"><th:block th:insert="~{__${slot.fragment}__}"></th:block></th:block>

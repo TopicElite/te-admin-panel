@@ -1,0 +1,44 @@
+<!--
+  TE Admin Panel as a Windows service, with WinSW (https://github.com/winsw/winsw, MIT license).
+  Not shipped here: download WinSW-x64.exe (a 2.x release) from the WinSW releases, rename it to
+  te-admin-panel.exe and put it next to this file, start.ps1, panel.env and the JAR (docs/installation.md,
+  "As a Windows service"). WinSW reads the XML file with the same name as the exe.
+
+  The service starts start.ps1, which reads panel.env, sets PANEL_DATA_DIR and refuses to run as
+  administrator or SYSTEM. WinSW installs services as LocalSystem, so the panel would not start: after
+  "te-admin-panel.exe install" switch the service to its own virtual account (no password, no rights
+  beyond what you grant it):
+
+    sc.exe config te-admin-panel obj= "NT SERVICE\te-admin-panel"
+
+  %BASE% is the folder of this file.
+-->
+<service>
+  <id>te-admin-panel</id>
+  <name>TE Admin Panel</name>
+  <description>Web panel for FiveM servers (start.ps1 with panel.env from this folder).</description>
+
+  <executable>powershell.exe</executable>
+  <arguments>-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%BASE%\start.ps1"</arguments>
+  <workingdirectory>%BASE%</workingdirectory>
+
+  <startmode>Automatic</startmode>
+  <!-- Starts after the other automatic services, for example a database on the same machine. -->
+  <delayedAutoStart>true</delayedAutoStart>
+
+  <!-- Like Restart=on-failure in the systemd unit; a refused start (exit 1) is retried as well. -->
+  <onfailure action="restart" delay="10 sec"/>
+  <onfailure action="restart" delay="30 sec"/>
+  <onfailure action="restart" delay="60 sec"/>
+  <resetfailure>1 hour</resetfailure>
+
+  <!-- WinSW first sends Ctrl+C, so the panel can close its connections; then it ends the process tree. -->
+  <stoptimeout>30 sec</stoptimeout>
+
+  <!-- Console output of start.ps1 and the panel. The panel also writes data\logs\te-admin-panel.log. -->
+  <logpath>%BASE%\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>8</keepFiles>
+  </log>
+</service>

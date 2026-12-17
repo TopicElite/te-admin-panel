@@ -208,8 +208,10 @@ does not work in the container; the rest of the Grafana module does ([integratio
 
 ## As a JAR with systemd
 
-Requirements: Linux with systemd (directly on Windows the JAR is [not supported](windows.md#panel-as-a-jar-directly-on-windows)), a Java 25 runtime (newer Java versions should work), `ssh` and
-`rsync` if the panel manages servers over SSH or carries out deploy requests. A headless runtime is
+Requirements: Linux with systemd (on Windows see [as a Windows service](#as-a-windows-service)), a Java 25 runtime (newer Java versions should work), and
+`ssh-keyscan` (package `openssh-client`) if the panel manages servers over SSH. `rsync` and `ssh` are
+optional: with them deploy requests use rsync where the game server has it too, without them they copy file by
+file. A headless runtime is
 enough; the panel needs no JDK:
 
 | System | Command |
@@ -329,6 +331,128 @@ BindPaths=/home/fivem/server
 - **Grafana account linking** calls a fixed helper through `sudo`, which `NoNewPrivileges` blocks.
   Only if you need it: `systemctl edit te-admin-panel` → `NoNewPrivileges=false` and
   `RestrictSUIDSGID=false`, and allow exactly that one command in sudoers
+  ([integrations](integrations.md#account-linking-optional)).
+
+## As a Windows service
+
+> **Tested on Windows 11**, not yet on Windows Server 2022/2025. The files below are new in 1.1.0; the
+> steps were run as written on Windows 11 with WinSW 2.12.0 (service starts, runs as its virtual account,
+> login, file access, deploy request with rollback). Not tested yet: stopping and restarting the service.
+> Read [Windows](windows.md#panel-as-a-windows-service) for what the panel can and cannot do there —
+> deploy requests, for example, copy file by file because Windows has no `rsync`.
+
+Requirements: Windows Server 2019 or newer, or Windows 10/11, with
+
+- a Java 25 runtime, for example the [Eclipse Temurin 25](https://adoptium.net/temurin/releases/?version=25)
+  JRE as MSI (choose "Set JAVA_HOME" or "Add to PATH" in the installer) — `java -version` must report 25;
+- Windows PowerShell 5.1 (part of Windows) or PowerShell 7;
+- [WinSW](https://github.com/winsw/winsw/releases) 2.x (`WinSW-x64.exe`, MIT license), the service wrapper.
+  It is not part of the release; download it yourself;
+- the OpenSSH client (Windows feature "OpenSSH Client", installed by default on current versions) if the
+  panel manages servers over SSH: **Query host key** runs its `ssh-keyscan`. File access itself runs in Java
+  (SFTP).
+
+The panel lives in one folder, `C:\te-panel` below: the JAR, `start.ps1`, `panel.env`, the service file
+and the data folder `data`. `start.ps1` is the Windows counterpart of `start.sh`: it reads `panel.env`,
+sets `PANEL_DATA_DIR` (default `data` next to it) and refuses to run as administrator or SYSTEM. The
+service starts exactly this script, so a test in the console and the service use the same settings.
+
+### Get the files (Windows)
+
+In **PowerShell as administrator**:
+
+```powershell
+$v = '<version>'
+$dir = 'C:\te-panel'
+New-Item -ItemType Directory -Force $dir, "$dir\data", "$dir\logs" | Out-Null
+Set-Location $dir
+$base = 'https://github.com/TopicElite/te-admin-panel'
+$raw = "https://raw.githubusercontent.com/TopicElite/te-admin-panel/v$v/deploy"
+Invoke-WebRequest -UseBasicParsing "$base/releases/download/v$v/te-admin-panel-$v.jar" -OutFile "te-admin-panel-$v.jar"
+Invoke-WebRequest -UseBasicParsing "$base/releases/download/v$v/te-admin-panel-$v.jar.sha256" -OutFile "te-admin-panel-$v.jar.sha256"
+Invoke-WebRequest -UseBasicParsing "$raw/jar/start.ps1" -OutFile start.ps1
+Invoke-WebRequest -UseBasicParsing "$raw/jar/panel.env.example" -OutFile panel.env
+Invoke-WebRequest -UseBasicParsing "$raw/windows/te-admin-panel.xml" -OutFile te-admin-panel.xml
+# must print True
+(Get-FileHash "te-admin-panel-$v.jar" -Algorithm SHA256).Hash -eq ((Get-Content "te-admin-panel-$v.jar.sha256") -split '\s+')[0]
+```
+
+Save `WinSW-x64.exe` from the WinSW releases as `C:\te-panel\te-admin-panel.exe`: WinSW reads the XML
+file with the same name.
+
+Create the database as in [Database](#database); a MariaDB, MySQL or PostgreSQL for Windows on the same
+machine works the same way. Then fill in `panel.env` (`notepad C:\te-panel\panel.env`) as for the JAR
+with systemd. A secret key for `PANEL_SECRET_KEY`:
+
+```powershell
+$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+```
+
+Leave `PANEL_DATA_DIR` out (then `C:\te-panel\data`). `JAVA_HOME` may go into `panel.env` when Java is not
+on the system `PATH`.
+
+### Install the service
+
+Still as administrator, in `C:\te-panel`:
+
+```powershell
+.\te-admin-panel.exe install
+# own virtual account instead of LocalSystem: no password, no rights beyond the ones granted below
+sc.exe config te-admin-panel obj= "NT SERVICE\te-admin-panel"
+
+# only administrators, SYSTEM and the service may read the folder (panel.env holds the secrets) …
+icacls C:\te-panel /inheritance:r /grant:r "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-18:(OI)(CI)F" "NT SERVICE\te-admin-panel:(OI)(CI)RX"
+# … and the service writes only to its data and log folders
+icacls C:\te-panel\data /grant "NT SERVICE\te-admin-panel:(OI)(CI)M"
+icacls C:\te-panel\logs /grant "NT SERVICE\te-admin-panel:(OI)(CI)M"
+
+Start-Service te-admin-panel
+Get-Content C:\te-panel\logs\te-admin-panel.out.log -Wait   # wait for "Started", note the setup code
+```
+
+Without the `sc.exe config` line the service runs as LocalSystem and `start.ps1` refuses to start. The
+service starts automatically (delayed, after a database on the same machine) and is restarted when it
+fails. `logs\` holds the console output; the panel's own log file is `data\logs\te-admin-panel.log`. The
+setup code is also in `data\setup-code`.
+
+Address and port work as in [Address and port (JAR)](#address-and-port-jar). For a test without a proxy
+with `SERVER_ADDRESS=0.0.0.0`, Windows Firewall also has to let the port in:
+`New-NetFirewallRule -DisplayName "TE Admin Panel" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow`.
+
+### Folders and SSH keys for the service
+
+The virtual account `NT SERVICE\te-admin-panel` may only touch what you grant it — the counterpart of
+`ReadWritePaths` in the systemd unit. For game servers on the same machine:
+
+```powershell
+icacls C:\FXServer\server-data /grant "NT SERVICE\te-admin-panel:(OI)(CI)M"
+icacls C:\FXServer\txData /grant "NT SERVICE\te-admin-panel:(OI)(CI)M"
+```
+
+In the server settings, enter such folders with forward slashes: `C:/FXServer/server-data/resources`.
+
+An SSH key for servers on other hosts goes to `C:\te-panel\data\keys\`. Nobody but the service should be
+able to read it:
+
+```powershell
+icacls C:\te-panel\data\keys\id_ed25519 /inheritance:r /grant:r "NT SERVICE\te-admin-panel:R"
+```
+
+In the server settings the key path is then `C:/te-panel/data/keys/id_ed25519`. The key path must not
+contain spaces (the server form refuses them), so keep the panel folder free of spaces.
+
+### Run, update, remove
+
+- **Without the service**, for a quick test: as a normal user (not as administrator) in `C:\te-panel`,
+  `powershell -ExecutionPolicy Bypass -File .\start.ps1`. Ctrl+C stops it.
+- **Restart** after changing `panel.env`: `Restart-Service te-admin-panel`.
+- **Update:** `Stop-Service te-admin-panel`, download and check the new JAR as above, **delete the old
+  JAR** (`start.ps1` takes the first `te-admin-panel*.jar` by name), `Start-Service te-admin-panel`.
+- **Remove:** `Stop-Service te-admin-panel`, then `.\te-admin-panel.exe uninstall`.
+
+- **Never run the panel as administrator.** It writes files into your game servers; with administrator
+  rights a bug would be enough to overwrite anything on the machine.
+- **Grafana account linking** needs `sudo` and does not work on Windows
   ([integrations](integrations.md#account-linking-optional)).
 
 ## Several panels on one host
@@ -572,8 +696,10 @@ servers need not reach each other.
    (`C:/Program Files/Git/ssh/…: No such file`); there, put `MSYS_NO_PATHCONV=1 ` in front of the command.
 
 2. On the game server, add `id_ed25519.pub` to `~/.ssh/authorized_keys` of the user that owns the FiveM
-   files. The game server needs `bash`, GNU coreutils/findutils and `rsync`, so it must run Linux
-   ([FXServer on Windows](windows.md#game-servers-on-windows)).
+   files. The game server needs nothing but its SSH server with SFTP (on by default in OpenSSH); with
+   `rsync` installed there, deploy requests are faster. A game server on Windows uses the OpenSSH server of
+   Windows; for an administrator account the key goes into `C:\ProgramData\ssh\administrators_authorized_keys`
+   instead, tested on Windows 11 ([FXServer on Windows](windows.md#set-up-the-openssh-server)).
 3. In the panel: file access **SSH**, host, port, user and the key path (JAR:
    `/var/lib/te-panel/keys/id_ed25519`, Docker: `/ssh/id_ed25519`).
 4. **Query host key**, compare a fingerprint **on the game server**, then **confirm**. Without a
@@ -643,12 +769,17 @@ Each release on GitHub carries the JAR, its SHA-256 checksum and a software bill
 (CycloneDX), and the FiveM resources as `te_bridge-<version>.zip`, `te_staff-<version>.zip`,
 `te_jobs-<version>.zip` and `te_world-<version>.zip`, each with its checksum and build provenance like the JAR.
 Images are signed with cosign (keyless, GitHub Actions identity; verify with cosign 3 or newer, older versions
-report "no signatures found") and carry the build provenance of Docker Buildx in the image itself; `gh attestation`
-applies to the JAR and the ZIPs:
+report "no signatures found") and carry the build provenance of Docker Buildx in the image itself. From 1.1.0 on,
+the image also has a GitHub build attestation stored in the registry, so `gh attestation` applies to the JAR, the
+ZIPs and the image:
 
 ```bash
 cosign verify ghcr.io/topicelite/te-admin-panel:<version> \
   --certificate-identity-regexp '^https://github.com/TopicElite/te-admin-panel/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 gh attestation verify te-admin-panel-<version>.jar --repo TopicElite/te-admin-panel
+gh attestation verify oci://ghcr.io/topicelite/te-admin-panel:<version> -R TopicElite/te-admin-panel
 ```
+
+The release also carries `versions.json`, the version of each resource of the release; te_bridge reads it to report
+updates in the server console.

@@ -4,8 +4,6 @@
 /Dockerfile text eol=lf
 /docker/** text eol=lf
 
-# Run on remote hosts by bash (SshClient): CRLF would break them
-/src/main/resources/ssh/*.sh text eol=lf
 /deploy/** text eol=lf
 
 # Test fixtures are parsed byte for byte (ImportSourcesTest expects \n in a multi-line CSV field)

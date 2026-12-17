@@ -3,6 +3,7 @@ package de.topicelite.admin_panel.services.update
 import de.topicelite.admin_panel.i18n.UiMessage
 import de.topicelite.admin_panel.entities.WebUser
 import de.topicelite.admin_panel.modules.BelongsToModule
+import de.topicelite.admin_panel.settings.DocsSettings
 import de.topicelite.admin_panel.settings.SettingCategory
 import de.topicelite.admin_panel.settings.SettingChangedEvent
 import de.topicelite.admin_panel.settings.SettingKey
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service
 import java.time.Clock
 import java.time.Duration
 import java.time.LocalDateTime
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
 
 /** Result of the last check, kept in memory only. */
@@ -44,7 +46,10 @@ data class UpdateNotice(
     val latest: String,
     val running: String,
     val releaseUrl: String,
-    /** `docs/installation.md#updating` in the release repository. */
+    /**
+     * Section "Updating" of the installation page: on the documentation website in the reader's language, or
+     * `docs/installation.md#updating` in a fork's repository when that fork has no website of its own ([guideUrl]).
+     */
     val guideUrl: String,
 )
 
@@ -133,7 +138,7 @@ class UpdateCheckService internal constructor(
     }
 
     /** The notice for the dashboard: owners and admins of a release build, unless dismissed for this version. */
-    fun notice(webUser: WebUser): UpdateNotice? {
+    fun notice(webUser: WebUser, locale: Locale): UpdateNotice? {
         if (!webUser.administrator || developmentBuild || !enabled()) return null
         val result = last.get() ?: return null
         val release = result.release?.takeIf { isNewer(it) } ?: return null
@@ -142,8 +147,22 @@ class UpdateCheckService internal constructor(
             latest = release.version.toString(),
             running = running,
             releaseUrl = release.url,
-            guideUrl = "https://github.com/${result.repository}/blob/main/docs/installation.md#updating",
+            guideUrl = guideUrl(result.repository, locale),
         )
+    }
+
+    /**
+     * The website (`docs.website-url`, German pages under `de/`) when an operator set one or the releases come from
+     * the default repository, whose docs the default website shows. A fork with its own repository but the default
+     * website gets the page in its own repository instead: the default website describes the original.
+     */
+    internal fun guideUrl(repository: String, locale: Locale): String {
+        val website = settings.find(DocsSettings.WEBSITE_URL)?.trim().orEmpty()
+        val websiteFits = settings.isSet(DocsSettings.WEBSITE_URL) || repository == UpdateCheckSettings.REPOSITORY.default
+        if (website.isEmpty() || !websiteFits) return "https://github.com/$repository/blob/main/docs/installation.md#updating"
+        val base = if (website.endsWith("/")) website else "$website/"
+        val language = if (locale.language == "de") "de/" else ""
+        return "${base}${language}installation/#updating"
     }
 
     /** Hides the notice for [version] for everyone until a newer one appears. Only the version currently offered counts. */

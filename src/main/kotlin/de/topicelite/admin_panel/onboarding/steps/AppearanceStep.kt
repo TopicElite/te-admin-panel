@@ -18,7 +18,8 @@ import org.springframework.ui.Model
  * System language ([LanguageSettings], first field, also picked in `/setup`), system time zone ([TimeZoneSettings], also
  * picked in `/setup`), name, colours and logo ([BrandingSettings]). The step shows the names; colours, links and the
  * uploaded images stay on the tab "Appearance" itself, the step links to it. Any changed
- * setting of the tab counts, an uploaded image as well.
+ * setting of the tab is named, an uploaded image as well; the step is done only once the time zone is chosen (stored,
+ * also as "UTC", from the form, `/setup` or `PANEL_SETTING_GENERAL_TIME_ZONE`).
  */
 @Component
 class AppearanceStep(
@@ -37,7 +38,11 @@ class AppearanceStep(
         val (images, fields) = changed.partition { it.type == SettingType.StoredFile }
         val parts = fields.map { it.labelMessage } +
             listOfNotNull(images.size.takeIf { it > 0 }?.let { UiMessage("guide.step.appearance.status.images", it) })
-        return StepStatus.done(UiMessage("guide.step.appearance.status.set", parts))
+        val set = UiMessage("guide.step.appearance.status.set", parts)
+        if (settings.isSet(TimeZoneSettings.TIME_ZONE)) return StepStatus.done(set)
+        // Open until the time zone is chosen: left at the default UTC the panel shows every time in UTC, which is
+        // easy to miss. A stored "UTC" counts as chosen (TimeZoneSettings.TIME_ZONE has explicitChoice).
+        return StepStatus.open(StepStatus.join(listOf(set, UiMessage("guide.step.appearance.status.zone-default"))))
     }
 
     override fun addTo(model: Model) {

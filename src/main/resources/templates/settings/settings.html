@@ -133,6 +133,7 @@
                             <input th:if="${!s.secret and s.type.id != 'choice'}" th:type="${s.type.id == 'number' or s.type.id == 'color'} ? ${s.type.id} : 'text'"
                                    th:id="${fid}" th:name="${s.key}" class="form-input" th:value="${v.displayValue}"
                                    th:list="${s.type.id == 'time-zone'} ? 'te-time-zones' : null"
+                                   th:placeholder="${s.explicitChoice and !v.stored} ? #{settings.explicit.unset(${s.default})} : null"
                                    th:classappend="${s.type.id == 'color'} ? 'form-input--color'">
                             <th:block th:if="${s.type.id == 'time-zone'}" th:insert="~{fragments/time-zones :: datalist}"></th:block>
                             <p class="hint">

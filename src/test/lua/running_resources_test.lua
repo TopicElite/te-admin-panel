@@ -14,6 +14,8 @@ local resources = {
     { name = "oxmysql", state = "started", version = "2.14.1" },
     { name = "old_script", state = "stopped", version = "1.0.0" },
     { name = "no_version", state = "started" },
+    { name = "te_fine", state = "started", version = "2.0.0", min = "1.0.0" },
+    { name = "te_new", state = "started", version = "3.0.0", min = "1.2.0" },
 }
 local handlers = {}
 function GetNumResources() return #resources end
@@ -23,8 +25,12 @@ function GetResourceState(name)
     return "missing"
 end
 function GetResourceMetadata(name, key)
-    if key ~= "version" then return nil end
-    for _, r in ipairs(resources) do if r.name == name then return r.version end end
+    for _, r in ipairs(resources) do
+        if r.name == name then
+            if key == "version" then return r.version end
+            if key == "te_bridge_min" then return r.min end
+        end
+    end
 end
 function AddEventHandler(name, fn) handlers[name] = fn end
 local timers, pushes = {}, {}
@@ -36,7 +42,18 @@ local function runTimers()
     for _, fn in ipairs(due) do fn() end
 end
 
+-- TE.compareVersions from the helpers te_bridge loads first, its own version from shared/version.lua
+function GetCurrentResourceName() return "te_bridge" end
+function IsDuplicityVersion() return true end
+function RegisterNetEvent() end
+exports = setmetatable({ te_bridge = {} }, { __call = function() end })
+dofile("te_bridge/imports/lib.lua")
+BridgeVersion = "1.1.0"
+local printed = {}
+local realPrint = print
+print = function(text) printed[#printed + 1] = text end   -- luacheck: ignore 121
 dofile("te_bridge/server/status/running.lua")
+print = realPrint   -- luacheck: ignore 121
 
 local function names(list)
     local out = {}
@@ -45,9 +62,29 @@ local function names(list)
 end
 
 local list = RunningResources.list()
-check(names(list) == "no_version,oxmysql,qb-core", "started resources only, sorted by name (got " .. names(list) .. ")")
+check(names(list) == "no_version,oxmysql,qb-core,te_fine,te_new", "started resources only, sorted by name (got " .. names(list) .. ")")
 check(list[3].version == "1.3.0", "version from the manifest")
 check(list[1].version == nil, "no version when the manifest has none")
+
+-- te_bridge_min: compatible true/false, nil without the entry; one error line for the resource that needs more
+check(list[4].bridgeMin == "1.0.0" and list[4].compatible == true, "te_bridge_min met")
+check(list[5].bridgeMin == "1.2.0" and list[5].compatible == false, "te_bridge_min not met")
+check(list[3].bridgeMin == nil and list[3].compatible == nil, "no entry: nothing to say")
+check(#printed == 1 and printed[1]:find("te_new 3.0.0 needs te_bridge >= 1.2.0, this is 1.1.0", 1, true),
+    "one error line at the start (got " .. tostring(printed[1]) .. ")")
+local bad = RunningResources.incompatible()
+check(#bad == 1 and bad[1].name == "te_new", "incompatible() lists it")
+check(RunningResources.compatible("1.1.0", "1.1.0-SNAPSHOT") == true, "te_bridge 1.1.0-SNAPSHOT meets te_bridge_min 1.1.0")
+check(RunningResources.compatible("1.1.0", "1.1.0-rc.1") == true, "so does a release candidate of 1.1.0")
+check(RunningResources.compatible("1.1.0", "1.2.0-SNAPSHOT") == true, "a newer working tree meets it")
+check(RunningResources.compatible("1.1.0", "1.0.5-SNAPSHOT") == false, "an older working tree does not")
+check(RunningResources.compatible("1.1.0", "0.1.0") == false, "0.x is a real, older version")
+check(RunningResources.compatible("1.1.0", "?") == nil, "an unreadable te_bridge version is no verdict")
+check(RunningResources.compatible("soon", "1.1.0") == nil, "an unreadable entry is no verdict")
+check(RunningResources.compatible(nil, "1.1.0") == nil, "no entry: nothing to say")
+for _, r in ipairs(resources) do if r.name == "te_new" or r.name == "te_fine" then r.state = "stopped" end end
+handlers.onResourceStop("te_new")
+handlers.onResourceStop("te_fine")
 
 resources[#resources + 1] = { name = "my_garage", state = "started", version = "2.0.0" }
 handlers.onResourceStart("my_garage")

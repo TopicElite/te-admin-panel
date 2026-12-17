@@ -201,8 +201,28 @@ class FiveMJobService(
         return JobSettings(
             type = JobType.fromLua(n.get("type")?.asText()),
             bossGrades = n.get("bossGrades")?.takeIf { it.isArray }?.map { it.asText() } ?: emptyList(),
+            services = n.get("services")?.takeIf { it.isObject }?.let(::parseServices),
         )
     }
+
+    /** `te_jobs.data.services`, read with the same defaults as `TeJobsDirectory.clean` in te_jobs. */
+    private fun parseServices(n: JsonNode): JobServices = JobServices(
+        show = n.get("show")?.asBoolean(true) ?: true,
+        call = n.get("call")?.asBoolean(true) ?: true,
+        message = n.get("message")?.asBoolean(true) ?: true,
+        place = n.get("place")?.takeIf { it.isTextual }?.asText().orEmpty(),
+        blips = n.get("blips")?.takeIf { it.isArray }?.mapNotNull { b ->
+            val x = b.get("x")?.takeIf { it.isNumber }?.asDouble()
+            val y = b.get("y")?.takeIf { it.isNumber }?.asDouble()
+            if (x == null || y == null) null else JobServiceBlip(x, y, b.get("title")?.asText().orEmpty())
+        } ?: emptyList(),
+        label = n.get("label")?.takeIf { it.isTextual }?.asText()?.trim().orEmpty(),
+        logo = n.get("logo")?.takeIf { it.isTextual }?.asText()?.takeIf(JobServices::isLogoLink).orEmpty(),
+        top = n.get("top")?.takeIf { it.isBoolean }?.asBoolean(),
+        shop = n.get("shop")?.takeIf { it.isBoolean }?.asBoolean(),
+        menu = n.get("menu")?.takeIf { it.isBoolean }?.asBoolean(),
+        autoDuty = n.get("autoDuty")?.takeIf { it.isBoolean }?.asBoolean(),
+    )
 
     // ══════════════ Fraktionssperre (te_jobs_faction_bans) ══════════════
 
@@ -261,11 +281,29 @@ class FiveMJobService(
         return fiveMApiService.jobSave(mapper.writeValueAsString(def), actor.name, actor.id)
     }
 
-    /** Einstellungen in der Form, die `SaveJobSettings` in `te_jobs/server/jobs/exports.lua` prüft. */
+    /**
+     * Einstellungen in der Form, die `SaveJobSettings` in `te_jobs/server/jobs/exports.lua` prüft.
+     * `services = false` drops the job's own entry of the services app (te_jobs falls back to its config).
+     */
     fun saveSettings(name: String, s: JobSettings, actor: Actor): FiveMCallResult {
         val json = mapper.createObjectNode().apply {
             put("type", s.type.luaValue)
             putArray("bossGrades").apply { s.bossGrades.forEach { add(it) } }
+            val sv = s.services
+            if (sv == null) put("services", false) else putObject("services").apply {
+                put("show", sv.show)
+                put("call", sv.call)
+                put("message", sv.message)
+                put("place", sv.place)
+                putArray("blips").apply { sv.blips.forEach { b -> addObject().put("x", b.x).put("y", b.y).put("title", b.title) } }
+                // left out = te_jobs keeps the value of its config entry
+                if (sv.label.isNotEmpty()) put("label", sv.label)
+                if (sv.logo.isNotEmpty()) put("logo", sv.logo)
+                sv.top?.let { put("top", it) }
+                sv.shop?.let { put("shop", it) }
+                sv.menu?.let { put("menu", it) }
+                sv.autoDuty?.let { put("autoDuty", it) }
+            }
         }
         return fiveMApiService.jobSettings(name, mapper.writeValueAsString(json), actor.name, actor.id)
     }

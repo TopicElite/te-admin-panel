@@ -34,9 +34,11 @@ import de.topicelite.admin_panel.services.fivem.WhitelistGate
 import de.topicelite.admin_panel.services.fivem.WhitelistState
 import de.topicelite.admin_panel.services.login.PanelOwners
 import de.topicelite.admin_panel.settings.DiscordSettings
+import de.topicelite.admin_panel.settings.LanguageSettings
 import de.topicelite.admin_panel.settings.LoginSettings
 import de.topicelite.admin_panel.settings.SettingCategory
 import de.topicelite.admin_panel.settings.SettingsService
+import de.topicelite.admin_panel.settings.TimeZoneSettings
 import de.topicelite.admin_panel.sso.LoginProviderOverview
 import net.dv8tion.jda.api.Permission
 import org.mockito.Mockito.anyString
@@ -232,6 +234,26 @@ class SetupGuideStepsTest {
         } finally {
             PanelOwners.install(null)
         }
+    }
+
+    @Test
+    fun `appearance stays open until the time zone is chosen`() {
+        val step = AppearanceStep(settings, forms)
+        assertEquals(StepState.OPEN, step.status().state)
+
+        val zoneHint = UiMessage("guide.step.appearance.status.zone-default")
+        `when`(settings.isSet(LanguageSettings.DEFAULT_LANGUAGE)).thenReturn(true)
+        val languageOnly = step.status()
+        assertEquals(StepState.OPEN, languageOnly.state, "the default UTC does not count as chosen")
+        assertEquals(StepStatus.SENTENCES, languageOnly.detail?.key)
+        assertEquals(zoneHint, languageOnly.detail?.args?.last(), "the unchosen time zone is named")
+
+        // a stored zone, UTC included (explicitChoice), finishes the step
+        `when`(settings.isSet(TimeZoneSettings.TIME_ZONE)).thenReturn(true)
+        val withZone = step.status()
+        assertEquals(StepState.DONE, withZone.state)
+        assertEquals("guide.step.appearance.status.set", withZone.detail?.key)
+        assertTrue(TimeZoneSettings.TIME_ZONE.explicitChoice)
     }
 
     @Test

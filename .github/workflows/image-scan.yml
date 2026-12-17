@@ -50,8 +50,10 @@ jobs:
           load: true
           push: false
           tags: te-admin-panel:scan
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # GitHub's build cache only in the public repo: in a private repo without Actions billing it answers 400
+          # ("Our services aren't available right now") and fails the step. Empty = no cache.
+          cache-from: ${{ github.repository == 'TopicElite/te-admin-panel' && 'type=gha' || '' }}
+          cache-to: ${{ github.repository == 'TopicElite/te-admin-panel' && 'type=gha,mode=max' || '' }}
 
       - name: Scan (table)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0

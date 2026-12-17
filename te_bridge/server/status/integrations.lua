@@ -33,9 +33,18 @@ TE.command("te_bridge", { restricted = true }, function(source, args)
         print("^2[te_bridge] integrations (config/config.default.lua / config/config.lua):^0")
         for _, line in ipairs(Integrations_lines()) do print("  " .. line) end
         for _, problem in ipairs(Integrations.problems()) do print("^3  " .. problem .. "^0") end
+        -- resources whose manifest entry te_bridge_min this te_bridge does not meet (server/status/running.lua)
+        for _, r in ipairs(RunningResources and RunningResources.incompatible() or {}) do
+            print(("^1  %s %s needs te_bridge >= %s, this is %s^0"):format(r.name, r.version or "", r.bridgeMin, BridgeVersion))
+        end
+        return
+    end
+    if args[1] == "updates" then
+        Updates.command()
         return
     end
     print("te_bridge integrations   what each area uses right now")
+    print("te_bridge updates        newer releases of the running te_ resources (checks again at most once a minute)")
 end)
 
 Citizen.SetTimeout(START_CHECK_DELAY_MS, function()

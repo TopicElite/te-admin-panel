@@ -13,6 +13,7 @@ import de.topicelite.admin_panel.enums.DesignCorners
 import de.topicelite.admin_panel.enums.DesignDensity
 import de.topicelite.admin_panel.enums.DesignTheme
 import de.topicelite.admin_panel.exceptions.WebUserNotFoundException
+import de.topicelite.admin_panel.repositories.ChangelogRepository
 import de.topicelite.admin_panel.repositories.SecurityWhitelistRepository
 import de.topicelite.admin_panel.repositories.WebUserRepository
 import de.topicelite.admin_panel.services.apitoken.ApiTokenService
@@ -46,6 +47,7 @@ class WebUserService(
     private val discordBindingService: DiscordBindingService,
     private val ssoTeamMembers: SsoTeamMembers,
     private val memberAudit: MemberAuditTrail,
+    private val changelogRepository: ChangelogRepository,
 ) {
     private val logger = LoggerFactory.getLogger(WebUserService::class.java)
 
@@ -116,7 +118,7 @@ class WebUserService(
             return checkPermissionsByWebUser(webuser)
         } catch (e: WebUserNotFoundException){
             // Owner kommen aus panel.owners und werden nie als administrator gespeichert (docs/owner-and-permissions.md)
-            val webUser = save(WebUser(user))
+            val webUser = save(WebUser(user, lastSeenChangelogId = latestChangelogId()))
 
             supportActivityService.getOrCreateCurrentWeekRecord(webUser)
             checkPermissionsByWebUser(webUser)
@@ -190,9 +192,17 @@ class WebUserService(
             icOnly = true,
             webUserActive = true,
             blocked = false,
+            lastSeenChangelogId = latestChangelogId(),
         )
         return save(webUser)
     }
+
+    /**
+     * A new account has missed nothing: the "new changes" popup starts after the newest entry that exists when the
+     * account is created. Otherwise the first login of a fresh installation (or of a new team member) would show
+     * release notes of versions this person never ran as new.
+     */
+    private fun latestChangelogId(): Long = changelogRepository.findTopByOrderByIdDesc()?.id ?: 0
 
     /** Ein ehemaliges Teammitglied steht hier oft auf inaktiv — `/rank` verlangt aktiv. */
     private fun makeIcOnly(webUser: WebUser): WebUser {

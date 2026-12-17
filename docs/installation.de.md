@@ -42,7 +42,7 @@ Jedes Release steht mit seinen Release-Notes auf der
 | `latest` | das neueste endgültige Release |
 
 Nimm das neueste Release von der Releases-Seite und leg es in `.env` mit `PANEL_VERSION` fest; dann
-aktualisierst du nur, wenn du diese Zeile änderst ([Aktualisieren](#aktualisieren)). `latest` folgt
+aktualisierst du nur, wenn du diese Zeile änderst ([Aktualisieren](#updating)). `latest` folgt
 jedem Release von selbst, auch einem, dessen Notes vorher einen Handgriff verlangen.
 
 **Vor dem ersten Release** ist die Releases-Seite leer und es gibt noch kein Image: Alles ist noch in
@@ -214,8 +214,10 @@ auf und funktioniert im Container nicht; der Rest des Grafana-Moduls schon ([Int
 
 ## Als JAR mit systemd
 
-Voraussetzungen: Linux mit systemd (direkt unter Windows ist das JAR [nicht unterstützt](windows.de.md#panel-als-jar-direkt-unter-windows)), eine Java-25-Laufzeit (neuere Java-Versionen sollten funktionieren),
-`ssh` und `rsync`, wenn das Panel Server per SSH verwaltet oder Deploy-Anfragen ausführt. Eine
+Voraussetzungen: Linux mit systemd (unter Windows siehe [als Windows-Dienst](#als-windows-dienst)), eine Java-25-Laufzeit (neuere Java-Versionen sollten funktionieren)
+und `ssh-keyscan` (Paket `openssh-client`), wenn das Panel Server per SSH verwaltet. `rsync` und `ssh` sind
+freiwillig: Mit ihnen nehmen Deploy-Anfragen rsync, wo der Spielserver es auch hat, ohne sie kopieren sie Datei
+für Datei. Eine
 Headless-Laufzeit genügt, ein JDK braucht das Panel nicht:
 
 | System | Befehl |
@@ -337,6 +339,130 @@ BindPaths=/home/fivem/server
 - **Grafana-Konto-Verknüpfung** ruft ein festes Hilfsprogramm über `sudo` auf, was `NoNewPrivileges`
   blockiert. Nur wenn du sie brauchst: `systemctl edit te-admin-panel` → `NoNewPrivileges=false` und
   `RestrictSUIDSGID=false`, und in sudoers genau diesen einen Befehl erlauben
+  ([Integrationen](integrations.de.md#konto-verknupfung-optional)).
+
+## Als Windows-Dienst
+
+> **Unter Windows 11 getestet**, unter Windows Server 2022/2025 noch nicht. Die Dateien unten sind neu in
+> 1.1.0; die Schritte liefen wie beschrieben unter Windows 11 mit WinSW 2.12.0 (Dienst startet, läuft als
+> sein virtuelles Konto, Login, Dateizugriff, Deploy-Anfrage mit Rollback). Noch nicht getestet: Dienst
+> stoppen und neu starten. Was das Panel dort kann und was nicht, steht unter
+> [Windows](windows.de.md#panel-als-windows-dienst) — Deploy-Anfragen kopieren zum Beispiel Datei für Datei, weil Windows kein `rsync` hat.
+
+Voraussetzungen: Windows Server 2019 oder neuer, oder Windows 10/11, mit
+
+- einer Java-25-Laufzeit, zum Beispiel der JRE von
+  [Eclipse Temurin 25](https://adoptium.net/temurin/releases/?version=25) als MSI (im Installer „Set
+  JAVA_HOME“ oder „Add to PATH“ wählen) — `java -version` muss 25 melden;
+- Windows PowerShell 5.1 (Teil von Windows) oder PowerShell 7;
+- [WinSW](https://github.com/winsw/winsw/releases) 2.x (`WinSW-x64.exe`, MIT-Lizenz), dem Dienst-Wrapper.
+  Er gehört nicht zum Release; lade ihn selbst herunter;
+- dem OpenSSH-Client (Windows-Feature „OpenSSH-Client“, auf aktuellen Versionen vorinstalliert), wenn das
+  Panel Server über SSH verwaltet: **Host-Key abfragen** startet sein `ssh-keyscan`. Der Dateizugriff selbst
+  läuft in Java (SFTP).
+
+Das Panel liegt in einem Ordner, unten `C:\te-panel`: die JAR, `start.ps1`, `panel.env`, die Dienst-Datei
+und der Datenordner `data`. `start.ps1` ist das Windows-Gegenstück zu `start.sh`: Es liest `panel.env`, setzt
+`PANEL_DATA_DIR` (Standard `data` daneben) und verweigert den Start als Administrator oder SYSTEM. Der Dienst
+startet genau dieses Skript, ein Test in der Konsole und der Dienst nutzen also dieselben Einstellungen.
+
+### Dateien holen (Windows)
+
+In **PowerShell als Administrator**:
+
+```powershell
+$v = '<version>'
+$dir = 'C:\te-panel'
+New-Item -ItemType Directory -Force $dir, "$dir\data", "$dir\logs" | Out-Null
+Set-Location $dir
+$base = 'https://github.com/TopicElite/te-admin-panel'
+$raw = "https://raw.githubusercontent.com/TopicElite/te-admin-panel/v$v/deploy"
+Invoke-WebRequest -UseBasicParsing "$base/releases/download/v$v/te-admin-panel-$v.jar" -OutFile "te-admin-panel-$v.jar"
+Invoke-WebRequest -UseBasicParsing "$base/releases/download/v$v/te-admin-panel-$v.jar.sha256" -OutFile "te-admin-panel-$v.jar.sha256"
+Invoke-WebRequest -UseBasicParsing "$raw/jar/start.ps1" -OutFile start.ps1
+Invoke-WebRequest -UseBasicParsing "$raw/jar/panel.env.example" -OutFile panel.env
+Invoke-WebRequest -UseBasicParsing "$raw/windows/te-admin-panel.xml" -OutFile te-admin-panel.xml
+# muss True ausgeben
+(Get-FileHash "te-admin-panel-$v.jar" -Algorithm SHA256).Hash -eq ((Get-Content "te-admin-panel-$v.jar.sha256") -split '\s+')[0]
+```
+
+Speichere `WinSW-x64.exe` aus den WinSW-Releases als `C:\te-panel\te-admin-panel.exe`: WinSW liest die
+XML-Datei mit demselben Namen.
+
+Leg die Datenbank wie unter [Datenbank](#datenbank) an; ein MariaDB, MySQL oder PostgreSQL für Windows auf
+demselben Rechner geht genauso. Dann füllst du `panel.env` aus (`notepad C:\te-panel\panel.env`), wie beim
+JAR mit systemd. Ein geheimer Schlüssel für `PANEL_SECRET_KEY`:
+
+```powershell
+$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+```
+
+`PANEL_DATA_DIR` lässt du weg (dann `C:\te-panel\data`). `JAVA_HOME` darf in `panel.env` stehen, wenn Java
+nicht im System-`PATH` liegt.
+
+### Dienst einrichten
+
+Weiter als Administrator, in `C:\te-panel`:
+
+```powershell
+.\te-admin-panel.exe install
+# eigenes virtuelles Konto statt LocalSystem: kein Passwort, keine Rechte außer den unten vergebenen
+sc.exe config te-admin-panel obj= "NT SERVICE\te-admin-panel"
+
+# den Ordner lesen nur Administratoren, SYSTEM und der Dienst (panel.env enthält die Geheimnisse) …
+icacls C:\te-panel /inheritance:r /grant:r "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-18:(OI)(CI)F" "NT SERVICE\te-admin-panel:(OI)(CI)RX"
+# … und schreiben darf der Dienst nur in seine Daten- und Log-Ordner
+icacls C:\te-panel\data /grant "NT SERVICE\te-admin-panel:(OI)(CI)M"
+icacls C:\te-panel\logs /grant "NT SERVICE\te-admin-panel:(OI)(CI)M"
+
+Start-Service te-admin-panel
+Get-Content C:\te-panel\logs\te-admin-panel.out.log -Wait   # auf "Started" warten, Einrichtungscode notieren
+```
+
+Ohne die Zeile `sc.exe config` läuft der Dienst als LocalSystem, und `start.ps1` verweigert den Start. Der
+Dienst startet automatisch (verzögert, nach einer Datenbank auf demselben Rechner) und wird bei einem Fehler
+neu gestartet. In `logs\` steht die Konsolenausgabe; die eigene Logdatei des Panels ist
+`data\logs\te-admin-panel.log`. Der Einrichtungscode steht auch in `data\setup-code`.
+
+Adresse und Port gehen wie unter [Adresse und Port (JAR)](#adresse-und-port-jar). Für einen Test ohne Proxy
+mit `SERVER_ADDRESS=0.0.0.0` muss auch die Windows-Firewall den Port durchlassen:
+`New-NetFirewallRule -DisplayName "TE Admin Panel" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow`.
+
+### Ordner und SSH-Schlüssel für den Dienst
+
+Das virtuelle Konto `NT SERVICE\te-admin-panel` darf nur, was du ihm freigibst — das Gegenstück zu
+`ReadWritePaths` in der systemd-Unit. Für Spielserver auf demselben Rechner:
+
+```powershell
+icacls C:\FXServer\server-data /grant "NT SERVICE\te-admin-panel:(OI)(CI)M"
+icacls C:\FXServer\txData /grant "NT SERVICE\te-admin-panel:(OI)(CI)M"
+```
+
+In den Server-Einstellungen trägst du solche Ordner mit Schrägstrichen ein: `C:/FXServer/server-data/resources`.
+
+Ein SSH-Schlüssel für Server auf anderen Hosts kommt nach `C:\te-panel\data\keys\`. Lesen soll ihn
+nur der Dienst:
+
+```powershell
+icacls C:\te-panel\data\keys\id_ed25519 /inheritance:r /grant:r "NT SERVICE\te-admin-panel:R"
+```
+
+In den Server-Einstellungen ist der Schlüsselpfad dann `C:/te-panel/data/keys/id_ed25519`. Der
+Schlüsselpfad darf keine Leerzeichen enthalten (das Serverformular lehnt sie ab), halte den Panel-Ordner also
+frei davon.
+
+### Starten, aktualisieren, entfernen
+
+- **Ohne Dienst**, für einen kurzen Test: als normaler Nutzer (nicht als Administrator) in `C:\te-panel`
+  `powershell -ExecutionPolicy Bypass -File .\start.ps1`. Strg+C beendet es.
+- **Neu starten** nach einer Änderung an `panel.env`: `Restart-Service te-admin-panel`.
+- **Aktualisieren:** `Stop-Service te-admin-panel`, neue JAR wie oben holen und prüfen, **die alte JAR
+  löschen** (`start.ps1` nimmt die erste `te-admin-panel*.jar` nach Namen), `Start-Service te-admin-panel`.
+- **Entfernen:** `Stop-Service te-admin-panel`, dann `.\te-admin-panel.exe uninstall`.
+
+- **Starte das Panel nie als Administrator.** Es schreibt Dateien in deine Spielserver; mit
+  Administratorrechten genügte ein Fehler, um alles auf dem Rechner zu überschreiben.
+- **Grafana-Konto-Verknüpfung** braucht `sudo` und geht unter Windows nicht
   ([Integrationen](integrations.de.md#konto-verknupfung-optional)).
 
 ## Mehrere Panels auf einem Host
@@ -585,8 +711,11 @@ Panel-Host; die Server müssen einander nicht erreichen.
    setzen.
 
 2. Trag auf dem Spielserver `id_ed25519.pub` in `~/.ssh/authorized_keys` des Nutzers ein, dem die
-   FiveM-Dateien gehören. Der Spielserver braucht `bash`, GNU coreutils/findutils und `rsync`, muss also
-   unter Linux laufen ([FXServer unter Windows](windows.de.md#spielserver-unter-windows)).
+   FiveM-Dateien gehören. Der Spielserver braucht nur seinen SSH-Server mit SFTP (bei OpenSSH von Haus
+   aus an); ist dort `rsync` installiert, gehen Deploy-Anfragen schneller. Ein Spielserver unter Windows nutzt
+   den OpenSSH-Server von Windows; für ein Administratorkonto gehört der Schlüssel stattdessen nach
+   `C:\ProgramData\ssh\administrators_authorized_keys`, unter Windows 11 getestet
+   ([FXServer unter Windows](windows.de.md#openssh-server-einrichten)).
 3. Im Panel: Dateizugriff **SSH**, Host, Port, Nutzer und Schlüsselpfad (JAR:
    `/var/lib/te-panel/keys/id_ed25519`, Docker: `/ssh/id_ed25519`).
 4. **Host-Key abfragen**, einen Fingerabdruck **auf dem Spielserver** vergleichen, dann **bestätigen**.
@@ -626,7 +755,7 @@ Ohne systemd (`start.sh`): `Strg+C` stoppt das Panel, `./start.sh` startet es mi
 
 Ein Neustart meldet niemanden ab: Die Sitzungen liegen in der Panel-Datenbank.
 
-## Aktualisieren
+## Aktualisieren { #updating }
 
 Das Panel zeigt Ownern und Admins auf dem Dashboard, wenn ein neueres Release erschienen ist; dafür
 fragt es zweimal am Tag die Releases-API von GitHub und schickt sonst nichts
@@ -658,12 +787,17 @@ Jedes Release auf GitHub enthält die JAR, ihre SHA-256-Prüfsumme und eine Soft
 (CycloneDX), dazu die FiveM-Resources als `te_bridge-<version>.zip`, `te_staff-<version>.zip`,
 `te_jobs-<version>.zip` und `te_world-<version>.zip`, jede mit Prüfsumme und Build-Provenienz wie die JAR.
 Images sind mit cosign signiert (keyless, Identität von GitHub Actions; prüfen mit cosign 3 oder neuer, ältere
-Versionen melden „no signatures found“) und tragen die Build-Provenienz von Docker Buildx im Image selbst;
-`gh attestation` gilt für die JAR und die ZIPs:
+Versionen melden „no signatures found“) und tragen die Build-Provenienz von Docker Buildx im Image selbst. Ab 1.1.0
+hat das Image zusätzlich eine GitHub-Build-Attestierung in der Registry, `gh attestation` gilt dann für die JAR, die
+ZIPs und das Image:
 
 ```bash
 cosign verify ghcr.io/topicelite/te-admin-panel:<version> \
   --certificate-identity-regexp '^https://github.com/TopicElite/te-admin-panel/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 gh attestation verify te-admin-panel-<version>.jar --repo TopicElite/te-admin-panel
+gh attestation verify oci://ghcr.io/topicelite/te-admin-panel:<version> -R TopicElite/te-admin-panel
 ```
+
+Dazu hängt am Release `versions.json` mit der Version jeder Resource des Releases; te_bridge liest die Datei, um
+Updates in der Server-Konsole zu melden.

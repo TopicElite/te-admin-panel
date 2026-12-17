@@ -8,12 +8,14 @@ import de.topicelite.admin_panel.services.fivem.BridgeRefusal
 import de.topicelite.admin_panel.services.fivem.BridgeRefusals
 import de.topicelite.admin_panel.services.login.DiscordOAuth2Service
 import de.topicelite.admin_panel.services.settings.QuickLinkService
+import de.topicelite.admin_panel.services.update.ResourceUpdateNotices
 import de.topicelite.admin_panel.services.update.UpdateCheckService
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.security.core.Authentication
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.GetMapping
+import java.util.Locale
 
 @Controller
 class DashboardController(
@@ -21,6 +23,7 @@ class DashboardController(
     private val quickLinkService: QuickLinkService,
     private val setupGuide: SetupGuide,
     private val updateCheck: UpdateCheckService,
+    private val resourceUpdates: ResourceUpdateNotices,
     private val bridgeRefusals: BridgeRefusals,
     private val servers: GameServerService,
     private val modules: ModuleService,
@@ -29,13 +32,14 @@ class DashboardController(
     data class BridgeRefusalCard(val serverKey: String?, val serverName: String?, val refusal: BridgeRefusal)
 
     @GetMapping("/dashboard")
-    fun dashboard(authentication: Authentication, model: Model, request: HttpServletRequest): String {
+    fun dashboard(authentication: Authentication, model: Model, request: HttpServletRequest, locale: Locale): String {
         val webUser = discordOAuth2Service.getWebUser(authentication)
         model.addAttribute("webUser", webUser)
         model.addAttribute("noPermission", isNoPermissionRedirect(request.parameterMap.keys))
         model.addAttribute("quickLinks", quickLinkService.getVisibleFor(webUser))
         model.addAttribute("setupGuide", setupGuide.dashboardCard(webUser))
-        model.addAttribute("updateNotice", updateCheck.notice(webUser))
+        model.addAttribute("updateNotice", updateCheck.notice(webUser, locale))
+        model.addAttribute("resourceUpdates", resourceUpdates.card(webUser))
         model.addAttribute("bridgeRefusals", if (webUser.administrator) bridgeRefusalCards() else emptyList())
         // The immigration cards only make sense with the module on (off by default)
         model.addAttribute("immigrationActive", modules.isEnabled(PanelModules.IMMIGRATION))

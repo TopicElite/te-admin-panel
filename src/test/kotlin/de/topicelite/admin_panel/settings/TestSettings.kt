@@ -13,7 +13,8 @@ import java.util.Optional
 /** A real [SettingsService] on an in-memory table, for unit tests without a database. */
 object TestSettings {
 
-    fun service(vararg values: Pair<SettingKey<*>, String>): SettingsService {
+    /** With [environment], the `PANEL_SETTING_*` pre-fill runs first, as at start-up. */
+    fun service(vararg values: Pair<SettingKey<*>, String>, environment: MockEnvironment? = null): SettingsService {
         val rows = mutableMapOf<String, PanelSetting>()
         val repository = mock(PanelSettingRepository::class.java)
         `when`(repository.findById(anyString())).thenAnswer { Optional.ofNullable(rows[it.getArgument<String>(0)]) }
@@ -21,7 +22,8 @@ object TestSettings {
             invocation.getArgument<PanelSetting>(0).also { rows[it.key] = it }
         }
         val cipher = SecretCipher.fromBase64(Base64.getEncoder().encodeToString(ByteArray(32)))
-        val service = SettingsService(repository, mock(PanelAuditEntryRepository::class.java), cipher, {}, MockEnvironment())
+        val service = SettingsService(repository, mock(PanelAuditEntryRepository::class.java), cipher, {}, environment ?: MockEnvironment())
+        if (environment != null) service.seedFromEnvironment()
         values.forEach { (setting, raw) -> check(service.update(setting, raw, "Test") == null) { "invalid test value for ${setting.key}" } }
         return service
     }

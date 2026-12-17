@@ -123,7 +123,9 @@ writes into the game database; change them together.
 ### Update check
 
 The panel tells owners and admins when a newer release is out: a card on the dashboard says
-"Version X is available (you run Y)", links to the release notes and to [updating](installation.md#updating),
+"Version X is available (you run Y)", links to the release notes and to [updating](installation.md#updating)
+(on the documentation website set in `docs.website-url`, in the language of the reader; a fork with its own
+`update-check.repository` and the default website gets the page in its own repository instead),
 and can be hidden for that version until a newer one appears. The **Operations** tab shows the running
 version, the latest release, whether the last check worked, and a **Check now** button.
 
@@ -149,6 +151,15 @@ Accept: application/vnd.github+json
 
 To switch it off, turn off `update-check.enabled` on the **Operations** tab, or start the panel once with
 `PANEL_SETTING_UPDATE_CHECK_ENABLED=false` (taken over only while the setting was never saved).
+
+**Resources on the game servers.** [te_bridge](bridge.md) checks the releases of the resources running on its
+game server itself and reports what it found with its answer to the connection test (**Settings → Servers →
+Test connection**). The panel makes no request of its own for them. It shows the findings on the server page
+under **Detected in game** (newer versions, and resources that need a newer te_bridge than the one running)
+and as lines on the same dashboard card, for owners and admins, also when the panel itself is up to date.
+**Hide** on the card applies to the lines shown until one of them changes. A te_bridge without this check
+reports nothing, then nothing is shown. It is switched off on the game server (`set te_bridge_update_check false`),
+not with `update-check.enabled`.
 
 The settings of the integrations (Grafana, Twitch, Plane, CheaterStats, roadmap and website) are
 listed in [integrations](integrations.md). They have no tab of their own but a page each under
@@ -196,6 +207,8 @@ for 04:00 runs at 04:00 in that zone, and after a change its next run follows th
 The owner picks the zone in the first step of the [first-run setup](owner-and-permissions.md#first-start-setup-with-a-one-time-code),
 next to the language; the field suggests the zone of the browser. Afterwards it is on **Settings → Appearance** and in
 the first step of the setup guide. To pre-set it, use `PANEL_SETTING_GENERAL_TIME_ZONE=Europe/Berlin`.
+The default UTC is only a fallback: until a zone is saved the field stays empty and the setup guide keeps its
+appearance step open. To keep UTC, save `UTC` on purpose (or pre-set it) or skip the step.
 
 - Changing the zone moves only what is shown and the next runs; stored times stay as they are.
 - Times in Discord messages are sent as Discord timestamps, so every reader sees their own local time.

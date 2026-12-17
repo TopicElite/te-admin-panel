@@ -98,3 +98,10 @@ services = {
 `menu = true`: a menu card in the boss menu; `autoDuty = true`: always on duty in this job. Bosses (the boss grades of
 the job, or its highest grade) manage staff, personnel files, bonuses and the business account from the tablet;
 changing an offline member needs a multijob script in te_bridge.
+
+The entries in `services.directory` are the default. In the TE Admin Panel (job page → Settings → card "Services
+app") a job can get its own entry instead: shown or not, call, message, place and the locations on the map, plus
+`label`, `logo` (an `https://` link), `top`, `shop`, `menu` and `autoDuty`. It is stored with the job (column `data`
+of `te_jobs`). Shown, call, message, place and locations always replace the config entry; the other six fields only
+when the panel sets them, otherwise the value from `config.lua` stays (field by field). "Default" in the panel
+removes the own entry again.

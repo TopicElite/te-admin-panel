@@ -187,6 +187,14 @@
         });
     }
 
+    // ── Detail: card "services app" — the fields count only with "own" data ──
+    (function () {
+        var mode = document.querySelector('[data-services-mode]');
+        var fields = document.getElementById('s-services-fields');
+        if (!mode || !fields) return;
+        mode.addEventListener('change', function () { fields.disabled = mode.value !== 'own'; });
+    })();
+
     // Ein gesperrtes <select> wird nicht mitgeschickt — vor dem Absenden wieder freigeben.
     if (kindSel && kindSel.form) {
         kindSel.form.addEventListener('submit', function () { kindSel.disabled = false; });

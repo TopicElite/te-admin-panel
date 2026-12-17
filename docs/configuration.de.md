@@ -126,8 +126,9 @@ kann, wenn es in die Spiel-Datenbank schreibt; ändere sie gemeinsam.
 
 Das Panel sagt Ownern und Admins Bescheid, wenn ein neueres Release erschienen ist: Eine Karte auf dem
 Dashboard meldet „Version X ist verfügbar (du nutzt Y)“, verlinkt die Release Notes und das
-[Aktualisieren](installation.de.md#aktualisieren) und lässt sich für diese Version ausblenden, bis eine
-neuere erscheint. Der Reiter **Betrieb** zeigt die laufende Version, das neueste Release, ob die letzte
+[Aktualisieren](installation.de.md#updating) (auf der Doku-Website aus `docs.website-url`, in der Sprache
+des Lesers; ein Fork mit eigenem `update-check.repository` und der Standard-Website bekommt die Seite im
+eigenen Repository) und lässt sich für diese Version ausblenden, bis eine neuere erscheint. Der Reiter **Betrieb** zeigt die laufende Version, das neueste Release, ob die letzte
 Prüfung geklappt hat, und einen Knopf **Jetzt prüfen**.
 
 Das schickt das Panel, und sonst nichts:
@@ -153,6 +154,15 @@ Accept: application/vnd.github+json
 Zum Abschalten stellst du `update-check.enabled` im Reiter **Betrieb** aus, oder du startest das Panel
 einmal mit `PANEL_SETTING_UPDATE_CHECK_ENABLED=false` (wird nur übernommen, solange die Einstellung nie
 gespeichert wurde).
+
+**Resources auf den Spielservern.** [te_bridge](bridge.de.md) prüft die Releases der Resources auf ihrem
+Spielserver selbst und meldet die Funde mit ihrer Antwort auf den Verbindungstest (**Einstellungen → Server →
+Verbindung testen**). Das Panel fragt dafür nichts selbst ab. Es zeigt die Funde auf der Serverseite unter
+**Im Spiel erkannt** (neuere Versionen und Resources, die eine neuere te_bridge brauchen als die laufende) und
+als Zeilen auf derselben Dashboard-Karte, für Owner und Admins, auch wenn das Panel selbst aktuell ist.
+**Ausblenden** gilt für die gezeigten Zeilen, bis sich eine davon ändert. Eine te_bridge ohne diese Prüfung
+meldet nichts, dann zeigt das Panel nichts. Abgeschaltet wird sie auf dem Spielserver
+(`set te_bridge_update_check false`), nicht mit `update-check.enabled`.
 
 Die Einstellungen der Integrationen (Grafana, Twitch, Plane, CheaterStats, Roadmap und Website) stehen
 unter [Integrationen](integrations.de.md). Sie haben keinen eigenen Reiter, sondern je eine Seite unter
@@ -201,6 +211,9 @@ der neuen.
 Der Owner wählt die Zone im ersten Schritt der [Ersteinrichtung](owner-and-permissions.de.md#erster-start-einrichtung-mit-einmal-code),
 neben der Sprache; das Feld schlägt die Zone des Browsers vor. Danach steht sie unter **Einstellungen → Erscheinungsbild**
 und im ersten Schritt der Einrichtungs-Führung. Vorbelegen: `PANEL_SETTING_GENERAL_TIME_ZONE=Europe/Berlin`.
+Der Standard UTC ist nur ein Rückfall: Bis eine Zone gespeichert ist, bleibt das Feld leer und die Einrichtungs-Führung
+hält ihren Schritt Erscheinungsbild offen. Wer UTC behalten will, speichert `UTC` bewusst (oder belegt es vor) oder
+überspringt den Schritt.
 
 - Eine andere Zone verschiebt nur die Anzeige und die nächsten Läufe; gespeicherte Zeiten bleiben, wie sie sind.
 - Zeiten in Discord-Nachrichten gehen als Discord-Zeitstempel hinaus, jeder Leser sieht seine eigene Ortszeit.

@@ -100,5 +100,6 @@ own [settings](bridge.md#settings)). Lists such as `teamChats` or `dutyOutfits` 
 | `teamChats`, `teamchatRetentionDays` | three chats, `7` | team chats of the menu and how long their messages are kept |
 | `defaultGarage` | empty | garage of a vehicle added to the database from the menu |
 | `customPeds` | empty | your own ped models for the ped spawner |
+| `updateNoticeAce` | `"command"` | players with this ACE get one notice when they join if te_ resources have newer releases ([Updates](bridge.md#updates)); `command` is the ACE of the usual admin group (`add_ace group.admin command allow`), `false` = no notice |
 
 `config.default.lua` explains each setting in a comment. Secrets such as webhook URLs stay convars.

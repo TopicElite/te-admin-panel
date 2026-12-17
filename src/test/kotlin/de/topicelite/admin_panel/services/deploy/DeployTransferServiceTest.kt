@@ -13,6 +13,7 @@ import de.topicelite.admin_panel.gameserver.GameServerFiles
 import de.topicelite.admin_panel.gameserver.GameServerKind
 import de.topicelite.admin_panel.gameserver.ServerRoot
 import de.topicelite.admin_panel.gameserver.ssh.KnownHostsStore
+import de.topicelite.admin_panel.gameserver.ssh.ProcessResult
 import de.topicelite.admin_panel.gameserver.ssh.ProcessRunner
 import de.topicelite.admin_panel.gameserver.ssh.SshClient
 import de.topicelite.admin_panel.gameserver.transfer.Rsync
@@ -36,9 +37,13 @@ import kotlin.test.assertTrue
 
 /**
  * Transfer, restore and rollback between two local folders. The SSH ways share the same code below
- * `TransferStrategy` and are covered in `TransferStrategiesTest`. Needs rsync on the test host.
+ * `TransferStrategy` and are covered in `TransferStrategiesTest`. Needs rsync on the test host;
+ * [DeployTransferServiceWithoutRsyncTest] runs the same cases on the way without rsync.
  */
-class DeployTransferServiceTest {
+open class DeployTransferServiceTest {
+
+    /** `false`: the panel host has no rsync, every copy goes through `FileAccessTransfer`. */
+    protected open val withRsync = true
 
     @TempDir lateinit var temp: Path
     private lateinit var service: DeployTransferService
@@ -49,14 +54,15 @@ class DeployTransferServiceTest {
 
     @BeforeEach
     fun setUp() {
-        assumeTrue(runCatching { ProcessBuilder("rsync", "--version").start().waitFor() == 0 }.getOrDefault(false), "rsync missing")
+        if (withRsync) assumeTrue(runCatching { ProcessBuilder("rsync", "--version").start().waitFor() == 0 }.getOrDefault(false), "rsync missing")
         source = server("test", GameServerKind.TEST, Files.createDirectories(temp.resolve("test/resources")), 1)
         target = server("live", GameServerKind.LIVE, Files.createDirectories(temp.resolve("live/resources")), 2)
         val cipher = SecretCipher.fromBase64(Base64.getEncoder().encodeToString(ByteArray(32) { 1 }))
         val ssh = SshClient(KnownHostsStore(temp.resolve("data").toString()), ProcessRunner())
         files = GameServerFiles(GameServerConnections(cipher), ssh)
         val config = DeployConfig(PanelDataDir(temp.resolve("panel-data").toString()), TestSettings.service())
-        service = DeployTransferService(config, files, TransferStrategies(Rsync(ssh, ProcessRunner()), temp.resolve("data").toString()))
+        val processes = if (withRsync) ProcessRunner() else NoRsync()
+        service = DeployTransferService(config, files, TransferStrategies(Rsync(ssh, processes), temp.resolve("data").toString()))
         write(source, "[esx]/res/config.lua", "new")
         write(source, "[esx]/res/stream/car.ytd", "car")
     }
@@ -234,4 +240,15 @@ class DeployTransferServiceTest {
         assertEquals("keep", read(target, "[esx]/res/x.lua"))
         assertTrue(log.any { it.contains("⟦js.deploy.log.location-changed|") }, log.joinToString("\n"))
     }
+}
+
+/** As if rsync were missing on the panel host (Windows): `rsync --version` cannot be started. */
+private class NoRsync : ProcessRunner() {
+    override fun run(command: List<String>, stdin: ByteArray, timeout: java.time.Duration): ProcessResult =
+        throw java.io.IOException("Cannot run program \"${command.first()}\"")
+}
+
+/** Transfer, backup, restore and rollback on the way without rsync. */
+class DeployTransferServiceWithoutRsyncTest : DeployTransferServiceTest() {
+    override val withRsync = false
 }

@@ -2,8 +2,9 @@ name: Release
 
 # Publishing a GitHub release with a tag vX.Y.Z (or vX.Y.Z-rc1 …) builds and tests that version,
 # attaches the JAR with checksum and SBOM and the FiveM resources (te_bridge, te_staff, te_jobs, te_world, one zip
-# each with checksum) to the release, and pushes the signed multi-arch image
-# to ghcr.io/topicelite/te-admin-panel (docs/installation.md#verifying-a-release).
+# each with checksum) and versions.json (newest version of each resource, read by te_bridge for its update notice)
+# to the release, and pushes the signed and attested multi-arch image to ghcr.io/topicelite/te-admin-panel
+# (docs/installation.md#verifying-a-release).
 #
 # Runs only in the public repository: every job is guarded by the repository name, so a copy of
 # this file in any other repository (a fork, the development repository) never publishes.
@@ -44,10 +45,42 @@ jobs:
             exit 1
           fi
           version="${TAG#v}"
+          case "$version" in *-SNAPSHOT|*-snapshot)
+            echo "::error::Tag '$TAG' is a development version, release X.Y.Z or X.Y.Z-rc.N"
+            exit 1 ;;
+          esac
           prerelease=false
           case "$version" in *-*) prerelease=true ;; esac
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+      # The repository carries the version of the release; the release never changes a file. Between two releases
+      # master says <next>-SNAPSHOT, scripts/publish/bump.sh sets the version of the tag in the fallback of
+      # build.gradle.kts and in the version line of each resource manifest, committed before the tag (also the full
+      # pre-release, 1.1.0-rc.1, so the JAR built from the tag reports what was tagged).
+      - name: Versions in the repository
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          fail=0
+          gradle=$(sed -n -E 's/^version = .*\?: "([^"]+)"[[:space:]]*$/\1/p' build.gradle.kts | head -n 1)
+          if [ "$gradle" != "$VERSION" ]; then
+            echo "::error file=build.gradle.kts::build.gradle.kts has version '$gradle', the tag says '$VERSION'"
+            fail=1
+          fi
+          for resource in te_bridge te_staff te_jobs te_world; do
+            manifest=$(sed -n -E "s/^version[[:space:]]*['\"]([^'\"]+)['\"].*/\1/p" "$resource/fxmanifest.lua" | head -n 1)
+            if [ "$manifest" != "$VERSION" ]; then
+              echo "::error file=$resource/fxmanifest.lua::$resource/fxmanifest.lua has version '$manifest', the tag says '$VERSION'"
+              fail=1
+            fi
+          done
+          if [ "$fail" = 1 ]; then
+            echo "::error::Set build.gradle.kts and the four manifests to $VERSION and commit before tagging"
+            exit 1
+          fi
+          # te_staff, te_jobs and te_world ship with the te_bridge of this release: they may not need a newer one.
+          scripts/ci/check-bridge-min.sh --max "$VERSION" te_staff te_jobs te_world
 
       # The body of the release is the English release note of this version, the same text the panel shows in its
       # changelog after the update (src/main/resources/release-notes/, CONTRIBUTING.md#releases). A final release
@@ -103,9 +136,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      # Build and test exactly the released version (tests include all three panel databases).
+      # Build and test exactly the released version (tests include all three panel databases); the version comes
+      # from build.gradle.kts, checked against the tag in the job Version.
       - name: Build
-        run: ./gradlew build -Pversion="$VERSION"
+        run: ./gradlew build
 
       - name: Collect
         run: |
@@ -116,19 +150,31 @@ jobs:
       # The FiveM resources of this version, one archive each (docs/bridge.md#install): te_bridge is
       # needed on every game server, te_staff for the in-game staff menu, te_jobs/te_world only for the modules
       # jobs and world. Only tracked files (git archive), so no local config.lua or generated file can slip in; the
-      # archive holds the folder itself, ready to unpack into resources/. The manifest inside the archive carries the
-      # version of the release (one number for panel and resources), whatever the working tree says.
+      # archive holds the folder itself, ready to unpack into resources/. Its manifest carries the version of the
+      # release as committed (one number for panel and resources, checked in the job Version).
       - name: Resources
         run: |
           for resource in te_bridge te_staff te_jobs te_world; do
             work="$(mktemp -d)"
             git archive --format=tar --prefix="$resource/" "HEAD:$resource" | tar -x -C "$work"
-            sed -i -E "s/^version '[^']*'/version '$VERSION'/" "$work/$resource/fxmanifest.lua"
-            grep -q "^version '$VERSION'$" "$work/$resource/fxmanifest.lua" \
-              || { echo "::error::$resource/fxmanifest.lua has no version line"; exit 1; }
             (cd "$work" && zip -qrX "$GITHUB_WORKSPACE/dist/$resource-$VERSION.zip" "$resource")
             (cd dist && sha256sum "$resource-$VERSION.zip" > "$resource-$VERSION.zip.sha256")
           done
+
+      # versions.json: the newest version of each resource of this repository, read by te_bridge from
+      # releases/latest/download/versions.json to report updates in the server console. One number for all four;
+      # bridgeMin is the te_bridge_min entry of the manifest (te_bridge itself has none, the field is then left out).
+      - name: versions.json
+        run: |
+          json='{}'
+          for resource in te_bridge te_staff te_jobs te_world; do
+            min=$(sed -n -E "s/^te_bridge_min[[:space:]]*['\"]([^'\"]+)['\"].*/\1/p" "$resource/fxmanifest.lua" | head -n 1)
+            json=$(jq -c --arg r "$resource" --arg v "$VERSION" --arg t "$TAG" --arg m "$min" \
+              '.[$r] = ({version: $v, tag: $t} + (if $m == "" then {} else {bridgeMin: $m} end))' <<<"$json")
+          done
+          jq -n --arg repo "$GITHUB_REPOSITORY" --argjson resources "$json" \
+            '{schema: 1, repo: $repo, resources: $resources}' > dist/versions.json
+          cat dist/versions.json
 
       - name: SBOM (CycloneDX)
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
@@ -157,9 +203,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write        # push to ghcr.io
+      packages: write        # push to ghcr.io, attestation into the registry
       id-token: write        # cosign keyless signing, provenance
-      attestations: write
+      attestations: write    # attest-build-provenance of the image digest
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
@@ -189,7 +235,6 @@ jobs:
           load: true
           push: false
           tags: te-admin-panel:scan
-          build-args: PANEL_VERSION=${{ env.VERSION }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -219,7 +264,6 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: PANEL_VERSION=${{ env.VERSION }}
           provenance: mode=max
           sbom: true
           cache-from: type=gha
@@ -231,3 +275,11 @@ jobs:
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
         run: cosign sign --yes "${IMAGE}@${DIGEST}"
+
+      # 4. Build provenance of the pushed digest as a GitHub attestation, stored in the registry next to the image
+      #    (gh attestation verify oci://ghcr.io/topicelite/te-admin-panel:<version>, docs/installation.md#verifying-a-release).
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true

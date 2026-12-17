@@ -3,11 +3,11 @@ package de.topicelite.admin_panel.gameserver.ssh
 import de.topicelite.admin_panel.gameserver.files.FileAccessException
 import de.topicelite.admin_panel.gameserver.uriHost
 import de.topicelite.admin_panel.i18n.UiMessage
-import de.topicelite.admin_panel.services.deploy.SshOutputLog
+import org.apache.sshd.sftp.client.SftpClient
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
-import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.time.Duration
 
 class SshConnectionException(message: String, ui: UiMessage) : FileAccessException(message, ui)
@@ -19,54 +19,47 @@ class HostKeyMismatchException(alias: String) :
         UiMessage("files.error.ssh.host-key-mismatch", alias),
     )
 
-/** Scripts under `resources/ssh/`. They are constants: values only ever arrive on stdin. */
-enum class RemoteScript(vararg fileNames: String) {
-    PROBE("probe.sh"),
-    LIST("list.sh"),
-    READ("read.sh"),
-    WRITE("make-folders.sh", "write.sh"),
-    DELETE("delete.sh"),
-    FOLDERS("make-folders.sh", "folders.sh"),
-    ADOPT("adopt.sh");
-
-    val text: String = fileNames.joinToString("\n") { RemoteScript::class.java.getResource("/ssh/$it")!!.readText() }.replace("\r\n", "\n")
-}
-
 /**
- * The only place that builds and starts `ssh` and `ssh-keyscan`.
- *
- * Arguments of a [RemoteScript] are sent NUL-terminated on stdin, followed by the content. No value
- * ever becomes part of a command line the remote shell interprets.
+ * The only place that connects to a game server over SSH: SFTP in Java for file access ([sftp]), the `ssh`
+ * options of rsync ([rsyncShell]) and `ssh-keyscan`. No value ever becomes part of a command line a remote
+ * shell interprets: file access runs no command on the server at all.
  */
 @Component
 class SshClient(
     private val knownHosts: KnownHostsStore,
     private val processes: ProcessRunner,
 ) {
+    private val connector = SftpConnector()
     private val logger = LoggerFactory.getLogger(SshClient::class.java)
 
-    /** Exit codes of the script are passed on; connection problems throw. */
-    fun run(
-        target: SshTarget,
-        script: RemoteScript,
-        arguments: List<String>,
-        content: ByteArray = ByteArray(0),
-        timeout: Duration = DEFAULT_TIMEOUT,
-    ): ProcessResult {
-        val result = try {
-            processes.run(command(target, script), stdin(arguments, content), timeout)
-        } catch (_: ProcessTimeoutException) {
-            throw SshConnectionException("SSH connection to \"${target.alias}\" timed out.", UiMessage("files.error.ssh.timeout", target.alias))
-        } catch (e: IOException) {
-            throw SshConnectionException("ssh cannot be started: ${e.message}", UiMessage("files.error.ssh.no-ssh", e.message.orEmpty()))
-        }
-        result.stderr.lineSequence().forEach { SshOutputLog.log(logger, "ssh ${target.alias} $script", it) }
-        if (result.exitCode == CONNECTION_FAILED) throw connectionProblem(target, result.stderr)
-        return result
-    }
+    /**
+     * Runs [action] on a fresh SFTP channel to [target] and closes it again. The server must present a confirmed
+     * host key ([HostKeyMismatchException] otherwise); connection problems throw [SshConnectionException].
+     */
+    fun <T> sftp(target: SshTarget, action: (SftpClient) -> T): T = connector.use(target, action)
 
-    fun command(target: SshTarget, script: RemoteScript): List<String> =
-        listOf("ssh") + options(target) + listOf("-l", target.user, "--", target.host, "bash -c " + singleQuoted(script.text))
+    /** Like [sftp], but the channel stays open until the caller closes it: for streams read after the call. */
+    fun sftpConnection(target: SshTarget): SftpConnection = connector.connect(target)
+
+    private val rsyncAnswers = ConcurrentHashMap<SshTarget, Pair<Boolean, Long>>()
+
+    /**
+     * Whether rsync over SSH reaches [target], asked through [check] at most once per [RSYNC_ANSWER_TTL] and target:
+     * a deploy asks for every transfer, the answer rarely changes. A failed [check] counts as `false` and is not kept,
+     * the transfer then copies over SFTP and reports the real problem itself.
+     */
+    fun remoteRsync(target: SshTarget, check: () -> Boolean): Boolean {
+        val now = System.nanoTime()
+        rsyncAnswers[target]?.let { (answer, at) -> if (now - at < RSYNC_ANSWER_TTL.toNanos()) return answer }
+        val answer = try {
+            check()
+        } catch (e: FileAccessException) {
+            logger.warn("{}: could not check for rsync on the server, copying over SFTP: {}", target.alias, e.message)
+            return false
+        }
+        rsyncAnswers[target] = answer to now
+        return answer
+    }
 
     /** Value for `rsync -e`; rsync splits it at spaces and understands single quotes. */
     fun rsyncShell(target: SshTarget): String =
@@ -95,23 +88,30 @@ class SshClient(
         return keys
     }
 
-    private fun options(target: SshTarget): List<String> = listOf(
-        "-F", "none",
-        "-i", target.keyPath,
-        "-p", target.port.toString(),
-        "-o", "IdentitiesOnly=yes",
-        "-o", "BatchMode=yes",
-        "-o", "ConnectTimeout=10",
-        "-o", "ServerAliveInterval=15",
-        "-o", "StrictHostKeyChecking=yes",
-        "-o", "UpdateHostKeys=no",
-        "-o", "CheckHostIP=no",
-        "-o", "HostKeyAlias=${KnownHostsStore.aliasOf(target)}",
-        "-o", "UserKnownHostsFile=${knownHostsOption(target)}",
-        "-o", "GlobalKnownHostsFile=/dev/null",
-        "-o", "ForwardAgent=no",
-        "-o", "ClearAllForwardings=yes",
-    )
+    /**
+     * The global list points at the server's own file as well: `/dev/null` only exists outside Windows, and
+     * ssh reads the global list without ever writing to it, so nothing but the confirmed keys is trusted.
+     */
+    private fun options(target: SshTarget): List<String> {
+        val knownHostsFile = knownHostsOption(target)
+        return listOf(
+            "-F", "none",
+            "-i", target.keyPath,
+            "-p", target.port.toString(),
+            "-o", "IdentitiesOnly=yes",
+            "-o", "BatchMode=yes",
+            "-o", "ConnectTimeout=10",
+            "-o", "ServerAliveInterval=15",
+            "-o", "StrictHostKeyChecking=yes",
+            "-o", "UpdateHostKeys=no",
+            "-o", "CheckHostIP=no",
+            "-o", "HostKeyAlias=${KnownHostsStore.aliasOf(target)}",
+            "-o", "UserKnownHostsFile=$knownHostsFile",
+            "-o", "GlobalKnownHostsFile=$knownHostsFile",
+            "-o", "ForwardAgent=no",
+            "-o", "ClearAllForwardings=yes",
+        )
+    }
 
     /** ssh splits this option at spaces and expands `%`. */
     private fun knownHostsOption(target: SshTarget): String {
@@ -119,32 +119,10 @@ class SshClient(
         return if (path.contains(' ')) "\"$path\"" else path
     }
 
-    private fun stdin(arguments: List<String>, content: ByteArray): ByteArray {
-        val out = ByteArrayOutputStream()
-        arguments.forEach { argument ->
-            require('\u0000' !in argument) { "NUL in an ssh argument" }
-            out.write(argument.toByteArray(Charsets.UTF_8))
-            out.write(0)
-        }
-        out.write(content)
-        return out.toByteArray()
-    }
-
-    private fun connectionProblem(target: SshTarget, stderr: String): FileAccessException {
-        if (HOST_KEY_MESSAGES.any { stderr.contains(it) }) return HostKeyMismatchException(target.alias)
-        val reason = stderr.lineSequence().map { it.trim() }.lastOrNull { it.isNotEmpty() }.orEmpty()
-        return SshConnectionException("SSH connection to \"${target.alias}\" failed. $reason".trim(), UiMessage("files.error.ssh.failed", target.alias, reason))
-    }
-
-    private fun singleQuoted(value: String): String = "'" + value.replace("'", "'\\''") + "'"
-
     private companion object {
-        /** Exit code of ssh itself when it cannot connect; any other code comes from the script. */
-        const val CONNECTION_FAILED = 255
         const val KEYSCAN_WAIT_SECONDS = "8"
-        val DEFAULT_TIMEOUT: Duration = Duration.ofSeconds(30)
         val SCAN_TIMEOUT: Duration = Duration.ofSeconds(30)
         val WILDCARDS = Regex("[*?\\[\\]]")
-        val HOST_KEY_MESSAGES = listOf("Host key verification failed", "REMOTE HOST IDENTIFICATION HAS CHANGED")
+        val RSYNC_ANSWER_TTL: Duration = Duration.ofMinutes(10)
     }
 }

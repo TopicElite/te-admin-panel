@@ -107,6 +107,12 @@
                     <code>sudo sshd -T | grep -i '^hostkey'</code><span th:text="#{server.host-key.scanned.files.after}">, dann je Datei</span>
                     <code>ssh-keygen -lf &lt;HostKey&gt;.pub</code>.
                 </p>
+                <!--/* sudo and sshd -T do not exist on a Windows server with OpenSSH: there the key files are fixed */-->
+                <p class="t-meta t-muted">
+                    <span th:text="#{server.host-key.scanned.windows}">Windows-Server (OpenSSH): Der erste Befehl geht auch in der PowerShell. Die Schlüsseldateien liegen in</span>
+                    <code>C:\ProgramData\ssh</code> <span th:text="#{server.host-key.scanned.windows.after}">(nur für Administratoren lesbar), also in einer PowerShell als Administrator</span>
+                    <code>ssh-keygen -lf C:\ProgramData\ssh\ssh_host_ed25519_key.pub</code>.
+                </p>
                 <p th:each="k : ${scannedKeys}" class="t-body mono" style="margin:4px 0;" th:text="${k.type + '  ' + k.fingerprint}"></p>
                 <p th:if="${!#lists.isEmpty(hostKeys) and scannedKeys != hostKeys}" class="t-body t-bad" th:text="#{server.host-key.differs}">
                     Sie weichen von den bestätigten ab. Bestätige sie nur, wenn der Server neu aufgesetzt wurde.
@@ -331,6 +337,29 @@
                         </table>
                     </div>
                 </th:block>
+                <!-- Version contract and update check of te_bridge (fields of its health answer); an older bridge sends neither -->
+                <th:block th:if="${!#lists.isEmpty(incompatibleResources)}">
+                    <h3 class="t-ui t-fg" th:text="#{server.resources.incompatible.heading}">Zu alte te_bridge</h3>
+                    <ul class="t-body">
+                        <li th:each="r : ${incompatibleResources}">
+                            <code th:text="${r.name}">te_jobs</code> <span class="t-muted" th:if="${r.version != null}" th:text="${r.version}"></span>
+                            <span class="t-warn" th:text="#{server.resources.incompatible.line(${r.bridgeMin})}">braucht te_bridge ≥ 1.1.0</span>
+                        </li>
+                    </ul>
+                </th:block>
+                <div id="resource-updates" th:if="${resourceUpdates != null}">
+                    <h3 class="t-ui t-fg" th:text="#{server.resources.updates.heading}">Neue Versionen</h3>
+                    <p class="t-body t-muted" th:if="${resourceUpdates.isEmpty()}" th:text="#{server.resources.updates.none}">te_bridge meldet keine neueren Versionen.</p>
+                    <ul class="t-body" th:unless="${resourceUpdates.isEmpty()}">
+                        <li th:each="u : ${resourceUpdates}">
+                            <code th:text="${u.name}">te_jobs</code>
+                            <span th:text="#{dashboard.update.resources.line(${u.running}, ${u.latest})}">1.0.0 → 1.1.0</span>
+                            <span class="t-muted" th:if="${u.bridgeMin != null}" th:text="#{server.resources.updates.bridge-min(${u.bridgeMin})}">ab te_bridge 1.1.0</span>
+                            <a th:if="${u.url != null}" th:href="${u.url}" target="_blank" rel="noopener noreferrer" th:text="#{dashboard.update.resources.release}">Release</a>
+                        </li>
+                    </ul>
+                    <p class="t-meta t-muted" th:text="#{server.resources.updates.hint}">Gemeldet beim letzten Verbindungstest; abschalten auf dem Spielserver mit set te_bridge_update_check false.</p>
+                </div>
             </div>
             <div class="panel-card__section">
                 <h2 class="t-h3" th:text="#{server.schema.heading}">Datenbank-Zuordnung</h2>

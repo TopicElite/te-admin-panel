@@ -2040,6 +2040,8 @@ dialog.te-palette::backdrop {
 .update-card__steps summary { cursor: pointer; }
 .update-card__steps ol { margin: 6px 0 0; padding-left: 18px; }
 .update-card__steps code { overflow-wrap: anywhere; }
+.update-card__resources { margin: 6px 0 0; padding-left: 18px; }
+.update-card__resources li { overflow-wrap: anywhere; }
 .update-card__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .update-card__actions form { margin: 0; }
 

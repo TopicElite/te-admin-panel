@@ -25,8 +25,9 @@ import org.springframework.transaction.support.TransactionTemplate
  *   `1.0.x`, not those of `1.1.0`). Development builds (`-SNAPSHOT` or no readable version) import nothing: built
  *   from the sources, their version number does not say which release they contain.
  * - First start with this feature (no row in `changelog_release_import`): only the newest of these versions gets
- *   an entry, all older ones are recorded as handled. A new installation therefore greets its first users with one
- *   entry instead of the whole history; that history is on the release page anyway.
+ *   an entry, all older ones are recorded as handled. A new installation therefore lists one entry instead of the
+ *   whole history; that history is on the release page anyway. Its first users get no popup for it: a new account
+ *   starts behind the newest existing entry (`WebUserService`).
  * - Later starts: one entry per version not yet handled, oldest first, so the newest has the highest id and comes
  *   first in the popup. After skipping versions in an update each skipped version gets its entry.
  * - A handled version is never imported again, also after its entry was deleted: deleting is the operator's

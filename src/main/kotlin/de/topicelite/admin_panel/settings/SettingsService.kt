@@ -117,7 +117,7 @@ class SettingsService(
             return null
         }
         (setting.parse(trimmed).exceptionOrNull() as? InvalidSettingValue)?.let { return it.userMessage }
-        if (text(setting) == trimmed) return null
+        if (text(setting) == trimmed && (isSet(setting) || !setting.explicitChoice)) return null
         write(setting, trimmed, actor)
         return null
     }
@@ -136,7 +136,11 @@ class SettingsService(
         return SettingView(
             setting = setting,
             stored = stored != null,
-            displayValue = if (setting.secret) null else text(setting),
+            displayValue = when {
+                setting.secret -> null
+                setting.explicitChoice && stored == null -> ""
+                else -> text(setting)
+            },
             updatedAt = stored?.updatedAt,
             updatedBy = stored?.updatedBy,
         )

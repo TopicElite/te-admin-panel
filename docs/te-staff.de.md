@@ -102,5 +102,6 @@ ersetzen die ganze Liste.
 | `teamChats`, `teamchatRetentionDays` | drei Chats, `7` | Team-Chats des Menüs und wie lange ihre Nachrichten bleiben |
 | `defaultGarage` | leer | Garage eines Fahrzeugs, das aus dem Menü in die Datenbank kommt |
 | `customPeds` | leer | eigene Ped-Modelle für den Ped-Spawner |
+| `updateNoticeAce` | `"command"` | Spieler mit diesem ACE bekommen beim Betreten einen Hinweis, wenn es neuere Releases von te_-Resources gibt ([Updates](bridge.de.md#updates)); `command` ist das ACE der üblichen Admin-Gruppe (`add_ace group.admin command allow`), `false` = kein Hinweis |
 
 `config.default.lua` erklärt jede Einstellung in einem Kommentar. Geheimnisse wie Webhook-Adressen bleiben ConVars.

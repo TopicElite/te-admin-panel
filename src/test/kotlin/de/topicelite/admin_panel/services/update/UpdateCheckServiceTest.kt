@@ -2,6 +2,7 @@ package de.topicelite.admin_panel.services.update
 
 import de.topicelite.admin_panel.entities.User
 import de.topicelite.admin_panel.entities.WebUser
+import de.topicelite.admin_panel.settings.DocsSettings
 import de.topicelite.admin_panel.settings.SettingsService
 import de.topicelite.admin_panel.settings.UpdateCheckSettings
 import de.topicelite.admin_panel.time.SystemTime
@@ -13,6 +14,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.Locale
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,6 +42,7 @@ class UpdateCheckServiceTest {
         override fun instant() = now
     }
 
+    private val en = Locale.ENGLISH
     private val admin = WebUser(user = User(username = "admin", discordIdLong = 222222222222222222L), administratorGranted = true)
     private val member = WebUser(user = User(username = "member", discordIdLong = 333333333333333333L))
 
@@ -60,13 +63,32 @@ class UpdateCheckServiceTest {
         answer = found("v1.3.0")
         val service = service().apply { check() }
 
-        val notice = assertNotNull(service.notice(admin))
+        val notice = assertNotNull(service.notice(admin, en))
         assertEquals("1.3.0", notice.latest)
         assertEquals("1.2.0", notice.running)
         assertEquals("https://github.com/$repo/releases/tag/v1.3.0", notice.releaseUrl)
         assertEquals("https://github.com/$repo/blob/main/docs/installation.md#updating", notice.guideUrl)
-        assertNull(service.notice(member))
+        assertNull(service.notice(member, en))
         assertTrue(service.status().updateAvailable)
+    }
+
+    @Test
+    fun `the guide points to the documentation website in the reader's language`() {
+        `when`(settings.find(DocsSettings.WEBSITE_URL)).thenReturn("https://docs.example.org/panel")
+        val service = service()
+
+        assertEquals("https://docs.example.org/panel/installation/#updating", service.guideUrl(repo, en))
+        assertEquals("https://docs.example.org/panel/de/installation/#updating", service.guideUrl(repo, Locale.GERMAN))
+    }
+
+    @Test
+    fun `a fork without a website of its own gets the page in its repository`() {
+        `when`(settings.find(DocsSettings.WEBSITE_URL)).thenReturn("https://topicelite.github.io/te-admin-panel/")
+        val service = service()
+
+        assertEquals("https://github.com/someone/fork/blob/main/docs/installation.md#updating", service.guideUrl("someone/fork", Locale.GERMAN))
+        `when`(settings.isSet(DocsSettings.WEBSITE_URL)).thenReturn(true)
+        assertEquals("https://topicelite.github.io/te-admin-panel/de/installation/#updating", service.guideUrl("someone/fork", Locale.GERMAN))
     }
 
     @Test
@@ -74,7 +96,7 @@ class UpdateCheckServiceTest {
         listOf("v1.2.0", "v1.1.9").forEach { tag ->
             answer = found(tag)
             val service = service().apply { check() }
-            assertNull(service.notice(admin), tag)
+            assertNull(service.notice(admin, en), tag)
             assertFalse(service.status().updateAvailable, tag)
         }
     }
@@ -82,7 +104,7 @@ class UpdateCheckServiceTest {
     @Test
     fun `a running pre-release learns about its release`() {
         answer = found("v1.2.0")
-        assertNotNull(service("1.2.0-rc.2").apply { check() }.notice(admin))
+        assertNotNull(service("1.2.0-rc.2").apply { check() }.notice(admin, en))
     }
 
     @Test
@@ -90,7 +112,7 @@ class UpdateCheckServiceTest {
         answer = found("v1.3.0")
         listOf("1.2.0-SNAPSHOT", "@version@", "unknown").forEach { running ->
             val service = service(running).apply { check() }
-            assertNull(service.notice(admin), running)
+            assertNull(service.notice(admin, en), running)
             assertTrue(service.status().developmentBuild, running)
             assertEquals("v1.3.0", service.status().result?.release?.tag, running)
         }
@@ -104,7 +126,7 @@ class UpdateCheckServiceTest {
         val service = service().apply { check() }
 
         assertEquals(0, calls)
-        assertNull(service.notice(admin))
+        assertNull(service.notice(admin, en))
         assertFalse(service.status().enabled)
         assertNull(service.status().result)
     }
@@ -114,7 +136,7 @@ class UpdateCheckServiceTest {
         answer = found("v1.3.0")
         val service = service().apply { check() }
         `when`(settings.get(UpdateCheckSettings.ENABLED)).thenReturn(false)
-        assertNull(service.notice(admin))
+        assertNull(service.notice(admin, en))
     }
 
     @Test
@@ -123,13 +145,13 @@ class UpdateCheckServiceTest {
         answer = ReleaseLookup.Failed("GitHub nicht erreichbar (ConnectException)")
         service.check()
         assertEquals("GitHub nicht erreichbar (ConnectException)", service.status().result?.problem)
-        assertNull(service.notice(admin))
+        assertNull(service.notice(admin, en))
 
         answer = found("v1.3.0")
         service.check()
         answer = ReleaseLookup.Failed("Rate-Limit von GitHub erreicht, nächster Versuch später")
         service.check()
-        assertNotNull(service.notice(admin), "the last known release still counts")
+        assertNotNull(service.notice(admin, en), "the last known release still counts")
         assertNotNull(service.status().result?.problem)
     }
 
@@ -144,11 +166,11 @@ class UpdateCheckServiceTest {
         verify(settings).update(UpdateCheckService.DISMISSED, "1.3.0", "admin")
 
         `when`(settings.find(UpdateCheckService.DISMISSED)).thenReturn("1.3.0")
-        assertNull(service.notice(admin))
+        assertNull(service.notice(admin, en))
 
         answer = found("v1.3.1")
         service.check()
-        assertEquals("1.3.1", service.notice(admin)?.latest)
+        assertEquals("1.3.1", service.notice(admin, en)?.latest)
     }
 
     @Test

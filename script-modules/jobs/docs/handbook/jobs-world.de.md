@@ -74,7 +74,18 @@ technische Name lässt sich danach nicht mehr ändern, nur der Anzeigename.
 
 - **Typ**: Legal, Staatlich oder Illegal. Welche Typen als Fraktion zählen, ist eine [Spielregel](#rules) (Standard
   Staatlich und Illegal): eine [Fraktionssperre](characters.md#faction-ban) hält Charaktere von solchen Jobs fern.
-- Andere Module ergänzen hier ihre Karten (etwa die Handy-Einstellungen einer Firma).
+- **Dienste-App**: wie der Job in der App „Dienste“ von te_apps auf Handy und Tablet erscheint.
+  **Standard aus der config.lua von te_jobs** lässt gelten, was die `config.lua` des Servers für den Job angibt (nichts,
+  wenn er dort fehlt). **Eigene Angaben für diesen Job** gehen vor: in der App anzeigen oder nicht, anrufbar,
+  anschreibbar, der Ort unter dem Namen (leer = Titel des ersten Standorts) und bis zu 10 Standorte auf der Karte, je
+  Zeile `x, y, Titel` (z. B. `428.0, -981.0, Mission Row`). Eine falsche Zeile speichert nichts und nennt die Zeile.
+  Ebenfalls in den eigenen Angaben: der **Name in der App** und ein **Firmenbild** als Link (nur `https://`; leer =
+  Wert der `config.lua`, ein Bild, das der Chef in der App setzt, geht vor) sowie vier Auswahlfelder — **oben in der
+  Liste**, **von Hand geöffnet und geschlossen** (sonst offen, solange jemand im Dienst ist), **Speisekarte im
+  Chef-Menü**, **immer im Dienst** — jeweils **Standard aus der config.lua**, **Ja** oder **Nein**. Die App übernimmt
+  Änderungen innerhalb einer Minute. Steht die Speisekarte auf **Nein**, bleiben ihre Seiten gespeichert und sind
+  bei **Ja** wieder da. Ein Bild-Link mit `http://` wird beim Speichern mit einem Hinweis abgelehnt.
+- Andere Module ergänzen hier ihre Karten.
 
 ### Standorte { #points }
 

@@ -150,6 +150,9 @@ class JobController(
         model.addAttribute("webUser", webUser)
         model.addAttribute("job", job)
         model.addAttribute("settings", job.settings)
+        // Card "services app": own entry or the defaults of an empty one (te_jobs then uses its config).
+        model.addAttribute("servicesOwn", job.settings.services != null)
+        model.addAttribute("services", job.settings.services ?: JobServices())
         model.addAttribute("tab", tab ?: "grades")
         model.addAttribute("canManage", webUser.permissions.has("canManageJobs"))
         model.addAttribute("pointKinds", JobPointKind.entries)
@@ -292,6 +295,18 @@ class JobController(
     fun saveSettings(
         @PathVariable name: String,
         @RequestParam(defaultValue = "LEGAL") type: JobType,
+        @RequestParam(required = false) servicesMode: String?,
+        @RequestParam(defaultValue = "false") servicesShow: Boolean,
+        @RequestParam(defaultValue = "false") servicesCall: Boolean,
+        @RequestParam(defaultValue = "false") servicesMessage: Boolean,
+        @RequestParam(defaultValue = "") servicesPlace: String,
+        @RequestParam(defaultValue = "") servicesBlips: String,
+        @RequestParam(defaultValue = "") servicesLabel: String,
+        @RequestParam(defaultValue = "") servicesLogo: String,
+        @RequestParam(required = false) servicesTop: String?,
+        @RequestParam(required = false) servicesShop: String?,
+        @RequestParam(required = false) servicesMenu: String?,
+        @RequestParam(required = false) servicesAutoDuty: String?,
         request: HttpServletRequest,
         authentication: Authentication, ra: RedirectAttributes,
     ): String {
@@ -302,8 +317,29 @@ class JobController(
             ra.addFlashAttribute("error", messages.get("jobs.error.not-found", name))
             return "redirect:/fivem/jobs"
         }
+        // Card "services app": own entry in the job data, or none (te_jobs uses services.directory of its config).
+        // Without the field (another form) the entry stays as it is.
+        val services = if (servicesMode == null) job.settings.services else if (servicesMode != "own") null else {
+            val (blips, badLine) = JobServices.parseBlips(servicesBlips)
+            if (badLine != null) {
+                ra.addFlashAttribute("error", messages.get("jobs.services.error.blip-line", badLine, JobServices.MAX_BLIPS))
+                return jobUrl(name, "settings")
+            }
+            val logo = servicesLogo.trim()
+            if (logo.isNotEmpty() && !JobServices.isLogoLink(logo)) {
+                ra.addFlashAttribute("error", messages.get("jobs.services.error.logo", JobServices.MAX_LOGO))
+                return jobUrl(name, "settings")
+            }
+            JobServices(
+                show = servicesShow, call = servicesCall, message = servicesMessage,
+                place = servicesPlace.trim().take(JobServices.MAX_PLACE), blips = blips,
+                label = servicesLabel.trim().take(JobServices.MAX_LABEL), logo = logo,
+                top = JobServices.parseFlag(servicesTop), shop = JobServices.parseFlag(servicesShop),
+                menu = JobServices.parseFlag(servicesMenu), autoDuty = JobServices.parseFlag(servicesAutoDuty),
+            )
+        }
         // Boss-Rechte pflegt der Reiter Ränge; hier bleiben sie, wie sie sind.
-        val settings = JobSettings(type = type, bossGrades = job.settings.bossGrades)
+        val settings = JobSettings(type = type, bossGrades = job.settings.bossGrades, services = services)
         flash(ra, jobService.saveSettings(name, settings, actor(webUser)), "jobs.success.settings-saved")
         // Felder der Skript-Module (Seiten-Stelle „job.settings“) speichern die Module selbst.
         val params = request.parameterMap.mapValues { it.value.firstOrNull().orEmpty() }

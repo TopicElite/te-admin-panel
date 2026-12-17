@@ -111,6 +111,8 @@ object TimeZoneSettings {
         type = SettingType.TimeZone,
         default = "UTC",
         category = SettingCategory.APPEARANCE,
+        // UTC is only the fallback: the setup guide counts the zone as chosen once stored, a saved "UTC" included
+        explicitChoice = true,
     )
 
     val all: List<SettingKey<*>> = listOf(TIME_ZONE)

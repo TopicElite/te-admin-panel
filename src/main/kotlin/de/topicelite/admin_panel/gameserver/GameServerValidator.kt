@@ -68,13 +68,17 @@ class GameServerValidator(@Value("\${${SetupService.DATA_DIR_PROPERTY}:data}") d
     }
 
     private fun folderProblem(path: String, access: FileAccessType): UiMessage? {
-        val segments = path.replaceFirst(WINDOWS_DRIVE, "").split('/').filter { it.isNotEmpty() }
+        // Over SFTP a Windows folder may also be written as `/C:/…`.
+        val withoutSlash = if (access == FileAccessType.SSH) path.removePrefix("/") else path
+        val windows = WINDOWS_DRIVE.containsMatchIn(withoutSlash)
+        val segments = (if (windows) withoutSlash.replaceFirst(WINDOWS_DRIVE, "") else path).split('/').filter { it.isNotEmpty() }
         return when {
             path.any { it.isISOControl() } -> UiMessage("server.problem.folder.characters")
-            !path.startsWith("/") && !(access != FileAccessType.SSH && WINDOWS_DRIVE.containsMatchIn(path)) -> UiMessage("server.problem.folder.absolute")
+            !path.startsWith("/") && !windows -> UiMessage("server.problem.folder.absolute")
             segments.any { it == "." || it == ".." } -> UiMessage("server.problem.folder.dots")
             segments.size < MIN_DEPTH -> UiMessage("server.problem.folder.depth", MIN_DEPTH)
-            path.startsWith("/") && segments.first() in SYSTEM_FOLDERS -> UiMessage("server.problem.folder.system")
+            !windows && segments.first() in SYSTEM_FOLDERS -> UiMessage("server.problem.folder.system")
+            windows && segments.first().lowercase() in WINDOWS_SYSTEM_FOLDERS -> UiMessage("server.problem.folder.system")
             access == FileAccessType.LOCAL && overlapsPanelData(path) -> UiMessage("server.problem.folder.panel-data")
             else -> null
         }
@@ -107,5 +111,6 @@ class GameServerValidator(@Value("\${${SetupService.DATA_DIR_PROPERTY}:data}") d
         val DATABASE_NAME = Regex("^[A-Za-z0-9_-]+$")
         val WINDOWS_DRIVE = Regex("^[A-Za-z]:(?=/)")
         val SYSTEM_FOLDERS = setOf("etc", "proc", "sys", "dev", "boot")
+        val WINDOWS_SYSTEM_FOLDERS = setOf("windows", "program files", "program files (x86)", "programdata")
     }
 }

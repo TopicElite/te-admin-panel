@@ -539,3 +539,10 @@ Locale.add('en', {
     ['command.te_waveshield_watermark'] = 'te_waveshield_watermark',
     ['command.resetqueue']              = 'resetqueue',
 })
+
+-- Update notice for admins (server/features/updates.lua)
+Locale.add('en', {
+    ['updates.title']                   = 'Updates available',
+    ['updates.one']                     = '1 te_ resource has a newer release (server console: te_bridge updates).',
+    ['updates.many']                    = '{count} te_ resources have a newer release (server console: te_bridge updates).',
+})

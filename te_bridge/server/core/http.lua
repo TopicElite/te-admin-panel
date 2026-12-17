@@ -56,9 +56,10 @@ function Http.send(method, path, body, cb)
     end)
 end
 
---- Unsigned request to a third party (CheaterStats). Never to the panel.
-function Http.external(url, method, body, headers, cb)
-    PerformHttpRequest(url, function(status, text) cb(status or 0, text) end, method, body or "", headers or {})
+--- Unsigned request to a third party (CheaterStats, the update check). Never to the panel. options: the options of
+--- PerformHttpRequest (followLocation …), ignored by servers that do not know them.
+function Http.external(url, method, body, headers, cb, options)
+    PerformHttpRequest(url, function(status, text) cb(status or 0, text) end, method, body or "", headers or {}, options)
 end
 
 --- POST of a log message to a Discord webhook (server/core/discordlog.lua). Only a Discord webhook address is

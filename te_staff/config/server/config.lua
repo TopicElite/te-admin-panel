@@ -48,6 +48,11 @@ Config.TeamChatRetentionDays = StaffRules.retentionDays(settings)
 
 Config.DefaultGarage = StaffRules.defaultGarageSetting(settings)
 
+-- ACE of the players who get the update notice when they join (server/features/updates.lua); nil = off.
+Config.UpdateNoticeAce = type(settings.updateNoticeAce) == 'string' and settings.updateNoticeAce ~= ''
+    and settings.updateNoticeAce or nil
+if settings.updateNoticeAce == nil then Config.UpdateNoticeAce = 'command' end
+
 for _, problem in ipairs(dutyProblems) do print('^3[te_staff] ' .. problem .. '^0') end
 for _, problem in ipairs(chatProblems) do print('^3[te_staff] ' .. problem .. '^0') end
 

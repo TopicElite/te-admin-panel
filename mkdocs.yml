@@ -80,6 +80,10 @@ plugins:
             Vehicle scripts: Fahrzeug-Skripte
             HUD and radio: HUD und Funk
             Housing: Häuser
+            Scripts: Skripte
+            Leisure: Freizeit
+            Phone: Handy
+            Economy: Wirtschaft
             Garages and fleet: Garagen und Flotte
             Coin shop: Coin-Shop
             Creator codes: Creator Codes
@@ -183,6 +187,7 @@ nav:
           - Jobs and world: jobs-world.md
           - Databases: database.md
           - Game database mapping: game-database.md
+      # Pages about the resources of the te-scripts repository; they appear with the release of those resources.
       - Discord and login:
           - Setting up Discord: discord-setup.md
           - Discord: discord.md

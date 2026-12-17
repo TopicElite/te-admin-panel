@@ -5,13 +5,15 @@ lua54 'yes'
 name 'te_staff'
 description 'te_staff - admin menu, staff actions, connect queue'
 author 'TopicElite'
-version '0.1.0'
+version '1.1.0-SNAPSHOT'
 
 -- Framework, vehicles, inventory and every call to the panel go through te_bridge (docs/bridge.md).
 dependencies {
     'te_bridge',
     'ox_lib',
 }
+-- oldest te_bridge with every export this resource uses (te_bridge checks it at the start, docs/bridge-api.md#versions)
+te_bridge_min '1.1.0'
 
 shared_scripts {
     -- TE.command and friends of te_bridge (commands with an English name and one per language)
@@ -73,6 +75,7 @@ server_scripts {
     'server/features/stash.lua',
     'server/features/report.lua',
     'server/features/itemimages.lua',
+    'server/features/updates.lua',
     'server/exports.lua',
 }
 

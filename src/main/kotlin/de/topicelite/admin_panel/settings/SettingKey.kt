@@ -30,6 +30,12 @@ class SettingKey<T : Any>(
      * the settings page links it after the help text in the reader's language. `null` = no link.
      */
     val docs: String? = null,
+    /**
+     * The default is only a fallback until someone chooses: the settings form shows the field empty (the default as
+     * placeholder) while nothing is stored, and saving the default itself stores it, so "chosen" ([SettingsService.isSet])
+     * and "left at the default" stay apart. Without it a value equal to the default is not stored.
+     */
+    val explicitChoice: Boolean = false,
 ) {
     init {
         require(KEY_PATTERN.matches(key)) { "Invalid setting key '$key'" }

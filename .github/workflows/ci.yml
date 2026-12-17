@@ -110,6 +110,11 @@ jobs:
             echo "::error::Doppelt kodierte Zeichen gefunden (siehe oben)"; exit 1
           fi
 
+      # Every te_ resource that uses te_bridge names its oldest te_bridge (te_bridge_min 'X.Y.Z'); the release
+      # stops without it, this step finds it on every push (scripts/ci/check-bridge-min.sh).
+      - name: te_bridge_min
+        run: scripts/ci/check-bridge-min.sh
+
       # Lua-Tests ohne FXServer: dieselbe lua5.3 aus dem luacheck-Image (src/test/lua/, je Datei ein Lauf).
       - name: Lua-Tests
         run: |

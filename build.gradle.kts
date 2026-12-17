@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "de.topicelite"
-version = (findProperty("version") as String?)?.takeIf { it != "unspecified" } ?: "0.1.0-SNAPSHOT"
+version = (findProperty("version") as String?)?.takeIf { it != "unspecified" } ?: "1.1.0-SNAPSHOT"
 description = "TE Admin Panel"
 
 java {
@@ -70,6 +70,10 @@ dependencies {
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     // Zeilen-Diff für den Verlauf der txAdmin-Configs (services/txadmin/TxAdminConfigService)
     implementation("io.github.java-diff-utils:java-diff-utils:4.18")
+    // File access on game servers over SFTP (gameserver/ssh/SftpConnector): no shell or GNU tools needed on the server,
+    // so the OpenSSH server of Windows works too. Ed25519 keys (the usual host and user keys) need the EdDSA provider.
+    implementation("org.apache.sshd:sshd-sftp:2.20.1")
+    implementation("net.i2p.crypto:eddsa:0.3.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core")
 
     developmentOnly("org.springframework.boot:spring-boot-devtools")

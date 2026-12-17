@@ -19,12 +19,21 @@ class TransferStrategies(
 
     fun between(source: FileAccess, target: FileAccess): TransferStrategy {
         overlap(source, target)?.let { throw TransferFailedException(StoredText.of(OVERLAP_KEY, it)) }
-        if (source.host is FileHost.Local || target.host is FileHost.Local) return DirectTransfer(rsync, source, target)
+        if (source.host is FileHost.Local || target.host is FileHost.Local) return direct(source, target)
         return RelayTransfer(
             stagingRoot,
-            toStaging = { DirectTransfer(rsync, source, LocalFileAccess(it.toString())) },
-            fromStaging = { DirectTransfer(rsync, LocalFileAccess(it.toString()), target) },
+            toStaging = { direct(source, LocalFileAccess(it.toString())) },
+            fromStaging = { direct(LocalFileAccess(it.toString()), target) },
         )
+    }
+
+    /**
+     * One rsync when the panel host has it and every remote side offers it ([FileAccess.remoteRsync]),
+     * otherwise [FileAccessTransfer]. Backup and rollback ask here, too, so they take the same way.
+     */
+    private fun direct(source: FileAccess, target: FileAccess): TransferStrategy {
+        val rsyncOnBothSides = rsync.availableLocally && listOf(source, target).all { it.host is FileHost.Local || it.remoteRsync }
+        return if (rsyncOnBothSides) DirectTransfer(rsync, source, target) else FileAccessTransfer(source, target)
     }
 
     /**
