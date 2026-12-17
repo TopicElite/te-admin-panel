@@ -1,5 +1,5 @@
-// Texts of the menu (NUI) in German and English. The language is the one of te_staff (setting `language` or the
-// convar te_staff_language); app.js asks for it (getLocale) and follows the message setLocale. Every key belongs into
+// Texts of the menu (NUI) in German and English. The language is the one of te_staff (setting `language`);
+// app.js asks for it (getLocale) and follows the message setLocale. Every key belongs into
 // both tables (src/test/js/te_staff_i18n.test.js). Placeholders: {name}.
 window.TE_I18N = (() => {
     const DEFAULT = 'en';

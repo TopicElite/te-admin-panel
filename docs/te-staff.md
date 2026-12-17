@@ -91,7 +91,7 @@ own [settings](bridge.md#settings)). Lists such as `teamChats` or `dutyOutfits` 
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `language` | `"en"` | language of the menu and every message of te_staff: `de` or `en`; the convar `te_staff_language` in `server.cfg` wins |
+| `language` | `"en"` | language of the menu and every message of te_staff: `de` or `en`. The former convar `te_staff_language` is ignored; a server.cfg that still sets it gets a warning at the start, remove the line |
 | `discordInvite`, `unbanUrl`, `cardLogo` | empty | buttons and logo of the cards in the connect window; the texts come from the panel (Settings → Discord → Templates) |
 | `queue.enabled`, `queue.maxConnecting` | `true`, `20` | queue while connecting; off = players connect directly |
 | `fallbackMinAccountAgeDays` | `14` | minimum Discord account age while the panel gives no verdict (0 = no check) |
@@ -102,4 +102,4 @@ own [settings](bridge.md#settings)). Lists such as `teamChats` or `dutyOutfits` 
 | `customPeds` | empty | your own ped models for the ped spawner |
 | `updateNoticeAce` | `"command"` | players with this ACE get one notice when they join if te_ resources have newer releases ([Updates](bridge.md#updates)); `command` is the ACE of the usual admin group (`add_ace group.admin command allow`), `false` = no notice |
 
-`config.default.lua` explains each setting in a comment. Secrets such as webhook URLs stay convars.
+`config.default.lua` explains each setting in a comment. Only secrets such as webhook URLs stay convars.

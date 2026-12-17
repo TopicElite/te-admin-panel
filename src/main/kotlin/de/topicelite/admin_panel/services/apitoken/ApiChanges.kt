@@ -147,6 +147,14 @@ object ApiChanges {
                     "kein Recht „Console: Write“ hat. Vorher kam success = true, txAdmin verwarf den Befehl aber ohne Antwort.",
             ),
         ),
+        Change(
+            16, "2026-12-17", "1.1.0", "Panel-Changelog in mehreren Sprachen",
+            listOf(
+                "Antworten von /panel-changelog tragen zusätzlich translations: je Sprachkürzel (z. B. de) ein Objekt {title, body}. " +
+                    "Einträge aus den Release-Notes haben title/body auf Englisch und die Übersetzungen dort; von Hand angelegte meist keine.",
+                "POST und PATCH ändern wie bisher nur title/body (die Grundfassung, Rückfall für jede Sprache); Übersetzungen bleiben unverändert.",
+            ),
+        ),
     )
 
     val REVISION: Int = CHANGES.maxOf { it.revision }

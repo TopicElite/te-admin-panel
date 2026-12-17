@@ -45,10 +45,10 @@
             <a th:href="${releasesUrl}" target="_blank" rel="noopener noreferrer" th:text="#{deploy.panel-changelog.releases}">Neuerungen jeder Version (GitHub)</a>
         </div>
 
-        <div th:each="cl : ${changelogs}" class="cl-card"
+        <div th:each="cl : ${changelogs}" class="cl-card" th:with="text=${cl.textFor(language)}"
              th:style="'--cl-accent: var(' + ${cl.category.accentVar} + ')'">
             <div class="cl-head">
-                <span class="cl-title" th:text="${cl.title}">Titel</span>
+                <span class="cl-title" th:text="${text.title}">Titel</span>
                 <span class="cl-badge" th:text="#{${cl.category.labelKey}}">Panel</span>
                 <span th:if="${!#strings.isEmpty(cl.version)}" class="cl-version" th:text="#{deploy.panel-changelog.version(${cl.version})}">v1.0.0</span>
                 <span class="cl-meta">
@@ -57,16 +57,17 @@
                 </span>
             </div>
             <!-- th:utext is allowed here BECAUSE ChangelogMarkdown escapes the text completely first and only
-                 then inserts the allowed markup. Never th:utext directly on cl.body. The edit modal below
+                 then inserts the allowed markup. Never th:utext directly on the body. The edit modal below
                  needs the RAW Markdown (data-body), otherwise one edits HTML. -->
-            <div class="cl-body" th:with="bodyHtml=${@changelogMarkdown.toHtml(cl.body)}" th:utext="${bodyHtml}">Beschreibung…</div>
+            <div class="cl-body" th:with="bodyHtml=${@changelogMarkdown.toHtml(text.body)}" th:utext="${bodyHtml}">Beschreibung…</div>
             <div th:if="${canEdit}" class="cl-admin">
                 <button class="btn btn-sm"
                         th:data-id="${cl.id}"
-                        th:data-title="${cl.title}"
+                        th:data-title="${text.title}"
                         th:data-category="${cl.category.name()}"
                         th:data-version="${cl.version}"
-                        th:data-body="${cl.body}"
+                        th:data-body="${text.body}"
+                        th:data-languages="${#maps.size(cl.translations) > 0}"
                         type="button" data-action="openEditFromBtn" th:text="#{deploy.panel-changelog.edit}">Bearbeiten</button>
                 <form th:action="@{'/changelog/' + ${cl.id} + '/delete'}" method="post" style="margin:0;"
                       th:data-te-confirm-title="#{deploy.panel-changelog.delete.title}"
@@ -106,6 +107,7 @@
                         <textarea name="body" id="clBody" class="form-input" rows="8" required
                                   style="resize:vertical;"></textarea>
                     </div>
+                    <p id="clLanguageHint" class="text-hint" hidden th:text="#{deploy.panel-changelog.edit.language-hint}">Nur die Fassung in deiner Sprache wird geändert.</p>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn-cancel" data-close-modal="clModal" th:text="#{deploy.panel-changelog.cancel}">Abbrechen</button>
@@ -125,6 +127,7 @@
             document.getElementById('clCategory').value = 'PANEL';
             document.getElementById('clVersion').value = '';
             document.getElementById('clBody').value = '';
+            document.getElementById('clLanguageHint').hidden = true;
             openModal('clModal');
         }
         function openEditFromBtn(btn) {
@@ -134,6 +137,7 @@
             document.getElementById('clCategory').value = btn.dataset.category;
             document.getElementById('clVersion').value = btn.dataset.version;
             document.getElementById('clBody').value = btn.dataset.body;
+            document.getElementById('clLanguageHint').hidden = btn.dataset.languages !== 'true';
             openModal('clModal');
         }
         TEActions.register({ openCreate, openEditFromBtn });

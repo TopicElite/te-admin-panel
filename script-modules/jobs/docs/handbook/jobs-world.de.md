@@ -79,7 +79,7 @@ technische Name lässt sich danach nicht mehr ändern, nur der Anzeigename.
   wenn er dort fehlt). **Eigene Angaben für diesen Job** gehen vor: in der App anzeigen oder nicht, anrufbar,
   anschreibbar, der Ort unter dem Namen (leer = Titel des ersten Standorts) und bis zu 10 Standorte auf der Karte, je
   Zeile `x, y, Titel` (z. B. `428.0, -981.0, Mission Row`). Eine falsche Zeile speichert nichts und nennt die Zeile.
-  Ebenfalls in den eigenen Angaben: der **Name in der App** und ein **Firmenbild** als Link (nur `https://`; leer =
+  Ebenfalls in den eigenen Angaben: der **Name in der App** und ein **Firmenbild** als Link (nur `https://`, bei `http://` sagt das Feld es gleich; leer =
   Wert der `config.lua`, ein Bild, das der Chef in der App setzt, geht vor) sowie vier Auswahlfelder — **oben in der
   Liste**, **von Hand geöffnet und geschlossen** (sonst offen, solange jemand im Dienst ist), **Speisekarte im
   Chef-Menü**, **immer im Dienst** — jeweils **Standard aus der config.lua**, **Ja** oder **Nein**. Die App übernimmt

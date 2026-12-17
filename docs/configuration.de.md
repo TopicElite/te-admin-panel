@@ -162,7 +162,7 @@ Verbindung testen**). Das Panel fragt dafür nichts selbst ab. Es zeigt die Fund
 als Zeilen auf derselben Dashboard-Karte, für Owner und Admins, auch wenn das Panel selbst aktuell ist.
 **Ausblenden** gilt für die gezeigten Zeilen, bis sich eine davon ändert. Eine te_bridge ohne diese Prüfung
 meldet nichts, dann zeigt das Panel nichts. Abgeschaltet wird sie auf dem Spielserver
-(`set te_bridge_update_check false`), nicht mit `update-check.enabled`.
+(`updateCheck = false` in `config/config.lua` von te_bridge, wirkt nach einem Neustart von te_bridge), nicht mit `update-check.enabled`.
 
 Die Einstellungen der Integrationen (Grafana, Twitch, Plane, CheaterStats, Roadmap und Website) stehen
 unter [Integrationen](integrations.de.md). Sie haben keinen eigenen Reiter, sondern je eine Seite unter

@@ -8,7 +8,7 @@ import java.time.format.DateTimeFormatter
 /**
  * Splits a sent changelog post (Discord Markdown) into date, areas and lines with their kind of change.
  * The text of each line stays as it was sent. Only the Discord parts are dropped: heading, the intro line
- * („Folgende Änderungen wurden gemacht“), legend, footer with role ping.
+ * (`changelog.text`), legend, footer with role ping.
  */
 object ChangelogPostParser {
     data class Item(val type: String?, val label: String?, val html: String)

@@ -298,7 +298,7 @@ class PlayerConnectService(
         )
     }
 
-    /** Time left until [endTime] in words („2 Tage, 3 Stunden“ / „2 days, 3 hours“), in the system language like the card. */
+    /** Time left until [endTime] in words (e.g. "2 days, 3 hours"), in the system language like the card. */
     private fun calculateDurationString(endTime: LocalDateTime): String = templates.durationLong(Duration.between(utcNow(), endTime))
 
     private companion object {

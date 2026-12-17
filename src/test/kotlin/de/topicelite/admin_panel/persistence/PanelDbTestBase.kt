@@ -162,6 +162,27 @@ abstract class PanelDbTestBase {
     }
 
     @Test
+    fun `changelog translations are stored per language and go with their entry`() {
+        val saved = changelogRepository.save(
+            de.topicelite.admin_panel.entities.Changelog(
+                title = "Title", version = "1.1.0", body = "- point",
+                translations = mutableMapOf("de" to de.topicelite.admin_panel.entities.ChangelogText("Titel", "- Punkt")),
+            ),
+        )
+        entityManager.flush()
+        entityManager.clear()
+
+        fun rows() = (entityManager.createNativeQuery("SELECT COUNT(*) FROM changelog_translation WHERE changelog_id = :id")
+            .setParameter("id", saved.id).singleResult as Number).toLong()
+        val loaded = changelogRepository.findById(saved.id!!).get()
+        assertEquals(mapOf("de" to de.topicelite.admin_panel.entities.ChangelogText("Titel", "- Punkt")), loaded.translations)
+        assertEquals(1L, rows())
+        changelogRepository.delete(loaded)
+        entityManager.flush()
+        assertEquals(0L, rows())
+    }
+
+    @Test
     fun `columns the entities always fill are NOT NULL`() {
         val nullable = dataSource.connection.use { connection ->
             listOf("users" to "username", "users" to "discord_id_long", "user_warn" to "reason").associate { (table, column) ->

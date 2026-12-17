@@ -358,7 +358,7 @@
                             <a th:if="${u.url != null}" th:href="${u.url}" target="_blank" rel="noopener noreferrer" th:text="#{dashboard.update.resources.release}">Release</a>
                         </li>
                     </ul>
-                    <p class="t-meta t-muted" th:text="#{server.resources.updates.hint}">Gemeldet beim letzten Verbindungstest; abschalten auf dem Spielserver mit set te_bridge_update_check false.</p>
+                    <p class="t-meta t-muted" th:text="#{server.resources.updates.hint}">Gemeldet beim letzten Verbindungstest; abschalten auf dem Spielserver mit updateCheck = false in te_bridge/config/config.lua.</p>
                 </div>
             </div>
             <div class="panel-card__section">

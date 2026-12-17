@@ -563,7 +563,7 @@
    column, e.g. a switch, lies outside the view). */
 .user-table--fit { min-width: 0; }
 /* Text cells break between words only: "anywhere" also lowered the minimum width, so the table squeezed a column
-   until short names broke mid-word ("Charakter|e" in the module table). Code cells (.mono: paths, column names
+   until short names broke mid-word (`Charakter|e` in the module table). Code cells (.mono: paths, column names
    without spaces) may still break anywhere. */
 .user-table--fit td { overflow-wrap: break-word; }
 .user-table--fit td.mono, .user-table--fit td .mono { overflow-wrap: anywhere; }

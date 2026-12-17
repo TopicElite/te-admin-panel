@@ -102,7 +102,7 @@ jobs:
       - name: luacheck
         run: docker run --rm -v "$GITHUB_WORKSPACE":/code -w /code pipelinecomponents/luacheck:latest luacheck .
 
-      # Double-encoded text (UTF-8 read as Latin-1/CP1252 and saved again: "Ã¼" instead of "ü", "â€“" instead of "–")
+      # Double-encoded text (UTF-8 read as Latin-1/CP1252 and saved again: `Ã¼` instead of `ü`, `â€“` instead of `–`)
       # in the resources and language files.
       - name: Kodierung der Texte
         run: |

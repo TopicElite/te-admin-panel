@@ -78,9 +78,10 @@ After an update of the panel a window **What’s new** shows the release notes o
 **Got it** closes it for you. All entries are under **Changelog**; when the list is empty, a link leads to the
 release notes on GitHub.
 
-The panel adds these entries itself at the start, in the system language (English otherwise). Admins can edit
-or delete them like their own entries; a deleted release entry does not come back. Own entries
-(**+ New changelog**) stay possible next to them.
+The panel adds these entries itself at the start, in every language it has notes for; you read them in your
+own language (English otherwise). Admins can edit or delete them like their own entries; editing changes only
+the version in your language. A deleted release entry does not come back. Own entries (**+ New changelog**)
+stay possible next to them.
 
 ## Notes { #notes }
 

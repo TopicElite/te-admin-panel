@@ -42,9 +42,12 @@ test('a JS regex literal with // is no comment', async () => {
     assert.deepEqual(await lines('a.js', "if (!/^https?:\\/\\//i.test(u)) { say('Der Link ist nicht gültig'); }\n"), []);
 });
 
-test('quoted parts of a comment are left out', async () => {
-    assert.deepEqual(await lines('a.yml', 'x: 1 # Text saved twice: "Ã¼" instead of "ü"\n'), []);
-    assert.deepEqual(await lines('a.js', '// The button reads „Löschen“\n'), []);
+test('quoted German UI text in a comment is a finding, code in backticks is fine', async () => {
+    assert.deepEqual(await lines('a.js', '// The button reads „Löschen“\n'), [1]);
+    assert.deepEqual(await lines('a.kt', '// Shown as "Fahrzeug löschen" in the list\n'), [1]);
+    assert.deepEqual(await lines('a.js', "// Matches 'nicht über die Grenze' in the log\n"), [1]);
+    assert.deepEqual(await lines('a.yml', 'x: 1 # Text saved twice: `Ã¼` instead of `ü`\n'), []);
+    assert.deepEqual(await lines('a.js', '// The button shows `vehicle.delete` (`Löschen` in German)\n'), []);
 });
 
 test('Lua -- and --[[ ]] comments', async () => {

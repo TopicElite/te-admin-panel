@@ -15,11 +15,15 @@ dofile("te_staff/locales/de.lua")
 dofile("te_staff/locales/en.lua")
 
 -- language choice: the convar wins, anything unknown gives English
-check(Locale.choose(nil, nil) == "en", "default is English")
-check(Locale.choose("en", "") == "en", "setting en")
-check(Locale.choose("en", "de") == "de", "convar wins over the setting")
-check(Locale.choose("fr", nil) == "en", "unknown setting gives the default")
-check(Locale.choose(" EN-gb ", nil) == "en", "code with region and case")
+check(Locale.choose(nil) == "en", "default is English")
+check(Locale.choose("en") == "en", "setting en")
+check(Locale.choose("de", "en") == "de", "the setting alone counts, the former convar is ignored")
+check(Locale.choose("fr") == "en", "unknown setting gives the default")
+check(Locale.choose(" EN-gb ") == "en", "code with region and case")
+check(Locale.legacyConvarWarning("") == nil and Locale.legacyConvarWarning(nil) == nil, "no former convar, no warning")
+local legacy = Locale.legacyConvarWarning("de")
+check(legacy and legacy:find("te_staff_language (de) is ignored", 1, true) and legacy:find("config.lua", 1, true),
+    "former convar set: one warning naming the setting")
 check(Locale.normalize(42) == nil, "no string, no language")
 
 -- placeholders, filled when given, kept when missing

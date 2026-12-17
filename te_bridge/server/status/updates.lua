@@ -1,7 +1,7 @@
 -- Update notice for the public te_ resources (docs/bridge.md#updates): every release of the two public repositories
 -- carries a file versions.json with the newest version of each of its resources. te_bridge fetches both files 2 min
 -- after its start and then every 12 h (plus up to 30 min, so not every server asks at the same moment) and names each
--- running resource with a newer release once per runtime in the console. Convar te_bridge_update_check false = never.
+-- running resource with a newer release once per runtime in the console. Setting updateCheck = false (config) = never.
 -- No token, no server identifier: two plain downloads. The result goes to the panel with the health answer (updates)
 -- and to te_staff (export getUpdates, notice for admins).
 
@@ -22,10 +22,17 @@ local reported = {}     -- [resource .. "@" .. version] = true: each version onc
 local lastCheck = 0     -- os.time() of the last check that was started
 local checking = false
 
---- Convar te_bridge_update_check: on unless "false", "0", "off" or "no".
-function Updates.enabled(getConvar)
-    local value = tostring((getConvar or GetConvar)("te_bridge_update_check", "true")):lower()
-    return value ~= "false" and value ~= "0" and value ~= "off" and value ~= "no"
+--- Setting updateCheck of te_bridge's config: on unless it is false.
+function Updates.enabled(config)
+    return (config or Config).updateCheck ~= false
+end
+
+--- Convars carry only secrets and connection data; the switch moved into the config. A convar still set is named once at the start.
+function Updates.legacyConvarWarning(getConvar)
+    local value = (getConvar or GetConvar)("te_bridge_update_check", "")
+    if value == "" then return nil end
+    return ("convar te_bridge_update_check (%s) is ignored: set updateCheck = false in te_bridge/config/config.lua"
+        .. " instead and remove the line from server.cfg"):format(value)
 end
 
 --- A version a release may offer: MAJOR.MINOR.PATCH, no pre-release (never offered, like the panel's notice).
@@ -204,7 +211,7 @@ end
 --- Console command `te_bridge updates`: the last state, and a new check at most once a minute.
 function Updates.command()
     if not Updates.enabled() then
-        print("[te_bridge] update check is off (convar te_bridge_update_check)")
+        print("[te_bridge] update check is off (updateCheck = false in te_bridge/config/config.lua)")
         return
     end
     local function show(list)
@@ -232,5 +239,9 @@ local function schedule(delay)
     end)
 end
 
--- always scheduled: the convar is read on every check, so switching it on later needs no restart
+do
+    local warning = Updates.legacyConvarWarning()
+    if warning then print("^3[te_bridge] WARN: " .. warning .. "^0") end
+end
+
 schedule(FIRST_CHECK_MS)

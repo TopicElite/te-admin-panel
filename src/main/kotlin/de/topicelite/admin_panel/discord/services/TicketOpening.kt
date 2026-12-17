@@ -91,7 +91,7 @@ internal class TicketOpening(
 
     /**
      * The category roles get [TicketService.TEAM_CHANNEL_PERMISSIONS]; with `MANAGE_THREADS` they see the
-     * private thread "🔒 Intern" without being members. The creator does not see it.
+     * private thread [TicketService.INTERN_THREAD_NAME] without being members. The creator does not see it.
      *
      * `complete(false)` bypasses JDA's rate limit store and throws right away on a real block instead of
      * waiting it out. The announced Retry-After is only an upper bound.

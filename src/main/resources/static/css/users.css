@@ -1106,7 +1106,7 @@
 }
 
 /* Wrap instead of scrolling sideways: the underline (::after, bottom -2px) would lie outside the
-   scroll area and be clipped. A tab never wraps inside itself (nowrap) — at mid width "IC-Menü Rechte"
+   scroll area and be clipped. A tab never wraps inside itself (nowrap) — at mid width a two-word tab label
    broke into three lines while the last tab ran out of the card. */
 .fivem-tabs {
     display: flex;

@@ -158,8 +158,8 @@ Test connection**). The panel makes no request of its own for them. It shows the
 under **Detected in game** (newer versions, and resources that need a newer te_bridge than the one running)
 and as lines on the same dashboard card, for owners and admins, also when the panel itself is up to date.
 **Hide** on the card applies to the lines shown until one of them changes. A te_bridge without this check
-reports nothing, then nothing is shown. It is switched off on the game server (`set te_bridge_update_check false`),
-not with `update-check.enabled`.
+reports nothing, then nothing is shown. It is switched off on the game server (`updateCheck = false` in te_bridge's
+`config/config.lua`, takes effect after a restart of te_bridge), not with `update-check.enabled`.
 
 The settings of the integrations (Grafana, Twitch, Plane, CheaterStats, roadmap and website) are
 listed in [integrations](integrations.md). They have no tab of their own but a page each under

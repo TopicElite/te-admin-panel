@@ -196,9 +196,10 @@ function htmlComments(source) {
 }
 
 // Why a comment counts as German, or null.
-// Quoted parts of a comment ("…", „…“, `…`) are left out: quoting a UI text or a character is no German comment.
+// Only code in backticks is left out. Quoted text counts: a German UI text quoted in a comment is still German,
+// name it by its message key in backticks or describe it in English.
 export function germanReason(comment) {
-    const text = comment.replace(/"[^"\n]*"|„[^“\n]*“|`[^`\n]*`/g, '""');
+    const text = comment.replace(/`[^`\n]*`/g, '``');
     const lines = text.split('\n');
     const u = lines.findIndex(l => UMLAUT.test(l));
     if (u >= 0) return { reason: 'umlaut', offset: u };

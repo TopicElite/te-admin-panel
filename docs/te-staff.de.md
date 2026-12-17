@@ -93,7 +93,7 @@ ersetzen die ganze Liste.
 
 | Einstellung | Standard | Bedeutung |
 |---|---|---|
-| `language` | `"en"` | Sprache des Menüs und aller Meldungen von te_staff: `de` oder `en`; die ConVar `te_staff_language` in der `server.cfg` geht vor |
+| `language` | `"en"` | Sprache des Menüs und aller Meldungen von te_staff: `de` oder `en`. Die frühere ConVar `te_staff_language` wird ignoriert; setzt die server.cfg sie noch, warnt die Konsole beim Start — Zeile entfernen |
 | `discordInvite`, `unbanUrl`, `cardLogo` | leer | Knöpfe und Logo der Karten im Verbindungsfenster; die Texte kommen aus dem Panel (Einstellungen → Discord → Vorlagen) |
 | `queue.enabled`, `queue.maxConnecting` | `true`, `20` | Warteschlange beim Verbinden; aus = Spieler verbinden direkt |
 | `fallbackMinAccountAgeDays` | `14` | Mindestalter des Discord-Kontos, solange das Panel kein Urteil liefert (0 = keine Prüfung) |
@@ -104,4 +104,4 @@ ersetzen die ganze Liste.
 | `customPeds` | leer | eigene Ped-Modelle für den Ped-Spawner |
 | `updateNoticeAce` | `"command"` | Spieler mit diesem ACE bekommen beim Betreten einen Hinweis, wenn es neuere Releases von te_-Resources gibt ([Updates](bridge.de.md#updates)); `command` ist das ACE der üblichen Admin-Gruppe (`add_ace group.admin command allow`), `false` = kein Hinweis |
 
-`config.default.lua` erklärt jede Einstellung in einem Kommentar. Geheimnisse wie Webhook-Adressen bleiben ConVars.
+`config.default.lua` erklärt jede Einstellung in einem Kommentar. Nur Geheimnisse wie Webhook-Adressen bleiben ConVars.

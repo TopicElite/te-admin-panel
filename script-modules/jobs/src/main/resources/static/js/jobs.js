@@ -195,6 +195,17 @@
         mode.addEventListener('change', function () { fields.disabled = mode.value !== 'own'; });
     })();
 
+    // The browser's own message for the pattern does not say that only https is accepted.
+    document.querySelectorAll('input[data-https-only]').forEach(function (input) {
+        function check() {
+            var v = input.value.trim();
+            input.setCustomValidity(v !== '' && !/^https:\/\//.test(v) ? TEI18n.t('js.jobs.logo.https') : '');
+        }
+        input.addEventListener('input', check);
+        input.addEventListener('invalid', check);
+        check();
+    });
+
     // A disabled <select> is not submitted, so enable it again before submitting.
     if (kindSel && kindSel.form) {
         kindSel.form.addEventListener('submit', function () { kindSel.disabled = false; });

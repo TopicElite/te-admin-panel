@@ -117,9 +117,9 @@ zusätzlich `points`.
 | `POST /changelog-entries` | `changelog:entries` | `{"text","category","changeType","internal"?,"tickets"?}` |
 | `PATCH /changelog-entries/{id}` | `changelog:entries` | `text`, `category`, `changeType`, `internal` |
 | `DELETE /changelog-entries/{id}` | `changelog:entries` | Zeile verwerfen |
-| `GET /panel-changelog?limit=20` | `panel-changelog:write` | Einträge unter `/changelog` (Panel-Versionen) |
+| `GET /panel-changelog?limit=20` | `panel-changelog:write` | Einträge unter `/changelog` (Panel-Versionen); `translations` = weitere Sprachen je Kürzel (`{"de": {"title","body"}}`), nur lesbar |
 | `POST /panel-changelog` | `panel-changelog:write` | `{"title","category","version","body"}`, `category` = `PANEL`, `IC_MENU` oder `GENERAL`; gleicher Titel + Version → `409 DUPLICATE` |
-| `PATCH` / `DELETE /panel-changelog/{id}` | `panel-changelog:write` | ändern bzw. löschen |
+| `PATCH` / `DELETE /panel-changelog/{id}` | `panel-changelog:write` | ändern (nur `title`/`body` der Grundfassung, Übersetzungen bleiben) bzw. löschen |
 
 ## Inventar: Items, Shops, Ankauf, Crafting
 

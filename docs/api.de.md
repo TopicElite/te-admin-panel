@@ -102,8 +102,8 @@ Token.
 |---|---|---|
 | `GET`, `POST /changelog-entries` | `changelog:entries` | offene Zeilen des nächsten Changelogs; eine anlegen (`text`, `category`, `changeType`, `internal`) |
 | `PATCH`, `DELETE /changelog-entries/{id}` | `changelog:entries` | Zeile ändern oder verwerfen |
-| `GET`, `POST /panel-changelog` | `panel-changelog:write` | Einträge des Panel-Changelogs (`title`, `category`, `version`, `body`) |
-| `PATCH`, `DELETE /panel-changelog/{id}` | `panel-changelog:write` | einen ändern oder löschen |
+| `GET`, `POST /panel-changelog` | `panel-changelog:write` | Einträge des Panel-Changelogs (`title`, `category`, `version`, `body`; nur lesbar `translations` je Sprachkürzel, z. B. `{"de": {"title", "body"}}`) |
+| `PATCH`, `DELETE /panel-changelog/{id}` | `panel-changelog:write` | einen ändern oder löschen (`title`/`body` sind die Grundfassung, Übersetzungen bleiben) |
 
 ### Items, Shops, Ankauf und Crafting { #inventory }
 

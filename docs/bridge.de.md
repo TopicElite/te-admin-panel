@@ -37,7 +37,7 @@ in `custom/` abgelegt hast ([Einstellungen](#einstellungen)). Beides ist nicht i
 
 ### Verbinden
 
-1. `te_bridge` braucht `oxmysql`. In die `server.cfg` nur die Geheimnisse (immer `set`, nie `setr`: eine
+1. `te_bridge` braucht `oxmysql`. In die `server.cfg` nur Geheimnisse und Verbindungsdaten (immer `set`, nie `setr`: eine
    `setr`-ConVar geht an jeden Client, und die Bridge warnt in der Konsole, wenn sie eine davon dort findet):
 
    ```
@@ -76,7 +76,8 @@ Welche Adressen du einträgst, hängt davon ab, wo Panel und Spielserver laufen:
 Abschnitt](#welche-adresse-wohin) nennt sie je Aufbau, und [die Checkliste](#checkliste-beide-richtungen)
 geht beide Richtungen Schritt für Schritt durch.
 
-Die ConVars liest te_bridge beim Start. Nach einer Änderung den Server neu starten, oder dieselbe
+ConVars enthalten nur Geheimnisse und Verbindungsdaten; alle anderen Einstellungen stehen in `config/config.lua`
+([Einstellungen](#einstellungen)). Die ConVars liest te_bridge beim Start. Nach einer Änderung den Server neu starten, oder dieselbe
 `set`-Zeile in der Server-Konsole eingeben und danach `restart te_bridge`.
 
 | Convar | Standard | Bedeutung |
@@ -87,8 +88,6 @@ Die ConVars liest te_bridge beim Start. Nach einer Änderung den Server neu star
 | `te_bridge_cheaterstats_token` | leer | CheaterStats-Abfrage für te_staff, wenn das Panel eine Verbindungsprüfung nicht beantworten kann |
 | `te_bridge_log_webhook` | leer | Discord-Webhook für Log-Einträge ohne eigenen Webhook ([Discord-Log](#discord-log-und-team-aktionen)) |
 | `te_bridge_log_webhook_<kategorie>` | leer | Discord-Webhook einer Kategorie, z. B. `te_bridge_log_webhook_menu`; bei jedem Eintrag gelesen, kein Neustart nötig |
-| `te_bridge_log_webhook_min_level` | `warn` | niedrigste Stufe der Einträge ohne Team-Aktion an `te_bridge_log_webhook`: `debug`, `info`, `warn`, `error` (Team-Aktionen gehen immer) |
-| `te_bridge_update_check` | `true` | sucht nach neueren Releases der te_-Resources ([Updates](#updates)); `false` = nie, gar keine Anfrage. Bei jeder Prüfung gelesen, kein Neustart nötig |
 
 ### Welche Adresse wohin { #welche-adresse-wohin }
 
@@ -232,7 +231,11 @@ nicht lesbarer Version wird nie verglichen. Vorabversionen werden nie angeboten.
 
 `te_bridge updates` in der Server-Konsole zeigt den letzten Stand und prüft erneut (höchstens einmal je Minute). Das
 Panel zeigt dieselbe Liste für den Server (Health-Antwort), und te_staff sagt es Admins einmal beim Betreten
-([te_staff-Einstellungen](te-staff.de.md#settings)). `set te_bridge_update_check false` schaltet alles ab.
+([te_staff-Einstellungen](te-staff.de.md#settings)). `updateCheck = false` in `config/config.lua`
+([Einstellungen](#einstellungen)) schaltet alles ab, dann gibt es gar keine Anfrage. Wie jede Einstellung wird sie beim Start gelesen und wirkt
+nach einem Neustart von te_bridge. Früher war das die ConVar
+`te_bridge_update_check`; setzt die server.cfg sie noch, warnt die Konsole beim Start, dass sie ignoriert wird —
+Zeile entfernen.
 
 ### Meldungen in der Konsole
 
@@ -354,9 +357,9 @@ set te_bridge_log_webhook_command "https://discord.com/api/webhooks/<id>/<token>
 | der Resource-Name | Einträge anderer Resources, z. B. `te_bridge_log_webhook_te_carsteal` (eine Resource kann eine eigene Kategorie setzen) |
 
 Ein Eintrag geht an den Webhook seiner Kategorie, und dieser bekommt jeden Eintrag seiner Kategorie. Sonst geht er
-an `te_bridge_log_webhook`: Team-Aktionen immer, andere Einträge erst ab `te_bridge_log_webhook_min_level`
+an `te_bridge_log_webhook`: Team-Aktionen immer, andere Einträge erst ab `discordLog.minLevel`
 (Standard `warn`). So bleiben die info-Meldungen, die die Resources beim Start schreiben, aus dem Kanal; mit
-`set te_bridge_log_webhook_min_level "info"` kommen sie doch. Ohne Webhook wird nichts gesendet. Etwa 10 Sekunden
+`discordLog = { minLevel = "info" }` in `config/config.lua` kommen sie doch. Ohne Webhook wird nichts gesendet. Etwa 10 Sekunden
 nach dem Start sagt eine Konsolenzeile, welche Kategorie wohin geht und ab welcher Stufe, ohne die Adressen.
 
 Genutzt werden nur Discord-Webhook-Adressen. Die Nachrichten werden gebündelt (bis zu 10 Einträge je Nachricht)
@@ -367,6 +370,7 @@ gepingt; IP-Adressen, Tokens, Hardware-IDs und rohe Discord-IDs bleiben draußen
 | Einstellung (`config/config.lua`) | Standard | Bedeutung |
 |---|---|---|
 | `discordLog.level` | `"info"` | niedrigste Stufe, die überhaupt an einen Webhook geht: `debug`, `info`, `warn`, `error` |
+| `discordLog.minLevel` | `"warn"` | niedrigste Stufe der Einträge ohne Team-Aktion an `te_bridge_log_webhook` (Team-Aktionen gehen immer). Früher die ConVar `te_bridge_log_webhook_min_level`; setzt die server.cfg sie noch, warnt die Konsole beim Start, dass sie ignoriert wird — Zeile entfernen |
 | `discordLog.language` | `"en"` | Sprache der Nachrichten: `en`, `de` |
 | `discordLog.alongside` | `true` | die Webhooks bekommen die Einträge auch, wenn in `integrations.log` ein anderes Log-Skript steht |
 

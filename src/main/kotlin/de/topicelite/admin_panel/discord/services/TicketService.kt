@@ -299,7 +299,7 @@ class TicketService(
     fun openInternThread(ticket: Ticket, member: Member?): ThreadChannel? = ensureInternThread(ticket, member)?.thread
 
     /**
-     * The ticket's private thread "🔒 Intern", created or reopened when needed; afterwards [member] is in
+     * The ticket's private thread [INTERN_THREAD_NAME], created or reopened when needed; afterwards [member] is in
      * it, **never** the creator. Visible to all category roles via `MANAGE_THREADS`.
      * **Blocking**: never call on the JDA event thread. Flow: [TicketInternThreads.ensure].
      */
@@ -418,7 +418,7 @@ class TicketService(
         /** Time to read the delete message before the channel disappears. */
         private const val DELETE_DELAY_SECONDS = 5L
 
-        /** Permissions of the category roles in the ticket channel. `MANAGE_THREADS` = sees the private thread "🔒 Intern". */
+        /** Permissions of the category roles in the ticket channel. `MANAGE_THREADS` = sees the private thread [INTERN_THREAD_NAME]. */
         val TEAM_CHANNEL_PERMISSIONS = listOf(
             Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_HISTORY, Permission.MANAGE_THREADS,
         )

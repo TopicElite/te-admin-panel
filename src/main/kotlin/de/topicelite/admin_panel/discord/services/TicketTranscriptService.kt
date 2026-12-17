@@ -82,7 +82,7 @@ class TicketTranscriptService(
     }
 
     /**
-     * Messages of the internal thread "🔒 Intern". If the thread is missing or unreadable the section stays
+     * Messages of the internal thread [TicketService.INTERN_THREAD_NAME]. If the thread is missing or unreadable the section stays
      * empty; the channel transcript is still created.
      */
     private fun loadThreadMessages(ticket: Ticket): List<Message> {

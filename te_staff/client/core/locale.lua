@@ -1,5 +1,5 @@
--- The client follows the language of the server (GlobalState.teStaffLanguage, set from the setting `language` or
--- the convar te_staff_language) and passes it to the NUI. The NUI also asks once itself (getLocale), because a
+-- The client follows the language of the server (GlobalState.teStaffLanguage, set from the setting `language`)
+-- and passes it to the NUI. The NUI also asks once itself (getLocale), because a
 -- message sent before the page has loaded is lost.
 
 local function apply(code)

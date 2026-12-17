@@ -111,7 +111,7 @@ embed = DiscordLog.embed({ event = "ic_admin_bundle", level = "info", data = { m
 check(not embed.description:find("333", 1, true) and not embed.description:find("444", 1, true)
     and embed.description:find("bundleId: b1", 1, true), "fields: Discord ids of bundles left out")
 
--- W-1: the general webhook gets team actions always, other entries from te_bridge_log_webhook_min_level on
+-- W-1: the general webhook gets team actions always, other entries from discordLog.minLevel on
 local hooks = { te_bridge_log_webhook = "https://discord.com/api/webhooks/1/all" }
 local function hookConvar(n, default) return hooks[n] or default end
 local team = { team = { category = "menu" }, category = "menu", resource = "te_staff" }
@@ -122,21 +122,25 @@ check(DiscordLog.route("debug", { resource = "te_garage" }, hookConvar) == nil, 
 check(DiscordLog.route("warn", { resource = "te_mechanic" }, hookConvar) ~= nil, "filter: warn goes out")
 check(DiscordLog.route("error", { resource = "te_mechanic" }, hookConvar) ~= nil, "filter: error goes out")
 check(DiscordLog.route("info", { category = "menu", resource = "te_x" }, hookConvar) == nil, "filter: a category name alone is no team action")
+check(DiscordLog.route("info", { resource = "te_garage" }, hookConvar, "info") ~= nil, "filter: minLevel info lets info through")
+check(DiscordLog.route("debug", { resource = "te_garage" }, hookConvar, "info") == nil, "filter: minLevel info keeps debug out")
+check(DiscordLog.route("warn", { resource = "te_garage" }, hookConvar, " ERROR ") == nil
+    and DiscordLog.route("info", team, hookConvar, " ERROR ") ~= nil,
+    "filter: minLevel error (any case) keeps warn out, team actions still go")
+local lvl, unknown = DiscordLog.minLevel("loud")
+check(lvl == "warn" and unknown == "loud", "filter: unknown minLevel → warn")
 hooks.te_bridge_log_webhook_min_level = "info"
-check(DiscordLog.route("info", { resource = "te_garage" }, hookConvar) ~= nil, "filter: min_level info lets info through")
-check(DiscordLog.route("debug", { resource = "te_garage" }, hookConvar) == nil, "filter: min_level info keeps debug out")
-hooks.te_bridge_log_webhook_min_level = " ERROR "
-check(DiscordLog.route("warn", { resource = "te_garage" }, hookConvar) == nil and DiscordLog.route("info", team, hookConvar) ~= nil,
-    "filter: min_level error (any case) keeps warn out, team actions still go")
-hooks.te_bridge_log_webhook_min_level = "loud"
-local lvl, unknown = DiscordLog.minLevel(hookConvar)
-check(lvl == "warn" and unknown == "loud", "filter: unknown min_level → warn")
+check(DiscordLog.route("info", { resource = "te_garage" }, hookConvar) == nil, "filter: the former convar no longer counts")
+local legacy = DiscordLog.legacyConvarWarning(hookConvar)
+check(legacy and legacy:find("te_bridge_log_webhook_min_level (info) is ignored", 1, true)
+    and legacy:find("discordLog.minLevel", 1, true), "former convar set: one warning naming the setting")
 hooks.te_bridge_log_webhook_min_level = nil
+check(DiscordLog.legacyConvarWarning(hookConvar) == nil, "no former convar, no warning")
 hooks.te_bridge_log_webhook_te_garage = "https://discord.com/api/webhooks/5/garage"
 local u, n = DiscordLog.route("info", { resource = "te_garage" }, hookConvar)
 check(u == hooks.te_bridge_log_webhook_te_garage and n == "te_bridge_log_webhook_te_garage", "filter: a category webhook gets info as before")
 check(DiscordLog.route("debug", { resource = "te_garage" }, hookConvar) ~= nil, "filter: a category webhook gets every level")
-check(DiscordLog.route("info", { resource = "min_level" }, hookConvar) == nil, "filter: the setting is never a category webhook")
+check(DiscordLog.route("info", { resource = "min_level" }, hookConvar) == nil, "filter: the former convar is never a category webhook")
 check(DiscordLog.route("info", team, function(_, default) return default end) == nil, "filter: no webhook, nothing")
 
 -- the console line after the start
@@ -144,10 +148,10 @@ local line = DiscordLog.summary(hookConvar, { "te_garage", "te_staff", "ox_lib" 
 check(line == "discord log (from info): team actions: menu, command, devtools, jobs, world, bundle → te_bridge_log_webhook"
     .. " | other entries → te_bridge_log_webhook from warn | own webhooks (all levels): te_garage → te_bridge_log_webhook_te_garage",
     "summary: categories, general webhook, min level, own webhooks")
-hooks = { te_bridge_log_webhook_menu = "https://discord.com/api/webhooks/2/menu", te_bridge_log_webhook_min_level = "x" }
-line = DiscordLog.summary(hookConvar, {}, true, "info")
+hooks = { te_bridge_log_webhook_menu = "https://discord.com/api/webhooks/2/menu" }
+line = DiscordLog.summary(hookConvar, {}, true, "info", "x")
 check(line:find("menu → te_bridge_log_webhook_menu; command, devtools, jobs, world, bundle → nowhere", 1, true)
-    and line:find("other entries → nowhere", 1, true) and line:find("'x' unknown", 1, true), "summary: only a category webhook")
+    and line:find("other entries → nowhere", 1, true) and line:find("discordLog.minLevel = 'x' unknown", 1, true), "summary: only a category webhook")
 check(not line:find("discord.com", 1, true), "summary: never an address")
 check(DiscordLog.summary(function(_, default) return default end, { "te_garage" }, true, "info") == nil, "summary: nothing set, no line")
 check(DiscordLog.summary(hookConvar, {}, false, "info"):find("off", 1, true) ~= nil, "summary: webhooks set but turned off")

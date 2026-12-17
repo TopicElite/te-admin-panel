@@ -26,6 +26,16 @@ local head = GetResourceKvpInt(KVP_HEAD)
 local tail = GetResourceKvpInt(KVP_TAIL)
 if tail < head then tail = head end
 
+-- The head is saved before its entry is deleted, so a stop in between leaves a finished entry behind the head
+-- instead of a hole at it. Those leftovers are removed here.
+do
+    local seq = head - 1
+    while seq >= 0 and GetResourceKvpString(KVP_ENTRY:format(seq)) do
+        DeleteResourceKvp(KVP_ENTRY:format(seq))
+        seq = seq - 1
+    end
+end
+
 local panelDown = false
 local failSeq, fail500 = nil, 0
 local setupProblem = nil   -- "origin" or "signature" while the panel refuses for a reason of the setup
@@ -54,20 +64,18 @@ end
 --- Only removes the entry that was sent: trimOverflow may have dropped it while it was on its way.
 local function popHead(seq)
     if seq ~= head then return end
-    DeleteResourceKvp(KVP_ENTRY:format(seq))
     head = head + 1
     SetResourceKvpInt(KVP_HEAD, head)
+    DeleteResourceKvp(KVP_ENTRY:format(seq))
 end
 
 local function trimOverflow()
-    local dropped = 0
-    while tail - head > MAX_EVENTS do
-        DeleteResourceKvp(KVP_ENTRY:format(head))
-        head = head + 1
-        dropped = dropped + 1
-    end
+    local first = head
+    while tail - head > MAX_EVENTS do head = head + 1 end
+    local dropped = head - first
     if dropped > 0 then
         SetResourceKvpInt(KVP_HEAD, head)
+        for seq = first, head - 1 do DeleteResourceKvp(KVP_ENTRY:format(seq)) end
         errorPrint("event queue full (%d): dropped the %d oldest event(s), they are missing in the panel", MAX_EVENTS, dropped)
     end
 end
@@ -88,10 +96,12 @@ function EventQueue.push(path, label, payload)
     trimOverflow()
 end
 
+--- The entry, or nil and "missing" (nothing stored) or "broken" (stored but not an entry).
 local function readEntry(seq)
     local raw = GetResourceKvpString(KVP_ENTRY:format(seq))
-    local ok, entry = pcall(json.decode, raw or "")
-    if not raw or not ok or type(entry) ~= "table" or not entry.path or not entry.body then return nil end
+    if not raw or raw == "" then return nil, "missing" end
+    local ok, entry = pcall(json.decode, raw)
+    if not ok or type(entry) ~= "table" or not entry.path or not entry.body then return nil, "broken" end
     return entry
 end
 
@@ -121,8 +131,13 @@ end
 --- "done" when the head is finished (accepted or refused for good), "retry" to try again later.
 local function sendHead()
     local seq = head
-    local entry = readEntry(seq)
-    if not entry then
+    local entry, problem = readEntry(seq)
+    if problem == "missing" then
+        -- nothing stored at the head: a stop between deleting a sent entry and saving the head leaves such a hole
+        consolePrint("event queue: entry %d is missing (most likely sent right before the last stop), skipped", seq)
+        popHead(seq)
+        return "done"
+    elseif problem then
         errorPrint("event queue: entry %d is not readable, dropped", seq)
         popHead(seq)
         return "done"

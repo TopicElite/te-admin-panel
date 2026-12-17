@@ -102,8 +102,8 @@ Limits: 10 new requests per hour, 20 open requests per token.
 |---|---|---|
 | `GET`, `POST /changelog-entries` | `changelog:entries` | open lines of the next changelog; add one (`text`, `category`, `changeType`, `internal`) |
 | `PATCH`, `DELETE /changelog-entries/{id}` | `changelog:entries` | change or drop a line |
-| `GET`, `POST /panel-changelog` | `panel-changelog:write` | entries of the panel changelog (`title`, `category`, `version`, `body`) |
-| `PATCH`, `DELETE /panel-changelog/{id}` | `panel-changelog:write` | change or delete one |
+| `GET`, `POST /panel-changelog` | `panel-changelog:write` | entries of the panel changelog (`title`, `category`, `version`, `body`; read-only `translations` per language tag, e.g. `{"de": {"title", "body"}}`) |
+| `PATCH`, `DELETE /panel-changelog/{id}` | `panel-changelog:write` | change or delete one (`title`/`body` are the base text, translations stay) |
 
 ### Items, shops, buy-back and crafting { #inventory }
 
