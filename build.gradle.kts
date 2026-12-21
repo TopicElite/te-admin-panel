@@ -21,7 +21,7 @@ repositories {
 }
 
 dependencies {
-    implementation("net.dv8tion:JDA:6.7.0")
+    implementation("net.dv8tion:JDA:6.8.0")
 
     // Twitch (Helix + ClientHelper polling for live and title events)
     implementation("com.github.twitch4j:twitch4j:1.27.0")
