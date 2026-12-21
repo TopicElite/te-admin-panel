@@ -71,7 +71,7 @@ dependencies {
     implementation("io.github.java-diff-utils:java-diff-utils:4.18")
     // File access on game servers over SFTP (gameserver/ssh/SftpConnector): no shell or GNU tools needed on the server,
     // so the OpenSSH server of Windows works too. Ed25519 keys (the usual host and user keys) need the EdDSA provider.
-    implementation("org.apache.sshd:sshd-sftp:2.20.1")
+    implementation("org.apache.sshd:sshd-sftp:2.21.0")
     implementation("net.i2p.crypto:eddsa:0.3.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core")
 
