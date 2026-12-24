@@ -33,6 +33,8 @@ function runSh(jars, current) {
         fs.chmodSync(path.join(bin, 'id'), 0o755);
         const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
         delete env.PANEL_DATA_DIR;
+        // A runner with JAVA_HOME would start the real java instead of the stub on PATH.
+        delete env.JAVA_HOME;
         const res = spawnSync('sh', [path.join(dir, 'start.sh')], { cwd: dir, env, encoding: 'utf8' });
         const chosen = /JAR=(.*)/.exec(res.stdout);
         // start.sh passes the full path: the JAR may sit in the app folder or next to the script.
