@@ -54,7 +54,7 @@ services:
   # SPRING_DATASOURCE_URL.
   # ------------------------------------------------------------------------------------------
   mariadb:
-    image: mariadb:11.4
+    image: mariadb:11.8
     restart: unless-stopped
     environment:
       MARIADB_DATABASE: ${PANEL_DB_NAME:-admin_panel}
@@ -107,7 +107,7 @@ services:
   # ------------------------------------------------------------------------------------------
   # Game database. oxmysql only speaks MySQL/MariaDB.
   fivem-db:
-    image: mariadb:11.4
+    image: mariadb:11.8
     restart: unless-stopped
     profiles: ["fivem"]
     environment:
@@ -184,7 +184,7 @@ services:
       - qbcore-initdb:/initdb
 
   qbcore-db:
-    image: mariadb:11.4
+    image: mariadb:11.8
     restart: unless-stopped
     profiles: ["qbcore"]
     environment: &framework-db-env
@@ -241,7 +241,7 @@ services:
       - qbox-initdb:/initdb
 
   qbox-db:
-    image: mariadb:11.4
+    image: mariadb:11.8
     restart: unless-stopped
     profiles: ["qbox"]
     environment:
