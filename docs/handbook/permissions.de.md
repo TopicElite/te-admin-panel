@@ -115,6 +115,7 @@ Live-Server. Die Bezeichnung ist für beide gleich.
 | `canUseTxAdminConsoleTest` · `canUseTxAdminConsoleLive` | Befehle in die Konsole eingeben | Befehle laufen ohne Rückfrage auf dem Server, jeder wird protokolliert; schließt Mitlesen ein |
 | `canViewTxAdminLogsTest` · `canViewTxAdminLogsLive` | Logs & Panel-Protokoll ansehen | Server-Log, txAdmin-Aktionen, System-Log und Panel-Protokoll |
 | `canManageTxAdminConfigsTest` · `canManageTxAdminConfigsLive` | Configs: alle Dateien, anlegen, Zugriff vergeben (nur Admin vergibt) | alle `.cfg` des Servers sehen und bearbeiten (auch Geheimnisse), neue anlegen, Zugriff je Datei vergeben; ohne das Recht nur die freigegebenen Dateien; nur Admin vergibt |
+| `canUpdateResourcesTest` · `canUpdateResourcesLive` | te-Resources aktualisieren (nur Admin vergibt) · te-Resource-Updates auf Live übernehmen (nur Admin vergibt) | Seite **Updates**: eine te-Resource auf einem Testserver aus dem offiziellen Release aktualisieren, mit Backup und Rückweg, danach das getestete Update auf Live übernehmen; ein sofortiger Neustart der Resource braucht zusätzlich *Resources steuern*; nur Admin vergibt |
 | `canManageMaintenance` | Wartungsmodus verwalten (Server dieses Panels) | Reiter Wartungsmodus beim Hauptserver: ein- und ausschalten, Texte, Freigaben; braucht kein weiteres txAdmin-Recht |
 
 ### Aktivitäten { #rights-activity }
@@ -304,8 +305,8 @@ solange dieser Charakter eingeloggt ist.
 | Werkzeuge | `canDevlaser` | Dev Laser | Dev Laser und Prop Editor |
 | Werkzeuge | `canCopyvector` | Vector kopieren | Position als Vector3 oder Vector4 kopieren |
 | Werkzeuge | `canCopyheading` | Heading kopieren | Blickrichtung kopieren |
-| Editoren | `canEditjobs` | Jobscreator | Reiter **Jobs**: Jobs, Ränge, Einstellungen und Standorte im Spiel pflegen, sofort wirksam; löschen nur im Panel |
-| Editoren | `canEditworld` | Welt: Blips, NPCs, Fahrstühle | Reiter **Welt**: Blips, NPCs und Fahrstühle im Spiel pflegen, sofort wirksam; löschen nur im Panel |
+| Editoren | `canEditjobs` | Jobscreator | **Jobs** in der unteren Leiste: der Job-Editor von `te_jobs` im Menü, für Jobs, Ränge, Einstellungen und Standorte im Spiel, sofort wirksam; löschen nur mit dessen ACE oder im Panel |
+| Editoren | `canEditworld` | Welt: Blips, NPCs, Fahrstühle | **Welt** in der unteren Leiste: Editor für Blips, NPCs und Fahrstühle im Menü, sofort wirksam; löschen nur mit dem Server-Recht `command.world` oder im Panel |
 
 ## Welches Recht schaltet welche Seite frei? { #pages data-rights="admin canChangePermission" }
 

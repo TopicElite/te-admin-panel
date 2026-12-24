@@ -111,7 +111,7 @@
                               th:text="${statusLabel + ': ' + view.countOf(st)}"></span>
                     </div>
                     <form th:action="@{/fivem/items/database/{key}/import(key=${selected.key})}" method="post">
-                        <table class="data-table" th:unless="${#lists.isEmpty(view.rows)}">
+                        <div class="user-table-container" th:unless="${#lists.isEmpty(view.rows)}"><table class="user-table">
                             <thead><tr>
                                 <th scope="col" th:text="#{inventory.db.items.col.take}">Übernehmen</th>
                                 <th scope="col" th:text="#{inventory.db.items.col.name}">Name</th>
@@ -133,7 +133,7 @@
                                     <td th:text="${r.revision ?: ''}"></td>
                                 </tr>
                             </tbody>
-                        </table>
+                        </table></div>
                         <p th:if="${#lists.isEmpty(view.rows)}" class="t-body t-muted" th:text="#{inventory.db.items.empty}">Noch keine Items und keine Rückmeldung von te_bridge.</p>
                         <div th:unless="${#lists.isEmpty(view.importable)}" style="margin-top:12px;">
                             <p class="t-body" style="margin:0 0 8px;" th:text="#{inventory.db.items.import.hint('data/items.lua', 'data/te_own_items.lua')}"></p>
@@ -144,7 +144,7 @@
 
                 <div class="panel-card panel-card--padded" style="margin-bottom: 20px;" th:unless="${#lists.isEmpty(view.actions)}">
                     <h2 class="t-body t-muted" style="margin:0 0 8px;text-transform:uppercase;" th:text="#{inventory.db.actions.heading}">Aufträge an te_bridge</h2>
-                    <table class="data-table">
+                    <div class="user-table-container"><table class="user-table">
                         <thead><tr>
                             <th scope="col">#</th>
                             <th scope="col" th:text="#{inventory.db.actions.col.action}">Aktion</th>
@@ -163,13 +163,13 @@
                                 <td th:text="${a.result}"></td>
                             </tr>
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
             </th:block>
 
             <div class="panel-card panel-card--padded" style="margin-bottom: 20px;" th:unless="${#lists.isEmpty(history)}">
                 <h2 class="t-body t-muted" style="margin:0 0 8px;text-transform:uppercase;" th:text="#{inventory.db.history.heading}">Verlauf</h2>
-                <table class="data-table">
+                <div class="user-table-container"><table class="user-table">
                     <thead><tr>
                         <th scope="col" th:text="#{inventory.db.items.col.revision}">Revision</th>
                         <th scope="col" th:text="#{inventory.db.history.col.time}">Zeit</th>
@@ -196,7 +196,7 @@
                                 </form></td>
                         </tr>
                     </tbody>
-                </table>
+                </table></div>
             </div>
         </th:block>
     </main>

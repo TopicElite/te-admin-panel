@@ -127,6 +127,23 @@ and **Individual ACEs**, with search and filters, read-only.
 | IC permissions (IC menu groups) | In the game, IC menu | Actions in the staff menu |
 | ACE permissions (FiveM groups) | FiveM server | Commands, resources and everything FiveM checks via ACE |
 
+## Several servers { #server-scope data-rights="canChangePermission canManageICMenuRights canManageFivemRights" }
+
+If the panel runs a live and a test server, each tool, IC menu and FiveM group has a card **Applies on**:
+*All servers* (the default), *Live servers only*, *Test servers only* or *Selected servers*. Tick the
+servers for the last choice; a server added later is not covered until you tick it. *Selected servers* with nothing
+ticked is not saved; the form shows a message instead.
+
+On a server outside the scope the group does not count in the game:
+
+- **Tool group**: the member is an ordinary player there, without staff menu and without ban or warn from
+  the game. The panel permissions in the browser stay.
+- **IC menu group**: no IC permissions and no duty requirement there; IC permissions given to the member or a
+  character directly still apply.
+- **FiveM group**: nobody gets the group and its ACEs there. The default group always applies on every server.
+
+Admins and owners count everywhere. Every change is in the audit log.
+
 ## ACE templates { #ace-templates data-rights="canManageFivemRights" }
 
 Under **Templates → ACE templates** you create frequently used ACEs once: **name**, **ACE**, **value** (allow/deny)

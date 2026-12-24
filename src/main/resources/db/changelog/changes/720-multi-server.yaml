@@ -1,0 +1,135 @@
+# Several servers in one panel (docs/servers.md): every configured server gets rights from the panel, player
+# data stays with the main server. Groups get a scope (server_scope: ALL, LIVE, TEST, SERVERS + list of servers);
+# existing groups stay ALL. Per server: check bans on connect, take team actions (both on, as before for the
+# main server). 720–729 = several servers.
+databaseChangeLog:
+  - changeSet:
+      id: 720-game_server-multi_server_switches
+      author: te-admin-panel
+      changes:
+        - addColumn:
+            tableName: game_server
+            columns:
+              - column:
+                  name: enforce_bans
+                  type: ${type.boolean}
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: record_team_actions
+                  type: ${type.boolean}
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+  - changeSet:
+      id: 720-tool_permission_group_server
+      author: te-admin-panel
+      comment: Servers a group with server_scope SERVERS applies on
+      changes:
+        - addColumn:
+            tableName: tool_permission_groups
+            columns:
+              - column:
+                  name: server_scope
+                  type: VARCHAR(16)
+                  defaultValue: ALL
+                  constraints:
+                    nullable: false
+        - createTable:
+            tableName: tool_permission_group_server
+            columns:
+              - column: { name: tool_permission_group_id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: game_server_id, type: BIGINT, constraints: { nullable: false } }
+        - addPrimaryKey:
+            tableName: tool_permission_group_server
+            columnNames: tool_permission_group_id, game_server_id
+            constraintName: pk_tool_permission_group_server
+        - addForeignKeyConstraint:
+            baseTableName: tool_permission_group_server
+            baseColumnNames: tool_permission_group_id
+            referencedTableName: tool_permission_groups
+            referencedColumnNames: id
+            constraintName: fk_tool_group_server_group
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: tool_permission_group_server
+            baseColumnNames: game_server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_tool_group_server_server
+            onDelete: CASCADE
+  - changeSet:
+      id: 720-ic_permission_group_server
+      author: te-admin-panel
+      comment: Servers a group with server_scope SERVERS applies on
+      changes:
+        - addColumn:
+            tableName: ic_permission_groups
+            columns:
+              - column:
+                  name: server_scope
+                  type: VARCHAR(16)
+                  defaultValue: ALL
+                  constraints:
+                    nullable: false
+        - createTable:
+            tableName: ic_permission_group_server
+            columns:
+              - column: { name: ic_permission_group_id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: game_server_id, type: BIGINT, constraints: { nullable: false } }
+        - addPrimaryKey:
+            tableName: ic_permission_group_server
+            columnNames: ic_permission_group_id, game_server_id
+            constraintName: pk_ic_permission_group_server
+        - addForeignKeyConstraint:
+            baseTableName: ic_permission_group_server
+            baseColumnNames: ic_permission_group_id
+            referencedTableName: ic_permission_groups
+            referencedColumnNames: id
+            constraintName: fk_ic_group_server_group
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: ic_permission_group_server
+            baseColumnNames: game_server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_ic_group_server_server
+            onDelete: CASCADE
+  - changeSet:
+      id: 720-config_fivem_group_server
+      author: te-admin-panel
+      comment: Servers a group with server_scope SERVERS applies on
+      changes:
+        - addColumn:
+            tableName: config_fivem_groups
+            columns:
+              - column:
+                  name: server_scope
+                  type: VARCHAR(16)
+                  defaultValue: ALL
+                  constraints:
+                    nullable: false
+        - createTable:
+            tableName: config_fivem_group_server
+            columns:
+              - column: { name: fivem_group_id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: game_server_id, type: BIGINT, constraints: { nullable: false } }
+        - addPrimaryKey:
+            tableName: config_fivem_group_server
+            columnNames: fivem_group_id, game_server_id
+            constraintName: pk_config_fivem_group_server
+        - addForeignKeyConstraint:
+            baseTableName: config_fivem_group_server
+            baseColumnNames: fivem_group_id
+            referencedTableName: config_fivem_groups
+            referencedColumnNames: id
+            constraintName: fk_fivem_group_server_group
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: config_fivem_group_server
+            baseColumnNames: game_server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_fivem_group_server_server
+            onDelete: CASCADE

@@ -51,7 +51,7 @@ interface PanelSettingRepository : JpaRepository<PanelSetting, String>
  * configuration (subjects in `TicketConfigAuditTrail`), or a change to a character in the game database whose player
  * has no panel user for the note (subject `character:<key>`, `GameDataAuditTrail`).
  */
-enum class AuditKind { SETTING, MODULE, ADMIN, SETUP, RECOVERY, DISCORD, SERVER, INTEGRATION, DISCORD_TEMPLATE, LOGIN, RIGHTS, TICKETS, TEAM, GAME_DATA }
+enum class AuditKind { SETTING, MODULE, ADMIN, SETUP, RECOVERY, DISCORD, SERVER, INTEGRATION, DISCORD_TEMPLATE, LOGIN, RIGHTS, TICKETS, TEAM, GAME_DATA, UPDATE }
 
 /**
  * Read-only audit log of settings, module switches, servers, admin grants, rights, setup and recovery.

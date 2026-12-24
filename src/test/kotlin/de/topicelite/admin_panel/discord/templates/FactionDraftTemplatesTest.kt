@@ -5,8 +5,8 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
 /**
- * The faction announcement drafts moved from the code into the templates `FACTION_*`: the German default renders the
- * text the code wrote before, and optional parts drop with their line.
+ * The faction announcement drafts come from the templates `FACTION_*`: the German default renders the expected text,
+ * and optional parts drop with their line.
  */
 class FactionDraftTemplatesTest {
 

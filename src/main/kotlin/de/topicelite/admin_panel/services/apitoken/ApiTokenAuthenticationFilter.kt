@@ -35,7 +35,7 @@ class ApiTokenAuthenticationFilter(
         val raw = header?.takeIf { it.length > 7 && it.regionMatches(0, "Bearer ", 0, 7, ignoreCase = true) }
             ?.substring(7)?.trim()
         if (raw == null) {
-            ApiErrors.write(response, 401, "MISSING_TOKEN", "Header „Authorization: Bearer tep_…“ fehlt.")
+            ApiErrors.write(response, 401, "MISSING_TOKEN", "The header “Authorization: Bearer tep_…” is missing.")
             return
         }
 
@@ -52,7 +52,7 @@ class ApiTokenAuthenticationFilter(
                 if (retryAfter != null) {
                     record(principal.tokenId, request.method, path, 429, ip, userAgent, detail = "RATE_LIMITED")
                     response.setHeader(HttpHeaders.RETRY_AFTER, retryAfter.toString())
-                    ApiErrors.write(response, 429, "RATE_LIMITED", "Zu viele Anfragen. In $retryAfter s erneut versuchen.")
+                    ApiErrors.write(response, 429, "RATE_LIMITED", "Too many requests. Try again in $retryAfter s.")
                     return
                 }
                 val context = SecurityContextHolder.createEmptyContext()

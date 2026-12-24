@@ -1,6 +1,7 @@
 -- te_bridge/imports/vehicledb.lua outside of FiveM: tokens, owner column and insert values per framework.
 -- Start from the repository root: lua5.3 src/test/lua/vehicledb_test.lua
 
+local fx = dofile("src/test/lua/fx_exports.lua")   -- calls between resources lose what FiveM loses
 local failures = 0
 local function check(ok, what)
     io.write((ok and "ok   " or "FAIL ") .. what .. "\n")
@@ -14,10 +15,10 @@ GetGameTimer = function() return 100000 end
 GetHashKey = function(model) return #model end
 CreateThread = function(fn) fn() end
 Wait = function() end
-exports = { te_bridge = {
+exports = fx.exports({ te_bridge = {
     getVehicleSchema = function() return bridgeSchema end,
     getVehicleOwnerValues = function() return ownerValues end,
-} }
+} })
 local function record(sql, params, cb)
     queries[#queries + 1] = sql
     if cb then cb({}) end

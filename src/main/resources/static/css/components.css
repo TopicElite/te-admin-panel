@@ -529,6 +529,13 @@
 }
 .filter-bar--flush { margin-bottom: 0; }
 .filter-bar > .form-group { margin: 0; }
+/* One height for select, text field and button: each has its own by nature, and the row looked uneven. */
+.filter-bar > .form-group > select,
+.filter-bar > .form-group > input:is(.form-input, .search-input),
+.filter-bar > .btn:not(.btn-sm),
+.filter-bar > .filter-bar__actions > .btn:not(.btn-sm) {
+    min-height: calc(var(--te-t-ui) * 1.35 + 2 * var(--te-field-py) + 2px);
+}
 .filter-bar__actions {
     display: flex;
     gap: 8px;
@@ -562,8 +569,8 @@
 /* Table with few columns in a card: fits the width instead of scrolling sideways (otherwise the last
    column, e.g. a switch, lies outside the view). */
 .user-table--fit { min-width: 0; }
-/* Text cells break between words only: "anywhere" also lowered the minimum width, so the table squeezed a column
-   until short names broke mid-word (`Charakter|e` in the module table). Code cells (.mono: paths, column names
+/* Text cells break between words only: "anywhere" also lowers the minimum width, so the table would squeeze a
+   column until short names break mid-word. Code cells (.mono: paths, column names
    without spaces) may still break anywhere. */
 .user-table--fit td { overflow-wrap: break-word; }
 .user-table--fit td.mono, .user-table--fit td .mono { overflow-wrap: anywhere; }
@@ -1340,6 +1347,8 @@ label.form-checkbox { display: flex; margin-bottom: 0; }
 
     .user-table td.cell-actions { padding-top: 7px; }
     .user-table td.cell-actions::before { display: none; }
+    /* A card reads top to bottom: right-aligned numbers would sit apart from their label and the other fields. */
+    .user-table td.te-num--right { text-align: left; }
 
     .status-badge { padding: 2px 7px; font-size: var(--te-t-caps); }
     .status-badge.count { float: none; display: inline-block; padding: 3px 8px; font-size: var(--te-t-body); }
@@ -1948,7 +1957,7 @@ dialog.te-palette::backdrop {
 .t-sub   { color: var(--te-fg-2); }
 .t-muted { color: var(--te-fg-3); }
 /* Values that must stay on one line in a narrow table column (timestamps, names): at mid width a squeezed
-   column broke "2026-12-15 17:15:21" into three lines. */
+   column would break a timestamp into three lines. */
 .t-nowrap { white-space: nowrap; }
 /* Long values without spaces (URLs, keys, JSON) may break anywhere instead of widening their table. */
 .t-break { overflow-wrap: anywhere; }
@@ -2043,6 +2052,8 @@ dialog.te-palette::backdrop {
 .update-card__resources { margin: 6px 0 0; padding-left: 18px; }
 .update-card__resources li { overflow-wrap: anywhere; }
 .update-card__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.update-card__command { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; }
+.update-card__command pre { flex: 1 1 auto; min-width: 0; margin: 0; padding: 8px 10px; overflow-x: auto; white-space: pre; border: 1px solid var(--te-line-soft); border-radius: var(--te-r-ctrl); background: var(--te-sunk); }
 .update-card__actions form { margin: 0; }
 
 .guide-summary { list-style: none; margin: 0; padding: 0; }
@@ -2241,4 +2252,107 @@ dialog.te-palette::backdrop {
     padding: 6px;
     object-fit: contain;
     background: var(--bg-inset);
+}
+
+/* JSON editor (static/js/json-editor.js) over textarea[data-json-editor]. The coloured layer lies below the text
+   field and must set every glyph at the same place: .json-input and the layer share font, size, line height,
+   padding and tab size, and no token changes weight or slant. */
+textarea.json-input,
+.json-editor__layer,
+.json-editor__gutter {
+    margin: 0;
+    padding: 10px 12px;
+    font-family: var(--te-mono);
+    font-size: var(--te-t-body);
+    line-height: 20px;
+    letter-spacing: 0;
+    tab-size: 4;
+    font-variant-ligatures: none;
+    font-kerning: none;
+}
+textarea.json-input { width: 100%; resize: vertical; }
+.json-editor__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-bottom: 8px;
+}
+.json-editor__bar .text-hint { margin: 0; }
+.json-editor__box {
+    display: flex;
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+}
+.json-editor__box:focus-within { border-color: var(--accent); }
+.json-editor.is-bad .json-editor__box { border-color: color-mix(in srgb, var(--te-bad) 60%, var(--te-line)); }
+.json-editor__gutter {
+    box-sizing: content-box;
+    flex: none;
+    padding: 0 8px 0 0;
+    overflow: hidden;
+    text-align: right;
+    color: var(--te-fg-3);
+    border-right: 1px solid var(--border);
+    user-select: none;
+}
+.json-editor__field { position: relative; flex: 1; min-width: 0; }
+.json-editor__field > textarea.json-input {
+    position: relative;
+    display: block;
+    min-height: 120px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: transparent;
+    caret-color: var(--te-fg);
+    white-space: pre;
+    overflow: auto;
+}
+.json-editor__field > textarea.json-input:focus-visible { outline-offset: -2px; }
+.json-editor__field > textarea.json-input::selection {
+    color: transparent;
+    background: color-mix(in srgb, var(--te-info) 32%, transparent);
+}
+.json-editor__layer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    white-space: pre;
+    color: var(--te-fg-2);
+}
+.json-editor__layer { padding-top: 0; padding-bottom: 0; }
+.json-editor__shift { width: max-content; min-width: 100%; }
+.json-editor__line,
+.json-editor__no { height: 20px; }
+.json-editor__line.is-bad { background: color-mix(in srgb, var(--te-bad) 18%, transparent); }
+.json-editor__no.is-bad { color: var(--te-bad-text); font-weight: 600; }
+.jsx-key   { color: var(--te-info-text); }
+.jsx-str   { color: var(--te-ok-text); }
+.jsx-num   { color: var(--te-warn-text); }
+.jsx-lit   { color: color-mix(in srgb, var(--te-series-5) 50%, var(--te-fg)); }
+.jsx-punct { color: var(--te-fg-3); }
+.jsx-bad   { color: var(--te-bad-text); text-decoration: underline wavy; }
+/* The text field shows its own text again: a very long line, or colours forced by the system. */
+.json-editor.is-plain .json-editor__field > textarea.json-input,
+.json-editor.is-plain .json-editor__field > textarea.json-input::selection { color: var(--te-fg); }
+@media (forced-colors: active) {
+    .json-editor__layer { display: none; }
+    .json-editor__field > textarea.json-input,
+    .json-editor__field > textarea.json-input::selection { color: FieldText; }
+}
+.json-editor__status { margin: 6px 0 0; min-height: 20px; }
+.json-editor__plain { margin: 0; }
+.json-editor__jump {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--te-bad-text);
+    font-size: var(--te-t-body);
+    text-align: left;
+    text-decoration: underline;
+    cursor: pointer;
 }

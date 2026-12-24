@@ -11,6 +11,7 @@ RunningResources = {}
 
 local running = {}      -- [name] = version or false
 local minimums = {}     -- [name] = te_bridge_min of the manifest
+local folders = {}      -- [name] = path below the resources folder, for one-click updates in the panel
 local warned = {}       -- [name .. "@" .. version .. ">" .. min] = true: one line per start of a resource state
 local MAX = 2000        -- the panel reads no more
 local PUSH_DELAY_MS = 15000
@@ -45,10 +46,31 @@ local function check(name)
     print(("^1[te_bridge] %s needs te_bridge >= %s, this is %s — update te_bridge^0"):format(who, min, BridgeVersion))
 end
 
+--- Path of the resource relative to the server's resources folder (`[te]/te_garage`), nil when it lies outside of
+--- one. The panel reaches the server's files by that folder, not by the absolute path of this host, which it may see
+--- under another name (SSH user, container mount).
+function RunningResources.folderOf(path)
+    if type(path) ~= "string" or path == "" then return nil end
+    path = path:gsub("\\", "/")
+    local rest
+    local from = 1
+    while true do
+        local s, e = path:find("/resources/", from, true)
+        if not s then break end
+        rest, from = path:sub(e + 1), e
+    end
+    if not rest or rest == "" or #rest > 200 then return nil end
+    for part in rest:gmatch("[^/]+") do
+        if part == ".." or part == "." then return nil end
+    end
+    return (rest:gsub("/+$", ""))
+end
+
 local function remember(name)
     if type(name) == "string" and name ~= "" then
         running[name] = versionOf(name)
         minimums[name] = minimumOf(name)
+        folders[name] = RunningResources.folderOf(GetResourcePath(name))
         check(name)
     end
 end
@@ -62,14 +84,15 @@ function RunningResources.scan()
     end
 end
 
---- { { name, version, bridgeMin, compatible }, ... } sorted by name; version nil when the manifest has none, bridgeMin
---- and compatible nil without a te_bridge_min entry (compatible also when a version is unreadable).
+--- { { name, version, bridgeMin, compatible, folder }, ... } sorted by name; version nil when the manifest has none,
+--- bridgeMin and compatible nil without a te_bridge_min entry (compatible also when a version is unreadable), folder nil
+--- outside of a resources folder.
 function RunningResources.list()
     local list = {}
     for name, version in pairs(running) do
         local min = minimums[name]
         list[#list + 1] = { name = name, version = version or nil, bridgeMin = min,
-            compatible = RunningResources.compatible(min, BridgeVersion) }
+            compatible = RunningResources.compatible(min, BridgeVersion), folder = folders[name] }
     end
     table.sort(list, function(a, b) return a.name < b.name end)
     while #list > MAX do list[#list] = nil end
@@ -107,6 +130,7 @@ end
 AddEventHandler("onResourceStop", function(name)
     running[name] = nil
     minimums[name] = nil
+    folders[name] = nil
     schedulePush()
 end)
 

@@ -49,6 +49,14 @@ function TESchema.baseType(definition)
     return ALIASES[word] or word
 end
 
+-- MariaDB stores JSON as LONGTEXT with a JSON_VALID check, so information_schema reports longtext for a json column.
+local SAME = { json = { longtext = true } }
+
+--- Whether a column of type `actual` (information_schema) is what `wanted` (baseType) asks for.
+function TESchema.sameType(wanted, actual)
+    return wanted == actual or (SAME[wanted] ~= nil and SAME[wanted][actual] == true)
+end
+
 --- A new run. log = { error, warn, info } with string.format arguments; missing ones print to the console.
 function TESchema.new(log)
     log = log or {}
@@ -125,7 +133,7 @@ function TESchema:ensureColumns(tableName, columns, options)
         if not actual then
             success = self:run(('column %s.%s created'):format(tableName, column.name),
                 ('ALTER TABLE `%s` ADD COLUMN `%s` %s'):format(tableName, column.name, column.definition)) and success
-        elseif wanted and actual ~= wanted then
+        elseif wanted and not TESchema.sameType(wanted, actual) then
             self.log.warn('column %s.%s is %s, expected %s – kept as it is%s', tableName, column.name, actual,
                 wanted, (options and options.foreign) and ' (it belongs to the table of another script)' or '')
         end

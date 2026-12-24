@@ -98,7 +98,7 @@ data class ImportPreview(
 
     /**
      * Examples of [outcome] for the template. Not `samples[o]` there: SpEL reads a bare word in the
-     * index as a string key ("o"), so the lookup failed and the preview page broke.
+     * index as a string key ("o"), so the lookup would fail and the preview page break.
      */
     fun samplesOf(outcome: RecordOutcome): List<SampleRow> = samples[outcome].orEmpty()
     val kinds: List<ImportKind> get() = counts.keys.sortedBy { it.ordinal }

@@ -21,8 +21,8 @@ enum class ImportSource(val defaultPrefix: String, override val labelKey: String
     TXADMIN("[Import txAdmin]", "import.source.txadmin"),
     DISCORD("[Import Discord]", "import.source.discord"),
     /**
-     * Former anti-cheat follow-up import. Kept only so that older batches still
-     * load, show their source and can be undone; nothing creates such a batch any more.
+     * Anti-cheat follow-up import. Only so that existing batches load, show their
+     * source and can be undone; nothing creates such a batch.
      */
     ANTICHEAT("[Import Anti-Cheat]", "import.source.anticheat"),
     FILE("[Import]", "import.source.file"),

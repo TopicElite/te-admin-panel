@@ -1,4 +1,5 @@
--- Exports (panel through te_staff, te_staff tab "World"). The caller checks permissions.
+-- Write paths and exports (panel, other resources; server/admin.lua uses the same functions for the editor in the
+-- game). The caller checks permissions.
 
 local actorId = TeWorld.actorId
 
@@ -9,7 +10,8 @@ local function list(kind)
     return out
 end
 
-local function GetAll()
+--- All records as lists plus the population.
+function TeWorld.getAll()
     TeWorld.awaitLoaded()
     return { blips = list('blip'), npcs = list('npc'), elevators = list('elevator'), population = TeWorld.populationPayload() }
 end
@@ -20,7 +22,8 @@ local function populationActor(actor)
     return actorId(actor)
 end
 
-local function SetPopulation(input, actor)
+---@return table|nil values, string|nil reason
+function TeWorld.setPopulation(input, actor)
     if type(input) ~= 'table' then return nil, 'bad_data' end
     TeWorld.awaitLoaded()
     local v, reason = TeWorldClean.population(input)
@@ -35,7 +38,7 @@ local function SetPopulation(input, actor)
 end
 
 ---@return table|nil value, string|nil reason
-local function upsert(kind, input, actor)
+function TeWorld.upsert(kind, input, actor)
     if type(input) ~= 'table' then return nil, 'bad_data' end
     TeWorld.awaitLoaded()
     local records = TeWorld.Data[kind]
@@ -49,7 +52,8 @@ local function upsert(kind, input, actor)
     return v
 end
 
-local function delete(kind, id, actor)
+---@return boolean done, string|nil reason
+function TeWorld.delete(kind, id, actor)
     id = tonumber(id)
     local records = TeWorld.Data[kind]
     if not id or not records[id] then return false, 'not_found' end
@@ -71,14 +75,14 @@ local function exported(fn)
 end
 
 local function upsertOf(kind)
-    return exported(function(v, actor) return upsert(kind, v, actor) end)
+    return exported(function(v, actor) return TeWorld.upsert(kind, v, actor) end)
 end
 
 local function deleteOf(kind)
-    return exported(function(id, actor) return delete(kind, id, actor) end)
+    return exported(function(id, actor) return TeWorld.delete(kind, id, actor) end)
 end
 
-exports('GetAll', GetAll)
+exports('GetAll', TeWorld.getAll)
 exports('UpsertBlip', upsertOf('blip'))
 exports('DeleteBlip', deleteOf('blip'))
 exports('UpsertNpc', upsertOf('npc'))
@@ -89,4 +93,4 @@ exports('GetPopulation', function()
     TeWorld.awaitLoaded()
     return TeWorld.populationPayload()
 end)
-exports('SetPopulation', exported(SetPopulation))
+exports('SetPopulation', exported(TeWorld.setPopulation))

@@ -2,6 +2,7 @@ package de.topicelite.admin_panel.scriptmodules.jobs
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import de.topicelite.admin_panel.configchannel.ConfigNotifier
 import de.topicelite.admin_panel.i18n.PanelMessages
 import de.topicelite.admin_panel.services.fivem.DefaultJobSource
 import de.topicelite.admin_panel.services.fivem.FiveMMySQLService
@@ -124,13 +125,17 @@ data class JobRulesForm(
 )
 
 /**
- * Reads and writes `te_jobs_settings` in the game database. The panel writes the column `panel_value` directly:
- * te_jobs reads it at the start and every 10 seconds, checks it again and keeps the file value for anything it
- * refuses. There is no route over te_bridge for this, and a setting is not held anywhere else in memory.
+ * Reads and writes `te_jobs_settings` in the game database. The panel writes the column `panel_value` directly and
+ * then tells te_bridge ([ConfigNotifier], block `te_jobs/settings`); te_jobs reads the column on that notice, checks
+ * it again, keeps the file value for anything it refuses and compares again every few minutes in case a notice got
+ * lost. A setting is not held anywhere else in memory.
  * A value equal to the file value is stored as NULL, so a later change in `config.lua` counts again.
  */
 @Service
-class JobRulesService(private val fiveMMySQLService: FiveMMySQLService) {
+class JobRulesService(
+    private val fiveMMySQLService: FiveMMySQLService,
+    private val notifier: ConfigNotifier,
+) {
     private val mapper = jacksonObjectMapper()
 
     /** `null` = game database not reachable. */
@@ -175,7 +180,7 @@ class JobRulesService(private val fiveMMySQLService: FiveMMySQLService) {
         val files = fiveMMySQLService.onQuery("SELECT name, file_value FROM te_jobs_settings") { rs ->
             buildMap<String, JsonNode?> { while (rs.next()) put(rs.getString("name"), parse(rs.getString("file_value"))) }
         } ?: return false
-        return fiveMMySQLService.inTransaction { conn ->
+        val saved = fiveMMySQLService.inTransaction { conn ->
             wanted.forEach { (key, value) ->
                 val node = mapper.valueToTree<JsonNode>(value)
                 val panelValue = if (files[key] == node) null else mapper.writeValueAsString(node)
@@ -186,16 +191,26 @@ class JobRulesService(private val fiveMMySQLService: FiveMMySQLService) {
             }
             true
         } ?: false
+        if (saved) notifier.notifyCurrent(RESOURCE, BLOCK, actor)
+        return saved
     }
 
     /** All panel values back to NULL: the values from `config.lua` count again. */
-    fun reset(actor: String): Boolean =
-        fiveMMySQLService.onUpdatePreparedCount(
+    fun reset(actor: String): Boolean {
+        val done = fiveMMySQLService.onUpdatePreparedCount(
             "UPDATE te_jobs_settings SET panel_value = NULL, updated_by = ? WHERE panel_value IS NOT NULL", actor.take(100)
         ) >= 0
+        if (done) notifier.notifyCurrent(RESOURCE, BLOCK, actor)
+        return done
+    }
 
     private fun parse(json: String?): JsonNode? =
         json?.let { runCatching { mapper.readTree(it) }.getOrNull() }?.takeUnless { it.isNull || it.isMissingNode }
+
+    private companion object {
+        const val RESOURCE = "te_jobs"
+        const val BLOCK = "settings"
+    }
 }
 
 /**

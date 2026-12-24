@@ -1,5 +1,5 @@
--- Routes the bridge answers itself, without te_staff: health, panel check, vehicles, immigration, multijob and
--- the online characters with their job.
+-- Routes the bridge answers itself, without te_staff: health, panel check, vehicles, immigration, multijob, the
+-- online characters with their job and the UI theme push.
 -- Signature and IP are checked in server/core/http.lua before a route runs.
 
 local function trimmed(value)
@@ -167,4 +167,11 @@ Http.route("GET", "^/v1/jobs/online", function(_, response)
     -- json.encode({}) gives an empty object, which the panel does not read as a list
     if #characters == 0 then return Http.sendRaw(response, 200, '{"characters":[]}') end
     Http.sendJson(response, 200, { characters = characters })
+end)
+
+--- The panel changed the UI theme (Settings → Game UI): fetch it again (server/panel/uitheme.lua). The
+--- answer does not wait for the fetch.
+Http.route("GET", "^/v1/ui/theme", function(_, response)
+    UiThemeSync.refresh()
+    Http.sendJson(response, 200, { ok = true })
 end)

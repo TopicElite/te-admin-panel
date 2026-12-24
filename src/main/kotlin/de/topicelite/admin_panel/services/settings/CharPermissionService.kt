@@ -1,5 +1,7 @@
 ﻿package de.topicelite.admin_panel.services.settings
 
+import de.topicelite.admin_panel.entities.on
+import de.topicelite.admin_panel.gameserver.GameServer
 import de.topicelite.admin_panel.entities.CharAcePermission
 import de.topicelite.admin_panel.entities.CharFivemGroup
 import de.topicelite.admin_panel.entities.CharIcPermission
@@ -40,10 +42,10 @@ class CharPermissionService(
 
     fun deleteIcPermission(id: Long) = charIcPermissionRepository.deleteById(id)
 
-    /** Group as the base, the character's individual rights OR-ed on top. */
-    fun computeEffectiveCharIcPermissions(charIcPermission: CharIcPermission): IcPermissions {
+    /** Group as the base (when it applies on [server]), the character's individual rights OR-ed on top. */
+    fun computeEffectiveCharIcPermissions(charIcPermission: CharIcPermission, server: GameServer? = null): IcPermissions {
         val effective = IcPermissions()
-        charIcPermission.icPermissionGroup?.applyTo(effective)
+        charIcPermission.icPermissionGroup.on(server)?.applyTo(effective)
         charIcPermission.icPermissions?.let { IcPermissionFlags.orInto(effective, it, IcPermissionFlags.ALL) }
         return effective
     }
@@ -148,9 +150,9 @@ class CharPermissionService(
     /**
      * All rights of a character ([charIdentifier], e.g. `char1:abc123`) for te_staff when the
      * character loads: the team member's global rights and the character's, OR-ed or merged.
-     * `null` if nothing is assigned to the character itself.
+     * `null` if nothing is assigned to the character itself. Groups that do not apply on [server] are left out.
      */
-    fun getCharConfig(charIdentifier: String): CharConfigDto? {
+    fun getCharConfig(charIdentifier: String, server: GameServer? = null): CharConfigDto? {
         val icPerm = charIcPermissionRepository.findByCharIdentifier(charIdentifier)
         val fivemGroups = charFivemGroupRepository.findByCharIdentifier(charIdentifier)
         val acePerms = charAcePermissionRepository.findByCharIdentifier(charIdentifier)
@@ -158,35 +160,37 @@ class CharPermissionService(
 
         val user = icPerm?.user ?: fivemGroups.firstOrNull()?.user ?: acePerms.firstOrNull()?.user
         val webUser = user?.let { webUserRepository.findByUser(it).orElse(null) }
-        val charGroup = icPerm?.icPermissionGroup
+        val charGroup = icPerm?.icPermissionGroup.on(server)
+        val memberGroup = webUser?.icPermissionGroup.on(server)
         return CharConfigDto(
-            groups = combinedGroups(user, fivemGroups),
+            groups = combinedGroups(user, fivemGroups, server),
             aces = combinedAces(user, acePerms),
-            icGroupName = charGroup?.name ?: webUser?.icPermissionGroup?.name,
-            icGroupColor = charGroup?.color ?: webUser?.icPermissionGroup?.color,
-            icPermissions = IcPermissionFlags.apiMap(combinedIcPermissions(webUser, icPerm)),
-            dutyRequired = combinedDutyRequired(webUser, icPerm),
+            icGroupName = charGroup?.name ?: memberGroup?.name,
+            icGroupColor = charGroup?.color ?: memberGroup?.color,
+            icPermissions = IcPermissionFlags.apiMap(combinedIcPermissions(webUser, icPerm, server)),
+            dutyRequired = combinedDutyRequired(webUser, icPerm, server),
         )
     }
 
-    private fun combinedIcPermissions(webUser: WebUser?, icPerm: CharIcPermission?): IcPermissions {
+    private fun combinedIcPermissions(webUser: WebUser?, icPerm: CharIcPermission?, server: GameServer?): IcPermissions {
         val combined = IcPermissions()
-        if (webUser != null) IcPermissionFlags.orInto(combined, icPermissionGroupService.computeEffectivePermissions(webUser), IcPermissionFlags.ALL)
-        if (icPerm != null) IcPermissionFlags.orInto(combined, computeEffectiveCharIcPermissions(icPerm), IcPermissionFlags.ALL)
+        if (webUser != null) IcPermissionFlags.orInto(combined, icPermissionGroupService.computeEffectivePermissions(webUser, server), IcPermissionFlags.ALL)
+        if (icPerm != null) IcPermissionFlags.orInto(combined, computeEffectiveCharIcPermissions(icPerm, server), IcPermissionFlags.ALL)
         return combined
     }
 
     /** Required if either group requires it, unless the exemption applies globally or on the character. */
-    private fun combinedDutyRequired(webUser: WebUser?, icPerm: CharIcPermission?): Boolean {
+    private fun combinedDutyRequired(webUser: WebUser?, icPerm: CharIcPermission?, server: GameServer?): Boolean {
         val exempt = icPerm?.icPermissions?.dutyExempt == true || webUser?.icPermissions?.dutyExempt == true
-        val charRequires = icPerm?.icPermissionGroup?.dutyRequired ?: false
-        val globalRequires = webUser?.let { icPermissionGroupService.isDutyRequired(it) } ?: false
+        val charRequires = icPerm?.icPermissionGroup.on(server)?.dutyRequired ?: false
+        val globalRequires = webUser?.let { icPermissionGroupService.isDutyRequired(it, server) } ?: false
         return !exempt && (charRequires || globalRequires)
     }
 
-    private fun combinedGroups(user: User?, charGroups: List<CharFivemGroup>): List<String> {
-        val global = user?.let { userFivemGroupService.getGroupNamesForUser(it) } ?: emptyList()
-        return (global + charGroups.map { it.fivemGroup.name }).distinct()
+    private fun combinedGroups(user: User?, charGroups: List<CharFivemGroup>, server: GameServer?): List<String> {
+        val global = user?.let { userFivemGroupService.getGroupNamesForUser(it, server) } ?: emptyList()
+        val own = charGroups.map { it.fivemGroup }.filter { it.isDefault || it.appliesOn(server) }.map { it.name }
+        return (global + own).distinct()
     }
 
     private fun combinedAces(user: User?, charAces: List<CharAcePermission>): List<AceEntry> {

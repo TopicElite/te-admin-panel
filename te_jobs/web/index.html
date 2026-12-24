@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>te_jobs</title>
+<link rel="stylesheet" href="te-ui/te-fonts.css">
+<link rel="stylesheet" href="te-ui/te-tokens.css">
+<link rel="stylesheet" href="te-ui/te-ui.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="te">
+<div class="jo-stage te-hidden" id="stage">
+  <section class="te-panel jo-window" role="dialog" aria-modal="true" aria-labelledby="jo-title">
+    <header class="te-masthead">
+      <span class="te-masthead__scale"></span>
+      <span class="te-mark" data-icon="brief"></span>
+      <div class="te-masthead__titles">
+        <div class="te-h2" id="jo-title"></div>
+        <div class="te-masthead__sub" id="jo-sub"></div>
+      </div>
+      <div class="te-masthead__right">
+        <img class="te-logo" data-te-logo alt="" hidden>
+        <button type="button" class="te-btn te-btn--ghost te-btn--icon" id="jo-close"><span data-icon="close"></span></button>
+      </div>
+    </header>
+    <div class="te-tabs" role="tablist" id="jo-tabs"></div>
+    <div class="te-panel__body" id="jo-body"></div>
+    <div class="te-toasts" id="jo-toasts" aria-live="polite"></div>
+    <div id="jo-modal"></div>
+  </section>
+</div>
+<script src="te-ui/te-icons.js"></script>
+<script src="te-ui/te-mesh.js"></script>
+<script src="te-ui/te-ui.js"></script>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

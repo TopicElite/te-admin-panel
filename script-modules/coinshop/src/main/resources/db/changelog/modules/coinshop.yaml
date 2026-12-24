@@ -1,0 +1,53 @@
+# Liquibase of the script module coinshop (script-modules/coinshop/).
+# Runs after the core changelog (includeAll in db.changelog-master.yaml); foreign keys only point at core tables.
+databaseChangeLog:
+  - changeSet:
+      id: coinshop-001-table-coinshop_action_log
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: coinshop_action_log
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_coinshop_action_log
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: ${type.datetime}
+              - column:
+                  name: created_by_id
+                  type: BIGINT
+              - column:
+                  name: action
+                  type: VARCHAR(64)
+              - column:
+                  name: detail
+                  type: ${type.text}
+              - column:
+                  name: target
+                  type: ${type.text}
+  - changeSet:
+      id: coinshop-001-index-IDXhu6sx2h9s4hl3kp8of20ts4wu
+      author: te-admin-panel
+      changes:
+        - createIndex:
+            tableName: coinshop_action_log
+            indexName: IDXhu6sx2h9s4hl3kp8of20ts4wu
+            columns:
+              - column:
+                  name: created_at
+  - changeSet:
+      id: coinshop-001-fk-FKrxdjjoscta0ugqa5pqd7pm646
+      author: te-admin-panel
+      changes:
+        - addForeignKeyConstraint:
+            baseTableName: coinshop_action_log
+            baseColumnNames: created_by_id
+            referencedTableName: users
+            referencedColumnNames: id
+            constraintName: FKrxdjjoscta0ugqa5pqd7pm646

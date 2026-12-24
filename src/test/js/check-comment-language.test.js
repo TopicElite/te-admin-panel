@@ -111,3 +111,42 @@ test('the script reports file:line and exits 1, the allowlist and report-only mo
         fs.rmSync(dir, { recursive: true, force: true });
     }
 });
+
+async function historyLines(file, source) {
+    const { historySource } = await load();
+    return historySource(file, source).map(f => `${f.line} ${f.reason}`);
+}
+
+test('history in a comment is found: dates, versions, telltale words', async () => {
+    assert.deepEqual(await historyLines('a.js', '// Until 15.12. this ran twice\nf();\n'), ['1 history (date)']);
+    assert.deepEqual(await historyLines('a.kt', '/** Since 2026-12-08 the list is sorted. */\n'), ['1 history (date)']);
+    assert.deepEqual(await historyLines('a.lua', '-- fixed in 1.81.2\n'), ['1 history (version number)']);
+    assert.deepEqual(await historyLines('a.lua', '-- the order\n-- previously came from the client\n'), ['2 history ("previously")']);
+    assert.deepEqual(await historyLines('a.css', '/* This used to scroll. */\n'), ['1 history ("used to")']);
+    assert.deepEqual(await historyLines('a.js', '// we fixed the incident from run #4\n'), ['1 history ("we fixed")']);
+});
+
+test('history check: decimals, quoted examples, code, URLs and passive "used to" stay quiet', async () => {
+    assert.deepEqual(await historyLines('a.lua', '-- scale 1.5 to 1.9. GTA knows 0.0 to 1.0.\n'), []);
+    assert.deepEqual(await historyLines('a.lua', "-- shown as '20.09.2026 14:37'\n"), []);
+    assert.deepEqual(await historyLines('a.js', '// see `v1.2.3` and https://example.org/2026-12-01/x\n'), []);
+    assert.deepEqual(await historyLines('a.kt', '/**\n * so a log line cannot be\n * used to look a player up.\n */\n'), []);
+    assert.deepEqual(await historyLines('a.js', "const s = '15.12.2026'; // the date string\n"), []);
+});
+
+test('history findings are warnings: stderr, exit code unchanged', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'comment-history-'));
+    try {
+        fs.writeFileSync(path.join(dir, 'a.js'), 'f(); // previously in the controller\n');
+        const run = (env = {}) => spawnSync(process.execPath, [SCRIPT, 'a.js'],
+            { cwd: dir, encoding: 'utf8', env: { ...process.env, CHECK_COMMENTS_REPORT_ONLY: '', ...env } });
+        let r = run();
+        assert.equal(r.status, 0, r.stderr);
+        assert.equal(r.stdout, '');
+        assert.match(r.stderr, /^warning: a\.js:1: history \("previously"\)/m);
+        r = run({ CHECK_COMMENTS_NO_HISTORY: '1' });
+        assert.doesNotMatch(r.stderr, /warning/);
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});

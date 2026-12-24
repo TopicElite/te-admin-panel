@@ -1,6 +1,7 @@
 -- Messages to the player. Server: notify(src, data) sends it to that client; client: notify(data).
 --   data = { title?, text, kind? = success|error|warning|info, duration? (ms), id?, sound? }
 -- A provider (also export:/event:) gets the cleaned-up table.
+-- Client event te_bridge:notified(data, shown) after every message, for scripts that log or test what a player saw.
 
 Integrations.area("notify", {
     side = "client",
@@ -83,7 +84,9 @@ else
     local function notify(data)
         data = Notify_clean(data)
         if not data then return false end
-        return (Integrations.call("notify", "show", data))
+        local shown = Integrations.call("notify", "show", data)
+        TriggerEvent("te_bridge:notified", data, shown)
+        return shown
     end
     RegisterNetEvent("te_bridge:notify", notify)
     exports("notify", notify)

@@ -3,6 +3,7 @@ package de.topicelite.admin_panel.driver.controllers.api.v1
 import de.topicelite.admin_panel.gameserver.GameServer
 import de.topicelite.admin_panel.gameserver.GameServerKind
 import de.topicelite.admin_panel.gameserver.ServerKey
+import de.topicelite.admin_panel.gameserver.files.UnsafePathException
 import de.topicelite.admin_panel.configs.MainConfig
 import de.topicelite.admin_panel.discord.services.NotificationService
 import de.topicelite.admin_panel.entities.DeployRequest
@@ -11,6 +12,7 @@ import de.topicelite.admin_panel.enums.DeployTransferMode
 import de.topicelite.admin_panel.repositories.DeployRequestRepository
 import de.topicelite.admin_panel.repositories.WebUserRepository
 import de.topicelite.admin_panel.services.apitoken.ApiChanges
+import de.topicelite.admin_panel.services.apitoken.ApiErrors
 import de.topicelite.admin_panel.services.apitoken.ApiPrincipal
 import de.topicelite.admin_panel.services.apitoken.ApiRequestException
 import de.topicelite.admin_panel.services.apitoken.ApiTokenRateLimiter
@@ -74,8 +76,8 @@ class ApiV1Controller(
             "api" to linkedMapOf(
                 "revision" to ApiChanges.REVISION,
                 "latestChange" to ApiChanges.dto(ApiChanges.CHANGES.last()),
-                "changesUrl" to "/api/v1/changes?since=<dein bekannter Stand>",
-                "hint" to "Kennst du einen älteren Stand als revision, hol dir mit GET /api/v1/changes?since=<Stand> alle Neuerungen.",
+                "changesUrl" to "/api/v1/changes?since=<revision you know>",
+                "hint" to "If you know an older revision than this one, GET /api/v1/changes?since=<revision> lists everything new.",
             ),
         )
     }
@@ -100,11 +102,11 @@ class ApiV1Controller(
         val principal = principal(authentication)
         return ApiV1.logged(request) {
             val input = parseCreate(body)
-            DeployPaths.problem(input.filePaths)?.let {
-                throw ApiRequestException(422, "INVALID_PATHS", it)
+            DeployPaths.problemMessage(input.filePaths)?.let {
+                throw ApiRequestException(422, "INVALID_PATHS", ApiErrors.text(it))
             }
             val route = route(input.sourceServer, input.targetServer)
-            limits.check(principal, "neue Anfragen")
+            limits.check(principal, "new requests")
             // In the browser the file browser prevents this; a wrong path would otherwise only show at the transfer.
             checkOnSource(principal, route.source!!, input.filePaths)
 
@@ -154,7 +156,7 @@ class ApiV1Controller(
         } else {
             val parsed = DeployRequestStatus.entries.firstOrNull { it.name.equals(status.trim(), ignoreCase = true) }
                 ?: throw ApiRequestException(400, "INVALID_STATUS",
-                    "Unbekannter Status. Erlaubt: ${DeployRequestStatus.entries.joinToString(", ") { it.name }}")
+                    "Unknown status. Allowed: ${DeployRequestStatus.entries.joinToString(", ") { it.name }}")
             deployRequestRepository.findTop50ByCreatedBy_IdAndStatusOrderByCreatedAtDesc(principal.webUserId, parsed)
         }
         return linkedMapOf("count" to requests.size, "requests" to requests.map { dto(it) })
@@ -166,7 +168,7 @@ class ApiV1Controller(
         val request = deployRequestRepository.findById(id).orElse(null)
         // Foreign request = 404, not 403: otherwise the answer would reveal that the ID exists
         if (request == null || request.createdBy.id != principal.webUserId) {
-            throw ApiRequestException(404, "NOT_FOUND", "Keine eigene Deploy-Anfrage mit dieser ID.")
+            throw ApiRequestException(404, "NOT_FOUND", "You have no deploy request with this ID.")
         }
         return dto(request)
     }
@@ -189,15 +191,15 @@ class ApiV1Controller(
         val input = parseEdit(body, existing)
         val routeChanged = input.sourceServer != null || input.targetServer != null
         if ((input.pathsChanged || routeChanged) && existing.transferMode == DeployTransferMode.DELETE_ONLY) {
-            throw ApiRequestException(409, "DELETE_ONLY_IN_BROWSER", "Pfade und Server einer Lösch-Anfrage bitte im Panel ändern.")
+            throw ApiRequestException(409, "DELETE_ONLY_IN_BROWSER", "Change the paths and servers of a deletion request in the panel.")
         }
         val route = if (routeChanged) {
             route(input.sourceServer ?: existing.sourceServer?.key, input.targetServer ?: existing.targetServer?.key)
         } else null
         if (input.pathsChanged || routeChanged) {
-            DeployPaths.problem(input.filePaths)?.let { throw ApiRequestException(422, "INVALID_PATHS", it) }
+            DeployPaths.problemMessage(input.filePaths)?.let { throw ApiRequestException(422, "INVALID_PATHS", ApiErrors.text(it)) }
             val source = route?.source ?: existing.sourceServer
-                ?: throw ApiRequestException(422, "UNKNOWN_SERVER", "Der Quellserver der Anfrage ist nicht mehr eingerichtet.")
+                ?: throw ApiRequestException(422, "UNKNOWN_SERVER", "The source server of the request is no longer set up.")
             checkOnSource(principal, source, input.filePaths)
         }
         val ticketsBefore = existing.planeTickets.toSet()
@@ -255,15 +257,15 @@ class ApiV1Controller(
         val principal = principal(authentication)
         val source = sourceServer(server)
         rateLimiter.tryAcquire("browse:${principal.tokenId}", BROWSE_PER_MINUTE, ApiV1.MINUTE_SECONDS)?.let { retry ->
-            throw ApiV1.rateLimited(retry, "Höchstens $BROWSE_PER_MINUTE Ordner-Abrufe je Minute. In $retry s erneut versuchen.")
+            throw ApiV1.rateLimited(retry, "At most $BROWSE_PER_MINUTE folder listings per minute. Try again in $retry s.")
         }
         val result = try {
             deployTransferService.browse(source, path.trim())
         } catch (_: SecurityException) {
-            throw ApiRequestException(400, "INVALID_PATH", "Der Pfad liegt außerhalb von resources/.")
+            throw ApiRequestException(400, "INVALID_PATH", "The path is outside of resources/.")
         } catch (e: Exception) {
             log.warn("API token {}: dev file tree for '{}' failed: {}", principal.tokenId, path, e.message)
-            throw ApiRequestException(422, "DEV_CHECK_FAILED", "Der Testserver war nicht erreichbar. Später erneut versuchen.")
+            throw ApiRequestException(422, "DEV_CHECK_FAILED", "The test server could not be reached. Try again later.")
         }
         linkedMapOf(
             "server" to source.key,
@@ -277,10 +279,10 @@ class ApiV1Controller(
         val other = deployRequestRepository.findById(id).orElse(null)
         // Foreign request = 404 as when reading; own but already approved = 409
         if (other == null || other.createdBy.id != principal.webUserId) {
-            throw ApiRequestException(404, "NOT_FOUND", "Keine eigene Deploy-Anfrage mit dieser ID.")
+            throw ApiRequestException(404, "NOT_FOUND", "You have no deploy request with this ID.")
         }
         throw ApiRequestException(409, "NOT_PENDING",
-            "Die Anfrage ist nicht mehr offen (Status ${other.status.name}) und lässt sich nicht mehr ändern.")
+            "The request is no longer open (status ${other.status.name}) and cannot be changed any more.")
     }
 
     /** Over the API the source is always a test server: a token never reads from a live server. */
@@ -289,7 +291,7 @@ class ApiV1Controller(
         return try {
             deployRoutes.resolve(source.key, targetKey, DeployTransferMode.COPY)
         } catch (e: DeployRouteException) {
-            throw ApiRequestException(422, "UNKNOWN_SERVER", e.message ?: "Server unbekannt.")
+            throw ApiRequestException(422, "UNKNOWN_SERVER", ApiErrors.text(e.ui))
         }
     }
 
@@ -297,7 +299,7 @@ class ApiV1Controller(
         val server = if (key.isNullOrBlank()) deployRoutes.defaultSource() else deployRoutes.find(ServerKey.parse(key))
         if (server == null || server.kind != GameServerKind.TEST) {
             throw ApiRequestException(422, "UNKNOWN_SERVER",
-                "Kein Testserver mit Dateizugriff${key?.let { " namens „$it“" } ?: " voreingestellt"}. Liste: GET /api/v1/deploy-servers.")
+                "No test server with file access ${key?.let { "is called “$it”" } ?: "is preset"}. List: GET /api/v1/deploy-servers.")
         }
         return server
     }
@@ -308,15 +310,17 @@ class ApiV1Controller(
     private fun checkOnSource(principal: ApiPrincipal, source: GameServer, filePaths: String) {
         val missing = try {
             deployTransferService.missingOn(source, filePaths)
+        } catch (e: UnsafePathException) {
+            throw ApiRequestException(422, "PATHS_OUTSIDE_RESOURCES", "A path is absolute or leads out of resources/.")
         } catch (e: SecurityException) {
-            throw ApiRequestException(422, "PATHS_OUTSIDE_RESOURCES", e.message ?: "Pfad führt über einen Symlink aus resources/ hinaus.")
+            throw ApiRequestException(422, "PATHS_OUTSIDE_RESOURCES", e.message ?: "A path leads out of resources/ through a symlink.")
         } catch (e: Exception) {
             log.warn("API token {}: path check on {} failed: {}", principal.tokenId, source.key, e.message)
-            throw ApiRequestException(422, "DEV_CHECK_FAILED", "Die Pfade ließen sich auf ${source.name} nicht prüfen. Später erneut versuchen.")
+            throw ApiRequestException(422, "DEV_CHECK_FAILED", "The paths could not be checked on ${source.name}. Try again later.")
         }
         if (missing.isNotEmpty()) {
             throw ApiRequestException(422, "PATHS_NOT_ON_DEV",
-                "Diese Pfade gibt es auf ${source.name} nicht (relativ zu resources/).", mapOf("missing" to missing))
+                "These paths do not exist on ${source.name} (relative to resources/).", mapOf("missing" to missing))
         }
     }
 

@@ -1,5 +1,7 @@
 package de.topicelite.admin_panel.driver.controllers.api
 
+import de.topicelite.admin_panel.services.fivem.BridgeRoute
+import de.topicelite.admin_panel.services.fivem.BridgeRouteKind
 import de.topicelite.admin_panel.discord.DiscordId
 import de.topicelite.admin_panel.driver.controllers.api.FiveMApiResponses.alreadyProcessed
 import de.topicelite.admin_panel.models.ApiResponse
@@ -56,10 +58,11 @@ class FiveMSupportActivityController(
         val eventId: String? = null,
     )
 
+    @BridgeRoute(BridgeRouteKind.MAIN_SERVER)
     @PostMapping("/staff/duty")
     fun staffDutyEvent(@RequestBody request: StaffDutyEvent): ResponseEntity<ApiResponse<Unit>> {
         val discordId = BridgeDiscordIds.parse(request.discordId)
-            ?: return ResponseEntity.badRequest().body(ApiResponse(success = false, message = "Ungültige discordId: ${request.discordId}"))
+            ?: return ResponseEntity.badRequest().body(ApiResponse(success = false, message = "Invalid discordId: ${request.discordId}"))
         val time = fiveMApiEventService.eventTime(request.occurredAt)
         fiveMApiEventService.once(request.eventId, if (request.active) "STAFF_DUTY_ON" else "STAFF_DUTY_OFF", time) {
             if (request.active) staffDutyService.dutyStart(discordId, time.timestamp)
@@ -69,6 +72,7 @@ class FiveMSupportActivityController(
     }
 
     /** Without a time, for te_bridge before the event queue; remove once no server sends it. */
+    @BridgeRoute(BridgeRouteKind.MAIN_SERVER)
     @GetMapping("/staff/duty")
     fun staffDuty(
         @RequestParam discordId: Long,
@@ -80,6 +84,7 @@ class FiveMSupportActivityController(
         return ResponseEntity.ok(ApiResponse(success = true))
     }
 
+    @BridgeRoute(BridgeRouteKind.MAIN_SERVER)
     @PostMapping("/staff/duty/sync")
     fun staffDutySync(@RequestBody request: DutyListRequest): ResponseEntity<ApiResponse<Unit>> {
         val time = fiveMApiEventService.eventTime(request.occurredAt)
@@ -89,6 +94,7 @@ class FiveMSupportActivityController(
         return ResponseEntity.ok(ApiResponse(success = true))
     }
 
+    @BridgeRoute(BridgeRouteKind.MAIN_SERVER)
     @PostMapping("/immigration/duty")
     fun immigrationDuty(@RequestBody request: DutyListRequest): ResponseEntity<ApiResponse<Unit>> {
         val time = fiveMApiEventService.eventTime(request.occurredAt)
@@ -102,10 +108,11 @@ class FiveMSupportActivityController(
      * A 400 makes the queue drop the event: without an officer the admission belongs to nobody. Errors are
      * not caught, so they come back as 500 and the queue repeats.
      */
+    @BridgeRoute(BridgeRouteKind.MAIN_SERVER)
     @PostMapping("/immigration/completed")
     fun immigrationCompleted(@RequestBody request: ImmigrationCompletedRequest): ResponseEntity<ApiResponse<Map<String, Any>>> {
         val officerDiscordId = BridgeDiscordIds.parse(request.officerDiscordId)
-            ?: return ResponseEntity.badRequest().body(ApiResponse(success = false, message = "Ungültige officerDiscordId: ${request.officerDiscordId}"))
+            ?: return ResponseEntity.badRequest().body(ApiResponse(success = false, message = "Invalid officerDiscordId: ${request.officerDiscordId}"))
 
         val time = fiveMApiEventService.eventTime(request.occurredAt)
         fiveMApiEventService.once(request.eventId, "IMMIGRATION_COMPLETED", time) {

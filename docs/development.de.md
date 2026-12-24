@@ -293,7 +293,7 @@ Framework, seine Spiel-Datenbank, `te_bridge` und `te_staff`. Sie nutzen dasselb
 | Spiel-Datenbank | `qbcore` auf `qbcore-db` | `qbox` auf `qbox-db` |
 | Spielport | 30121 | 30122 |
 
-So funktioniert es: Der einmalige Dienst `<profil>-setup` (Image `python:3.13-slim`) startet
+So funktioniert es: Der einmalige Dienst `<profil>-setup` (Image `python:3.15-slim`) startet
 `docker/dev/frameworks/recipe.py`. Es liest das offizielle Recipe an einem festen Commit und führt seine
 Aufgaben so aus wie txAdmin. Jede Version, die das Recipe offenlässt (`ref: main`, `releases/latest`),
 steht fest in `docker/dev/frameworks/<profil>.pins`: ein Commit je Repository, ein Tag je Release. Ein

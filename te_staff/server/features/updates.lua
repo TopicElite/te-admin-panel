@@ -16,7 +16,9 @@ AddEventHandler('te_bridge:characterLoaded', function(playerId)
     if not src or noticed[src] or not Config.UpdateNoticeAce then return end
     noticed[src] = true
     Citizen.SetTimeout(NOTICE_DELAY_MS, function()
-        if not GetPlayerName(src) or not IsPlayerAceAllowed(tostring(src), Config.UpdateNoticeAce) then return end
+        if not GetPlayerName(src) then return end
+        -- an older te_bridge has no TE.aceAllowed: no notice then, rather than a check that lets 0 pass
+        if not TE.aceAllowed or not TE.aceAllowed(src, Config.UpdateNoticeAce) then return end
         local count = updateCount()
         if count == 0 then return end
         Bridge:notify(src, {

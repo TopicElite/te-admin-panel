@@ -1,5 +1,6 @@
 ﻿package de.topicelite.admin_panel.services.fivem
 
+import de.topicelite.admin_panel.gameserver.GameServer
 import de.topicelite.admin_panel.discord.DiscordId
 import de.topicelite.admin_panel.discord.discordId
 import de.topicelite.admin_panel.time.utcNow
@@ -59,9 +60,12 @@ class PlayerConnectService(
      *
      * ⚠️ Order: cheap database checks first, then the paid API. Otherwise a banned player reconnecting every second
      * would burn CheaterStats tokens on every attempt.
+     *
+     * [server] is the asking server (`null` = the main server). Another server keeps no identifiers (player data
+     * belongs to the main server), has no maintenance mode and skips the ban checks when its switch is off.
      */
-    fun checkPlayerConnect(request: PlayerConnectRequest): PlayerConnectCheckResponse =
-        decide(request).copy(accountAgeMinDays = accountAgeMinDays())
+    fun checkPlayerConnect(request: PlayerConnectRequest, server: GameServer? = null): PlayerConnectCheckResponse =
+        decide(request, server?.takeUnless { it.primaryServer }).copy(accountAgeMinDays = accountAgeMinDays())
 
     /**
      * Minimum Discord account age the panel's own check demands right now, 0 = no check (module `security`
@@ -71,10 +75,11 @@ class PlayerConnectService(
     private fun accountAgeMinDays(): Int =
         if (modules.isEnabled(PanelModules.SECURITY)) securityCheckService.connectAccountAgeMinDays() else 0
 
-    private fun decide(request: PlayerConnectRequest): PlayerConnectCheckResponse {
+    /** [other]: a server that is not the main server, `null` for the main server. */
+    private fun decide(request: PlayerConnectRequest, other: GameServer?): PlayerConnectCheckResponse {
         logger.info("Player Connect Check for: ${request.playerName} (ID: ${request.id} | Discord: ${request.discordId})")
 
-        val user = getOrCreateUser(request)
+        val user = getOrCreateUser(request, recordIds = other == null)
         if (user == null) {
             logger.warn("Could not create user for Discord: ${request.discordId}")
             return refused(card(GameTextKind.CONNECT_ERROR))
@@ -90,15 +95,15 @@ class PlayerConnectService(
         // Membership is optional (Settings → Discord); the Discord identifier itself stays mandatory (te_staff).
         return (if (settings.get(DiscordSettings.MEMBERSHIP_REQUIRED)) checkDiscordMembership(member) else null)
             ?: (if (whitelistState == WhitelistState.ACTIVE) checkWhitelist(user, member) else null)
-            ?: checkOwnBans(user)
-            ?: checkBanEvasion(user, request)
+            ?: (if (other?.checksBans != false) checkOwnBans(user) else null)
+            ?: (if (other?.checksBans != false) checkBanEvasion(user, request) else null)
             ?: (if (modules.isEnabled(PanelModules.SECURITY)) checkSecurity(user, discordId, request.id ?: 0) else null)
-            ?: allowed(request, user, member)
+            ?: allowed(request, user, member, maintenanceApplies = other == null)
     }
 
-    private fun allowed(request: PlayerConnectRequest, user: User, member: DiscordMemberDto?): PlayerConnectCheckResponse {
+    private fun allowed(request: PlayerConnectRequest, user: User, member: DiscordMemberDto?, maintenanceApplies: Boolean): PlayerConnectCheckResponse {
         val queuePriority = resolveQueuePriority(member)
-        val maintenanceActive = modules.isEnabled(PanelModules.MAINTENANCE) && maintenanceService.isActive()
+        val maintenanceActive = maintenanceApplies && modules.isEnabled(PanelModules.MAINTENANCE) && maintenanceService.isActive()
         val maintenanceBypass = maintenanceActive && maintenanceService.isBypassed(member, user)
         logger.info(
             "Player ${request.playerName} allowed to connect (queuePriority=$queuePriority, " +
@@ -113,13 +118,13 @@ class PlayerConnectService(
         )
     }
 
-    /** Gets or creates the panel user of the Discord ID and records the identifiers of the connection. */
-    private fun getOrCreateUser(request: PlayerConnectRequest): User? {
+    /** Gets or creates the panel user of the Discord ID and, with [recordIds], records the identifiers of the connection. */
+    private fun getOrCreateUser(request: PlayerConnectRequest, recordIds: Boolean): User? {
         val discordId = DiscordId.orNull(request.discordId.removePrefix(DISCORD_PREFIX).toLong()) ?: return null
         val user = userService.getUserByDiscordIdLong(discordId)
             ?: userService.checkUserAndCreateByDiscordIdLong(discordId, request.playerName)
             ?: return null
-        fiveMUserService.createOrUpdateFiveMUserWithIds(user, request.playerIds(), request.playerName, request.hardwareIds)
+        if (recordIds) fiveMUserService.createOrUpdateFiveMUserWithIds(user, request.playerIds(), request.playerName, request.hardwareIds)
         return user
     }
 

@@ -24,7 +24,7 @@ servers on one host, or servers on other hosts over SSH. They are set up under *
 | Game database time zone | The time zone the game database writes its times in, usually that of the game server (`Europe/Berlin`). Empty = the [system time zone](configuration.md#time-zone) of the panel. The panel converts every time it reads or writes there, so pages show them in the system time zone |
 | Bridge | URL (`http://<host>:30120/te_bridge`) and key of the [te_bridge](bridge.md) resource. Every server gets its own key; it is set as `te_bridge_key` on the game server and never sent, both sides sign each request with it; **Generate key** makes one and shows it once. The panel sends to the bridge of the main server and accepts reports only from the main server's bridge, from its host or a **further allowed sender** (addresses or networks, for a panel in Docker, behind NAT or a proxy: [te_bridge](bridge.md#panel-in-docker-behind-nat-or-a-proxy)) |
 | Framework | Reported by te_bridge (ESX, QBCore, Qbox) when you press **Test connection**; read-only. Picks the framework profile of the [game database mapping](game-database.md) unless you choose one there |
-| Detected in game | Reported by te_bridge with the same test: per [integration area](bridge-api.md#integrations) (framework, inventory, fuel, keys …) the setting, the script in use with its version, and whether the built-in fallback answers and why. Read-only; it is changed on the game server in `te_bridge/config/config.lua`. Below it, from a te_bridge that checks them: resources that need a newer te_bridge, and newer releases of the running resources ([update check](configuration.md#update-check)) |
+| Detected in game | Reported by te_bridge with the same test: per [integration area](bridge-api.md#integrations) (framework, inventory, fuel, keys …) the setting, the script in use with its version, and whether the built-in fallback answers and why. Read-only; it is changed on the game server in `te_bridge/config/config.lua`. Below it, from a te_bridge that checks them: resources that need a newer te_bridge, and newer releases of the running resources ([update check](configuration.md#update-check)); **Updates** in the menu installs them ([updating te resources](installation.md#updating-resources)) |
 
 Passwords and keys are encrypted with `panel.secret-key` ([configuration](configuration.md#secret-key)).
 They never go back to the browser: the form only shows whether a value is set, an empty field keeps it.
@@ -220,6 +220,29 @@ and **Stashes** there is **Game data from [server] Switch**; it lists every serv
 
 Making another server the **main server** changes all of this for everybody; the server page asks before saving.
 
+## Several servers { #several-servers }
+
+One panel can hold the permissions of a live and a test server. Every configured server with a bridge key
+may call the panel.
+
+- **Permissions and settings** reach every server: tool, IC menu and FiveM groups, the team list, the
+  maintenance kick filter, the ban check on connect, bans and warnings from the staff menu, team actions.
+- **Player data** comes only from the main server: players online, playtime, joins and characters, duty,
+  reports, anti-cheat events. Another server's reports of this kind are accepted with `204` and dropped,
+  without an entry under *Requests of the bridge* and without a dashboard card.
+- **Where a group applies**: each tool, IC menu and FiveM group has *Applies on* with *All servers* (the
+  default), *Live servers only*, *Test servers only* or *Selected servers*. On a server outside its scope the
+  group does not count: a tool group outside makes the member no team member in the game there, an IC group
+  leaves only the member's own IC permissions, a FiveM group is not granted. The default FiveM group always
+  applies. Admins and owners count everywhere. Panel permissions in the browser are not affected.
+- **Switches per server** (server page, card *Other servers*, not shown for the main server):
+  *Check bans* (on by default) checks panel bans and ban evasion when a player connects to this server;
+  *Record team actions* (on by default) keeps team actions of this server in the team action log, marked
+  with the server. The main server always does both.
+- The maintenance mode only applies to the main server. The panel still sends its own pushes (permission
+  refresh, group changes, maintenance, UI theme) only to the main server; another server fetches permissions
+  when a player connects or loads a character, and groups when te_bridge starts.
+
 ## Deploy requests
 
 A deploy request names its **source** and **target** server: any two different servers with access to
@@ -233,7 +256,7 @@ their `resources/` folder, local or over SSH, test or live in any direction. "De
 
 `rsync` is used when the panel host has it (never when the panel runs directly on Windows) and every
 server reached over SSH offers it: the panel asks such a server once (`rsync --version` over SSH, the answer is
-kept for ten minutes), a game server on Windows never counts. Otherwise the panel copies the path itself, file
+kept for ten minutes), a game server on Windows never counts. It compares files by content, not by size and time. Otherwise the panel copies the path itself, file
 by file over SFTP or its local file access, the same ways as in the table: the result is the same (files only
 the target has stay, symlinks stay symlinks), only every file is written anew instead of skipping unchanged
 ones, so large paths take longer. Files of any size are streamed, never held in memory as a whole. Creating

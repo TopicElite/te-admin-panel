@@ -13,6 +13,7 @@
 --   jobMembers(name, skip)         -> { [grade] = count }, complete | nil   (database; skip = character ids to
 --                                     leave out, complete = true: the database is up to date, no live count)
 --   jobEmployees(name)             -> { { id, name, grade } } | nil   (offline included)
+--   characterNames(ids)            -> { [id] = name } | nil   (offline included, one query for the list)
 --   setDuty(src, on)               -> ok, err   (duty flag of the current job)
 --   saveJob(def, map)              -> ok, err   (map = { [old grade] = new grade })
 --   deleteJob(name)                -> ok, err

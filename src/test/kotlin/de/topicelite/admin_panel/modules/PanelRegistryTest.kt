@@ -57,7 +57,7 @@ class PanelRegistryTest {
             setOf(
                 "canChangePermission", "canManageFivemRights", "canManageIcRights", "canEditWebUserProfile", "canManageICMenuRights",
                 "canManageTxAdminConfigsTest", "canManageTxAdminConfigsLive", "canUseApiTokens",
-                "canManageGrafana", "canImportData",
+                "canManageGrafana", "canImportData", "canUpdateResourcesTest", "canUpdateResourcesLive",
             ),
             PanelPermissions.core.filter { it.adminOnly }.map { it.key }.toSet(),
         )

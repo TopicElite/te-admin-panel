@@ -93,7 +93,7 @@ local function nameOf(src)
 end
 
 local function notify(src, text, kind)
-    bridge('notify', src, { title = 'Dienste', text = text, kind = kind or 'inform' })
+    bridge('notify', src, { title = L('services_title'), text = text, kind = kind or 'inform' })
 end
 
 --- { [job] = grade } of the character: the current job plus the jobs of a multijob script
@@ -106,7 +106,7 @@ local function heldJobs(src)
     if type(extra) == 'table' then
         for _, j in ipairs(extra) do
             local name = j.name or j.job or j.jobname
-            if type(name) == 'string' and held[name] == nil then held[name] = tonumber(j.grade) or 0 end
+            if type(name) == 'string' and held[name] == nil then held[name] = tonumber(j.grade or j.rank) or 0 end
         end
     end
     held[defaultJob()] = nil
@@ -139,6 +139,35 @@ end
 local function sourceOf(char)
     local src = type(char) == 'string' and bridge('getSourceByCharacterId', char)
     return tonumber(src)
+end
+
+--- Tells an employee what the boss changed about him; nobody to tell while he is offline.
+local function tellStaff(char, kind, key, ...)
+    local target = sourceOf(char)
+    if target then notify(target, L(key, ...), kind) end
+end
+
+--- Grade the character holds in the job (current job, multijob script, else the framework's list of employees with
+--- the offline ones); nil = does not work there.
+local function gradeHeld(job, char)
+    if type(char) ~= 'string' or char == '' or #char > 100 then return nil end
+    local src = sourceOf(char)
+    local current = src and bridge('getJob', src)
+    if current and current.name == job then return tonumber(current.grade) or 0 end
+    local extra = bridge('getMultijobs', char)
+    for _, j in ipairs(type(extra) == 'table' and extra or {}) do
+        if (j.name or j.job or j.jobname) == job then return tonumber(j.grade or j.rank) or 0 end
+    end
+    if src then return nil end
+    for _, person in ipairs(bridge('getJobEmployees', job) or {}) do
+        if person.id == char then return tonumber(person.grade) or 0 end
+    end
+    return nil
+end
+
+local function isSuspended(job, char)
+    local row = char and staffRow(job, char)
+    return row ~= nil and (row.suspended == 1 or row.suspended == true)
 end
 
 -- Directory --------------------------------------------------------------------------------------------
@@ -211,15 +240,15 @@ local function JobState(src)
         local e = entryOf(name) or {}
         local g = gradeOf(job, grade)
         local active = current and current.name == name or false
-        local row = char and staffRow(name, char)
+        local suspended = isSuspended(name, char)
         list[#list + 1] = {
             name = name, label = job and job.label or name, grade = grade,
             gradeLabel = (g and g.label) or (active and current.gradeLabel) or tostring(grade),
             salary = g and g.salary or 0,
             active = active, duty = active and current.onDuty ~= false, autoDuty = e.autoDuty == true,
             onDuty = onDutyCount(name), shop = e.shop == true, open = storedOf(name).open,
-            boss = isBoss(job, grade), menu = e.menu == true, crime = false,
-            suspended = row ~= nil and (row.suspended == 1 or row.suspended == true),
+            boss = isBoss(job, grade) and not suspended, menu = e.menu == true, crime = false,
+            suspended = suspended,
             leaveBan = leaveBanDays(job),
         }
     end
@@ -247,13 +276,14 @@ local function JobAction(src, name, op)
     if op == 'activate' then
         if active then return { ok = true } end
         if not activate(src, name, grade) then return { ok = false, reason = 'error' } end
+        -- many frameworks put a new current job on duty
+        if isSuspended(name, char) then bridge('setDuty', src, false) end
         return { ok = true }
     end
 
     if op == 'duty' then
         if e.autoDuty == true then return { ok = false, reason = 'auto' } end
-        local row = char and staffRow(name, char)
-        local suspended = row ~= nil and (row.suspended == 1 or row.suspended == true)
+        local suspended = isSuspended(name, char)
         local on = not (active and current.onDuty ~= false)
         if on and suspended then return { ok = false, reason = 'suspended' } end
         if not active then
@@ -308,7 +338,7 @@ end
 local function JobLogo(src, name, url)
     local held = heldJobs(src)
     local grade = type(name) == 'string' and held[name]
-    if grade == nil or not isBoss(Jobs[name], grade) then return { ok = false, reason = 'not_boss' } end
+    if grade == nil or not isBoss(Jobs[name], grade) or isSuspended(name, characterOf(src)) then return { ok = false, reason = 'not_boss' } end
     if not isLink(url) then return { ok = false, reason = 'bad_link' } end
     local data = storedOf(name)
     data.logo = url
@@ -319,12 +349,55 @@ end
 -- Boss menu -------------------------------------------------------------------------------------------
 
 local admin = {}
+local LOCK_MS = 15000
+local HIRE_AGAIN_MS = 20000
+local WARN_MS = 60000
 
-local function utcDate(value)
+local moneyLock, asked, warned = {}, {}, {}
+
+--- One line per player and minute for a call the window never offers.
+local function suspicious(ctx, op, why)
+    local now = GetGameTimer()
+    if warned[ctx.src] and now - warned[ctx.src] < WARN_MS then return end
+    warned[ctx.src] = now
+    bridge('log', 'boss_menu_refused', 'warn', ctx.src, { job = ctx.name, action = op, reason = why, grade = ctx.grade })
+end
+
+AddEventHandler('playerDropped', function()
+    warned[source] = nil
+end)
+
+--- The person a boss acts on: somebody else who works in the job and does not outrank the boss. A colleague of the same
+--- grade counts: jobs often have a single boss grade, and a wrong promotion must stay reversible.
+local function staffMember(ctx, op, char)
+    if type(char) ~= 'string' or char == ctx.char then return nil, 'denied' end
+    local grade = gradeHeld(ctx.name, char)
+    if not grade then return nil, 'member' end
+    if grade > ctx.grade then
+        suspicious(ctx, op, 'higher rank')
+        return nil, 'rank'
+    end
+    return grade
+end
+
+--- Money of the business account: one booking at a time per job. fn(…) → like an admin function.
+local function booked(ctx, fn, ...)
+    local now = GetGameTimer()
+    local lock = moneyLock[ctx.name]
+    if lock and now - lock.at < LOCK_MS then return nil, 'busy' end
+    local mine = { at = now }
+    moneyLock[ctx.name] = mine
+    local ok, result, reason = pcall(fn, ...)
+    if moneyLock[ctx.name] == mine then moneyLock[ctx.name] = nil end
+    if not ok then error(result, 0) end
+    return result, reason
+end
+
+local function isoDate(value)
     if type(value) ~= 'string' then return nil end
     local y, m, d = value:match('^(%d%d%d%d)%-(%d%d)%-(%d%d)')
     if not y then return nil end
-    return ('%s-%s-%s'):format(y, m, d), ('%s.%s.%s'):format(d, m, y)
+    return ('%s-%s-%s'):format(y, m, d)
 end
 
 function admin.employees(ctx)
@@ -351,11 +424,10 @@ function admin.employees(ctx)
     for _, p in ipairs(out) do
         local g = gradeOf(ctx.job, p.grade)
         local r = extra[p.identifier] or {}
-        local iso, shown = utcDate(r.joined)
         p.grade_label = g and g.label or tostring(p.grade)
         p.online = sourceOf(p.identifier) ~= nil
         p.suspended = r.suspended == 1 or r.suspended == true
-        p.joined_at, p.joined_at_iso = shown or '', iso or ''
+        p.joined_at_iso = isoDate(r.joined) or ''
         p.total_duty_hours = math.floor((tonumber(r.duty_minutes) or 0) / 6) / 10
     end
     table.sort(out, function(a, b)
@@ -392,26 +464,55 @@ function admin.candidates(ctx)
     return out
 end
 
+--- The boss as he is now: the answer of the other player may come much later than the question.
+local function stillBoss(src, char, name)
+    if characterOf(src) ~= char then return false end
+    local grade = heldJobs(src)[name]
+    return grade ~= nil and isBoss(Jobs[name], grade) and not isSuspended(name, char)
+end
+
+local function hireAccepted(ctx, target, char)
+    if characterOf(target) ~= char or not stillBoss(ctx.src, ctx.char, ctx.name) or heldJobs(target)[ctx.name] ~= nil then return false end
+    local current = bridge('getJob', target)
+    local onDefault = not current or current.name == defaultJob()
+    local multi = bridge('getMultijobs', char) ~= nil
+    if multi and bridge('addMultijob', char, ctx.name, 0) ~= true then return false end
+    if (onDefault or not multi) and bridge('setJob', target, ctx.name, 0) == false then return false end
+    MySQL.query.await('INSERT INTO te_jobs_staff (job, character_id, joined_at) VALUES (?, ?, UTC_DATE()) ON DUPLICATE KEY UPDATE joined_at = UTC_DATE(), suspended = 0',
+        { ctx.name, char })
+    return true
+end
+
 function admin.hire(ctx, char)
     local target = sourceOf(char)
-    if not target then return nil, 'offline' end
+    if not target or target == ctx.src then return nil, 'offline' end
     local ped, other = GetPlayerPed(ctx.src), GetPlayerPed(target)
     local max = (tonumber(settings().hireDistance) or 5.0) + 2.0
     if ped == 0 or other == 0 or #(GetEntityCoords(ped) - GetEntityCoords(other)) > max then return nil, 'far' end
     if heldJobs(target)[ctx.name] ~= nil then return nil, 'has_job' end
-    local boss, label, jobName = nameOf(ctx.src), ctx.job.label, ctx.name
+    -- one open question per player, and a pause before the same company may ask again
+    local before = asked[char]
+    if before and (before.open or (before.job == ctx.name and GetGameTimer() - before.at < HIRE_AGAIN_MS)) then return nil, 'asked' end
+    local mine = { open = true, job = ctx.name, at = GetGameTimer() }
+    asked[char] = mine
+    local boss, label = nameOf(ctx.src), ctx.job.label
     CreateThread(function()
         local ok, yes = pcall(lib.callback.await, 'te_jobs:hireAsk', target, boss, label)
+        mine.open, mine.at = false, GetGameTimer()
+        SetTimeout(HIRE_AGAIN_MS, function()
+            if asked[char] == mine then asked[char] = nil end
+        end)
         if not ok or yes ~= true then
             notify(ctx.src, L('hire_declined', nameOf(target)), 'error')
             return
         end
-        local current = bridge('getJob', target)
-        local onDefault = not current or current.name == defaultJob()
-        if bridge('getMultijobs', char) ~= nil then bridge('addMultijob', char, jobName, 0) end
-        if onDefault or bridge('getMultijobs', char) == nil then bridge('setJob', target, jobName, 0) end
-        MySQL.query.await('INSERT INTO te_jobs_staff (job, character_id, joined_at) VALUES (?, ?, UTC_DATE()) ON DUPLICATE KEY UPDATE joined_at = UTC_DATE(), suspended = 0',
-            { jobName, char })
+        local okHire, done = pcall(hireAccepted, ctx, target, char)
+        if not okHire or not done then
+            if not okHire then print(('^1[te_jobs] services hire: %s^0'):format(tostring(done))) end
+            notify(ctx.src, L('hire_failed', nameOf(target)), 'error')
+            notify(target, L('hire_failed_you', label), 'error')
+            return
+        end
         notify(target, L('hire_done', label), 'success')
     end)
     return true
@@ -437,75 +538,122 @@ end
 
 function admin.setGrade(ctx, char, grade)
     grade = math.tointeger(tonumber(grade))
-    if not grade or not gradeOf(ctx.job, grade) or grade > ctx.grade then return nil, 'denied' end
-    if char == ctx.char then return nil, 'denied' end
-    return changeJob(ctx, char, grade)
+    if not grade or not gradeOf(ctx.job, grade) then return nil, 'denied' end
+    if grade > ctx.grade then
+        suspicious(ctx, 'setGrade', 'grade above the own')
+        return nil, 'rank'
+    end
+    local held, why = staffMember(ctx, 'setGrade', char)
+    if not held then return nil, why end
+    local ok, reason = changeJob(ctx, char, grade)
+    if not ok then return nil, reason end
+    if grade ~= held then
+        local up = grade > held
+        tellStaff(char, up and 'success' or 'inform', up and 'promoted_you' or 'demoted_you', ctx.job.label, gradeOf(ctx.job, grade).label or grade)
+    end
+    return true
 end
 
 function admin.fire(ctx, char)
-    if type(char) ~= 'string' or char == ctx.char then return nil, 'denied' end
+    local held, why = staffMember(ctx, 'fire', char)
+    if not held then return nil, why end
     local ok, reason = changeJob(ctx, char, nil)
     if not ok then return nil, reason end
     MySQL.query.await('DELETE FROM te_jobs_staff WHERE job = ? AND character_id = ?', { ctx.name, char })
+    tellStaff(char, 'error', 'fired_you', ctx.job.label)
     return true
 end
 
 function admin.suspend(ctx, char, on)
-    if type(char) ~= 'string' or char == ctx.char then return nil, 'denied' end
+    local held, why = staffMember(ctx, 'suspend', char)
+    if not held then return nil, why end
+    on = on == true
+    local before = isSuspended(ctx.name, char)
     setStaff(ctx.name, char, 'suspended', on and 1 or 0)
     local target = sourceOf(char)
     local current = target and bridge('getJob', target)
     if on and current and current.name == ctx.name and current.onDuty ~= false then bridge('setDuty', target, false) end
+    if on ~= before then tellStaff(char, on and 'error' or 'success', on and 'suspended_you' or 'unsuspended_you', ctx.job.label) end
     return true
 end
 
 function admin.hireDate(ctx, char, date)
-    local iso = utcDate(date)
-    if type(char) ~= 'string' or not iso then return nil, 'denied' end
+    local iso = isoDate(date)
+    if not iso then return nil, 'denied' end
+    local held, why = staffMember(ctx, 'hireDate', char)
+    if not held then return nil, why end
     setStaff(ctx.name, char, 'joined_at', iso)
     return true
 end
 
+--- Personnel file: not the own one and not that of a higher rank. Entries of somebody who left stay readable.
+local function mayFile(ctx, op, char)
+    local held, why = staffMember(ctx, op, char)
+    return held ~= nil or why == 'member', why
+end
+
 function admin.akte(ctx, char)
-    if type(char) ~= 'string' then return {} end
-    local rows = MySQL.query.await([[SELECT id, cat, text, author_name, DATE_FORMAT(created_at, '%d.%m.%Y %H:%i') AS created_at
-        FROM te_jobs_staff_notes WHERE job = ? AND character_id = ? ORDER BY id DESC LIMIT 100]], { ctx.name, char }) or {}
-    return rows
+    local may, why = mayFile(ctx, 'akte', char)
+    if not may then return nil, why end
+    return MySQL.query.await("SELECT id, cat, text, author_name, UNIX_TIMESTAMP(created_at) AS created_at"
+        .. " FROM te_jobs_staff_notes WHERE job = ? AND character_id = ? ORDER BY id DESC LIMIT 100",
+        { ctx.name, char }) or {}
 end
 
 function admin.addAkte(ctx, char, cat, text)
-    text = TeJobs.trim(text, 500)
-    if type(char) ~= 'string' or not NOTE_CATS[cat] or text == '' then return nil, 'denied' end
+    text = type(text) == 'string' and TeJobs.trim(text, 500) or ''
+    if not NOTE_CATS[cat] or text == '' then return nil, 'denied' end
+    local held, why = staffMember(ctx, 'addAkte', char)
+    if not held then return nil, why end
     local author = nameOf(ctx.src)
     local id = MySQL.insert.await('INSERT INTO te_jobs_staff_notes (job, character_id, cat, text, author, author_name) VALUES (?, ?, ?, ?, ?, ?)',
         { ctx.name, char, cat, text, ctx.char, author })
     if not id then return nil, 'error' end
-    return { entry = { id = id, cat = cat, text = text, author_name = author, created_at = os.date('!%d.%m.%Y %H:%M') } }
+    return { entry = { id = id, cat = cat, text = text, author_name = author, created_at = os.time() } }
 end
 
 function admin.delAkte(ctx, id)
-    MySQL.query.await('DELETE FROM te_jobs_staff_notes WHERE id = ? AND job = ?', { tonumber(id), ctx.name })
+    id = math.tointeger(tonumber(id))
+    local char = id and MySQL.scalar.await('SELECT character_id FROM te_jobs_staff_notes WHERE id = ? AND job = ?', { id, ctx.name })
+    if not char then return nil, 'error' end
+    local may, why = mayFile(ctx, 'delAkte', char)
+    if not may then return nil, why end
+    MySQL.query.await('DELETE FROM te_jobs_staff_notes WHERE id = ? AND job = ?', { id, ctx.name })
     return true
 end
 
 local function amountOf(value, max)
-    local n = math.tointeger(tonumber(value))
-    if not n or n < 1 or (max and n > max) then return nil end
+    local n = (type(value) == 'number' or type(value) == 'string') and math.tointeger(tonumber(value)) or nil
+    if not n or n < 1 or n > max then return nil end
     return n
+end
+
+local function moneyMax()
+    return math.floor(tonumber(settings().moneyMax) or 10000000)
 end
 
 function admin.menu(ctx)
     return { balance = bridge('getSocietyMoney', ctx.name) }
 end
 
+--- Takes money of a player only when the account covers it, so nobody is charged less than somebody is credited.
+local function charge(src, account, amount, reason)
+    local money = bridge('getMoney', src)
+    if type(money) ~= 'table' then return false, 'error' end
+    if (tonumber(money[account]) or 0) < amount then return false, 'money' end
+    if bridge('removeMoney', src, account, amount, reason) ~= true then return false, 'money' end
+    return true
+end
+
 function admin.bonus(ctx, char, amount)
     amount = amountOf(amount, math.floor(tonumber(settings().bonusMax) or 10000))
+    if not amount then return nil, 'amount' end
+    if type(char) ~= 'string' or not gradeHeld(ctx.name, char) then return nil, 'member' end
     local target = sourceOf(char)
-    if not amount then return nil, 'denied' end
     if not target then return nil, 'offline' end
-    if bridge('removeSocietyMoney', ctx.name, amount) ~= true then return nil, 'money' end
+    if bridge('removeSocietyMoney', ctx.name, amount, 'bonus') ~= true then return nil, 'money' end
     if bridge('addMoney', target, 'bank', amount, 'bonus ' .. ctx.name) ~= true then
-        bridge('addSocietyMoney', ctx.name, amount)
+        bridge('addSocietyMoney', ctx.name, amount, 'bonus failed')
         return nil, 'error'
     end
     notify(target, L('bonus_got', amount, ctx.job.label), 'success')
@@ -513,11 +661,12 @@ function admin.bonus(ctx, char, amount)
 end
 
 function admin.deposit(ctx, amount, bank)
-    amount = amountOf(amount)
-    if not amount then return nil, 'denied' end
-    local account = bank and 'bank' or 'cash'
-    if bridge('removeMoney', ctx.src, account, amount, 'deposit ' .. ctx.name) ~= true then return nil, 'money' end
-    if bridge('addSocietyMoney', ctx.name, amount) ~= true then
+    amount = amountOf(amount, moneyMax())
+    if not amount then return nil, 'amount' end
+    local account = bank == true and 'bank' or 'cash'
+    local paid, why = charge(ctx.src, account, amount, 'deposit ' .. ctx.name)
+    if not paid then return nil, why end
+    if bridge('addSocietyMoney', ctx.name, amount, 'deposit') ~= true then
         bridge('addMoney', ctx.src, account, amount, 'deposit failed ' .. ctx.name)
         return nil, 'error'
     end
@@ -525,11 +674,11 @@ function admin.deposit(ctx, amount, bank)
 end
 
 function admin.withdraw(ctx, amount, bank)
-    amount = amountOf(amount)
-    if not amount then return nil, 'denied' end
-    if bridge('removeSocietyMoney', ctx.name, amount) ~= true then return nil, 'money' end
-    if bridge('addMoney', ctx.src, bank and 'bank' or 'cash', amount, 'withdraw ' .. ctx.name) ~= true then
-        bridge('addSocietyMoney', ctx.name, amount)
+    amount = amountOf(amount, moneyMax())
+    if not amount then return nil, 'amount' end
+    if bridge('removeSocietyMoney', ctx.name, amount, 'withdraw') ~= true then return nil, 'money' end
+    if bridge('addMoney', ctx.src, bank == true and 'bank' or 'cash', amount, 'withdraw ' .. ctx.name) ~= true then
+        bridge('addSocietyMoney', ctx.name, amount, 'withdraw failed')
         return nil, 'error'
     end
     return true
@@ -539,6 +688,11 @@ local function menuMax()
     return math.max(1, math.floor(tonumber(settings().menuPages) or 10))
 end
 
+--- Every viewer of a page loads its picture, so the host must be one the operator trusts.
+local function menuLink(url)
+    return TeJobsDirectory.isHosted(url, settings().imageHosts)
+end
+
 function admin.settings(ctx)
     local pages = storedOf(ctx.name).menu or {}
     return { menupages = pages, menulink = pages[1] or '', maxpages = menuMax() }
@@ -546,11 +700,12 @@ end
 
 function admin.saveMenu(ctx, pages)
     if type(pages) ~= 'table' then return nil, 'denied' end
-    local clean = {}
-    for i = 1, math.min(#pages, menuMax()) do
-        if isLink(pages[i]) then clean[#clean + 1] = pages[i] end
-    end
     local data = storedOf(ctx.name)
+    local known, clean = {}, {}
+    for _, link in ipairs(data.menu or {}) do known[link] = true end
+    for i = 1, math.min(#pages, menuMax()) do
+        if known[pages[i]] or menuLink(pages[i]) then clean[#clean + 1] = pages[i] end
+    end
     data.menu = clean
     saveStored(ctx.name, data)
     return true
@@ -558,7 +713,7 @@ end
 
 -- the menu card takes the link as it is (no upload: te_jobs makes no HTTP requests)
 function admin.uploadMenu(_, url)
-    if not isLink(url) then return nil, 'denied' end
+    if not menuLink(url) then return nil, 'link' end
     return { url = url }
 end
 
@@ -566,6 +721,7 @@ function admin.zones()
     return {}
 end
 
+local MONEY = { bonus = true, deposit = true, withdraw = true }
 local WITH_MENU = { settings = true, saveMenu = true, uploadMenu = true }
 
 local function JobAdmin(src, name, op, args)
@@ -577,9 +733,17 @@ local function JobAdmin(src, name, op, args)
     local job = Jobs[name]
     if grade == nil or not job or not isBoss(job, grade) then return { ok = false, reason = 'denied' } end
     if WITH_MENU[op] and not (entryOf(name) or {}).menu then return { ok = false, reason = 'denied' } end
+    local char = characterOf(src)
+    if not char then return { ok = false, reason = 'denied' } end
+    if isSuspended(name, char) then return { ok = false, reason = 'suspended' } end
     args = type(args) == 'table' and args or {}
-    local ctx = { src = src, name = name, job = job, grade = grade, char = characterOf(src) }
-    local ok, result, reason = pcall(fn, ctx, args[1], args[2], args[3])
+    local ctx = { src = src, name = name, job = job, grade = grade, char = char }
+    local ok, result, reason
+    if MONEY[op] then
+        ok, result, reason = pcall(booked, ctx, fn, ctx, args[1], args[2], args[3])
+    else
+        ok, result, reason = pcall(fn, ctx, args[1], args[2], args[3])
+    end
     if not ok then
         print(('^1[te_jobs] services %s: %s^0'):format(op, tostring(result)))
         return { ok = false, reason = 'error' }

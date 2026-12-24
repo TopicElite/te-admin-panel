@@ -4,14 +4,16 @@
 --   Server export secureVehicle(netId, owner?): puts a vehicle under the key system; owner = character id
 --   ("job:<name>" = a whole job), nil = nobody has a key (only lock picking/hot-wiring gets in).
 --   Server export removeKeys(netId, characterId): takes the key of one character away.
---   Both server exports return false when the chosen key script cannot do it; the vehicle is then only
---   as safe as its door lock.
+--   secureVehicle and removeKeys return false when the chosen key script cannot do it; the vehicle is then
+--   only as safe as its door lock.
+--   Server export hasKey(netId, characterId): true/false from the key script's own records; nil when it
+--   cannot tell (then the caller decides without it).
 
 Integrations.area("keys", {
     side = "shared",
     -- every provider gives keys on the client; the server functions are optional
     required = Integrations.IS_SERVER and {} or { "give" },
-    optional = { "secure", "removeKeys" },
+    optional = { "secure", "removeKeys", "hasKey" },
     custom = "give",
 })
 
@@ -37,6 +39,7 @@ Integrations.provide("keys", {
     give = function(vehicle) return exports.te_garage:GiveKeys(vehicle) end,
     secure = function(netId, owner) return exports.te_garage:SecureVehicle(netId, owner) end,
     removeKeys = function(netId, characterId) return exports.te_garage:RemoveVehicleKey(netId, characterId) end,
+    hasKey = function(netId, characterId) return exports.te_garage:HasVehicleKey(netId, characterId) end,
 })
 
 if Integrations.IS_SERVER then
@@ -46,6 +49,14 @@ if Integrations.IS_SERVER then
         if type(owner) ~= "string" or owner == "" then owner = nil end
         local handled, result = Integrations.call("keys", "secure", netId, owner)
         return handled and result ~= false
+    end)
+
+    exports("hasKey", function(netId, characterId)
+        netId = tonumber(netId)
+        if not netId or type(characterId) ~= "string" or characterId == "" then return nil end
+        local handled, result = Integrations.call("keys", "hasKey", netId, characterId)
+        if not handled or type(result) ~= "boolean" then return nil end
+        return result
     end)
 
     exports("removeKeys", function(netId, characterId)

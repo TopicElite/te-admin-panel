@@ -10,5 +10,8 @@ end
 
 local ok, loaded = pcall(function() return exports.te_bridge:loadConfig(GetCurrentResourceName(), '') end)
 Config = (ok and type(loaded) == 'table') and loaded or defaults()
--- Short language code like te_bridge: de-DE, en_US → de, en.
-Config.locale = type(Config.locale) == "string" and Config.locale:lower():match("^%s*(%a%a)%f[%A]") or "en"
+-- Short language code (de-DE, en_US → de, en); loads locales/<code>.json.
+Config.locale = TE.setLocale(Config.locale)
+
+--- Text for `key` in the configured language, formatted with the extra arguments.
+L = TE.locale

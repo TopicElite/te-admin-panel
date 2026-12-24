@@ -165,6 +165,8 @@ object PanelPermissions {
         p("canUseTxAdminConsoleLive", "Befehle in die Konsole eingeben", "txAdmin", "Live-Server", "txadmin"),
         p("canViewTxAdminLogsLive", "Logs & Panel-Protokoll ansehen", "txAdmin", "Live-Server", "txadmin"),
         p("canManageTxAdminConfigsLive", "Configs: alle Dateien, anlegen, Zugriff vergeben (nur Admin vergibt)", "txAdmin", "Live-Server", "txadmin-configs", adminOnly = true),
+        p("canUpdateResourcesTest", "te-Resources aktualisieren (nur Admin vergibt)", "Updates", "Testserver", "resource-updates", adminOnly = true),
+        p("canUpdateResourcesLive", "te-Resources auf Live übernehmen (nur Admin vergibt)", "Updates", "Live-Server", "resource-updates", adminOnly = true),
         p("canManageMaintenance", "Wartungsmodus verwalten (Server dieses Panels)", "txAdmin", "Wartungsmodus", "maintenance"),
 
         // Activities

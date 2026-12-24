@@ -98,7 +98,7 @@ Citizen.CreateThread(function()
             if isGhost or isTimeout then
                 dropConnecting(license)
                 if isTimeout and not isGhost then
-                    consolePrint("[Queue] connecting timeout for %s (id=%s), removed after %ds",
+                    debugPrint("[Queue] connecting timeout for %s (id=%s), removed after %ds",
                         tostring(data.name), tostring(data.id), CONNECTING_TIMEOUT_MS / 1000)
                 else
                     debugPrint("[Queue] ghost removed: %s (id=%s)", tostring(license), tostring(data.id))

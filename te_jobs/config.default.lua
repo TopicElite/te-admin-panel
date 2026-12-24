@@ -2,24 +2,34 @@
 -- te_bridge merges it in key by key, a list replaces the default list as a whole. A key that is not
 -- in this file is ignored with a warning.
 --
--- The settings marked "panel" can also be changed in the TE Admin Panel (FiveM config -> Jobs ->
--- Game rules). A value set there wins over this file and reaches the running server within 10 seconds.
+-- The settings marked "panel" can also be changed in the game (/jobadmin -> Game rules) and in the TE Admin Panel
+-- (FiveM config -> Jobs -> Game rules). A value set there wins over this file and reaches the running server within a few seconds.
 
 return {
     -- Language of the texts in the game: "en" or "de".
     locale = "en",
 
-    -- Names of the chat commands (factionban). Every command answers to its English name and to the name of
+    -- Names of the chat commands (factionban, jobadmin). Every command answers to its English name and to the name of
     -- the language. Here, keyed by the English name, a name of your own replaces the name of the language:
     -- { factionban = "x" }, per language { factionban = { de = "x" } }; false turns a command off; _english = false drops
     -- the English names. ACE (command.<English name>) and key bindings stay on the English name.
     commands = {},
 
+    -- Job editor in the game: /jobadmin, also listed by /teadmin of te_bridge and, while te_staff runs, in its Staff
+    -- Center. The ACE command.jobadmin always opens all of it. The two settings let a staff right count as well while
+    -- te_staff runs: the name of an IC right, "*" for the panel's group with all IC rights, false = none.
+    admin = {
+        -- everything, like the ACE: also delete jobs, game rules, faction bans
+        staffRight = false,
+        -- only jobs, grades, locations and the settings of a job ("editjobs" = the right "Job creator" in the panel)
+        staffEditRight = "editjobs",
+    },
+
     -- Job a character falls back to: after a faction ban, when the job is taken away. It can never be
     -- deleted. Must exist in the framework (ESX `jobs`, QBCore/Qbox shared jobs). (panel)
     defaultJob = "unemployed",
 
-    -- Further jobs that cannot be deleted from the panel or te_staff (defaultJob always counts).
+    -- Further jobs that cannot be deleted in the game or from the panel (defaultJob always counts).
     protectedJobs = { "unemployed" },
 
     -- Distance in metres up to which the marker of a stash or cloakroom is drawn.
@@ -28,7 +38,7 @@ return {
     -- Colour of that marker: red, green, blue, alpha (0 to 255).
     markerColour = { 0, 182, 0, 160 },
 
-    -- Size of a new stash when the panel or te_staff sends none: slots (1 to 500) and weight in
+    -- Size a new stash starts with: slots (1 to 500) and weight in
     -- grams (1000 to 1000000000). Existing stashes keep theirs. (panel)
     stash = {
         slots = 50,
@@ -40,8 +50,8 @@ return {
 
     -- App "Dienste" of te_apps (company directory, own jobs, boss menu); in te_apps set Services.resource = "te_jobs".
     services = {
-        -- Default entries of the directory, job name -> entry. The card "Services app" of a job in the panel's
-        -- job creator overrides show, call, message, place and blips per job, and label, logo, top, shop, menu and
+        -- Default entries of the directory, job name -> entry. The card "Services app" of a job (in
+        -- /jobadmin or the panel) overrides show, call, message, place and blips per job, and label, logo, top, shop, menu and
         -- autoDuty where it sets them (field by field); a job without it uses this entry. E.g.
         --   police = { place = "Mission Row", call = true, message = true, top = true,
         --              blips = { { x = 428.0, y = -981.0, title = "Mission Row" } } },
@@ -54,6 +64,11 @@ return {
         leaveBanDays = 0,
         -- highest bonus a boss may pay at once
         bonusMax = 10000,
+        -- highest amount of one deposit into or withdrawal from the business account
+        moneyMax = 10000000,
+        -- hosts (with their subdomains) a menu card may load its pictures from: whoever looks at a page contacts that
+        -- host, so a host of a player's choice would learn the IP addresses of the others
+        imageHosts = { 'fivemanage.com' },
         -- pages of a menu card
         menuPages = 10,
         -- metres within which a boss can hire somebody
@@ -66,7 +81,7 @@ return {
         enabled = true,
         -- Longest ban in days (1 to 3650). (panel)
         maxDays = 365,
-        -- Duration suggested in the panel and in te_staff (1 to maxDays). (panel)
+        -- Duration suggested when a ban is set (1 to maxDays). (panel)
         defaultDays = 5,
         -- true = setting a ban also takes away a faction job the character has right now (online at
         -- once, offline at the next login): the character falls back to defaultJob. (panel)

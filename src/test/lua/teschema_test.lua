@@ -63,6 +63,9 @@ end
 check(TESchema.baseType("BIGINT NOT NULL DEFAULT 0") == "bigint" and TESchema.baseType("varchar(17) NULL") == "varchar"
     and TESchema.baseType("BOOLEAN") == "tinyint" and TESchema.baseType("INTEGER") == "int",
     "baseType: the type as information_schema names it")
+check(TESchema.sameType("json", "json") and TESchema.sameType("json", "longtext") and TESchema.sameType("int", "int")
+    and not TESchema.sameType("int", "bigint") and not TESchema.sameType("longtext", "json"),
+    "sameType: json is longtext on MariaDB, other types must match")
 
 local orders = { name = "te_x_orders", create = "CREATE TABLE `te_x_orders` (...)",
     columns = { { name = "price", definition = "INT NOT NULL DEFAULT 0" } }, required = { "id", "name", "price" } }

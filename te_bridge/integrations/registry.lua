@@ -11,7 +11,8 @@
 --     resources: the provider runs when one of them is started; none = built in. Lower priority is
 --     tried first under "auto". autoResources (default: resources) are the ones "auto" looks for; an
 --     empty list means the provider is only used when the setting names it. A provider without a
---     required function is refused.
+--     required function is refused. conflicts = { … }: while one of them runs, the provider counts as not
+--     running (a resource that `provide`s the provider's name, as pma-voice does for mumble-voip).
 --
 -- The choice per area comes from Config.integrations[area]. A fixed provider that does not run, an
 -- unknown value or a failing call falls back to the area's fallback (message once). Choices are cached
@@ -99,6 +100,9 @@ function Integrations.provide(name, provider)
 end
 
 local function runningResource(provider, list)
+    for _, resource in ipairs(provider.conflicts or {}) do
+        if GetResourceState(resource) == "started" then return nil end
+    end
     for _, resource in ipairs(list or provider.resources) do
         if GetResourceState(resource) == "started" then return resource end
     end

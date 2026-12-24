@@ -1,5 +1,6 @@
--- Routes the panel calls that hand over to an export of te_staff. They answer 503 while te_staff does
--- not run, 500 when the export is missing.
+-- Routes for functions of te_staff: they hand over to one of its exports. While te_staff does not run they answer 503,
+-- except those te_bridge can do alone (Routes.withoutStaff, players.lua); 500 when the export is missing. What needs
+-- no staff menu does not belong here (scripts.lua, stash.lua, players.lua, bridge.lua).
 --
 -- ⚠️ The first matching route wins (Lua pattern on the path): a longer prefix must come before a
 -- shorter one it starts with, e.g. /v1/permissions/sync-group-parent before /v1/permissions/sync-group.
@@ -48,15 +49,17 @@ end
 local function staffRoute(pattern, exportName, opts)
     opts = opts or {}
     Http.route("GET", pattern, function(request, response)
-        if GetResourceState(STAFF) ~= "started" then
-            return Http.sendJson(response, 503, { error = STAFF .. " is not running" })
-        end
         local p = Routes.params(request.path)
         if opts.player and not p.source and not p.discordId then
             return Routes.refuseMissing(response, "source or discordId")
         end
         local missing = Routes.firstMissing(p, opts.fields)
         if missing then return Routes.refuseMissing(response, missing) end
+        if GetResourceState(STAFF) ~= "started" then
+            local answer = Routes.withoutStaff(exportName, p)
+            if answer then return Http.sendJson(response, 200, answer) end
+            return Http.sendJson(response, 503, { error = STAFF .. " is not running" })
+        end
         if opts.player then normalizePlayer(p) end
         local argument = opts.prepare and opts.prepare(p) or p
 
@@ -73,7 +76,7 @@ local function staffRoute(pattern, exportName, opts)
     end)
 end
 
--- Players
+-- Players: with the texts and the warning screen of te_staff, without it te_bridge alone (players.lua)
 staffRoute("^/v1/player/relog",   "relogPlayer",    { player = true })
 staffRoute("^/v1/player/kick",    "dropPlayer",     { player = true })
 staffRoute("^/v1/server/message", "sanctionNotify", { player = true })
@@ -83,11 +86,6 @@ staffRoute("^/v1/anticheat/unban",      "anticheatUnban",      { fields = { "ban
 staffRoute("^/v1/anticheat/ban",        "anticheatBan",        { player = true, prepare = number("correlationId") })
 staffRoute("^/v1/anticheat/screenshot", "anticheatScreenshot", { player = true, async = true })
 staffRoute("^/v1/anticheat/video",      "anticheatVideo",      { player = true, async = true, prepare = number("durationSeconds") })
-
-staffRoute("^/v1/security/whitelist/update", "securityWhitelistUpdate", {
-    fields = { "discordId", "whitelisted" },
-    prepare = function(p) p.whitelisted = (p.whitelisted == "true") return p end,
-})
 
 -- Permissions and the design of the in-game menu, both applied after the answer
 staffRoute("^/v1/permissions/sync%-group%-parent", "syncGroupParent",      { fields = { "groupName" } })
@@ -103,28 +101,11 @@ staffRoute("^/v1/design/update", "designUpdate", {
     prepare = only({ "discordId", "theme", "corners", "accent" }),
 })
 
--- Jobs (te_jobs): no database fallback, te_jobs keeps everything in memory
-staffRoute("^/v1/jobs/save",                "jobsSave",         { fields = { "def" }, conflict = true })
-staffRoute("^/v1/jobs/delete",              "jobsDelete",       { fields = { "jobName" }, conflict = true })
-staffRoute("^/v1/jobs/settings",            "jobsSettings",     { fields = { "jobName", "data" }, conflict = true })
-staffRoute("^/v1/jobs/point/delete",        "jobsPointDelete",  { fields = { "id" }, conflict = true })
-staffRoute("^/v1/jobs/point",               "jobsPointUpsert",  { fields = { "point" }, conflict = true })
-staffRoute("^/v1/jobs/faction%-ban/set",    "factionBanSet",    { fields = { "identifier", "days" }, conflict = true })
-staffRoute("^/v1/jobs/faction%-ban/remove", "factionBanRemove", { fields = { "identifier" }, conflict = true })
-
--- World (te_world)
-staffRoute("^/v1/world/delete", "worldDelete", { fields = { "kind", "id" }, conflict = true })
-staffRoute("^/v1/world/save",   "worldSave",   { fields = { "kind", "data" }, conflict = true })
-
 staffRoute("^/v1/report/config/reload", "reportConfigReload", { conflict = true })
 
 -- 200 { online = false }: not loaded, the panel writes the stored inventory itself.
 -- 409: rejected (full, too heavy, unknown item), then there is no offline way.
 staffRoute("^/v1/bundle/grant", "bundleGrant", { fields = { "identifier", "items", "reason", "createdBy", "bundleId" }, conflict = true })
-
--- 200 { loaded = false }: not in memory, the panel writes the table itself. 409: rejected, then there
--- is no database way. `owner` is optional (shared stashes).
-staffRoute("^/v1/stash/remove%-item", "stashRemoveItem", { fields = { "name", "slot", "count", "item" }, conflict = true })
 
 staffRoute("^/v1/server/maintenance/kick", "maintenanceKick")
 staffRoute("^/v1/server/maintenance", "setMaintenance", {

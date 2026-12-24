@@ -55,6 +55,8 @@ Live-Server. Das bleibt bei Menschen im Browser.
 - Jeder Fehler hat die Form `{"code": "...", "message": "...", "apiRevision": N}`. Typische Codes:
   `MISSING_SCOPE`, `NO_PERMISSION`, `IP_NOT_ALLOWED`, `INVALID_FIELD`, `VALIDATION_FAILED`,
   `UNKNOWN_SERVER`, `NOT_CONFIGURED`.
+- `message` ist immer **englisch**, egal welche Sprache der Besitzer oder das Panel benutzt. `VALIDATION_FAILED`
+  nennt denselben Grund wie die Seite. Auf `code` prüfen, nie auf den Text: Texte können sich ändern.
 - `429` kommt mit `Retry-After`.
 - `PATCH` ändert nur die Felder im Rumpf; `null` leert ein Feld. Ein mitgeschicktes Listenfeld (`items`,
   `ingredients`) ersetzt alle Zeilen.

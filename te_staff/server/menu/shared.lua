@@ -70,18 +70,6 @@ function MenuShared.logLocally(session, action, targetId, reason, extra)
     staffLog('ic_admin_menu_action', 'info', session.playerId, data, { team = { category = 'menu', target = targetId } })
 end
 
---- A change in the in-game editors (jobs, world) as a team action. category = 'jobs' | 'world'.
-function MenuShared.logEditor(session, category, action, details)
-    local data = {
-        adminDiscordId = session.discordId,
-        adminName      = GetPlayerName(session.playerId),
-        menuAction     = action,
-        isOnDuty       = IsDutyActive(tostring(session.discordId)),
-    }
-    for k, v in pairs(details or {}) do data[k] = v end
-    staffLog('ic_admin_editor', 'info', session.playerId, data, { team = { category = category } })
-end
-
 --- Record of a menu action in the panel and in the log script.
 function MenuShared.logAction(session, action, targetId, reason, extra)
     Bridge:logAction({

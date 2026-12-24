@@ -36,9 +36,12 @@ braucht; schalte diese nur ein, wenn das Skript läuft:
 | Multijob (`multijob`) | ein Multijob-Skript, angebunden über te_bridge ([Bereich `multijob`](bridge-api.md#bereiche)), und seine Tabelle als `employment` zugeordnet ([Multijob](game-database.md#multijob)) |
 | Jobs (`jobs`) — Skript-Modul | `te_jobs` (kommt mit dem Panel, [Jobs und Welt](jobs-world.md)) |
 | Welt (`world`) — Skript-Modul | `te_world` (kommt mit dem Panel, [Jobs und Welt](jobs-world.md)) |
+| Garagen (`garages`), Flotte (`fleet`) — Skript-Module | `te_garage` (aus te-scripts, [Fahrzeug-Skripte](vehicle-scripts.de.md#panel)) |
+| Coin-Shop (`coinshop`) — Skript-Modul | `te_coinshop` (aus te-scripts, [Wirtschaft](economy.de.md)) |
+| Creator Codes (`creator-codes`) — Skript-Modul | `te_creatorcode` (aus te-scripts, [Wirtschaft](economy.de.md)) und das Modul Twitch; das Geld der Belohnungen kommt aus `te_economy`, wenn es läuft |
+| Preiskatalog (`economy`) — Skript-Modul | `te_economy` (aus te-scripts, [Wirtschaft](economy.de.md)); bearbeitet dieselben Tabellen wie das Menü von te_economy im Spiel |
 
-Weitere Skript-Module (Handy & Tablet, Wirtschaft) erscheinen zusammen mit
-ihren Skripten; siehe [Skript-Module](#script-modules).
+Wie ein Skript-Modul aufgebaut ist: [Skript-Module](#script-modules).
 
 Die Einrichtungs-Führung nennt dieselben im Schritt *Module*. Eine Installation, die schon vor diesem
 Standard lief, behält diese Module an (das Update schreibt ihren Zustand einmal fest).
@@ -58,6 +61,9 @@ Entscheidend ist, welche Skripte auf dem Server laufen:
 | **ohne `te_staff`** (optional, [te_staff](te-staff.de.md)) | *IC-Menü & FiveM-Rechte* (`ic-menu`), *Warteschlange* (`queue`) und *Reports aus dem Spiel* (`ingame-reports`) ausschalten: Sie stellen te_staff ein und wirken ohne es nicht |
 | `lb-phone`, ein Multijob-Skript, ein Einreise-Skript | *Handy-Apps*, *Multijob*, *Einreise* einschalten ([Tabelle oben](#was-das-abschalten-bewirkt)) |
 | `te_jobs`, `te_world` | *Jobs*, *Welt* einschalten |
+| `te_garage` | *Garagen* und für Job-Flotten *Flotte* einschalten |
+| `te_coinshop`, `te_creatorcode` | *Coin-Shop*, *Creator Codes* einschalten (braucht *Twitch*) |
+| `te_economy`, Preise sollen auch im Panel geändert werden | *Preiskatalog* einschalten |
 | kein Discord-Support (Tickets, Voice-Support) | die nicht genutzten Discord-Module ausschalten; *Tickets* zuletzt, nach *Ticket-Formular* und *Reports aus dem Spiel* |
 | keine Deploys zwischen Servern, kein txAdmin | *Deploy-Anfragen*, *txAdmin* (und damit *txAdmin-Configs*, *Wartungsmodus*) ausschalten |
 
@@ -90,8 +96,8 @@ Wer **API-Tokens** abschaltet, schließt die gesamte `/api/v1`-API.
 
 Ein **Skript-Modul** gehört zu einem eigenen Spielskript und liegt komplett in einem Ordner `script-modules/<modul>/`:
 Code, Seiten, Texte, Datenbank-Änderungen und seine Handbuch-Seite. Das Panel findet beim Start jeden vorhandenen
-Modul-Ordner; fehlt der Ordner, gibt es das Modul nicht. Dieses Release enthält **Jobs** und **Welt**; die übrigen (etwa Garagen mit Flotte, Coin-Shop, Creator Codes) folgen
-mit der Veröffentlichung ihres Skripts.
+Modul-Ordner; fehlt der Ordner, gibt es das Modul nicht. Dieses Release enthält **jobs**,
+**world**, **garages** (mit Flotte), **coinshop**, **creator-codes** und **economy**.
 
 Ein Skript-Modul
 

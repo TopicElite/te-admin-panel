@@ -33,8 +33,11 @@ function Context:ok(key, vars)
     TriggerClientEvent('te_staff:actionSuccess', self.src, self.action, T(key, vars))
 end
 
-function Context:okText(text)
-    TriggerClientEvent('te_staff:actionSuccess', self.src, self.action, text)
+--- Whether the target's client could load the model (its answer: true, false, nil = none in time); else tells the admin.
+function Context:modelLoaded(answer, model)
+    if answer == true then return true end
+    self:fail(answer == false and 'vehicles.model_not_found' or 'menu.no_answer', { model = model })
+    return false
 end
 
 --- Record in the panel and the log script; action defaults to the one being run.

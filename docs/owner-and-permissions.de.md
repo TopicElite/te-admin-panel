@@ -67,6 +67,10 @@ kommt. **Was** er darf, vergibst du je Mitglied:
 - **FiveM-Gruppen** und ACEs: *Team → Mitglied → FiveM-Rechte*; Gruppen unter *Administration → FiveM-Gruppen*.
 - Das **Admin-Recht** gibt alle Panel-Rechte und vergibt nur ein Owner (siehe oben).
 
+Mit mehreren Servern (Live und Test) hat jede Tool-, IC- und FiveM-Gruppe **Gilt auf**: allen Servern
+(Standard), nur Live-, nur Testservern oder ausgewählten Servern. Außerhalb zählt die Gruppe im Spiel nicht;
+die Panel-Rechte im Browser bleiben, wie sie sind ([Server](servers.de.md#mehrere-server)).
+
 Ein neues Teammitglied hat also erst einmal **keine** Rechte. Discord-Rollen geben keine Tool-Gruppe; das
 Panel ordnet Rollen nie Gruppen zu. Automatisch kommt eine Tool-Gruppe nur über einen weiteren
 Login-Anbieter mit **Gruppen-Zuordnung** (*Einstellungen → Anmeldung → Anbieter*, nur Owner): Bei jedem

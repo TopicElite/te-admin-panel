@@ -26,12 +26,13 @@ cachedTeamChats   = nil   -- team chats of the server (setting teamChats), from 
 
 -- what the next te_staff:openPanel opens: 'quickmenu' | 'panel' | nil
 pendingOpenMode = nil
+-- page the next full panel opens on instead of the last one (command teadmin of te_bridge: 'staffcenter')
+pendingOpenPage = nil
 
 function closePanel()
     if not panelOpen then return end
     panelOpen = false
-    SendNUIMessage({ action = 'closePanel' })
-    SetNuiFocus(false, false)
+    StaffNui.close({ action = 'closePanel' })
 end
 
 AddEventHandler('onResourceStop', function(resourceName)

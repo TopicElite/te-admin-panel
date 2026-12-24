@@ -505,7 +505,7 @@ local function registerHooks()
     end)
     if ok and id then
         hookId = id
-        consolePrint('[Bundle] swapItems hook registered (%s)', tostring(id))
+        debugPrint('[Bundle] swapItems hook registered (%s)', tostring(id))
     else
         errorPrint('[Bundle] swapItems hook NOT registered, bundles can leave the inventory: %s', tostring(id))
     end

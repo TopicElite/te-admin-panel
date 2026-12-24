@@ -54,7 +54,7 @@ RegisterNetEvent('te_staff:doBring', function(coords)
     teleportToCoords(coords)
 end)
 
--- Teleport (quick menu: waypoint/coords/back, Staff Center: to a vehicle, tabs Jobs/World: "go"). Only the server
+-- Teleport (quick menu: waypoint/coords/back, Staff Center: to a vehicle, tab Jobs: "go"). Only the server
 -- triggers it after its right, duty and log check; the coordinates come from the client (waypoint, input, last
 -- position before noclip), the server does not know them.
 
@@ -111,6 +111,11 @@ RegisterNetEvent('te_staff:doTeleport', function(x, y, z, mode)
     -- a little above the vehicle, otherwise one stands inside it
     local targetZ = (mode == 'vehicle' and not noclipEnabled) and (z + 1.0) or z
     teleportToCoords(vector3(x, y, targetZ))
+end)
+
+-- The editor of te_world teleported the player: in noclip the loop would put him back, so the camera follows.
+AddEventHandler('te_world:teleported', function(x, y, z)
+    noclipTeleport(x, y, z)
 end)
 
 -- marking a player
@@ -245,42 +250,38 @@ RegisterNetEvent('te_staff:doClearVehicles', function(radius)
     end)
 end)
 
--- ped model
+-- ped model; answers whether it worked, for the admin's message
 
-RegisterNetEvent('te_staff:doPed', function(modelName)
-    Citizen.CreateThread(function()
-        local model = GetHashKey(modelName)
-        if not lib.requestModel(model, 5000) then
-            logger.warn("[Ped] model not loaded: %s", modelName)
-            return
-        end
-        SetPlayerModel(PlayerId(), model)
-        SetModelAsNoLongerNeeded(model)
-    end)
+TE.callback.register('te_staff:setPed', function(modelName)
+    local model = GetHashKey(modelName)
+    if not LoadModel(model) then
+        logger.warn("[Ped] model not loaded: %s", modelName)
+        return false
+    end
+    SetPlayerModel(PlayerId(), model)
+    SetModelAsNoLongerNeeded(model)
+    return true
 end)
 
--- a temporary vehicle for a player
+-- a temporary vehicle for a player; answers whether it worked, for the admin's message
 
-RegisterNetEvent('te_staff:doSpawnVehicle', function(modelName, persist)
-    Citizen.CreateThread(function()
-        local model = GetHashKey(modelName)
-        if not lib.requestModel(model, 5000) then
-            logger.warn("[Vehicle] model not loaded: %s", modelName)
-            return
-        end
-        local ped     = PlayerPedId()
-        local coords  = GetEntityCoords(ped)
-        local heading = GetEntityHeading(ped)
-        local veh     = CreateVehicle(model, coords.x, coords.y, coords.z, heading, true, false)
-        SetPedIntoVehicle(ped, veh, -1)
-        SetVehicleEngineOn(veh, true, true, false)
-        -- keys through te_bridge (area keys), otherwise an engine lock holds
-        exports.te_bridge:giveKeys(veh)
-        if not persist then
-            SetEntityAsNoLongerNeeded(veh)
-        end
-        SetModelAsNoLongerNeeded(model)
-    end)
+TE.callback.register('te_staff:spawnTempVehicle', function(modelName)
+    local model = GetHashKey(modelName)
+    if not LoadModel(model) then
+        logger.warn("[Vehicle] model not loaded: %s", modelName)
+        return false
+    end
+    local ped     = PlayerPedId()
+    local coords  = GetEntityCoords(ped)
+    local heading = GetEntityHeading(ped)
+    local veh     = CreateVehicle(model, coords.x, coords.y, coords.z, heading, true, false)
+    SetPedIntoVehicle(ped, veh, -1)
+    SetVehicleEngineOn(veh, true, true, false)
+    -- keys through te_bridge (area keys), otherwise an engine lock holds
+    exports.te_bridge:giveKeys(veh)
+    SetEntityAsNoLongerNeeded(veh)
+    SetModelAsNoLongerNeeded(model)
+    return true
 end)
 
 -- repair

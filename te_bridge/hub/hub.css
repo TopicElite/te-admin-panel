@@ -1,0 +1,11 @@
+/* Layout of the admin hub only; every colour, font and component comes from te-ui/. */
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+.hub-stage { position: fixed; inset: 0; display: grid; place-items: center; }
+.hub-window { width: min(calc(560 * var(--te-px)), 92vw); max-height: min(calc(680 * var(--te-px)), 86vh); display: flex; flex-direction: column; }
+.hub-main { padding: var(--te-s4); gap: var(--te-s3); min-height: 0; overflow-y: auto; }
+.hub-list { display: flex; flex-direction: column; gap: var(--te-s3); }
+.hub-group { display: flex; flex-direction: column; gap: var(--te-s1); }
+/* Two classes: has to win over button.te-item. */
+.hub-list .hub-item { background: var(--te-pop); border: 1px solid var(--te-line); }
+.hub-list .hub-item:hover { background: var(--te-raised); border-color: var(--te-line-hard); }
+.hub-list .hub-item .te-item__title { color: var(--te-fg); }

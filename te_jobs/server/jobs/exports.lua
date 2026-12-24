@@ -1,5 +1,5 @@
--- Exports for jobs and grades. Writing happens ONLY through them (panel through te_bridge → te_staff,
--- te_staff tab "Jobs"). Who may write is checked by the caller; here only the content is checked.
+-- Exports for jobs and grades. Writing happens ONLY through them (panel through te_bridge, admin UI in
+-- server/admin/). Who may write is checked by the caller; here only the content is checked.
 -- `actor` is { name, id } or text and lands in updated_by.
 
 local Jobs = TeJobs.Jobs
@@ -168,7 +168,7 @@ end
 
 --- Settings of a job: { type, bossGrades, whitelisted?, services? }. The job becomes managed by te_jobs.
 --- services: table = own entry of the app "Dienste" (TeJobsDirectory.clean), false = drop it (back to
---- Config.services.directory), missing = unchanged (te_staff tab "Jobs" sends none).
+--- Config.services.directory), missing = unchanged.
 local function SaveJobSettings(name, data, actor)
     TeJobs.AwaitReady()
     local previous = type(name) == 'string' and Jobs[name]
@@ -224,7 +224,11 @@ local function DeleteJob(name, actor)
     return true
 end
 
+TeJobs.GetJobList = GetJobList
 TeJobs.GetJob = GetJob
+TeJobs.SaveJob = SaveJob
+TeJobs.SaveJobSettings = SaveJobSettings
+TeJobs.DeleteJob = DeleteJob
 
 exports('GetJobList', GetJobList)
 exports('GetJob', GetJob)

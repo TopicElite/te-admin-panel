@@ -1,6 +1,7 @@
--- Staff Center: admins online with rank and duty, and the job count.
+-- Staff Center: admins online with rank and duty, the job count, and the admin tools of other resources the player
+-- may use (te_bridge area admin, server/features/admintools.lua).
 
-function GetStaffCenterData()
+function GetStaffCenterData(src)
     local onlineAdmins = {}
     local seen = {}
 

@@ -234,10 +234,11 @@ curl -fsSLO $base/releases/download/v<version>/te-admin-panel-<version>.jar
 curl -fsSLO $base/releases/download/v<version>/te-admin-panel-<version>.jar.sha256
 curl -fsSLO https://raw.githubusercontent.com/TopicElite/te-admin-panel/v<version>/deploy/systemd/te-admin-panel.service
 curl -fsSLO https://raw.githubusercontent.com/TopicElite/te-admin-panel/v<version>/deploy/jar/panel.env.example
+curl -fsSLO https://raw.githubusercontent.com/TopicElite/te-admin-panel/v<version>/deploy/jar/start.sh
 sha256sum -c te-admin-panel-<version>.jar.sha256      # must say "OK"
 ```
 
-`start.sh` from `deploy/jar/` is only needed [without systemd](#without-systemd).
+The unit starts the panel through `start.sh`, which also carries out [panel updates](#panel-update).
 
 ### Database
 
@@ -257,7 +258,7 @@ useradd --system --home-dir /var/lib/te-panel --shell /usr/sbin/nologin te-panel
 
 # program
 install -d -m 0755 /opt/te-panel
-install -m 0644 te-admin-panel-<version>.jar /opt/te-panel/te-admin-panel.jar
+install -m 0644 te-admin-panel-<version>.jar start.sh /opt/te-panel/
 
 # settings: systemd reads them as root and hands them to the panel, nobody else reads them
 install -d -m 0700 /etc/te-panel
@@ -298,6 +299,8 @@ Developer Portal and the warning about TLS are the same as in [address and port]
 
 For a quick test, or inside `screen`/`tmux`: put the JAR, `start.sh` (from `deploy/jar/`) and a filled-in
 `panel.env` into one folder and run `./start.sh` as a normal user. The data folder is then `./data`.
+With several JARs in the folder `start.sh` starts the highest version (`1.10.0` before `1.9.0`, a release before its
+`-SNAPSHOT`); a file `current` next to them that holds one JAR's file name picks that one instead.
 Nothing restarts the panel when it stops or the host reboots, so use the systemd unit on a server.
 
 ### Hardening
@@ -446,8 +449,11 @@ contain spaces (the server form refuses them), so keep the panel folder free of 
 - **Without the service**, for a quick test: as a normal user (not as administrator) in `C:\te-panel`,
   `powershell -ExecutionPolicy Bypass -File .\start.ps1`. Ctrl+C stops it.
 - **Restart** after changing `panel.env`: `Restart-Service te-admin-panel`.
-- **Update:** `Stop-Service te-admin-panel`, download and check the new JAR as above, **delete the old
-  JAR** (`start.ps1` takes the first `te-admin-panel*.jar` by name), `Start-Service te-admin-panel`.
+- **Update:** with a click on the dashboard ([panel update](#panel-update)), or by hand: `Stop-Service te-admin-panel`,
+  download and check the new JAR as above, `Start-Service te-admin-panel`. `start.ps1` starts the highest version of
+  the `te-admin-panel-*.jar` files (a release before its `-SNAPSHOT`), so you can keep the old JAR for going back; to
+  start a certain one, write its file name into a file `current` in the app folder (delete `current` to go back to the
+  highest version).
 - **Remove:** `Stop-Service te-admin-panel`, then `.\te-admin-panel.exe uninstall`.
 
 - **Never run the panel as administrator.** It writes files into your game servers; with administrator
@@ -747,13 +753,67 @@ can be switched off).
 Read the release notes first: they say when an update needs more than replacing the program.
 
 - *Docker:* set `PANEL_VERSION` in `.env` to the new version (nothing to change with `latest`), then
-  `docker compose pull && docker compose up -d`.
-- *JAR:* download the new JAR and its `.sha256` from the release, check it with
-  `sha256sum -c te-admin-panel-<version>.jar.sha256`, replace `/opt/te-panel/te-admin-panel.jar`, then
-  `systemctl restart te-admin-panel`.
+  `docker compose pull && docker compose up -d`. *Since 1.2.0* the update card on the dashboard shows these commands
+  ready to copy, for a shell and for PowerShell, including the database backup: with the `mariadb` service of the
+  compose file it runs `mariadb-dump` in that container, with another database the dump tool of its kind
+  (`mariadb-dump`, `mysqldump`, `pg_dump`), which asks for the password. The panel never updates its own container.
+- *JAR:* *since 1.2.0* with a click on the dashboard, see [below](#panel-update). By hand: download the new JAR and
+  its `.sha256` from the release, check it with `sha256sum -c te-admin-panel-<version>.jar.sha256`, put it into
+  `/opt/te-panel/` (`start.sh` takes the highest version), then `systemctl restart te-admin-panel`.
 
 The panel updates its database schema on start. **Back up the panel database before every update**;
 there is no automatic way back to an older version once the schema has changed.
+
+### Panel update with a click { #panel-update }
+
+*Since 1.2.0, JAR installations only.* When the panel runs through `start.sh` (Linux, the systemd unit above) or
+`start.ps1` (Windows, WinSW), the update card offers the owner **Install now**. The panel then loads the JAR from the
+official release only and checks its SHA-256 and build attestation, backs up its database to
+`<data>/update/backup/panel-<old version>-<time>.sql.gz` (rows only, any of the three databases, no dump tool
+needed; the last three stay), puts the JAR into the app folder and restarts itself through the start script (exit
+code 75). It waits while a deploy, a resource update, an import or a mass unban runs. **Settings → Operations →
+Panel updates with a click**: off (default, switch it on first), by the owner's click, or also patch releases (`x.y.Z`) on their own in a
+chosen hour; minor and major releases always need the click.
+
+The app folder is `PANEL_APP_DIR`: `/var/lib/te-panel/app` in the systemd unit, `%BASE%pp` in the WinSW file
+(grant the service account modify rights there, see the comment in the file); the JAR from the release stays where it
+is. Using an older unit? Take over `ExecStart`, `PANEL_APP_DIR` and the start limit from
+[`te-admin-panel.service`](../deploy/systemd/te-admin-panel.service) and install `start.sh`, otherwise the card keeps
+showing the steps by hand.
+
+If the new JAR does not start:
+
+- **Before it changed the database** (no new Liquibase changeset, for example a wrong setting), the start script goes
+  back to the previous JAR by itself, and the dashboard says so.
+- **After a changeset**, it tries once more and then stops: the old JAR does not know the new schema. Go back to
+  the old JAR with `--rollback`, let it create its schema in an empty database, then load the backup:
+
+```bash
+systemctl stop te-admin-panel
+sudo -u te-panel env PANEL_DATA_DIR=/var/lib/te-panel PANEL_APP_DIR=/var/lib/te-panel/app \
+  /bin/sh /opt/te-panel/start.sh --env-from-service --rollback
+# drop and create the database (snippets in docs/database.md), then:
+systemctl start te-admin-panel      # the old JAR creates its schema; wait for "Started"
+systemctl stop te-admin-panel
+gunzip -c /var/lib/te-panel/update/backup/panel-<old>-<time>.sql.gz | mariadb -u te_panel -p te_panel
+systemctl start te-admin-panel
+```
+
+On Windows the same with `start.ps1 --rollback` in the panel folder. For PostgreSQL use `psql -U te_panel te_panel`
+instead of `mariadb`. The backup holds rows only and empties every
+table before it fills it, so it also works on top of the schema the old JAR just created.
+
+### te resources { #updating-resources }
+
+*Since 1.2.0.* The te resources on a test server update from the panel, a live server takes over a tested update
+at its next restart: **Updates** in the menu compares what
+runs with the official releases, downloads a release only from the official repositories, checks its SHA-256
+and its build attestation (Sigstore), shows the plan, keeps the operator's files (`config.lua`, `*.local.lua`,
+what the resource lists in [`te_update_keep`](bridge-api.md#update-keep)), backs up the folder and can take the
+update back ([Handbook](handbook/txadmin.md#updates)). It needs file access to the `resources` folder of the
+server with write permission, and outbound HTTPS to `github.com`, `api.github.com`,
+`release-assets.githubusercontent.com` and `tuf-repo-cdn.sigstore.dev`. Without a GitHub token the attestation
+API allows 60 requests an hour; a token (no scopes needed) goes into **Settings → Operations**.
 
 ## Backups
 

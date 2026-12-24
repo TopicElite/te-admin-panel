@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!--/* "Applies on" of a group (ServerScoped): its own form, so changing the scope never resubmits the rights.
+       Used by admin/tool-groups.html, admin/ic-groups.html and admin/fivem-groups.html. */-->
+<div th:fragment="form(action, group, servers, canEdit, hintKey)" class="panel-card panel-card--padded" id="server-scope">
+    <h2 class="t-h3" th:text="#{server-scope.heading}">Gilt auf</h2>
+    <p class="t-body t-muted" th:text="#{${hintKey}}">Auf welchen Servern die Gruppe wirkt.</p>
+    <div th:if="${scopeError}" class="error-banner" role="alert">
+        <span class="icon" aria-hidden="true">&#9888;</span>
+        <span th:text="${scopeError}"></span>
+    </div>
+    <form th:action="@{${action}}" method="post">
+        <fieldset style="border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px;" th:disabled="${!canEdit}">
+            <legend class="sr-only" th:text="#{server-scope.heading}">Gilt auf</legend>
+            <label class="t-ui" th:each="option : ${serverScopes}">
+                <input type="radio" name="scope" th:value="${option.name()}" th:checked="${group.serverScope == option}">
+                <span th:text="#{${option.labelKey}}">Alle Server</span>
+            </label>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px 16px; padding-left: 24px;" th:unless="${#lists.isEmpty(servers)}">
+                <label class="t-body" th:each="s : ${servers}">
+                    <input type="checkbox" name="servers" th:value="${s.id}" th:checked="${#sets.contains(group.scopeServerIds, s.id)}">
+                    <span th:text="${s.name}">Live</span>
+                    <span class="t-muted" th:text="${'(' + #messages.msg(s.kind.labelKey) + ')'}">(Live)</span>
+                </label>
+            </div>
+            <p class="hint" th:text="#{server-scope.servers-hint}">Die Server-Auswahl zählt nur bei „Einzelne Server“.</p>
+            <div><button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button></div>
+        </fieldset>
+    </form>
+</div>
+</body>
+</html>

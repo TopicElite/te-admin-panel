@@ -1,0 +1,60 @@
+# Config channel of te_bridge (710-719, docs/bridge-api.md#config-channel): which route a config block takes per
+# server (config_route, no row = the default of the block) and every publication of a block into the game database
+# of a server as a revision with the whole block, for the history and the rollback (config_publication).
+databaseChangeLog:
+  - changeSet:
+      id: 710-table-config_route
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: config_route
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_config_route, nullable: false } }
+              - column: { name: server_id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: block_key, type: VARCHAR(130), constraints: { nullable: false } }
+              - column: { name: route, type: VARCHAR(16), constraints: { nullable: false } }
+              - column: { name: updated_at, type: "${type.datetime}", constraints: { nullable: false } }
+              - column: { name: updated_by, type: VARCHAR(128) }
+        - addUniqueConstraint:
+            tableName: config_route
+            columnNames: server_id, block_key
+            constraintName: uk_config_route_block
+        - addForeignKeyConstraint:
+            baseTableName: config_route
+            baseColumnNames: server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_config_route_server
+            onDelete: CASCADE
+  - changeSet:
+      id: 710-table-config_publication
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: config_publication
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_config_publication, nullable: false } }
+              - column: { name: server_id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: block_key, type: VARCHAR(130), constraints: { nullable: false } }
+              - column: { name: revision, type: INT, constraints: { nullable: false } }
+              - column: { name: kind, type: VARCHAR(16), constraints: { nullable: false } }
+              - column: { name: snapshot, type: "${type.text}" }
+              - column: { name: checksum, type: VARCHAR(64) }
+              - column: { name: source_server_id, type: BIGINT }
+              - column: { name: source_revision, type: INT }
+              - column: { name: rollback_of, type: INT }
+              - column: { name: comment, type: VARCHAR(500) }
+              - column: { name: action_id, type: INT }
+              - column: { name: created_at, type: "${type.datetime}", constraints: { nullable: false } }
+              - column: { name: created_by, type: VARCHAR(128) }
+        - addUniqueConstraint:
+            tableName: config_publication
+            columnNames: server_id, block_key, revision
+            constraintName: uk_config_publication_revision
+        - addForeignKeyConstraint:
+            baseTableName: config_publication
+            baseColumnNames: server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_config_publication_server
+            onDelete: CASCADE

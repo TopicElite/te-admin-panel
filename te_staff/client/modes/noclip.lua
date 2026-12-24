@@ -10,6 +10,8 @@ local noclipVehicle         = nil
 local noclipSpeedMulti      = noclipDefaultSpeed
 local speedChangeFrame      = -1
 local noclipHeading         = 0.0
+-- farther away than this from where the loop put it: another resource teleported the admin (m)
+local FOREIGN_JUMP          = 25.0
 
 local function clamp(x, lo, hi)
     return x < lo and lo or (x > hi and hi or x)
@@ -169,6 +171,11 @@ local function startNoclip()
             local moveX    = GetDisabledControlNormal(0, 30)
             local moveUp   = GetDisabledControlNormal(0, 152)
             local moveDown = GetDisabledControlNormal(0, 153)
+
+            -- a teleport of another resource (te_jobs "Go to") counts instead of being undone in the next frame
+            local moved = (wasVehicleNoclip and DoesEntityExist(noclipVehicle)) and noclipVehicle or PlayerPedId()
+            local actual = GetEntityCoords(moved)
+            if #(actual - noclipCurrentPos) > FOREIGN_JUMP then noclipCurrentPos = actual end
 
             noclipCurrentPos = noclipCurrentPos
                 + fwd                    * (-moveY * speed)

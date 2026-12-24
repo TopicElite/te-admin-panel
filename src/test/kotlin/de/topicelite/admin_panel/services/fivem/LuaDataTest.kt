@@ -1,5 +1,6 @@
 package de.topicelite.admin_panel.services.fivem
 
+import de.topicelite.admin_panel.i18n.UiMessage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -44,7 +45,7 @@ class LuaDataTest {
     @Test
     fun `code is refused with the line`() {
         val e = assertFailsWith<LuaDataException> { LuaData.parseFields("a = 1,\nb = os.execute('x')") }
-        assertTrue("Zeile 2" in e.message!!, e.message)
+        assertEquals(UiMessage("inventory.lua-data.at-line", UiMessage("inventory.lua-data.no-data", "os"), "2"), e.problem)
         assertNotNull(LuaData.problem("f = function() end"))
         assertNotNull(LuaData.problem("a = 1 .. 2"))
         assertNotNull(LuaData.problem("--[[ x ]] a = 1"))

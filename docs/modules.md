@@ -35,9 +35,12 @@ and `te_staff`; switch those on only when the script runs:
 | Multijob (`multijob`) | a multijob script, connected through te_bridge ([area `multijob`](bridge-api.md#areas)), and its table mapped as `employment` ([Multijob](game-database.md#multijob)) |
 | Jobs (`jobs`) — script module | `te_jobs` (ships with the panel, [Jobs and world](jobs-world.md)) |
 | World (`world`) — script module | `te_world` (ships with the panel, [Jobs and world](jobs-world.md)) |
+| Garages (`garages`), Fleet (`fleet`) — script modules | `te_garage` (from te-scripts, [Vehicle scripts](vehicle-scripts.md#panel)) |
+| Coin shop (`coinshop`) — script module | `te_coinshop` (from te-scripts, [Economy](economy.md)) |
+| Creator codes (`creator-codes`) — script module | `te_creatorcode` (from te-scripts, [Economy](economy.md)) and the module Twitch; the money of the rewards comes from `te_economy` when it runs |
+| Price catalogue (`economy`) — script module | `te_economy` (from te-scripts, [Economy](economy.md)); it edits the same tables as the in-game menu of te_economy |
 
-Further script modules (phone & tablet, economy) are published together
-with their scripts; see [Script modules](#script-modules).
+How a script module is built: [Script modules](#script-modules).
 
 The setup guide lists the same in its step *Modules*. An installation that ran before this default kept
 these modules on (the update writes their state down once).
@@ -57,6 +60,9 @@ run on the server:
 | **without `te_staff`** (optional, [te_staff](te-staff.md)) | switch off *IC menu & FiveM rights* (`ic-menu`), *Queue* (`queue`) and *In-game reports* (`ingame-reports`): they configure te_staff and have no effect without it |
 | `lb-phone`, a multijob script, an immigration script | switch on *Phone apps*, *Multijob*, *Immigration* ([table above](#what-switching-off-does)) |
 | `te_jobs`, `te_world` | switch on *Jobs*, *World* |
+| `te_garage` | switch on *Garages* and, for job fleets, *Fleet* |
+| `te_coinshop`, `te_creatorcode` | switch on *Coin shop*, *Creator codes* (needs *Twitch*) |
+| `te_economy`, and prices should be changed in the panel too | switch on *Price catalogue* |
 | no Discord support (tickets, voice support) | switch off the Discord group you do not use; *Tickets* last, after *Ticket form* and *In-game reports* |
 | no deploys between servers, no txAdmin | switch off *Deploy requests*, *txAdmin* (and with it *txAdmin configs*, *Maintenance mode*) |
 
@@ -90,7 +96,7 @@ Switching off **API tokens** closes the whole `/api/v1` API.
 A **script module** belongs to a game script of its own and lives completely in one folder,
 `script-modules/<module>/`: code, pages, texts, database changes and its user guide page. The panel finds every module
 folder that is present when it starts; without the folder the module simply does not exist. This release contains
-**jobs** and **world**; the others (such as garages with fleet, coin shop, creator codes) follow when their script is published.
+**jobs**, **world**, **garages** (with fleet), **coinshop**, **creator-codes** and **economy**.
 
 A script module
 

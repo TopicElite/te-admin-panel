@@ -10,6 +10,8 @@ RegisterNetEvent('te_staff:openPanel', function(data)
 
     local mode = pendingOpenMode
     pendingOpenMode = nil
+    local page = pendingOpenPage
+    pendingOpenPage = nil
 
     if mode == 'quickmenu' then
         openQuickMenu(data)
@@ -19,7 +21,7 @@ RegisterNetEvent('te_staff:openPanel', function(data)
     panelOpen = true
     qmPlayers = data.players or {}
     local perms = data.permissions or {}
-    SendNUIMessage({
+    StaffNui.open({
         action      = 'openPanel',
         token       = data.token,
         rank        = data.rank,
@@ -30,14 +32,30 @@ RegisterNetEvent('te_staff:openPanel', function(data)
         features    = PanelFeatures(),
         locale      = Locale.current(),
         teamChats   = cachedTeamChats,
-        -- the design travels in the permission map (te_bridge, server/panel/)
+        adminTools  = data.adminTools,
+        page        = page,
+        -- the design travels in the permission map (te_bridge, server/panel/); without it the operator theme applies
         design      = {
             theme   = perms['_designTheme']   or 'pure_black',
-            corners = perms['_designCorners'] or 'sharp',
-            accent  = perms['_designAccent']  or 'crimson',
+            corners = perms['_designCorners'],
+            accent  = perms['_designAccent']  or 'panel',
         },
-    })
-    SetNuiFocus(true, true)
+    }, { onTimeout = function() panelOpen = false end })
+end)
+
+-- te_bridge's command teadmin with te_staff as provider of the area admin: the full menu on the first admin tool
+-- with a page of its own (else the Staff Center); every tool is an item of the bottom bar.
+RegisterNetEvent('te_staff:openAdminTools', function()
+    if quickMenuOpen then closeQuickMenu() end
+    if panelOpen then closePanel() end
+    pendingOpenMode = 'panel'
+    pendingOpenPage = 'admintools'
+    TriggerServerEvent('te_staff:requestOpen')
+end)
+
+-- the admin tools this admin may use changed (a resource registered, stopped, te_bridge restarted)
+RegisterNetEvent('te_staff:adminTools', function(tools)
+    if panelOpen then SendNUIMessage({ action = 'adminTools', tools = type(tools) == 'table' and tools or {} }) end
 end)
 
 -- design change pushed from the web panel

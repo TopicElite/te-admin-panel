@@ -155,6 +155,16 @@ object ApiChanges {
                 "POST und PATCH ändern wie bisher nur title/body (die Grundfassung, Rückfall für jede Sprache); Übersetzungen bleiben unverändert.",
             ),
         ),
+        Change(
+            17, "2026-12-22", "1.2.0", "Fehlertexte und Hinweise auf Englisch",
+            listOf(
+                "message ist in jeder Fehlerantwort englisch, unabhängig von der Sprache des Besitzers und des Panels (vorher deutsch). " +
+                    "code, HTTP-Status und Feldnamen bleiben gleich: auf code prüfen, nie auf den Text.",
+                "Ebenso die Hinweise in hint, nextStep, warnings, workflow und message erfolgreicher Antworten. " +
+                    "Meldungen von txAdmin selbst kommen weiter wörtlich.",
+                "Diese Liste und die KI-Anleitung bleiben deutsch.",
+            ),
+        ),
     )
 
     val REVISION: Int = CHANGES.maxOf { it.revision }

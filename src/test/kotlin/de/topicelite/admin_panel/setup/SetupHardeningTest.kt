@@ -35,7 +35,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Findings of the Windows test run: owners list, client address, setup form, start-up errors. */
+/** Setup on Windows: owners list, client address, setup form, start-up errors. */
 class SetupHardeningTest {
 
     // ── panel.owners ─────────────────────────────────────────────────────────

@@ -32,6 +32,11 @@ function GetResourceMetadata(name, key)
         end
     end
 end
+function GetResourcePath(name)
+    if name == "oxmysql" then return "/opt/other/oxmysql" end
+    if name == "te_fine" then return "C:\\FXServer\\server-data\\resources\\[te]\\te_fine" end
+    return "/srv/fivem/server-data/resources/[standalone]/" .. name
+end
 function AddEventHandler(name, fn) handlers[name] = fn end
 local timers, pushes = {}, {}
 Citizen = { SetTimeout = function(_, fn) timers[#timers + 1] = fn end }
@@ -72,6 +77,13 @@ check(list[5].bridgeMin == "1.2.0" and list[5].compatible == false, "te_bridge_m
 check(list[3].bridgeMin == nil and list[3].compatible == nil, "no entry: nothing to say")
 check(#printed == 1 and printed[1]:find("te_new 3.0.0 needs te_bridge >= 1.2.0, this is 1.1.0", 1, true),
     "one error line at the start (got " .. tostring(printed[1]) .. ")")
+-- folder: below the resources folder, with / also on Windows; nil outside of one
+check(list[3].folder == "[standalone]/qb-core", "folder below resources (got " .. tostring(list[3].folder) .. ")")
+check(list[4].folder == "[te]/te_fine", "Windows path with / (got " .. tostring(list[4].folder) .. ")")
+check(list[2].folder == nil, "no folder outside of a resources folder")
+check(RunningResources.folderOf("/a/resources/b/resources/[x]/res") == "[x]/res", "the last resources folder counts")
+check(RunningResources.folderOf("/a/resources/../etc") == nil, "no way out")
+check(RunningResources.folderOf(nil) == nil, "no path, no folder")
 local bad = RunningResources.incompatible()
 check(#bad == 1 and bad[1].name == "te_new", "incompatible() lists it")
 check(RunningResources.compatible("1.1.0", "1.1.0-SNAPSHOT") == true, "te_bridge 1.1.0-SNAPSHOT meets te_bridge_min 1.1.0")

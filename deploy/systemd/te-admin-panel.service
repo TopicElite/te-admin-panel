@@ -4,9 +4,10 @@
 #   systemctl daemon-reload && systemctl enable --now te-admin-panel
 #
 # Expects:
-#   /opt/te-panel/te-admin-panel.jar     the release JAR (root:root, 0644)
+#   /opt/te-panel/te-admin-panel-<version>.jar and start.sh   from the release (root:root, 0644)
 #   /etc/te-panel/panel.env              required settings (root:root, 0600 — systemd reads it as root)
-#   /var/lib/te-panel                    data folder, created by systemd (StateDirectory)
+#   /var/lib/te-panel                    data folder, created by systemd (StateDirectory); panel updates put
+#                                        their JARs into /var/lib/te-panel/app (docs/installation.md#panel-update)
 #   a system user "te-panel"             useradd --system --home /var/lib/te-panel --shell /usr/sbin/nologin te-panel
 #
 # FiveM folders on this host the panel may write: add them to ReadWritePaths below, and give
@@ -17,6 +18,9 @@ Description=TE Admin Panel
 Documentation=https://github.com/TopicElite/te-admin-panel/blob/main/docs/installation.md
 After=network-online.target mariadb.service mysql.service postgresql.service
 Wants=network-online.target
+# A panel that keeps failing stops after five tries instead of hammering the database.
+StartLimitIntervalSec=600
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -24,9 +28,12 @@ User=te-panel
 Group=te-panel
 EnvironmentFile=/etc/te-panel/panel.env
 Environment=PANEL_DATA_DIR=/var/lib/te-panel
+Environment=PANEL_APP_DIR=/var/lib/te-panel/app
 Environment="JAVA_OPTS=-XX:MaxRAMPercentage=75"
 WorkingDirectory=/var/lib/te-panel
-ExecStart=/bin/sh -c 'exec /usr/bin/java $JAVA_OPTS -jar /opt/te-panel/te-admin-panel.jar'
+ExecStartPre=/bin/mkdir -p /var/lib/te-panel/app
+# start.sh picks the JAR and restarts the panel after an update (exit code 75) without systemd seeing a stop.
+ExecStart=/bin/sh /opt/te-panel/start.sh --env-from-service
 SuccessExitStatus=143
 Restart=on-failure
 RestartSec=10

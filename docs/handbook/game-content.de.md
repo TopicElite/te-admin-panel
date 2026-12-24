@@ -204,6 +204,44 @@ Unter **FiveM-Konfiguration → Crafting** pflegst du das Herstellungssystem in 
 Rezepte, deren Kategorie es nicht mehr gibt, stehen gesondert mit Hinweis: Kategorie anlegen oder die
 Kategorie des Rezepts korrigieren.
 
+## Live-Konfiguration { #live-config }
+
+Manche Skripte nehmen ganze Einstellungsblöcke (HUD-Vorlagen, Händler, Bank …) direkt aus der Spiel-Datenbank statt aus einer
+Datei: **FiveM-Konfiguration → Live-Konfiguration** (`/fivem/config`). Die Seite erscheint, sobald ein Skript-Modul sie nutzt und du
+einen seiner Blöcke bearbeiten darfst; Owner und Admins sehen alle Blöcke.
+
+- **Weg je Server.** Jeder Block hat je Server einen Weg: *Datei* (wie bisher: generieren, Deploy-Anfrage, Neustart)
+  oder *Game-DB (live)*. Umschalten dürfen nur Admins. Veröffentlichen geht nur auf dem Datenbank-Weg.
+- **Testserver:** *Veröffentlichen* schreibt den Arbeitsstand des Panels als neue Revision. te_bridge sagt dem Skript
+  sofort Bescheid; es prüft jeden Wert und übernimmt die Revision ohne Neustart.
+- **Live-Server:** *Veröffentlichen* übernimmt genau die Revision, die zuletzt auf den gewählten Testserver ging — live
+  geht, was getestet wurde, nicht was seitdem jemand geändert hat.
+- **Rechte:** das Recht des Blocks (z. B. Garagen verwalten) plus das Recht, Deploy-Anfragen auf diese Server-Art
+  (Test oder Live) zu übertragen. Owner und Admins dürfen immer.
+- **Notfall:** Owner und Admins dürfen den Arbeitsstand direkt auf einen Live-Server bringen. Das hat einen eigenen
+  Abschnitt *Notfall (nur Admins)* unter *Veröffentlichen*, braucht einen Grund und steht als *Notfall* im Verlauf und
+  im Protokoll.
+- **Stand:** *Gilt* ist die Revision, die gelten soll, *Von der Resource übernommen* die, die das Skript wirklich
+  geladen hat. Hat es eine Revision abgelehnt (ungültiger Wert), zeigt die Seite den Grund; das Skript behält die
+  vorige. Manche Skripte (te_hud, te_crafting) übernehmen eine Revision stattdessen ohne ihre ungültigen Einträge: Die
+  Seite zählt dann auf, was fehlt.
+- **Verlauf und Zurückrollen:** jede Veröffentlichung bleibt mit Zeit, Autor und Kommentar. *Zurückrollen*
+  veröffentlicht eine ältere Revision erneut als neue (nicht die, die schon gilt); *Zurück zur Datei* gibt die
+  Steuerung an die eigene Config-Datei des Skripts zurück.
+- **Kanal nicht eingerichtet:** Fehlen in der Game-DB des gewählten Servers die Tabellen von te_bridge, nennt die Seite
+  sie, statt eine leere Liste zu zeigen. te_bridge ab 1.2.0 auf dem Server einmal starten; es legt sie an.
+- **Skripte ohne Modul** (z. B. die Vorlagen von te_hud): ihre Blöcke erscheinen als *Ohne Modul*, sobald das Skript
+  einen in die Spiel-Datenbank des gewählten Servers geschrieben hat. Den Inhalt bearbeitest du als JSON — das Skript
+  prüft jeden Wert und behält seine vorige Revision, wenn es eine ablehnt. Im Spiel gespeicherte Revisionen stehen als
+  *Im Spiel gespeichert* mit dem Admin, der sie gespeichert hat, und du kannst auf sie zurückrollen. Das Recht ist das
+  Recht, Deploy-Anfragen zu übertragen (Test oder Live).
+- **JSON-Feld:** Es färbt den Inhalt, nummeriert die Zeilen und nennt schon beim Tippen Zeile und Spalte des ersten
+  Fehlers; ein Klick auf die Meldung springt dorthin. *Formatieren* rückt den ganzen Text ein, ohne einen Wert zu ändern,
+  und lässt sich rückgängig machen. **Tab** rückt ein, **Umschalt**+**Tab** aus; mit
+  **Esc** und dann **Tab** verlässt du das Feld per Tastatur. Fehlerhafter Inhalt wird nicht abgeschickt.
+- **Inzwischen geändert:** Hat jemand veröffentlicht oder im Spiel gespeichert, nachdem du die Seite geladen hast,
+  schreibt das Panel nichts und bittet dich, neu zu laden; deine Änderung landet nie unbemerkt über einer neueren.
+
 ## Raw-Lua { #raw-lua data-rights="canEditItemRawLua admin" }
 
 Items, Shops, Ankauf-Shops und Garagen haben ein Feld **Raw-Lua (nur für Sonderfälle, meist leer)**. Es geht

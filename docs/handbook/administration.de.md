@@ -12,7 +12,7 @@ Dokumentation; dorthin verweisen die Links.
 
 | Wo | Was | Recht |
 |---|---|---|
-| **Einstellungen** (Seitenleiste) | Erscheinungsbild, Discord, Anmeldung, Betrieb, Server, Integrationen, Module, Protokoll, Führung | Admin |
+| **Einstellungen** (Seitenleiste) | Erscheinungsbild, Spiel-Oberfläche, Discord, Anmeldung, Betrieb, Server, Integrationen, Module, Protokoll, Führung | Admin |
 | **Administration → Tool-Gruppen**, **IC-Menü-Gruppen**, **FiveM-Gruppen**, **FiveM-Rechte** | Rechte-Gruppen, siehe [Gruppen](groups.md) | je eigenes Recht |
 | **Vorlagen → Sanktions-Vorlagen**, **ACE-Vorlagen** | Vorlagen, siehe [Gruppen](groups.md#sanction-templates) | je eigenes Recht |
 | **Administration → Quick-Links** | Links im Dashboard | `canManageQuickLinks` |
@@ -36,9 +36,10 @@ Bedeutung jeder einzelnen Einstellung steht unter [Konfiguration](../configurati
 |---|---|
 | **Führung** | Die Einrichtung Schritt für Schritt, siehe [Einrichtungs-Führung](#setup-guide). |
 | **Erscheinungsbild** | Systemsprache, Name und Bilder des Panels, siehe [Erscheinungsbild](#appearance). |
+| **Spiel-Oberfläche** | Aussehen der Oberflächen im Spiel: Akzentfarbe, Schrift, Ecken, Bewegung, Leuchten, Flächen, Logo, Größe, Währung und Zahlenformat, dazu die **Interaktion** (Target-Skript oder Tasten-Hinweis `[E]`). Jedes Feld ist freiwillig; leer heißt, der Spielserver behält seinen eigenen Wert. Die Akzentfarbe wählst du im Farbfeld neben dem Textfeld oder tippst sie als `#rrggbb`; **Panel-Akzent übernehmen** übernimmt die Akzentfarbe des Panels. Mehr unter [Konfiguration](../configuration.md#game-ui). |
 | **Discord** | Unterreiter **Bot und Zuordnung**: Bot-Token, Server-ID, Zustand der Verbindung, **Diese Instanz sendet an Discord**, **Whitelist erforderlich**, **Discord-Mitgliedschaft erforderlich** (Spieler müssen auf dem Discord-Server sein; standardmäßig an) und wofür welche Rollen und Kanäle dienen. Rollen und Kanäle wählst du aus Listen, sobald der Bot verbunden ist; was nicht zugeordnet ist, überspringt das Panel. Unterreiter **Vorlagen**: siehe [Discord-Vorlagen](#discord-templates). |
 | **Anmeldung** | Client-ID und Client-Secret der Discord-Anmeldung, die Owner und die weiteren Login-Anbieter. Ändern dürfen nur Owner; Admins sehen den Reiter gesperrt. |
-| **Betrieb** | Aufbewahrung der Deploy-Backups, Inventar-Grenzen und die **Suche nach neuen Versionen** mit **Jetzt prüfen**. Ist eine neuere Version erschienen, zeigt das Dashboard Ownern und Admins einen Hinweis; **Ausblenden** gilt bis zur nächsten Version. Dieselbe Karte listet neuere Versionen von Resources, die te_bridge auf den Spielservern gefunden hat. |
+| **Betrieb** | Aufbewahrung der Deploy-Backups, Inventar-Grenzen und die **Suche nach neuen Versionen** mit **Jetzt prüfen**. Ist eine neuere Version erschienen, zeigt das Dashboard Ownern und Admins einen Hinweis; **Ausblenden** gilt bis zur nächsten Version. Dieselbe Karte listet neuere Versionen von Resources, die te_bridge auf den Spielservern gefunden hat. Mit dem Startskript einer JAR-Installation spielt der Owner das Panel-Update dort mit **Jetzt einspielen** ein; **Panel-Updates mit einem Klick** schaltet das ab oder lässt Patch-Releases zusätzlich in einer gewählten Stunde von selbst einspielen. |
 | **Item-Bilder** | Woher die Bilder der Items kommen (Panel, eigener Webserver oder `ox_inventory`) mit **Verbindung testen**. |
 | **Server** | Die FiveM-Server mit Dateizugriff, txAdmin, Game-Datenbank und Bridge, jeweils mit **Verbindung testen**, dazu die Aufgaben **Arbeitsserver** und **Standard-Ziel**. Mehr unter [Server](../servers.md) und [Game-Datenbank](../game-database.md). |
 | **Integrationen** | Grafana, Twitch, Plane, CheaterStats, Roadmap und Website: je Dienst Modul-Schalter, Zugänge und **Verbindung testen**, siehe [Integrationen](../integrations.md). |

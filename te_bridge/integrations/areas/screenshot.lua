@@ -36,7 +36,8 @@ end
 
 if not Integrations.IS_SERVER then
     exports("uploadScreenshot", function(url, field, options, cb)
-        if type(url) ~= "string" or not url:match("^https?://") or type(cb) ~= "function" then return false end
+        if type(url) ~= "string" or not url:match("^https?://") then return false end
+        if type(cb) ~= "function" and type(cb) ~= "table" then return false end   -- a function of another resource
         local done = false
         local function finish(body)
             if done then return end

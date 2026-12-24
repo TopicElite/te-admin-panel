@@ -2,7 +2,7 @@
 -- resources (a target script on model or position).
 --
 -- An NPC is spawned only nearby (lib.points, setting npcSpawnDistance), so not every client keeps all
--- NPCs of the map. The stored height is body height (what "set here" in te_staff gives); the ped
+-- NPCs of the map. The stored height is body height (what "set here" in the editor gives); the ped
 -- stands 1 m lower on the ground.
 
 local SPAWN_DIST = tonumber(Config.npcSpawnDistance) or 120.0

@@ -15,11 +15,7 @@ const EXTERNAL = {
     // Item files the panel writes at run time (generated/ only holds a .gitignore in the repository).
     te_bridge: ['generated/*.lua'],
     // The UI is built by Vite (npm run build) into html/, the build output is not committed.
-    te_mechanic: ['html/index.html', 'html/assets/*.js', 'html/assets/*.css', 'html/assets/*.woff2',
-        // Game data of the chameleon paints and the streamed props, shipped separately.
-        'data/carcols_gen9.meta', 'data/carmodcols_gen9.meta', 'data/carmodcols.ymt', 'stream/vehicle_paint_ramps.ytd',
-        'stream/ina_workshop_props.ytyp', 'stream/ina_mechanic_props.ytyp', 'stream/ina_mechanic_parts.ytyp',
-        'stream/ina_hdlift.ytyp', 'stream/ina_lkwlift.ytyp', 'stream/ina_mech_orange.ytyp'],
+    te_mechanic: ['html/index.html', 'html/assets/*.js', 'html/assets/*.css', 'html/assets/*.woff2'],
 };
 
 // Directives whose string arguments are paths inside the resource.

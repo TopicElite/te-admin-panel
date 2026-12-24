@@ -86,6 +86,7 @@ plugins:
             Economy: Wirtschaft
             Garages and fleet: Garagen und Flotte
             Coin shop: Coin-Shop
+            Price catalogue: Preiskatalog
             Creator codes: Creator Codes
             In-game menu: IC-Menü
             Team and Discord: Team und Discord
@@ -153,10 +154,13 @@ nav:
           - Sanctions: handbook/sanctions.md
       - Game data:
           - Characters and vehicles: handbook/characters.md
+          - Coin shop: handbook/coinshop.md
           - Factions: handbook/factions.md
+          - Price catalogue: handbook/economy.md
       - Game content:
           - Items, shops and crafting: handbook/game-content.md
           - Jobs and world: handbook/jobs-world.md
+          - Garages and fleet: handbook/garages.md
           - In-game menu: handbook/ic-menu.md
       - Team and Discord:
           - Team: handbook/team.md
@@ -167,6 +171,7 @@ nav:
           - Live map: handbook/livemap.md
           - Embed builder: handbook/embed-builder.md
           - Twitch: handbook/twitch.md
+          - Creator codes: handbook/creator-codes.md
           - API tokens: handbook/api-tokens.md
       - Administration in the panel:
           - Administration: handbook/administration.md
@@ -188,6 +193,14 @@ nav:
           - Databases: database.md
           - Game database mapping: game-database.md
       # Pages about the resources of the te-scripts repository; they appear with the release of those resources.
+      - Scripts:
+          - Overview: scripts.md
+          - Vehicle scripts: vehicle-scripts.md
+          - HUD and radio: hud-radio.md
+          - Housing: housing.md
+          - Leisure: leisure.md
+          - Phone: phone.md
+          - Economy: economy.md
       - Discord and login:
           - Setting up Discord: discord-setup.md
           - Discord: discord.md

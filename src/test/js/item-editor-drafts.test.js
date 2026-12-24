@@ -1,5 +1,5 @@
 // static/js/item-editor.js: the "unsaved changes" texts exist in the page only while there is a draft.
-// Testers read the page text and saw every item as unsaved, because the hidden dot carried its text.
+// A hidden dot that carries the text makes every item read as unsaved in the page text.
 // Run: node --test src/test/js/
 'use strict';
 const test = require('node:test');

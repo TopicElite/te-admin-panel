@@ -7,7 +7,7 @@
 -- balance of their own. What a script adds is optional and asked with getBankingFeatures():
 --   accountNumber  the number other players transfer to (Renewed-Banking, qb-banking: the citizen id)
 --   transactions   the history of the account (Renewed-Banking, okokBanking)
---   pin            check and set a PIN (no built-in script offers it as an export; a provider in custom/ can)
+--   pin            check and set a PIN (te_banking; a provider in custom/ can as well)
 -- Transfers always work while a framework runs: te_bridge moves the bank money (the receiver must be online)
 -- and lets the script write both sides into its history (Renewed-Banking, qb-banking, esx_banking).
 --
@@ -33,7 +33,7 @@
 --   fallback "bridge": only the money changes made through te_bridge's own addMoney/removeMoney/setMoney
 --   a banking script (Renewed-Banking, qb-banking, okokBanking, esx_banking) observes the events of the
 --   framework it runs on. Exactly one source counts, so a booking is never counted twice.
--- Under "auto" only "qb-core" is found, by the resource qb-core (Qbox provides that name as well); ESX and
+-- Under "auto" te_banking is found when it runs, otherwise only "qb-core", by the resource qb-core (Qbox provides that name as well); ESX and
 -- every banking script stay on the fallback "bridge" until the setting names them (esx, Renewed-Banking …),
 -- because they would count every money change of the framework.
 -- reportTransaction(data): data = { source (server id), account, direction = "in" | "out" (or a signed
@@ -90,6 +90,26 @@ Integrations.provide("banking", { id = "bridge" })
 Integrations.provide("banking", { id = "events" })
 Integrations.provide("banking", { id = "qb-core", resources = { "qb-core", "qbx_core" }, autoResources = { "qb-core" } })
 Integrations.provide("banking", { id = "esx", resources = { "es_extended" }, autoResources = {} })
+
+-- te_banking: its own accounts with account numbers, history, PIN and transfers to any account number (also to
+-- offline owners). The personal account stays the framework's bank money, so it observes the framework's events.
+Integrations.provide("banking", {
+    id = "te_banking",
+    resources = { "te_banking" },
+    priority = 10,
+    observes = frameworkOrigin,
+    accounts = function(src) return exports.te_banking:ProviderAccounts(src) end,
+    accountNumber = function(src) return exports.te_banking:ProviderAccountNumber(src) end,
+    findAccount = function(number) return exports.te_banking:FindAccount(number) end,
+    transfer = function(src, target, amount, reason)
+        local result = exports.te_banking:ProviderTransfer(src, target, amount, reason)
+        if type(result) ~= "table" then return false, "failed" end
+        return result.ok == true, result.error
+    end,
+    transactions = function(src, limit) return exports.te_banking:ProviderTransactions(src, limit) end,
+    checkPin = function(src, pin) return exports.te_banking:CheckPin(src, pin) end,
+    setPin = function(src, pin) return exports.te_banking:SetPin(src, pin) == true end,
+})
 
 -- Renewed-Banking (QBCore, Qbox, ESX): history per citizen id (exports getAccountTransactions/handleTransaction),
 -- transfers to the citizen id of an online player like its own app.
@@ -202,6 +222,8 @@ function Banking_clean(data)
     amount = math.abs(amount)
     return {
         source = tonumber(data.source),
+        -- an offline booking has no player, only the character
+        character = Banking_text(data.characterId, 64),
         account = account,
         direction = direction,
         amount = amount,
@@ -380,21 +402,27 @@ exports("reportTransaction", function(data)
     return Banking.report("events", copy)
 end)
 
+--- Which script is behind a money event of the framework: known when the change came through te_bridge
+--- (server/api/players.lua), otherwise only the framework itself.
+local function originOf(src, framework)
+    return MoneyCaller and MoneyCaller.source == src and MoneyCaller.resource or framework
+end
+
 -- QBCore/Qbox: Player.Functions.AddMoney/RemoveMoney fire this with (src, moneytype, amount, action, reason)
 AddEventHandler("QBCore:Server:OnMoneyChange", function(src, moneyType, amount, action, reason)
     if action ~= "add" and action ~= "remove" then return end
     Banking.report("qb-core", {
         source = src, account = moneyType, amount = amount, direction = action == "add" and "in" or "out",
-        reason = reason, resource = "qb-core",
+        reason = reason, resource = originOf(src, "qb-core"),
     })
 end)
 
 -- ESX Legacy: xPlayer.addAccountMoney/removeAccountMoney fire these with (src, account, amount, reason)
 AddEventHandler("esx:addAccountMoney", function(src, account, amount, reason)
     Banking.report("esx", { source = src, account = account, amount = amount, direction = "in", reason = reason,
-        resource = "es_extended" })
+        resource = originOf(src, "es_extended") })
 end)
 AddEventHandler("esx:removeAccountMoney", function(src, account, amount, reason)
     Banking.report("esx", { source = src, account = account, amount = amount, direction = "out", reason = reason,
-        resource = "es_extended" })
+        resource = originOf(src, "es_extended") })
 end)

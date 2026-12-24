@@ -11,22 +11,26 @@ local function check(ok, what)
     end
 end
 
-local commands, suggestions = {}, {}
-exports = { te_bridge = {} }
+local fx = dofile("src/test/lua/fx_aces.lua")   -- RegisterCommand and ACEs like FXServer
+fx.install(_G)
+local commands, reported = fx.commands, nil
+exports = { te_bridge = { reportCommandHelp = function(_, name, names, help, params)
+    reported = { name = name, names = names, help = help, params = params }
+end } }
 json = { decode = function(raw) return raw end }
 GetCurrentResourceName = function() return "te_staff" end
 IsDuplicityVersion = function() return true end
 LoadResourceFile = function() return nil end
 RegisterNetEvent, AddEventHandler = function() end, function() end
-RegisterCommand = function(name, fn, restricted) commands[name] = { fn = fn, restricted = restricted } end
-TriggerClientEvent = function(event, _, name) suggestions[#suggestions + 1] = { event, name } end
-IsPlayerAceAllowed = function() return false end
+TriggerClientEvent = function() end
 Config = {}
 CreateThread = function() end
 Citizen = { CreateThread = function() end, SetTimeout = function() end }
 local realPrint = print
 print = function() end
 
+function GetResourceState() return "started" end   -- te_bridge runs: calls go straight through
+function StartFindKvp() return -1 end
 dofile("te_bridge/imports/lib.lua")
 dofile("te_staff/shared/locale.lua")
 dofile("te_staff/locales/de.lua")
@@ -41,7 +45,8 @@ RegisterPlayerCommand("report", "help", "topic", "topic help", function(src, tex
 check(commands.report ~= nil, "English name registered")
 check(commands.melden ~= nil, "German name registered (command.report)")
 check(commands.report and commands.report.restricted == false, "open to every player")
-check(#suggestions == 2, "a chat suggestion for both names (got " .. #suggestions .. ")")
+check(reported and #reported.names == 2 and reported.help == "help" and reported.params[1].name == "topic",
+    "the chat gets the description and the parameter for both names")
 
 Bridge.getCharacterId = function(_, src) return src == 3 and "ABC12345" or nil end
 commands.report.fn(3, { "Two", "words" }, "report Two words")

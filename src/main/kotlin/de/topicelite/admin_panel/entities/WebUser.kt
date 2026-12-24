@@ -1,5 +1,6 @@
 package de.topicelite.admin_panel.entities
 
+import de.topicelite.admin_panel.gameserver.GameServer
 import de.topicelite.admin_panel.discord.DiscordId
 import de.topicelite.admin_panel.discord.discordId
 import de.topicelite.admin_panel.enums.DesignAccent
@@ -98,6 +99,13 @@ data class WebUser(
      * login: team member ([webUserActive]) or admin; [blocked] stops everyone except owners. Not a column.
      */
     val activeStaff: Boolean get() = (webUserActive || administrator) && (!blocked || panelOwner)
+
+    /**
+     * [activeStaff] on [server]: a tool group limited to other servers makes its members ordinary players there.
+     * Admins and members without a tool group count everywhere; `null` = no server, no limit.
+     */
+    fun activeStaffOn(server: GameServer?): Boolean =
+        activeStaff && (administrator || toolPermissionGroup?.appliesOn(server) ?: true)
 
     /**
      * Listed under Team → active (`/webusers`): [activeStaff] or an IC-only account that is not blocked.

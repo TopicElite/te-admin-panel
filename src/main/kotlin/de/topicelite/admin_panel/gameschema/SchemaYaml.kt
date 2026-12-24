@@ -44,8 +44,8 @@ class SchemaYamlException(val problems: List<UiMessage>) : IllegalArgumentExcept
  */
 object SchemaYaml {
     /**
-     * YAML 1.1 reads unquoted `yes`, `no`, `on`, `off`, `y`, `n` as booleans, so `values: { admitted: yes }` became
-     * "true" and no longer matched the column. Stored values are text: those words stay as written (`true`/`false`
+     * YAML 1.1 reads unquoted `yes`, `no`, `on`, `off`, `y`, `n` as booleans, so `values: { admitted: yes }` would become
+     * "true" and not match the column. Stored values are text: those words stay as written (`true`/`false`
      * keep their meaning).
      */
     private val mapper = YAMLMapper(

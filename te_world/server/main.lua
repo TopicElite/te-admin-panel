@@ -1,6 +1,6 @@
 -- Server: records in memory and sending them to the clients. Map blips, standing NPCs, elevators and
 -- the population (pedestrians, traffic) from the database, changed live. Writing happens ONLY through
--- the exports (server/exports.lua): each one writes database and memory and sends the changed record
+-- the functions behind the exports (server/exports.lua): each one writes database and memory and sends the changed record
 -- to all clients at once (`te_world:client:set`). A write past the resource would stay invisible until
 -- the next start.
 
@@ -81,7 +81,18 @@ local function sendAll(src)
 end
 
 AddEventHandler('te_bridge:characterLoaded', function(src) sendAll(src) end)
-RegisterNetEvent('te_world:server:requestAll', function() sendAll(source) end)
+
+-- The client asks once when the resource starts; the answer holds every record, so nobody asks for it in a loop.
+local REQUEST_GAP_MS = 5000
+local lastRequest = {}
+
+RegisterNetEvent('te_world:server:requestAll', function()
+    local src, now = source, GetGameTimer()
+    if lastRequest[src] and now - lastRequest[src] < REQUEST_GAP_MS then return end
+    lastRequest[src] = now
+    sendAll(src)
+end)
+AddEventHandler('playerDropped', function() lastRequest[source] = nil end)
 
 -- Job of the asking player for the job lock of the elevator floors (te_bridge, any framework).
 lib.callback.register('te_world:job', function(src)

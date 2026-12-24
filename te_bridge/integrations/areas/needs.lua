@@ -152,6 +152,21 @@ if not Integrations.IS_SERVER then
         playerData = data
         pushMetadata(data)
     end)
+    -- newer qb-core sends a single change as key and value, the whole PlayerData only for the key "all"
+    RegisterNetEvent("QBCore:Client:OnPlayerUpdated", function(key, value)
+        if type(value) ~= "table" then return end
+        if key == "all" then
+            playerData = value
+            pushMetadata(value)
+        elseif key == "metadata" then
+            if playerData then
+                local kept = type(playerData.metadata) == "table" and playerData.metadata or {}
+                for name, entry in pairs(value) do kept[name] = entry end
+                playerData.metadata = kept
+            end
+            pushMetadata({ metadata = value })
+        end
+    end)
     RegisterNetEvent("QBCore:Client:OnPlayerLoaded", function()
         playerData, lastFetch = nil, nil
         pushMetadata(Needs_playerData())
@@ -178,7 +193,7 @@ if not Integrations.IS_SERVER then
     end)
 
     -- Listening first, reading only to make up for it: a provider without events is read every POLL_MS; one
-    -- with events (SetPlayerData, esx_status:onTick) is read every RESYNC_MS in case an event was missed
+    -- with events (SetPlayerData, OnPlayerUpdated, esx_status:onTick) is read every RESYNC_MS in case an event was missed
     -- (resync drops its cached PlayerData first).
     local POLL_MS, RESYNC_MS = 1000, 60000
     CreateThread(function()

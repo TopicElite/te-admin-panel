@@ -156,6 +156,33 @@ Liste steht bei Dateien ohne Freigabe „nur Verwalter“.
     Der Verlauf speichert den vollen Inhalt, also auch Passwörter und Schlüssel. Angezeigt wird er nur
     Personen mit Zugriff auf die Datei.
 
+## Updates der te-Resources { #updates data-rights="canUpdateResourcesTest canUpdateResourcesLive admin" }
+
+Unter **Updates** (im Menü neben txAdmin) vergleicht das Panel die laufenden te-Resources eines Servers mit ihren
+offiziellen Releases. Eine Resource, die zurückliegt, bekommt auf einem Testserver den Knopf **Aktualisieren**.
+Das Update läuft in Schritten, die Seite verfolgt sie:
+
+1. **Plan:** Das Panel lädt das Release, prüft seine SHA-256 und seine Build-Attestation (der Nachweis, dass GitHub
+   es aus dem offiziellen Repository gebaut hat) und vergleicht es mit dem Ordner auf dem Server. Noch wird nichts
+   geschrieben.
+2. **Plan prüfen:** welche Dateien neu sind, ersetzt oder entfernt werden, welche bleiben. Eigene Dateien,
+   `config.lua`, Dateien auf `.local.lua` und was das Panel erzeugt, fasst es nie an. Eine ausgelieferte Datei, die
+   du selbst geändert hast, ist ein **Konflikt**: sie bleibt, außer du hakst **neue Datei nehmen** an.
+3. **Einspielen:** Das Panel legt ein Backup des ganzen Ordners an, schreibt den Plan und lädt die neue Version
+   **jetzt** (refresh und ensure über txAdmin, braucht zusätzlich *Resources steuern*) oder beim **nächsten
+   Neustart** des Servers.
+4. **Aktiv**, sobald te_bridge die neue Version meldet. Kommt die Meldung nach einem Neustart nicht binnen zwei
+   Minuten, gilt das Update als fehlgeschlagen: in die Konsole schauen.
+
+**Zurücknehmen** stellt den Ordner aus dem Backup wieder her, wie er vor dem Update war. Bricht ein Update mit „erst
+te_bridge aktualisieren“ ab, zuerst te_bridge auf derselben Seite aktualisieren.
+
+**Live-Server** aktualisieren sich nie von selbst. Ist ein Update auf einem Testserver **aktiv**, zeigt dasselbe
+Release auf dem Live-Server **Auf Live übernehmen** (Recht *te-Resource-Updates auf Live übernehmen*): Das Panel nimmt genau
+die ZIP, die auf dem Testserver lief, rechnet einen eigenen Plan gegen den Live-Ordner, und die neuen Dateien werden
+beim **nächsten Neustart** des Live-Servers wirksam. Bis dahin läuft der alte Code. Ohne Test kann nur ein Owner
+übernehmen, mit einem Grund, der ins Protokoll kommt.
+
 ## Wenn etwas klemmt { #troubleshooting }
 
 | Was du siehst | Woran es liegt |

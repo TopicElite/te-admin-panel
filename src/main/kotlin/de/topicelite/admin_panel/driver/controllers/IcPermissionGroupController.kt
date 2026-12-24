@@ -1,5 +1,7 @@
 ﻿package de.topicelite.admin_panel.driver.controllers
 
+import de.topicelite.admin_panel.entities.ServerScope
+import de.topicelite.admin_panel.gameserver.GameServerService
 import de.topicelite.admin_panel.i18n.PanelMessages
 import de.topicelite.admin_panel.models.IcPermissionCatalog
 import de.topicelite.admin_panel.entities.IcPermissionGroup
@@ -22,6 +24,7 @@ class IcPermissionGroupController(
     private val discordOAuth2Service: DiscordOAuth2Service,
     private val icPermissionGroupService: IcPermissionGroupService,
     private val messages: PanelMessages,
+    private val gameServers: GameServerService,
     private val rightsAudit: RightsAuditTrail,
 ) {
 
@@ -43,6 +46,8 @@ class IcPermissionGroupController(
         model.addAttribute("groups", groups)
         model.addAttribute("selectedGroup", selected)
         model.addAttribute("icPermCatalog", IcPermissionCatalog.groupSections)
+        model.addAttribute("scopeServers", gameServers.all())
+        model.addAttribute("serverScopes", ServerScope.entries)
 
         return "admin/ic-groups"
     }

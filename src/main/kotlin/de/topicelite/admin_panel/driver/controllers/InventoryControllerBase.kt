@@ -2,6 +2,7 @@ package de.topicelite.admin_panel.driver.controllers
 
 import de.topicelite.admin_panel.gameserver.GameServerRoles
 import de.topicelite.admin_panel.gameserver.ServerRole
+import de.topicelite.admin_panel.i18n.InvalidInputException
 import de.topicelite.admin_panel.i18n.PanelMessages
 import de.topicelite.admin_panel.i18n.UiMessage
 import de.topicelite.admin_panel.services.devserver.DevRestartTarget
@@ -24,10 +25,10 @@ abstract class InventoryControllerBase(
 ) {
     private val logger = LoggerFactory.getLogger(ShopCraftingController::class.java)
 
-    /** Required fields etc. from the services (`require`). */
+    /** Input a service refuses ([InvalidInputException]), in the language of the request. */
     @ExceptionHandler(IllegalArgumentException::class)
     fun handleInvalidInput(e: IllegalArgumentException, request: HttpServletRequest, ra: RedirectAttributes): String {
-        ra.addFlashAttribute("error", e.message ?: messages.get("inventory.error.invalid-input"))
+        ra.addFlashAttribute("error", messages.get(InvalidInputException.problemOf(e)))
         return backTo(request)
     }
 

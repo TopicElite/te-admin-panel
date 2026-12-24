@@ -1,5 +1,6 @@
 package de.topicelite.admin_panel.services.fivem
 
+import de.topicelite.admin_panel.i18n.InvalidInputException
 import de.topicelite.admin_panel.i18n.PanelMessages
 import de.topicelite.admin_panel.i18n.UiMessage
 import de.topicelite.admin_panel.inventory.InventoryFile
@@ -21,7 +22,6 @@ import de.topicelite.admin_panel.repositories.ShopDefinitionRepository
 import de.topicelite.admin_panel.repositories.ShopItemRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
-import java.util.Locale
 
 /**
  * Generates the inventory Lua files (drafts included) and writes them to the dev server, where admins test the
@@ -54,18 +54,17 @@ class ItemLuaDeployService(
     /**
      * Outcome of [regenerateDev]: [written] = at least one file went to the server or the items went into its
      * game database. [parts] are the sentences of the message, resolved by the caller in the language of the
-     * request (the API in German, like its other texts).
+     * request (the API in English, like its other texts).
      */
     data class DevWriteResult(val written: Boolean, val parts: List<UiMessage>) {
         constructor(written: Boolean, vararg parts: UiMessage) : this(written, parts.toList())
 
-        fun text(messages: PanelMessages, locale: Locale? = null): String =
-            parts.joinToString(" ") { if (locale == null) messages.get(it) else messages.get(it, locale) }
+        fun text(messages: PanelMessages): String = parts.joinToString(" ") { messages.get(it) }
 
         companion object {
             /** The generator refused a value before the first write: nothing was written. */
-            fun aborted(reason: String?): DevWriteResult =
-                DevWriteResult(false, UiMessage("inventory.generate.aborted", reason.orEmpty()))
+            fun aborted(e: IllegalArgumentException): DevWriteResult =
+                DevWriteResult(false, UiMessage("inventory.generate.aborted", InvalidInputException.problemOf(e)))
         }
     }
 

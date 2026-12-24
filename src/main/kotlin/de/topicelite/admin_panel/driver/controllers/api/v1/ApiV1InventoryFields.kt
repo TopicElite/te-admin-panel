@@ -12,6 +12,8 @@ import de.topicelite.admin_panel.entities.ShopItem
 import de.topicelite.admin_panel.enums.ConsumeType
 import de.topicelite.admin_panel.enums.SellCurrency
 import de.topicelite.admin_panel.enums.SmokeCategory
+import de.topicelite.admin_panel.i18n.InvalidInputException
+import de.topicelite.admin_panel.services.apitoken.ApiErrors
 import de.topicelite.admin_panel.services.apitoken.ApiPrincipal
 import de.topicelite.admin_panel.services.apitoken.ApiRequestException
 import de.topicelite.admin_panel.services.fivem.ItemForm
@@ -67,11 +69,11 @@ object ApiV1InventoryFields {
         val text = when (raw) {
             null -> null
             is String -> raw.trim()
-            else -> throw ApiV1.invalid(field, "Text")
+            else -> throw ApiV1.invalid(field, "must be a text")
         }
-        if (text != null && text.length > MAX_TEXT) throw ApiV1.invalid(field, "höchstens $MAX_TEXT Zeichen")
+        if (text != null && text.length > MAX_TEXT) throw ApiV1.invalid(field, "at most $MAX_TEXT characters")
         if (text.isNullOrEmpty()) {
-            if (required) throw ApiV1.invalid(field, "Pflichtfeld, darf nicht leer sein")
+            if (required) throw ApiV1.invalid(field, "required, must not be empty")
             return null
         }
         return text
@@ -80,13 +82,13 @@ object ApiV1InventoryFields {
     fun int(body: Map<String, Any?>, field: String): Int? = when (val raw = body[field]) {
         null -> null
         is Number -> wholeInt(field, raw)
-        else -> throw ApiV1.invalid(field, "ganze Zahl")
+        else -> throw ApiV1.invalid(field, "must be a whole number")
     }
 
     fun dbl(body: Map<String, Any?>, field: String): Double? = when (val raw = body[field]) {
         null -> null
-        is Number -> raw.toDouble().takeIf { it.isFinite() } ?: throw ApiV1.invalid(field, "endliche Zahl")
-        else -> throw ApiV1.invalid(field, "Zahl")
+        is Number -> raw.toDouble().takeIf { it.isFinite() } ?: throw ApiV1.invalid(field, "must be a finite number")
+        else -> throw ApiV1.invalid(field, "must be a number")
     }
 
     /** Missing = false, like an unchecked checkbox in the browser. */
@@ -100,17 +102,17 @@ object ApiV1InventoryFields {
         val entries = when (val raw = body[field]) {
             null -> return null
             is String -> raw.lines()
-            is List<*> -> raw.map { (it as? String) ?: throw ApiV1.invalid(field, "Liste von Texten") }
-            else -> throw ApiV1.invalid(field, "Liste von Texten oder Text mit einem Eintrag je Zeile")
+            is List<*> -> raw.map { (it as? String) ?: throw ApiV1.invalid(field, "must be a list of texts") }
+            else -> throw ApiV1.invalid(field, "must be a list of texts or a text with one entry per line")
         }.map { it.trim() }.filter { it.isNotEmpty() }
-        entries.firstOrNull { it.contains('\n') || it.contains('\r') }?.let { throw ApiV1.invalid(field, "Eintrag mit Zeilenumbruch") }
+        entries.firstOrNull { it.contains('\n') || it.contains('\r') }?.let { throw ApiV1.invalid(field, "an entry contains a line break") }
         return entries.joinToString("\n").takeIf { it.isNotEmpty() }
     }
 
     private fun wholeInt(field: String, n: Number): Int {
         val d = n.toDouble()
         if (!d.isFinite() || d != Math.floor(d) || d < Int.MIN_VALUE || d > Int.MAX_VALUE) {
-            throw ApiV1.invalid(field, "ganze Zahl")
+            throw ApiV1.invalid(field, "must be a whole number")
         }
         return d.toInt()
     }
@@ -118,34 +120,34 @@ object ApiV1InventoryFields {
     @Suppress("UNCHECKED_CAST")
     private fun rows(body: Map<String, Any?>, field: String, hint: String): List<Map<String, Any?>>? {
         val raw = body[field] ?: return null
-        val list = raw as? List<*> ?: throw ApiV1.invalid(field, "Liste von Objekten ($hint)")
-        if (list.size > MAX_ROWS) throw ApiV1.invalid(field, "höchstens $MAX_ROWS Zeilen")
+        val list = raw as? List<*> ?: throw ApiV1.invalid(field, "must be a list of objects ($hint)")
+        if (list.size > MAX_ROWS) throw ApiV1.invalid(field, "at most $MAX_ROWS rows")
         return list.mapIndexed { i, row ->
-            row as? Map<String, Any?> ?: throw ApiV1.invalid("$field[$i]", "Objekt ($hint)")
+            row as? Map<String, Any?> ?: throw ApiV1.invalid("$field[$i]", "must be an object ($hint)")
         }
     }
 
     /** A cell value: neither `|` (column separator) nor a line break; an item name also not with `#` (comment). */
     private fun cell(field: String, value: String, allowPipe: Boolean = false): String {
-        if (!allowPipe && value.contains('|')) throw ApiV1.invalid(field, "darf kein „|“ enthalten (trennt die Spalten)")
-        if (value.contains('\n') || value.contains('\r')) throw ApiV1.invalid(field, "darf keinen Zeilenumbruch enthalten")
+        if (!allowPipe && value.contains('|')) throw ApiV1.invalid(field, "must not contain “|” (separates the columns)")
+        if (value.contains('\n') || value.contains('\r')) throw ApiV1.invalid(field, "must not contain a line break")
         return value
     }
 
     private fun itemName(row: Map<String, Any?>, field: String): String {
         val name = cell(field, (row["item"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
-            ?: throw ApiV1.invalid(field, "Pflichtfeld, Item-Name"))
-        if (name.startsWith("#")) throw ApiV1.invalid(field, "darf nicht mit „#“ beginnen")
+            ?: throw ApiV1.invalid(field, "required, item name"))
+        if (name.startsWith("#")) throw ApiV1.invalid(field, "must not start with “#”")
         return name
     }
 
     private fun nonNegative(row: Map<String, Any?>, key: String, field: String, required: Boolean): Int? {
         val v = when (val raw = row[key]) {
-            null -> if (required) throw ApiV1.invalid(field, "Pflichtfeld, ganze Zahl") else return null
+            null -> if (required) throw ApiV1.invalid(field, "required, whole number") else return null
             is Number -> wholeInt(field, raw)
-            else -> throw ApiV1.invalid(field, "ganze Zahl")
+            else -> throw ApiV1.invalid(field, "must be a whole number")
         }
-        if (v < 0) throw ApiV1.invalid(field, "darf nicht negativ sein")
+        if (v < 0) throw ApiV1.invalid(field, "must not be negative")
         return v
     }
 
@@ -155,15 +157,15 @@ object ApiV1InventoryFields {
         is String -> raw.trim().takeIf { it.isNotEmpty() }?.let { cell(field, it) }
         is Map<*, *> -> raw.entries.joinToString(";") { (k, v) ->
             val key = (k as? String)?.trim()?.takeIf { it.isNotEmpty() && !it.contains('=') && !it.contains(';') }
-                ?: throw ApiV1.invalid(field, "Schlüssel ohne „=“ und „;“")
+                ?: throw ApiV1.invalid(field, "keys must not contain “=” or “;”")
             val value = when (v) {
                 is String, is Number, is Boolean -> v.toString()
-                else -> throw ApiV1.invalid("$field.$key", "Text, Zahl oder true/false")
+                else -> throw ApiV1.invalid("$field.$key", "must be a text, a number or true/false")
             }
-            if (value.contains(';')) throw ApiV1.invalid("$field.$key", "darf kein „;“ enthalten")
+            if (value.contains(';')) throw ApiV1.invalid("$field.$key", "must not contain “;”")
             cell("$field.$key", "$key=$value")
         }.takeIf { it.isNotEmpty() }
-        else -> throw ApiV1.invalid(field, "Text key=value;… oder Objekt")
+        else -> throw ApiV1.invalid(field, "must be a text key=value;… or an object")
     }
 
     private val SHOP_ROW_FIELDS = setOf("item", "price", "grade", "metadata", "extraLua")
@@ -265,7 +267,7 @@ object ApiV1InventoryFields {
     fun sellForm(b: Map<String, Any?>): SellForm {
         val currency = str(b, "currency")?.let { raw ->
             SellCurrency.entries.firstOrNull { it.lua.equals(raw, ignoreCase = true) || it.name.equals(raw, ignoreCase = true) }
-                ?: throw ApiV1.invalid("currency", "erlaubt: cash (Bargeld) oder black (Schwarzgeld)")
+                ?: throw ApiV1.invalid("currency", "allowed: cash, black (dirty money)")
         }
         return SellForm(
             sellKey = str(b, "sellKey", required = true)!!,
@@ -353,8 +355,8 @@ object ApiV1InventoryFields {
     fun splitLines(text: String?): List<String> =
         text?.lineSequence()?.map { it.trim() }?.filter { it.isNotEmpty() }?.toList() ?: emptyList()
 
-    const val DRAFT_HINT = "Gespeichert als Entwurf (DRAFT), noch nicht auf dem Testserver. " +
-        "Mit POST /api/v1/inventory/generate-dev schreiben, danach POST /api/v1/inventory/publish."
+    const val DRAFT_HINT = "Saved as a draft (DRAFT), not on the test server yet. " +
+        "Write it with POST /api/v1/inventory/generate-dev, then POST /api/v1/inventory/publish."
 
     /** Like `ItemManagementController.canEditRawLua`: own right or administrator. */
     fun canEditRawLua(p: ApiPrincipal): Boolean = p.permissions.canEditItemRawLua || p.administrator
@@ -363,10 +365,10 @@ object ApiV1InventoryFields {
      * Raw Lua without the right: the browser hides the field and the service silently skips it. The API returns
      * a clear 403 instead, otherwise a caller would assume the change was saved.
      */
-    fun requireRawLuaRight(p: ApiPrincipal, sent: Boolean, what: String = "Raw-Lua (rawLua)") {
+    fun requireRawLuaRight(p: ApiPrincipal, sent: Boolean, what: String = "Raw Lua (rawLua)") {
         if (sent && !canEditRawLua(p)) {
             throw ApiRequestException(403, "NO_PERMISSION",
-                "$what braucht im Panel das Recht „Raw-Lua bearbeiten“ (canEditItemRawLua). Lass das Feld weg, dann bleibt der gespeicherte Wert stehen.")
+                "$what needs the permission “Edit raw Lua” (canEditItemRawLua) in the panel. Leave the field out to keep the stored value.")
         }
     }
 
@@ -378,24 +380,27 @@ object ApiV1InventoryFields {
         if (canEditRawLua(p)) return
         val remaining = oldExtras.map { it.trim() }.toMutableList()
         shopExtras(itemsText).firstOrNull { !remaining.remove(it) }?.let {
-            requireRawLuaRight(p, sent = true, what = "Neues Zusatz-Lua einer Shop-Zeile (items[].extraLua)")
+            requireRawLuaRight(p, sent = true, what = "New extra Lua in a shop row (items[].extraLua)")
         }
     }
 
-    /** Service checks (`require(…)`) → `422 VALIDATION_FAILED` with the same message as in the browser. */
+    /**
+     * Service checks ([InvalidInputException]) → `422 VALIDATION_FAILED` with the same message as in the browser, in
+     * English. Any other `IllegalArgumentException` carries no text meant for a caller.
+     */
     inline fun <T> validated(block: () -> T): T = try {
         block()
     } catch (e: IllegalArgumentException) {
-        throw ApiRequestException(422, "VALIDATION_FAILED", e.message ?: "Ungültige Eingabe.")
+        throw ApiRequestException(422, "VALIDATION_FAILED", ApiErrors.text(InvalidInputException.problemOf(e)))
     }
 
-    fun notFound(what: String, key: Any): Nothing = throw ApiRequestException(404, "NOT_FOUND", "$what „$key“ nicht gefunden.")
+    fun notFound(what: String, key: Any): Nothing = throw ApiRequestException(404, "NOT_FOUND", "$what “$key” not found.")
 
     /** PATCH: stored values + body. An empty body changes nothing and is rejected. */
     fun merge(current: Map<String, Any?>, body: Map<String, Any?>, allowed: Set<String>): Map<String, Any?> {
         ApiV1.rejectUnknown(body, allowed)
         if (body.isEmpty()) {
-            throw ApiRequestException(400, "EMPTY_BODY", "Nichts zu ändern. Erlaubt: ${allowed.sorted().joinToString(", ")}")
+            throw ApiRequestException(400, "EMPTY_BODY", "Nothing to change. Allowed: ${allowed.sorted().joinToString(", ")}")
         }
         return current + body
     }

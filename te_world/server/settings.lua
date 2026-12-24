@@ -2,16 +2,21 @@
 --   file_value   JSON, the value from config.default.lua + config.lua, written here at every start
 --                (so the panel can show it)
 --   panel_value  JSON, written by the panel; NULL = the file value counts
--- The panel writes panel_value straight into the game database. te_world reads the column at the
--- start and every POLL_MS afterwards, checks every value and lays the valid ones over Config. A
--- refused value is reported in the console and the file value counts.
+-- The panel writes panel_value straight into the game database and then tells te_bridge, which announces
+-- te_bridge:configChanged('te_world', 'settings') on this server (config channel of te_bridge). te_world reads the column at
+-- the start and on that event, checks every value and lays the valid ones over Config. A
+-- refused value is reported in the console and the file value counts. The editor in the game stores the same column
+-- through TeWorld.setPanelValue, so both show and change one value.
 --
 -- server/main.lua calls TeWorld.InitSettings once the tables stand (server/schema.lua).
 -- Export: GetSettings(). Event (server): te_world:settingsChanged(summary).
 
 TeWorld = TeWorld or {}
 
-local POLL_MS = 10000
+-- Only the net against a missed notice (te_bridge older than 1.2.0, database not reachable for a moment).
+local RESYNC_MS = 5 * 60 * 1000
+local RESOURCE = 'te_world'
+local BLOCK = 'settings'
 
 local fileConfig = TeWorldRules.copy(Config)
 local loaded = false
@@ -63,7 +68,7 @@ local function refresh(reason)
     loaded = true
     local summary = TeWorldRules.summary(Config)
     if wasLoaded then
-        print(('[te_world] settings changed in the panel (%s): population control %s'):format(reason,
+        print(('[te_world] settings changed (%s): population control %s'):format(reason,
             summary.population.enabled and 'on' or 'off'))
     end
     notifyListeners(summary)
@@ -98,7 +103,7 @@ local function addSeedQueries(queries, seed)
     end
 end
 
---- Database not readable: the file values count until the next poll succeeds.
+--- Database not readable: the file values count until the next notice or resync succeeds.
 local function useFileValues()
     applyToConfig((TeWorldRules.apply(fileConfig, {})))
     loaded = true
@@ -107,7 +112,7 @@ local function useFileValues()
 end
 
 --- Writes the file values, stores `seed` as panel values of rows that are new, reads the panel values
---- and starts polling. Returns once the settings are loaded.
+--- and starts the rare resync. Returns once the settings are loaded.
 function TeWorld.InitSettings(seed)
     local queries = fileValueQueries()
     addSeedQueries(queries, seed)
@@ -117,10 +122,26 @@ function TeWorld.InitSettings(seed)
     if not loaded then useFileValues() end
     CreateThread(function()
         while true do
-            Wait(POLL_MS)
-            refresh('poll')
+            Wait(RESYNC_MS)
+            refresh('resync')
         end
     end)
+end
+
+--- Stores a setting from the editor in the game, the way the panel does (WorldSettingsService): equal to the file
+--- value = NULL, so a later change in config.lua counts again. → true | false, reason
+function TeWorld.setPanelValue(key, value, who)
+    local clean, reason = TeWorldRules.check(key, value)
+    if clean == nil then return false, reason end
+    while not loaded do Wait(50) end
+    local stored = nil
+    if TeWorldRules.fileValues(fileConfig)[key] ~= clean then stored = json.encode(clean) end
+    local ok, done = pcall(MySQL.update.await, [[INSERT INTO te_world_settings (name, panel_value, updated_by) VALUES (?, ?, ?)
+        ON DUPLICATE KEY UPDATE panel_value = VALUES(panel_value), updated_by = VALUES(updated_by)]],
+        { key, stored, tostring(who):sub(1, 100) })
+    if not ok or done == nil then return false, 'not_stored' end
+    refresh('game')
+    return true
 end
 
 local function GetSettings()
@@ -129,3 +150,8 @@ local function GetSettings()
 end
 
 exports('GetSettings', GetSettings)
+
+AddEventHandler('te_bridge:configChanged', function(resource, name)
+    if resource ~= RESOURCE or name ~= BLOCK or not loaded then return end
+    CreateThread(function() refresh('panel') end)
+end)

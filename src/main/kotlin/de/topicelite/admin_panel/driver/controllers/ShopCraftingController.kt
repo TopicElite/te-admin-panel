@@ -364,7 +364,7 @@ class ShopCraftingController(
         val result = try {
             itemLuaDeployService.regenerateDev()
         } catch (e: IllegalArgumentException) {
-            ItemLuaDeployService.DevWriteResult.aborted(e.message)
+            ItemLuaDeployService.DevWriteResult.aborted(e)
         }
         if (result.written) inventoryWorkflowService.markAllTesting()
         ra.addFlashAttribute(if (result.written) "success" else "error", result.text(messages))

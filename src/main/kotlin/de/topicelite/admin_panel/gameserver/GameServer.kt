@@ -153,6 +153,12 @@ class GameServer(
      */
     @Column(name = "game_db_time_zone", length = 64)
     var gameDbTimeZone: String? = null,
+    /** Checks the panel's bans when a player connects to this server. The main server always does. */
+    @Column(nullable = false)
+    var enforceBans: Boolean = true,
+    /** Takes the team actions this server's bridge reports. The main server always does. */
+    @Column(nullable = false)
+    var recordTeamActions: Boolean = true,
 
     var updatedAt: LocalDateTime = utcNow(),
     var updatedBy: String? = null,
@@ -160,6 +166,10 @@ class GameServer(
     var id: Long? = null,
 ) {
     val isLive: Boolean get() = kind == GameServerKind.LIVE
+
+    val checksBans: Boolean get() = primaryServer || enforceBans
+
+    val takesTeamActions: Boolean get() = primaryServer || recordTeamActions
 
     /** Zone of the wall clock in this server's game database: its own or the system time zone. */
     fun gameZone(): ZoneId = gameDbTimeZone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: SystemTime.zone()

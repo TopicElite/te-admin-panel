@@ -34,10 +34,10 @@ internal object LegacyResourcePage {
 
     private fun unreadable(html: String): TxAdminException = when {
         html.contains("only available when the server is running") -> TxAdminException(
-            UiMessage("txadmin.resources.not-running"), "Die Resource-Liste gibt es nur, solange der Server läuft.")
+            UiMessage("txadmin.resources.not-running"), "The resource list is only available while the server runs.")
         html.contains("Couldn't load the resources list") -> TxAdminException(
-            UiMessage("txadmin.resources.load-failed"), "txAdmin konnte die Resource-Liste nicht laden (Server antwortet nicht?).")
+            UiMessage("txadmin.resources.load-failed"), "txAdmin could not load the resource list.")
         else -> TxAdminException(
-            UiMessage("txadmin.resources.unreadable"), "Resource-Liste nicht lesbar — hat sich die txAdmin-Version geändert?")
+            UiMessage("txadmin.resources.unreadable"), "Resource list not readable.")
     }
 }

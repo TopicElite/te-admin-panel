@@ -75,13 +75,19 @@ Integrations.provide("input", {
         return values
     end,
     confirm = function(data)
+        -- E answers this question and nothing else
+        Prompt_claim("te_bridge", "confirm", nil, 100)
+        local function answer(value)
+            Prompt_release("te_bridge", "confirm")
+            return value
+        end
         while true do
             BeginTextCommandDisplayHelp("STRING")
             AddTextComponentSubstringPlayerName(("%s~n~~INPUT_PICKUP~ OK  ~INPUT_FRONTEND_CANCEL~ X")
                 :format(data.text ~= "" and data.text or data.title))
             EndTextCommandDisplayHelp(0, false, false, -1)
-            if IsControlJustReleased(0, 38) then return true end
-            if IsControlJustReleased(0, 194) or IsControlJustReleased(0, 202) then return false end
+            if IsControlJustReleased(0, 38) then return answer(true) end
+            if IsControlJustReleased(0, 194) or IsControlJustReleased(0, 202) then return answer(false) end
             Wait(0)
         end
     end,

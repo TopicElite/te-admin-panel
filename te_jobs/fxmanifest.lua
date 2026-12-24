@@ -3,9 +3,9 @@ game 'gta5'
 lua54 'yes'
 
 name 'te_jobs'
-description 'te_jobs - job creator: jobs, grades, stashes and cloakrooms, faction bans; edited from the TE Admin Panel and te_staff'
+description 'te_jobs - job creator: jobs, grades, stashes and cloakrooms, faction bans; edited in the game or from the TE Admin Panel'
 author 'TopicElite'
-version '1.1.0'
+version '1.2.0-rc.1'
 
 -- te_bridge: framework (ESX, QBCore, Qbox) for jobs, grades and players, clothing menu, settings,
 -- target script and inventory (stashes need one that has them, e.g. ox_inventory or qb-inventory).
@@ -15,11 +15,19 @@ dependencies {
     'oxmysql',
 }
 -- oldest te_bridge with every export this resource uses (te_bridge checks it at the start, docs/bridge-api.md#versions)
-te_bridge_min '1.1.0'
+te_bridge_min '1.2.0'
 
 files {
     'config*.lua',
+    'web/index.html',
+    'web/app.css',
+    'web/*.js',
+    'web/te-ui/*.css',
+    'web/te-ui/*.js',
+    'web/te-ui/fonts/*.woff2',
 }
+
+ui_page 'web/index.html'
 
 shared_scripts {
     -- TE.command and friends of te_bridge (commands with an English name and one per language)
@@ -32,6 +40,8 @@ shared_scripts {
 client_scripts {
     'client/points.lua',
     'client/services.lua',
+    'client/admin_texts.lua',
+    'client/admin.lua',
 }
 
 server_scripts {
@@ -55,4 +65,7 @@ server_scripts {
     'server/factionban.lua',
     -- App "Dienste" of te_apps: directory, own jobs, boss menu.
     'server/services.lua',
+    -- Admin UI: rights (plain Lua), command, admin tools of te_bridge, callbacks.
+    'server/admin/access.lua',
+    'server/admin/api.lua',
 }

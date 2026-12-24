@@ -5,7 +5,7 @@ lua54 'yes'
 name 'te_staff'
 description 'te_staff - admin menu, staff actions, connect queue'
 author 'TopicElite'
-version '1.1.0'
+version '1.2.0-rc.1'
 
 -- Framework, vehicles, inventory and every call to the panel go through te_bridge (docs/bridge.md).
 dependencies {
@@ -76,6 +76,7 @@ server_scripts {
     'server/features/report.lua',
     'server/features/itemimages.lua',
     'server/features/updates.lua',
+    'server/features/admintools.lua',
     'server/exports.lua',
 }
 
@@ -93,8 +94,6 @@ client_scripts {
     'client/menu/nui_callbacks.lua',
     'client/menu/vehicles.lua',
     'client/menu/teamchat.lua',
-    'client/menu/jobs.lua',
-    'client/menu/world.lua',
     'client/menu/itemimages.lua',
     'client/modes/playerids.lua',
     'client/modes/noclip.lua',
@@ -115,19 +114,17 @@ files {
     'html/js/vue.global.js',
     'html/js/i18n.js',
     'html/js/app.js',
-    -- blip picker of the tab Jobs: index and sprite sheet (the same files as in the web panel)
-    'html/js/blip-sprites.js',
-    'html/img/blip-sprites.png',
+    'html/js/admin-tools.js',
     'html/css/panel.css',
-    -- Fonts are LOCAL, no web font service: a fetch at start would render in the fallback font first and then jump.
-    -- Only the latin cuts (107 KB). A missing line here turns the cut off silently, without a log line.
-    'html/fonts/fira-sans-400.woff2',
-    'html/fonts/fira-sans-500.woff2',
-    'html/fonts/fira-sans-600.woff2',
-    'html/fonts/fira-sans-condensed-500.woff2',
-    'html/fonts/fira-sans-condensed-600.woff2',
-    'html/fonts/fira-mono-400.woff2',
-    'html/fonts/fira-mono-500.woff2',
+    -- TE UI 5 (tokens, components, theme helper, fonts) copied from te_bridge/ui by scripts/sync-te-ui.sh. Fonts are
+    -- local: a web font fetch would render in the fallback font first and then jump. A missing line turns a file off
+    -- without a log line.
+    'html/te-ui/te-fonts.css',
+    'html/te-ui/te-tokens.css',
+    'html/te-ui/te-ui.css',
+    'html/te-ui/te-ui.js',
+    'html/te-ui/te-icons.js',
+    'html/te-ui/fonts/*.woff2',
     -- settings for the client (customPeds in config/client/peds.lua, read through te_bridge loadConfig); plain data,
     -- secrets stay convars. Only the top folder: config/server/ never reaches the client.
     'config/*.lua',

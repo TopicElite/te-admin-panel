@@ -193,6 +193,10 @@ data class WebUserPermissions(
     var canManageTxAdminConfigsTest: Boolean = false,
     var canManageTxAdminConfigsLive: Boolean = false,
 
+    // One-click updates of the te resources, per server kind; only an admin grants them
+    var canUpdateResourcesTest: Boolean = false,
+    var canUpdateResourcesLive: Boolean = false,
+
     // Maintenance mode
     var canManageMaintenance: Boolean = false,
 

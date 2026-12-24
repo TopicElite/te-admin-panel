@@ -6,7 +6,7 @@ QBCore und Qbox. Das Staff-Menü im Spiel, `te_staff`, baut darauf auf; jedes an
 genauso nutzen.
 
 te_staff ist optional und hat eine eigene Seite: [te_staff](te-staff.de.md). Ohne es arbeiten die Bridge, das Panel
-und alle seine Seiten; Routen, die die Bridge an te_staff weiterreicht, antworten `503`.
+und alle seine Seiten; nur die Routen für Funktionen von te_staff selbst antworten `503`.
 
 ```
 Panel  ⇄  te_bridge (HTTP, signiert)  ⇄  Exports  ⇄  te_staff und andere Skripte
@@ -32,8 +32,20 @@ Resources rufen sie unter diesem Namen. Die Resources der Module Jobs und Welt k
 `te_jobs-<version>.zip` und `te_world-<version>.zip` ([Jobs und Welt](jobs-world.de.md)); du brauchst sie
 nur, wenn du diese Module nutzt. Das Staff-Menü kommt als `te_staff-<version>.zip` ([te_staff](te-staff.de.md)).
 
+Weitere Spiel-Resources, die te_bridge nutzen, liegen in einem eigenen Repository [te-scripts](scripts.de.md), jede mit eigenem Release:
+
+- Fahrzeug-Skripte (`te_carwax`, `te_transport`, `te_carsteal`, `te_garage`, `te_mechanic`, [Fahrzeug-Skripte](vehicle-scripts.de.md))
+- HUD und Funk (`te_hud`, `te_radio`, [HUD und Funk](hud-radio.de.md))
+- Häuser (`te_housing`, [Häuser](housing.de.md))
+- Freizeit (`te_arena` mit der Karte `te_paintball_arena`, `te_humanelabs`, `te_wildlife`, [Freizeit](leisure.de.md))
+- Handy und Tablet (`te_phone`, `te_apps`, `te_tablet`, [Handy](phone.de.md))
+- Wirtschaft (`te_economy`, `te_coinshop`, `te_creatorcode`, `te_banking`, `te_sellshop`, `te_crafting`, [Wirtschaft](economy.de.md))
+
 Zum Aktualisieren den Ordner ersetzen und die eigenen Dateien behalten: `config/config.lua` und was du
-in `custom/` abgelegt hast ([Einstellungen](#einstellungen)). Beides ist nicht im Archiv.
+in `custom/` abgelegt hast ([Einstellungen](#einstellungen)). Beides ist nicht im Archiv. *Seit Panel 1.2.0* macht
+das Panel das auf einem Testserver für dich und übernimmt ein getestetes Update auf einen Live-Server
+([te-Resources aktualisieren](installation.de.md#updating-resources)); dabei behält es auch, was eine Resource in
+[`te_update_keep`](bridge-api.de.md#update-keep) nennt.
 
 ### Verbinden
 
@@ -198,6 +210,8 @@ ein `start` nur von te_bridge. te_bridge merkt sich deshalb, welche mit ihm gest
 diese wieder, sobald es läuft; die Konsole meldet `started again after the restart of te_bridge: …`. Eine
 Resource, die du vorher selbst gestoppt hast, bleibt gestoppt, und beim Serverstart startet so nichts (die Liste
 lebt nur so lange wie der Serverprozess). Startet eine nicht, nennt die Konsole sie; dann mit `ensure` starten.
+Dasselbe gilt für eine andere Resource, die te_-Resources brauchen: `restart te_garage` stoppt te_mechanic mit, te_bridge
+startet es 2 Sekunden später wieder (`started again after the restart of te_garage: te_mechanic`).
 Sollen sie gestoppt bleiben: `restartDependents = false` in `config/config.lua`.
 
 Sind Spieler im Spiel, wartet te_bridge vorher, bis es auf dem Client jedes Spielers wieder läuft: Ein Client, der
@@ -205,6 +219,9 @@ te_staff & Co. vor te_bridge startet, kann sie nicht laden (`Failed to load scri
 `No such export … in resource te_bridge`). Es wartet mindestens 2 Sekunden und höchstens `restartDependentsWait`
 Sekunden (Standard 15, `0` = nicht warten); ohne Spieler startet es sofort. Die Konsole nennt, auf wie viele
 Spieler es wartet, und nach Ablauf der Zeit die Spieler-IDs ohne Meldung; gestartet wird trotzdem.
+
+Läuft te_mechanic, te_bridge nur neu starten, wenn kein Spieler verbunden ist: te_mechanic startet mit neu, und Clients,
+die seine gestreamten Props geladen haben, können abstürzen (siehe [Fahrzeug-Skripte](vehicle-scripts.md)).
 
 Nach einer neuen Version mit geändertem `fxmanifest.lua` vor `restart te_bridge` einmal `refresh`; ein bloßer
 Neustart liest das alte Manifest.
@@ -296,6 +313,55 @@ die alte ignoriert.
 Jeder Spielserver bekommt einen eigenen Schlüssel. Zum Wechseln setzt du einen neuen im Panel und auf
 dem Server.
 
+### UI-Theme { #ui-theme }
+
+Die Oberflächen von te_bridge und der darauf aufbauenden Resources im Spiel teilen ein Aussehen: Akzentfarbe, Schrift,
+Ecken, Bewegung, Leuchten, Fläche, Logo, Größe, Währung und Zahlenformat. Jedes Feld kommt aus der ersten dieser
+Quellen, die einen gültigen Wert setzt:
+
+1. das Panel, **Einstellungen → Spiel-Oberfläche** ([Spiel-Oberfläche](configuration.de.md#game-ui)); eine Änderung
+   dort kommt ohne Neustart im Spiel an,
+2. `ui` in `config/config.lua` (weggelassene Felder behalten ihren Standard),
+3. der Standard in `config/config.default.lua`, die auch die erlaubten Werte nennt.
+
+```lua
+-- te_bridge/config/config.lua
+return {
+    ui = { accent = "#56b530", corners = "rounded", logo = "logo.png", currency = "EUR" },
+}
+```
+
+Ein ungültiger Wert (eine Farbe, die nicht `#rrggbb` ist, eine Größe außerhalb von `0.75`–`1.5`, eine unbekannte
+Schrift …) wird mit einer Warnung in der Konsole übergangen, dann gilt die nächste Quelle. Für ein eigenes Logo legst
+du die Datei in `te_bridge/ui/logo/` und setzt ihren bloßen Dateinamen (`png`, `jpg`, `jpeg`, `webp` oder `svg`;
+danach te_bridge neu starten, bei einer neuen Datei vorher `refresh`), oder du setzt eine `https://`-Adresse.
+Resources lesen das Ergebnis mit `TE.uiTheme()` ([Hilfen zum UI-Theme](bridge-api.de.md#ui-theme)).
+
+### Interaktion { #interaction }
+
+Jede te_-Resource meldet ihre Interaktionspunkte, NPCs und Fahrzeuge über te_bridge an (Bereich `target`). Die
+Einstellung `interaction` legt fest, wie Spieler sie benutzen (*seit 1.2.0*):
+
+| Wert | |
+|---|---|
+| `auto` (Standard) | ein Target-Skript (ox_target, qb-target), wenn eines läuft, sonst ein Tasten-Hinweis |
+| `target` | genauso: Ohne Target-Skript benutzen die Spieler den Tasten-Hinweis |
+| `prompt` | immer ein Tasten-Hinweis (`[E] …`, angezeigt über den Bereich `textui`), auch wenn ein Target-Skript läuft. Treffen sich mehrere Optionen (zwei Resources an einem NPC), öffnet E ein kleines Menü (Bereich `menu`) und der Hinweis nennt die Option der Resource, die den NPC aufgestellt hat, und wie viele noch kommen (`[E] Bank (+1)`), oder nur `[E] Interagieren (+n)`, wenn das unbekannt ist. Ohne Menü-Skript nimmt E die erste Option, und der Hinweis nennt diese |
+
+Das Feld im Panel **Einstellungen → Spiel-Oberfläche → Interaktion** ([Spiel-Oberfläche](configuration.de.md#game-ui))
+geht `interaction` in `config/config.lua` vor; eine Änderung dort wirkt sofort, ohne Neustart: Entitäten wechseln
+gleich zwischen Target-Skript und Hinweis, die Punkte innerhalb einer halben Sekunde. Reichweite (`distance`) und
+`canInteract` jeder Option bleiben in jeder Art gleich. `locale = "de"` stellt die wenigen Texte, die te_bridge selbst
+im Spiel zeigt, auf Deutsch um: den Hinweis und den [Admin-Hub](#te-staff) (Standard `en`).
+
+```lua
+-- te_bridge/config/config.lua
+return {
+    interaction = "prompt",
+    locale = "de",
+}
+```
+
 ### Befehlsnamen { #befehlsnamen }
 
 Jede te_-Resource registriert ihre Chat- und Konsolenbefehle über te_bridge. Ein Befehl hört auf seinen
@@ -378,9 +444,17 @@ Mit `integrations = { log = "discord" }` ist Discord selbst das Log-Skript; `aut
 anderes Log-Skript, bekommen die Webhooks jeden Eintrag zusätzlich, außer du setzt `discordLog = { alongside = false }`:
 dann senden sie nur bei `log = "discord"`.
 
-### Staff-Menü `te_staff`
+### Staff-Menü `te_staff` { #te-staff }
 
 Installation, ACE-Zeilen und Einstellungen: [te_staff](te-staff.de.md#installation).
+
+te_staff ist optional: jede te_-Resource läuft ohne. Die Admin-Oberflächen der Resources (Preiskatalog von te_economy,
+Vorlagen von te_hud) behalten ihren eigenen Befehl und ihre ACE und stehen zusätzlich an einer Stelle: mit te_staff als
+Punkte seiner unteren Leiste (der Preiskatalog erscheint sogar in dessen Fenster), ohne im eigenen Hub von te_bridge, Befehl `/teadmin` (für jeden Spieler, zeigt nur, was seine ACE
+erlaubt; `teadmin` in der Server-Konsole listet alle Werkzeuge mit ihrer ACE). Die Einstellung `integrations.admin`
+wählt den Einstieg (`auto` = te_staff, solange es läuft, `none` = immer der Hub). Der Hub spricht die Sprache aus
+`locale` in der Config von te_bridge, nicht die des Spiels beim Spieler. Für Entwickler:
+[Admin-Werkzeuge](bridge-api.de.md#admin-tools).
 
 ## Framework-Erkennung
 
@@ -410,6 +484,7 @@ Die Bridge besitzt einige Tabellen in der Spiel-Datenbank und legt sie bei jedem
 |---|---|---|
 | `te_bridge_actions` | Panel (Zeile), Bridge (Antwort) | Postfach: Das Panel legt eine Zeile mit `status = 'pending'` an, die Bridge holt sie alle 5 Sekunden ab und antwortet mit `done` oder `error` und einem kurzen `result`. Funktioniert für jeden Server, dessen Spiel-Datenbank das Panel erreicht, auch wenn das Panel seine Bridge nie aufruft |
 | `te_bridge_state` | beide | Zustand als Schlüssel/Wert (`items.registry`, `items.applied_revision`, `items.loaded_revision`, `items.packed_revision` (was die Spieler beim Start von te_bridge bekommen haben), `items.stub` (`ok`, `outdated`, `missing`, `n/a` ohne ox_inventory; mit jeder Rückmeldung), `items.reported_at`, `items.error`; `resources.state`, `resources.paths` (Ordner relativ zum Resources-Ordner, aus `GetResourcePath`), `resources.scanned_at` (Epoch-Sekunden); `items.published_revision` und `resources.watch` vom Panel) |
+| `te_config_snapshot`, `te_config_active`, `te_config_file` | Panel (Snapshot, Revision), Bridge (übernommene Revision, Dateistand) | [Config-Kanal](bridge-api.de.md#config-channel): Einstellungsblöcke, die eine Resource ohne Neustart übernimmt; Postfach-Auftrag `config.changed` |
 | `te_items` | Panel | aus dem Panel veröffentlichte Items; `code` hält die Felder mit Code, wo der Server das erlaubt |
 | `te_item_report` | Bridge | was das laufende Inventar kennt und wo jedes Item definiert ist; `code_error` nennt, warum der Code eines Items nicht geladen hat |
 

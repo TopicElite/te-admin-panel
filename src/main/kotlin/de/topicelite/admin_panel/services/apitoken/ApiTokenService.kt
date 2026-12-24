@@ -199,34 +199,34 @@ class ApiTokenService(
      */
     @Transactional(readOnly = true)
     fun authenticate(raw: String?, ip: String? = null): AuthResult {
-        if (!looksLikeToken(raw)) return AuthResult.Denied(401, "INVALID_TOKEN", "Token fehlt oder hat das falsche Format (tep_…).", null)
+        if (!looksLikeToken(raw)) return AuthResult.Denied(401, "INVALID_TOKEN", "The token is missing or has the wrong format (tep_…).", null)
         val token = tokenRepository.findByTokenHash(hash(raw!!))
-            ?: return AuthResult.Denied(401, "INVALID_TOKEN", "Token unbekannt.", null)
+            ?: return AuthResult.Denied(401, "INVALID_TOKEN", "Unknown token.", null)
         val tokenId = token.id!!
         refusal(token, tokenId, ip)?.let { return it }
 
         val owner = token.owner
         if (!ownerUsable(owner)) {
-            return AuthResult.Denied(403, "USER_INACTIVE", "Dein Panel-Konto ist gesperrt oder nicht aktiv.", tokenId)
+            return AuthResult.Denied(403, "USER_INACTIVE", "Your panel account is blocked or not active.", tokenId)
         }
         val permissions = owner.effectivePermissions()
         if (!permissions.canUseApiTokens) {
-            return AuthResult.Denied(403, "NO_API_PERMISSION", "Dir fehlt das Recht für API-Tokens.", tokenId)
+            return AuthResult.Denied(403, "NO_API_PERMISSION", "You lack the permission for API tokens.", tokenId)
         }
         return AuthResult.Ok(principalOf(token, tokenId, owner, permissions))
     }
 
     /** Revocation, expiry and IP binding of the token itself. Without a valid binding it is valid nowhere (fail-closed). */
     private fun refusal(token: ApiToken, tokenId: Long, ip: String?): AuthResult.Denied? {
-        if (token.revokedAt != null) return AuthResult.Denied(401, "TOKEN_REVOKED", "Token wurde widerrufen.", tokenId)
-        if (!token.expiresAt.isAfter(utcNow())) return AuthResult.Denied(401, "TOKEN_EXPIRED", "Token ist abgelaufen.", tokenId)
+        if (token.revokedAt != null) return AuthResult.Denied(401, "TOKEN_REVOKED", "The token was revoked.", tokenId)
+        if (!token.expiresAt.isAfter(utcNow())) return AuthResult.Denied(401, "TOKEN_EXPIRED", "The token has expired.", tokenId)
         if (token.allowedIps.isNullOrBlank()) {
             return AuthResult.Denied(403, "IP_BINDING_MISSING",
-                "Für diesen Token ist keine IP-Adresse hinterlegt. Trag unter Profil → API-Tokens → Bearbeiten deine IP ein.", tokenId)
+                "This token has no IP address set. Enter your IP under Profile → API tokens → Edit.", tokenId)
         }
         if (!ApiTokenIpAllowList.matches(token.allowedIps, ip)) {
             return AuthResult.Denied(403, "IP_NOT_ALLOWED",
-                "Dieser Token gilt nur für hinterlegte IP-Adressen. Deine Anfrage kam von ${ip ?: "unbekannt"}.", tokenId)
+                "This token is only valid for its stored IP addresses. Your request came from ${ip ?: "an unknown address"}.", tokenId)
         }
         return null
     }

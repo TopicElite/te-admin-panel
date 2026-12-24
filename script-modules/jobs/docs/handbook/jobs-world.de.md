@@ -29,9 +29,9 @@ aber gesperrt. Trägt eine Fraktion den Job, steht oben ein Link zu ihr.
 
 ### Spielregeln { #rules data-rights="canViewJobs" }
 
-Die Karte **Spielregeln** unter der Liste hält die Regeln von `te_jobs` für den ganzen Server. Ändern dürfen sie nur
-Owner und Admins, alle anderen sehen sie gesperrt. „im Panel geändert“ markiert Werte, die von der `config.lua` von
-te_jobs abweichen. te_jobs übernimmt eine Änderung binnen 10 Sekunden.
+Die Karte **Spielregeln** unter der Liste hält die Regeln von `te_jobs` für den ganzen Server. Hier ändern sie nur
+Owner und Admins, alle anderen sehen sie gesperrt. Im Spiel ändert der Job-Editor (`/jobadmin`) dieselben Werte.
+„geändert“ markiert Werte, die von der `config.lua` von te_jobs abweichen. te_jobs übernimmt eine Änderung binnen weniger Sekunden.
 
 - **Fraktionssperren** an oder aus. Aus: nichts wird durchgesetzt, der Block auf der Charakterseite und die Kachel im
   IC-Menü verschwinden, `/factionban` sagt nur, dass es keine gibt. Schon gesetzte Sperren bleiben gespeichert und
@@ -100,8 +100,8 @@ Rang hat.
 - Mit dem Lager-Recht hat jedes Lager einen Link in die [Lager-Ansicht](characters.md#stashes):
   **Lager öffnen ›** bei geteilten Lagern, **Lager ansehen ›** bei privaten (davon gibt es eins je
   Spieler). „Noch nicht angelegt“ heißt, dass das Lager im Spiel noch niemand benutzt hat.
-- Am einfachsten setzt du Standorte im Spiel über das [IC-Menü](ic-menu.md) (Reiter **Jobs** →
-  **Hier anlegen**).
+- Am einfachsten setzt du Standorte im Spiel: `/jobadmin` oder der Reiter **Jobs** im
+  [IC-Menü](ic-menu.md#jobs), Ort **Wo ich stehe**.
 
 !!! note "Lager löschen"
     Ein gelöschter Lager-Standort verliert seinen Inhalt nicht; er bleibt in der Datenbank.
@@ -160,7 +160,7 @@ alle drei Felder verteilt.
   nicht einsteigen).
 - **Durchgang**: genau zwei Punkte, man springt ohne Menü zum anderen. Die Option im Spiel heißt wie
   der Eintrag, z. B. „Hineingehen“.
-- Bequemer im Spiel: [IC-Menü](ic-menu.md), Reiter **Welt** → **+ Etage hier**.
+- Bequemer im Spiel: `/welt` oder [IC-Menü](ic-menu.md#world) → **Welt**, dann **Etage hier**.
 
 !!! note "Löschen nur im Panel"
     Blips, NPCs und Fahrstühle lassen sich im IC-Menü anlegen und ändern, löschen aber nur hier.
@@ -173,7 +173,7 @@ Baustellen) das Spiel erzeugt.
 Die Karte **Steuerung** oben sagt, ob `te_world` die Bevölkerung überhaupt setzt. Aus, lässt es Fußgänger, Verkehr und
 KI-Dienste in Ruhe (es entscheiden GTA, das Framework oder ein anderes Skript); die Werte darunter werden trotzdem
 gespeichert und wirken, sobald die Steuerung an ist. Umschalten dürfen nur Owner und Admins; es wirkt binnen
-10 Sekunden und steht im Protokoll.
+weniger Sekunden und steht im Protokoll.
 
 - Jeder Wert ist eine Prozentzahl: **100 % = so voll wie GTA im Story-Modus**, 0 % = niemand. Du
   ziehst den Regler, tippst eine Zahl (z. B. `21`) oder klickst eine Stufe (**Aus**, **Sehr wenig**,

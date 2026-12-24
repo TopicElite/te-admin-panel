@@ -29,9 +29,9 @@ locked. If a faction uses the job, a link to it is shown at the top.
 
 ### Game rules { #rules data-rights="canViewJobs" }
 
-The card **Game rules** below the list holds the rules of `te_jobs` for the whole server. Only owners and admins
-change them; everybody else sees them locked. A badge "changed in the panel" marks values that differ from the
-`config.lua` of te_jobs. te_jobs applies a change within 10 seconds.
+The card **Game rules** below the list holds the rules of `te_jobs` for the whole server. Here only owners and admins
+change them; everybody else sees them locked. In the game, the job editor (`/jobadmin`) changes the same values. A badge
+"changed" marks values that differ from the `config.lua` of te_jobs. te_jobs applies a change within a few seconds.
 
 - **Faction bans** on or off. Off: nothing is enforced, the block on the character page and the tile in the IC menu
   disappear, `/factionban` only says that there are none. Bans already set stay stored and count again once you
@@ -100,8 +100,8 @@ from that grade on.
 - With the stash permission each stash has a link into the [stash view](characters.md#stashes):
   **Open stash ›** for shared stashes, **View stashes ›** for private ones (there is one per
   player). “Not created yet” means nobody has used the stash in the game so far.
-- Setting locations in the game via the [IC menu](ic-menu.md) (tab **Jobs** → **Create here**) is
-  the easiest way.
+- Setting locations in the game is the easiest way: `/jobadmin` or the tab **Jobs** of the
+  [IC menu](ic-menu.md#jobs), place **Where I stand**.
 
 !!! note "Deleting a stash"
     A deleted stash location does not lose its contents; they stay in the database.
@@ -158,7 +158,7 @@ fields.
   board there).
 - **Passage**: exactly two points, you jump to the other one without a menu. The option in the game
   is named after the entry, e.g. “Go inside”.
-- More convenient in the game: [IC menu](ic-menu.md), tab **World** → **+ Floor here**.
+- More convenient in the game: `/world` or [IC menu](ic-menu.md#world) → **World**, then **Floor here**.
 
 !!! note "Delete only in the panel"
     Blips, NPCs and elevators can be created and changed in the IC menu, but only deleted here.
@@ -170,7 +170,7 @@ construction sites) the game creates.
 
 The card **Control** on top says whether `te_world` sets the population at all. Off, it leaves pedestrians, traffic
 and the AI services alone (GTA, the framework or another script decide); the values below are still stored and apply
-once control is on. Only owners and admins switch it; it takes effect within 10 seconds and is listed in the log.
+once control is on. Only owners and admins switch it; it takes effect within a few seconds and is listed in the log.
 
 - Every value is a percentage: **100 % = as busy as GTA story mode**, 0 % = nobody. Drag the slider,
   type a number (e.g. `21`) or click a step (**Off**, **Very few**, **Few**, **Medium**,

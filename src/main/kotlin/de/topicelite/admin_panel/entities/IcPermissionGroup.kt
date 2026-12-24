@@ -1,5 +1,11 @@
 ﻿package de.topicelite.admin_panel.entities
 
+import jakarta.persistence.CollectionTable
+import jakarta.persistence.ElementCollection
+import jakarta.persistence.FetchType
+import jakarta.persistence.JoinColumn
+import org.hibernate.annotations.JdbcTypeCode
+import org.hibernate.type.SqlTypes
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.GeneratedValue
@@ -102,9 +108,19 @@ data class IcPermissionGroup(
     // ── Staff ────────────────────────────────────────────────────────
     var canDuty: Boolean = false,
 
+    /** Servers the group applies on ([ServerScoped]); existing groups apply everywhere. */
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "server_scope", length = 16, nullable = false)
+    override var serverScope: ServerScope = ServerScope.ALL,
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "ic_permission_group_server", joinColumns = [JoinColumn(name = "ic_permission_group_id")])
+    @Column(name = "game_server_id", nullable = false)
+    override var scopeServerIds: MutableSet<Long> = mutableSetOf(),
+
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long? = null
-) {
+) : ServerScoped {
     fun applyTo(target: IcPermissions) {
         if (canRevive)        target.canRevive        = true
         if (canHeal)          target.canHeal          = true

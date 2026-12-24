@@ -149,14 +149,4 @@ object IngameReportShot {
     const val SKIPPED = "SKIPPED"
     /** File deleted after the retention period. */
     const val DELETED = "DELETED"
-
-    fun label(status: String): String = when (status) {
-        PENDING -> "folgt"
-        OK -> "vorhanden"
-        TIMEOUT -> "Zeitüberschreitung"
-        FAILED -> "fehlgeschlagen"
-        SKIPPED -> "nicht angefordert"
-        DELETED -> "gelöscht (Aufbewahrung)"
-        else -> status
-    }
 }

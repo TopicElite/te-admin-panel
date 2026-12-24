@@ -1,15 +1,19 @@
--- Game rules changed in the panel (table te_jobs_settings). One row per setting of TeJobsRules.EDITABLE:
+-- Game rules changed in the panel or in the admin UI (table te_jobs_settings). One row per setting of TeJobsRules.EDITABLE:
 --   file_value   JSON, the value from config.default.lua + config.lua, written here at every start
 --                (so the panel can show it)
---   panel_value  JSON, written by the panel; NULL = the file value counts
--- The panel writes panel_value straight into the game database. te_jobs reads the column at the
--- start and every POLL_MS afterwards, checks every value and lays the valid ones over Config
+--   panel_value  JSON, written by the panel or SaveRules below; NULL = the file value counts
+-- The panel writes panel_value straight into the game database and then tells te_bridge, which announces
+-- te_bridge:configChanged('te_jobs', 'settings') on this server (config channel of te_bridge). te_jobs reads the column at
+-- the start and on that event, checks every value and lays the valid ones over Config
 -- (server side only; the clients do not use these settings). A refused value is reported in the
 -- console and the file value counts.
 --
 -- Exports: GetSettings(), GetJobTypes(), GetDefaultJob(). Event (server): te_jobs:settingsChanged(summary).
 
-local POLL_MS = 10000
+-- Only the net against a missed notice (te_bridge older than 1.2.0, database not reachable for a moment).
+local RESYNC_MS = 5 * 60 * 1000
+local RESOURCE = 'te_jobs'
+local BLOCK = 'settings'
 
 local fileConfig = TeJobsRules.copy(Config)
 local loaded = false
@@ -56,7 +60,7 @@ local function refresh(reason)
     loaded = true
     local summary = TeJobsRules.summary(Config)
     if wasLoaded then
-        print(('[te_jobs] game rules changed in the panel (%s): faction bans %s'):format(reason,
+        print(('[te_jobs] game rules changed (%s): faction bans %s'):format(reason,
             summary.factionBan.enabled and 'on' or 'off'))
     end
     TriggerEvent('te_jobs:settingsChanged', summary)
@@ -75,7 +79,7 @@ local function writeFileValues()
     MySQL.transaction.await(queries)
 end
 
---- Database not readable: the file values count until the next poll succeeds.
+--- Database not readable: the file values count until the next notice or resync succeeds.
 local function useFileValues()
     applyToConfig((TeJobsRules.apply(fileConfig, {})))
     loaded = true
@@ -88,10 +92,51 @@ CreateThread(function()
     refresh('start')
     if not loaded then useFileValues() end
     while true do
-        Wait(POLL_MS)
-        refresh('poll')
+        Wait(RESYNC_MS)
+        refresh('resync')
     end
 end)
+
+--- Which rules have a value of their own (panel or admin UI): { [key] = true }.
+function TeJobs.ChangedRules()
+    local panel = readPanelValues() or {}
+    local out = {}
+    for key in pairs(panel) do out[key] = true end
+    return out
+end
+
+--- Stores the game rules from the admin UI the way the panel does and applies them at once. → true | nil, reason
+function TeJobs.SaveRules(values, actor)
+    TeJobs.AwaitSettings()
+    local clean, reason = TeJobsRules.checkAll(values)
+    if not clean then return nil, reason end
+    local who, queries = TeJobs.actorId(actor), {}
+    for key, entry in pairs(TeJobsRules.overrides(fileConfig, clean)) do
+        if entry.file then
+            queries[#queries + 1] = {
+                query = 'UPDATE te_jobs_settings SET panel_value = NULL, updated_by = ? WHERE name = ?', values = { who, key },
+            }
+        else
+            queries[#queries + 1] = {
+                query = [[INSERT INTO te_jobs_settings (name, panel_value, updated_by) VALUES (?, ?, ?)
+                    ON DUPLICATE KEY UPDATE panel_value = VALUES(panel_value), updated_by = VALUES(updated_by)]],
+                values = { key, json.encode(entry.value), who },
+            }
+        end
+    end
+    if MySQL.transaction.await(queries) ~= true then return nil, 'db_error' end
+    refresh('admin UI')
+    return true
+end
+
+--- Drops every value of the panel and the admin UI: config.lua counts again. → true
+function TeJobs.ResetRules(actor)
+    TeJobs.AwaitSettings()
+    MySQL.update.await('UPDATE te_jobs_settings SET panel_value = NULL, updated_by = ? WHERE panel_value IS NOT NULL',
+        { TeJobs.actorId(actor) })
+    refresh('admin UI')
+    return true
+end
 
 function TeJobs.AwaitSettings()
     while not loaded do Wait(50) end
@@ -129,6 +174,14 @@ local function GetDefaultJob()
     return TeJobsRules.defaultJob(Config)
 end
 
+TeJobs.GetSettings = GetSettings
+TeJobs.GetJobTypes = GetJobTypes
+
 exports('GetSettings', GetSettings)
 exports('GetJobTypes', GetJobTypes)
 exports('GetDefaultJob', GetDefaultJob)
+
+AddEventHandler('te_bridge:configChanged', function(resource, name)
+    if resource ~= RESOURCE or name ~= BLOCK or not loaded then return end
+    CreateThread(function() refresh('panel') end)
+end)

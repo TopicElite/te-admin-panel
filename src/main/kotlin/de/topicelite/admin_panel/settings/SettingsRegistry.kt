@@ -123,7 +123,7 @@ object TimeZoneSettings {
  * A key that is not listed here is ignored when read from the DB.
  */
 object SettingsRegistry {
-    val all: List<SettingKey<*>> = BrandingSettings.all + LanguageSettings.all + TimeZoneSettings.all + DiscordSettings.all + LoginSettings.all + OperationsSettings.all + HouseRuleSettings.all + UpdateCheckSettings.all + ItemImageSettings.all +
+    val all: List<SettingKey<*>> = BrandingSettings.all + GameUiSettings.all + LanguageSettings.all + TimeZoneSettings.all + DiscordSettings.all + LoginSettings.all + OperationsSettings.all + HouseRuleSettings.all + UpdateCheckSettings.all + ItemImageSettings.all +
         GrafanaSettings.all + TwitchSettings.all + PlaneSettings.all + CheaterStatsSettings.all + RoadmapSettings.all + DocsSettings.all +
         ModuleRegistry.settings
 

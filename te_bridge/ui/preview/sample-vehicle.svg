@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480">
+  <!-- Placeholder vehicle for the preview page: a generic side view, no real model or brand. -->
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8a939e"/>
+      <stop offset=".55" stop-color="#5b636e"/>
+      <stop offset="1" stop-color="#3a4048"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a3038"/>
+      <stop offset="1" stop-color="#14181d"/>
+    </linearGradient>
+    <radialGradient id="shadow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#000" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="600" cy="412" rx="560" ry="38" fill="url(#shadow)"/>
+  <path d="M90 330 L110 265 Q130 240 200 232 L380 222 Q460 150 560 138 L760 136 Q860 140 930 210 L1040 228 Q1100 238 1110 280 L1115 330 Q1110 352 1080 354 L120 354 Q92 352 90 330 Z" fill="url(#body)"/>
+  <path d="M410 222 Q480 166 565 158 L640 157 L640 222 Z" fill="url(#glass)"/>
+  <path d="M660 157 L760 157 Q830 162 888 216 L660 222 Z" fill="url(#glass)"/>
+  <path d="M120 300 L1100 300" stroke="#9aa3ad" stroke-opacity=".35" stroke-width="3"/>
+  <path d="M1060 250 L1105 262" stroke="#e8e2c8" stroke-width="8" stroke-linecap="round"/>
+  <path d="M98 262 L130 256" stroke="#b5503f" stroke-width="8" stroke-linecap="round"/>
+  <g fill="#15181c" stroke="#2b3036" stroke-width="6">
+    <circle cx="300" cy="354" r="62"/>
+    <circle cx="920" cy="354" r="62"/>
+  </g>
+  <g fill="#6d7580">
+    <circle cx="300" cy="354" r="32"/>
+    <circle cx="920" cy="354" r="32"/>
+  </g>
+  <g fill="#2b3036">
+    <circle cx="300" cy="354" r="9"/>
+    <circle cx="920" cy="354" r="9"/>
+  </g>
+</svg>

@@ -287,7 +287,7 @@ its game database, `te_bridge` and `te_staff`. They run the same FXServer image 
 | Game database | `qbcore` on `qbcore-db` | `qbox` on `qbox-db` |
 | Game port | 30121 | 30122 |
 
-How it works: the one-shot service `<profile>-setup` (image `python:3.13-slim`) runs
+How it works: the one-shot service `<profile>-setup` (image `python:3.15-slim`) runs
 `docker/dev/frameworks/recipe.py`. It reads the official recipe at a fixed commit and carries out its tasks
 the way txAdmin would. Every version the recipe leaves open (`ref: main`, `releases/latest`) is fixed in
 `docker/dev/frameworks/<profile>.pins`: a commit for each repository, a tag for each release. A download

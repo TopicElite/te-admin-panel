@@ -1,6 +1,13 @@
 ﻿package de.topicelite.admin_panel.driver.controllers.api
 
+import org.springframework.web.bind.annotation.RequestAttribute
+import de.topicelite.admin_panel.services.fivem.FiveMApiKeyFilterService
+import de.topicelite.admin_panel.gameserver.GameServer
+import de.topicelite.admin_panel.services.fivem.BridgeRoute
+import de.topicelite.admin_panel.services.fivem.BridgeRouteKind
 import de.topicelite.admin_panel.entities.IcPermissions
+import de.topicelite.admin_panel.entities.on
+import de.topicelite.admin_panel.services.settings.IcPermissionFlags
 import de.topicelite.admin_panel.entities.User
 import de.topicelite.admin_panel.entities.WebUser
 import de.topicelite.admin_panel.exceptions.UserNotFoundException
@@ -84,30 +91,31 @@ class InternalAdminController(
         val message: String,
     )
 
+    @BridgeRoute(BridgeRouteKind.EVERY_SERVER)
     @GetMapping("/rank/{discordId}")
-    fun getRank(@PathVariable discordId: String): ResponseEntity<*> {
+    fun getRank(@PathVariable discordId: String, @RequestAttribute(name = FiveMApiKeyFilterService.SERVER_ENTITY_ATTRIBUTE, required = false) server: GameServer?): ResponseEntity<*> {
         val id = BridgeDiscordIds.parse(discordId) ?: return invalidDiscordId(discordId)
         return try {
             val user = userService.getByDiscordIdLong(id)
             val webUser = webUserRepository.findByUser(user).orElse(null)
-                ?: return forbidden("Kein Web-Zugang für diesen Benutzer.")
-            if (!webUser.activeStaff) return forbidden("Benutzer ist gesperrt oder inaktiv.")
+                ?: return forbidden("This user has no web access.")
+            if (!webUser.activeStaffOn(server)) return forbidden("The user is locked or inactive.")
 
-            val ic = icPermissionGroupService.computeEffectivePermissions(webUser)
-            if (!icPermissionGroupService.hasAnyIcPermission(webUser)) return forbidden("Keine IC-Berechtigungen.")
-            ResponseEntity.ok(rankOf(user, webUser, ic))
+            val ic = icPermissionGroupService.computeEffectivePermissions(webUser, server)
+            if (!IcPermissionFlags.hasAnyRight(ic)) return forbidden("No IC rights.")
+            ResponseEntity.ok(rankOf(user, webUser, ic, server))
         } catch (e: UserNotFoundException) {
-            forbidden("Benutzer nicht gefunden.")
+            forbidden("User not found.")
         }
     }
 
-    private fun rankOf(user: User, webUser: WebUser, ic: IcPermissions): RankResponse {
-        val group = webUser.icPermissionGroup
+    private fun rankOf(user: User, webUser: WebUser, ic: IcPermissions, server: GameServer?): RankResponse {
+        val group = webUser.icPermissionGroup.on(server)
         return RankResponse(
-            rank = userFivemGroupService.getGroupNamesForUser(user).firstOrNull() ?: "none",
+            rank = userFivemGroupService.getGroupNamesForUser(user, server).firstOrNull() ?: "none",
             permissions = IcRankPermissions.of(ic),
-            dutyRequired = icPermissionGroupService.isDutyRequired(webUser),
-            allRights = allRightsGroupService.holds(user),
+            dutyRequired = icPermissionGroupService.isDutyRequired(webUser, server),
+            allRights = allRightsGroupService.holds(user, server),
             groupName = group?.name,
             groupColor = group?.color,
             designTheme = webUser.designTheme.name.lowercase(),
@@ -118,15 +126,16 @@ class InternalAdminController(
     }
 
     /** Observation flag and IC group of the players online (comma-separated Discord IDs). */
+    @BridgeRoute(BridgeRouteKind.EVERY_SERVER)
     @GetMapping("/players-info")
-    fun getPlayersInfo(@RequestParam discordIds: String): ResponseEntity<List<PlayerInfoResponse>> {
+    fun getPlayersInfo(@RequestParam discordIds: String, @RequestAttribute(name = FiveMApiKeyFilterService.SERVER_ENTITY_ATTRIBUTE, required = false) server: GameServer?): ResponseEntity<List<PlayerInfoResponse>> {
         val ids = discordIds.split(",").mapNotNull { BridgeDiscordIds.parse(it.trim())?.value }
         if (ids.isEmpty()) return ResponseEntity.ok(emptyList())
 
         val users = userRepository.findByDiscordIdLongIn(ids)
         val webUserByDiscordId = webUserRepository.findByUserIn(users).associateBy { it.user.discordIdLong }
         return ResponseEntity.ok(users.map { user ->
-            val icGroup = webUserByDiscordId[user.discordIdLong]?.icPermissionGroup
+            val icGroup = webUserByDiscordId[user.discordIdLong]?.icPermissionGroup.on(server)
             PlayerInfoResponse(
                 discordId = user.discordIdLong.toString(),
                 isObserved = user.observation,
@@ -136,6 +145,7 @@ class InternalAdminController(
         })
     }
 
+    @BridgeRoute(BridgeRouteKind.MAIN_SERVER)
     @PostMapping("/log")
     fun logAction(@RequestBody request: ActionLogRequest): ResponseEntity<SuccessResponse> {
         val time = fiveMApiEventService.eventTime(request.occurredAt)
@@ -148,20 +158,25 @@ class InternalAdminController(
                 request.reason ?: "-",
                 if (time.live) "" else " (delivered late, happened at ${time.timestamp})"
             )
-        } ?: return ResponseEntity.ok(SuccessResponse(success = true, message = "Ereignis bereits verarbeitet."))
-        return ResponseEntity.ok(SuccessResponse(success = true, message = "Geloggt."))
+        } ?: return ResponseEntity.ok(SuccessResponse(success = true, message = "Event already processed."))
+        return ResponseEntity.ok(SuccessResponse(success = true, message = "Logged."))
     }
 
-    /** Fetched by te_staff at resource start, so a restart does not lose the maintenance state. */
+    /**
+     * Fetched by te_staff at resource start, so a restart does not lose the maintenance state. The maintenance
+     * mode belongs to the main server; every other server hears "inactive".
+     */
+    @BridgeRoute(BridgeRouteKind.EVERY_SERVER)
     @GetMapping("/maintenance")
-    fun getMaintenance(): ResponseEntity<MaintenanceStateResponse> {
+    fun getMaintenance(@RequestAttribute(name = FiveMApiKeyFilterService.SERVER_ENTITY_ATTRIBUTE, required = false) server: GameServer?): ResponseEntity<MaintenanceStateResponse> {
         val config = maintenanceService.findOrCreate()
-        return ResponseEntity.ok(MaintenanceStateResponse(config.active, config.title, config.message))
+        val active = config.active && (server == null || server.primaryServer)
+        return ResponseEntity.ok(MaintenanceStateResponse(active, config.title, config.message))
     }
 
     companion object {
         internal fun invalidDiscordId(raw: String): ResponseEntity<ErrorResponse> =
-            ResponseEntity.badRequest().body(ErrorResponse(error = "Ungültige Discord-ID: $raw"))
+            ResponseEntity.badRequest().body(ErrorResponse(error = "Invalid Discord ID: $raw"))
 
         private fun forbidden(error: String): ResponseEntity<ErrorResponse> =
             ResponseEntity.status(403).body(ErrorResponse(error = error))

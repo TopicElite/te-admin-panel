@@ -61,8 +61,8 @@ Bereichen. Sichtbar sind nur die Bereiche, für die du ein Recht hast:
 | **Staff Center** | immer |
 | **Team Chat** | einem der drei Chat-Rechte |
 | **Dev Tools** | `canShowcoords`, `canDevlaser`, `canCopyvector` oder `canCopyheading` |
-| **Jobs** | `canEditjobs` |
-| **Welt** | `canEditworld` |
+| **Jobs** | `canEditjobs` (oder die ACE von te_jobs) |
+| **Welt** | `canEditworld` (oder die ACE von te_world) |
 | **Einstellungen** | immer |
 
 Das Panel öffnet sich dort, wo du es zuletzt verlassen hast; beim ersten Mal im Staff Center. Farben,
@@ -226,9 +226,11 @@ gibt etwas, blau bewegt, violett verändert, ocker schränkt ein, rostrot bestra
 | **Einfrieren** / **Lösen** | sperrt die Bewegung des Spielers bzw. gibt sie frei | `canFreeze` |
 | **Ped Setzen** | durchsuchbare Übersicht aller Charaktermodelle mit Vorschau; wechselt das Aussehen des Spielers | `canGiveped` |
 
-**Spectate:** Das Panel schließt sich, du beobachtest aus der Kameraperspektive. Läuft auf dem
-Server YaCA, hörst du, was der Spieler in seiner Nähe hört, auch ein Telefonat auf Lautsprecher;
-Funk und normale Telefonate nicht. Du selbst bist währenddessen stumm. Beenden mit `Rücktaste`;
+**Spectate:** Das Panel schließt sich, du beobachtest aus der Kameraperspektive. Kann das Voice-Skript
+des Servers es (yaca-voice), hörst du, was der Spieler in seiner Nähe hört, auch ein Telefonat auf
+Lautsprecher; Funk und normale Telefonate nicht, und du selbst bist währenddessen stumm. Bei einem anderen
+Voice-Skript sagt dir eine Meldung, wenn du nicht vom Spieler aus hören oder nicht stummgeschaltet werden
+kannst (SaltyChat, mumble-voip): Leute nahe der Stelle unter dem Spieler hören dich dann vielleicht. Beenden mit `Rücktaste`;
 verlässt der Spieler den Server, endet es von selbst.
 
 **Dimension:** Wer in verschiedenen Dimensionen steht, sieht und hört einander nicht. Du gibst eine
@@ -556,68 +558,63 @@ Jeder Eintrag erscheint nur mit dem passenden Recht.
 
 ## Jobs (Jobscreator) { #jobs data-rights="ic:canEditjobs" }
 
-Freigeschaltet über das IC-Recht **Jobscreator** (Rechte-Ansicht: Dev Tools → Editoren). Im Reiter
-**Jobs** kannst du fast alles, was das Panel unter **FiveM-Konfiguration → Jobs** kann (siehe
-[Jobs und Welt](jobs-world.md#jobs)); Jobs löschen, Flotte und Garagen gibt es nur im Panel. Alles
-wirkt sofort.
+Freigeschaltet über das IC-Recht **Jobscreator** (Rechte-Ansicht: Dev Tools → Editoren). **Jobs** in der unteren Leiste
+zeigt den Job-Editor von `te_jobs` im Menü. Er kann, was das Panel unter **FiveM-Konfiguration → Jobs** kann (siehe
+[Jobs und Welt](jobs-world.md#jobs)), und alles wirkt sofort. Ohne Dienst fehlt der Punkt; er erscheint, sobald du in
+den Dienst gehst.
 
-Links wählst du den Job (oder **+ Neuer Job**), rechts wechselst du zwischen **Ränge**,
-**Standorte** und **Einstellungen**.
+Links wählst du den Job (oder **Neuer Job**), rechts wechselst du zwischen **Ränge**, **Standorte** und
+**Einstellungen**. Ein Punkt am Reiter zeigt Eingaben, die noch nicht gespeichert sind.
 
-- **Neuer Job:** Der interne Name wird beim Tippen klein geschrieben (nur `a–z`, `0–9` und `_`, später
-  nicht änderbar); darunter siehst du Firmenkonto, Lager und Society-Konto. Ein alter Job mit
-  Großbuchstaben im Namen ist markiert; reparieren lässt er sich nur im Panel („Namen reparieren“).
-- **Ränge:** Oben Überblick (Mitglieder, Ränge, Boss-Ränge, Standorte, Typ) und Stammdaten. In der
-  Rangtabelle ziehst du am Griff ⠿ oder nimmst ↑/↓; beim Speichern bekommen alle Spieler live ihre
-  neue Rangnummer. Boss-Recht per Häkchen je Rang; Ränge mit Mitgliedern lassen sich nicht entfernen. Zu den
-  Mitgliedern zählen auch Spieler, die gerade online im Job sind.
-- **Nicht im Dienst:** Verlangt deine IC-Gruppe Dienst, zeigt der Reiter, dass du nicht im Dienst bist. Schalte den
-  Dienst ein (Schalter oben rechts), dann lädt der Reiter von selbst. Die Reiter **Welt** und **Items** verhalten sich
-  genauso.
-- **Einstellungen:** Typ, Reichweite des Bossmenüs, Gangwar, halber Gehaltsscheck, GPS, Blips
-  (Symbol und Farbe mit Vorschau, Position mit **Hier**), Logo und Menükarte mit bis zu 10 Seiten
-  (**+ Seite**, ↑/↓ zum Umsortieren, ✕ zum Entfernen; Seite 1 erscheint zuerst).
+- **Neuer Job:** Der interne Name wird beim Tippen klein geschrieben (nur `a–z`, `0–9` und `_`) und ist später nicht
+  änderbar. Ein Job aus dem Framework mit Großbuchstaben im Namen ist markiert; `te_jobs` kann ihn nicht speichern.
+- **Ränge:** Am Griff ⠿ ziehen oder ↑/↓ nehmen; beim Speichern bekommen alle Spieler live ihre neue Rangnummer.
+  Chef-Recht per Häkchen je Rang; Ränge mit Mitgliedern lassen sich nicht entfernen. Zu den Mitgliedern zählen auch
+  Spieler, die gerade online im Job sind.
+- **Einstellungen:** der Typ des Jobs und sein Eintrag in der Dienste-App.
 
-Im Reiter **Standorte**:
+**Standorte** sind Lager und Umkleiden:
 
-1. **Punkte im Spiel:** Bossmenü, Dienst, Klingel und Menükarte mit **Hier setzen** an deine Position
-   legen, mit **Hin** dorthin springen.
-2. **Standorte:** Lager, Umkleiden und Kassen. **Bearbeiten** lädt einen Standort ins Formular
-   (Bezeichnung, Radius, Mindestrang, Slots, Gewicht, privat, Kühlschrank, Kassenanteil).
-   **Speichern** behält die Position, **Speichern + hierher** setzt ihn zu dir, **Hierher** verschiebt
-   ihn direkt, **Löschen** entfernt ihn (ein Lagerinhalt bleibt erhalten). **Hin** bringt dich zum
-   Standort, auch aus dem NoClip oder im Fahrzeug.
-3. **Neuer Standort:** Art wählen, Bezeichnung, Radius und Mindestrang eintragen, bei Lagern Slots,
-   Gewicht, „privat“ und „Kühlschrank“, dann **Hier anlegen**.
+1. **Neuer Standort:** Art wählen, Name, Mindestrang und Radius eintragen, bei Lagern auch Plätze, Gewicht und wer es
+   nutzen darf. Mit **Wo ich stehe** gilt der Ort im Moment des Speicherns, mit **Koordinaten** trägst du ihn ein.
+2. Soll er woanders hin, schließt du das Menü, gehst dorthin und öffnest **Jobs** wieder (mit der ACE `command.jobadmin` auch `/jobadmin`).
+   Deine Eingaben sind noch da.
+3. In der Liste verschiebt **Hierher** einen Standort zu dir, **Hin** bringt dich zu ihm, **Bearbeiten** lädt ihn ins
+   Formular. Der Inhalt eines gelöschten Lagers bleibt in der Datenbank.
+
+Jobs löschen, die Spielregeln und Fraktionssperren gibt es im Editor nur für Admins mit der ACE `command.jobadmin` (oder
+dem Recht, das der Betreiber gewählt hat), außerdem im Panel.
 
 !!! tip "Marker zeigen"
-    **Marker zeigen** blendet alle Punkte des Jobs im Spiel ein, auch bei geschlossenem Menü. So
-    siehst du beim Setzen, was schon da ist. Nach zehn Minuten ohne offenes Menü gehen sie von selbst aus. Spieler bedienen Lager und Umkleide über das Target-Skript
-    des Servers (z. B. `ox_target`), ohne Target-Skript mit `E`. Radius bzw. Reichweite legen fest,
-    aus welcher Entfernung die Option erscheint.
+    **Marker zeigen** blendet alle Standorte des Jobs im Spiel ein, auch bei geschlossenem Fenster. So siehst du beim
+    Setzen, was schon da ist. Nach zehn Minuten ohne den Editor gehen sie aus. Spieler bedienen Lager und Umkleide über
+    das Target-Skript des Servers (z. B. `ox_target`), ohne Target-Skript mit `E`. Der Radius legt fest, aus welcher
+    Entfernung die Option erscheint.
 
 ## Welt { #world data-rights="ic:canEditworld" }
 
-Freigeschaltet über das IC-Recht **Welt** (Dev Tools → Editoren). Im Reiter **Welt** pflegst du
-**Blips**, **NPCs** und **Fahrstühle**, dasselbe wie im Panel unter **FiveM-Konfiguration → Welt** (siehe
-[Jobs und Welt](jobs-world.md#world)); löschen geht nur dort. Nach **Speichern** wirkt alles sofort
-bei allen Spielern.
+Freigeschaltet über das IC-Recht **Welt** (Dev Tools → Editoren). **Welt** in der unteren Leiste zeigt den Editor von
+te_world für **Blips**, **NPCs** und **Fahrstühle** im Menü, dasselbe wie im Panel unter
+**FiveM-Konfiguration → Welt** (siehe [Jobs und Welt](jobs-world.md#world)). Den Editor öffnet auch `/welt`, wenn du auf dem
+Server das Recht dafür hast. Nach **Speichern** wirkt alles sofort bei allen Spielern.
 
-1. Oben links den Bereich wählen, dann einen Eintrag anklicken oder **+ Neuer Blip** / **+ Neuer
-   NPC** / **+ Neuer Fahrstuhl**.
-2. **Hier setzen** übernimmt deine Position, bei NPCs auch deine Blickrichtung. **Hin** teleportiert
-   dich zum Eintrag, auch aus dem NoClip oder im Fahrzeug.
-3. **Fahrstühle:** Stell dich an jede Stelle, an der man rufen und ankommen soll, und nimm **+ Etage
-   hier** bzw. bei einer bestehenden Etage **Hier setzen**. Ein Fahrstuhl braucht mindestens zwei
-   Etagen. Unter **Optionen** je Etage stehen Beschreibung, **Nur für Jobs (Job:Rang)** (leer =
-   jeder) und **Nur Ankunft**. Der Schalter **Durchgang** macht aus genau zwei Punkten einen Sprung
-   ohne Menü. Spieler bedienen Fahrstühle über das Target-Skript des Servers (z. B. `ox_target`), ohne
-   Target-Skript mit `E`.
-4. **An einer anderen Stelle:** Das Menü hält die Maus, mit offenem Menü läufst du nicht. **Menü
-   schließen und hingehen** schließt es und behält das Formular; geh zur nächsten Etage (oder zur
-   neuen Stelle eines NPCs oder Blips) und öffne das Menü wieder. Es öffnet sich auf **Welt** mit dem
-   Formular, wie du es verlassen hast; dann **+ Etage hier** bzw. **Hier setzen** und **Speichern**.
-   Vor dem Speichern ist nichts angelegt. Auch der Reiter **Jobs** kommt nach dem Schließen wieder.
+1. Oben **Blips**, **NPCs** oder **Fahrstühle** wählen, dann einen Eintrag anklicken oder **Neuer Blip** / **Neuer
+   NPC** / **Neuer Fahrstuhl**.
+2. **Hier setzen** übernimmt deine Position und Blickrichtung. **Teleport** bringt dich zum Eintrag, auch aus dem
+   NoClip oder im Fahrzeug.
+3. **An einer anderen Stelle:** **Hingehen** blendet den Editor (und das Menü) aus. Geh zur Stelle und drück `ENTER`; der Editor kommt mit
+   dem Formular, wie du es verlassen hast, und der neuen Position zurück. `RÜCKTASTE` holt ihn ohne Änderung zurück.
+   Vor dem Speichern ist nichts angelegt.
+4. **Fahrstühle:** Stell dich an jede Stelle, an der man rufen und ankommen soll, und nimm **Etage hier** oder **Zur
+   nächsten Etage gehen**. Ein Fahrstuhl braucht mindestens zwei Etagen. Unter **Optionen** je Etage stehen
+   Beschreibung, **Nur für Jobs (Job:Rang)** (leer = jeder) und **Nur Ankunft**. Der Schalter **Durchgang** macht aus
+   genau zwei Punkten einen Sprung ohne Menü. Spieler bedienen Fahrstühle über das Target-Skript des Servers (z. B.
+   `ox_target`), ohne Target-Skript mit `E`.
+5. **Löschen** ist ausgegraut, solange dir der Server das Recht dafür nicht gibt (`command.world`); sonst löschst du im
+   Panel.
+
+Die **Bevölkerung** hat ein eigenes Recht und einen eigenen Befehl, `/weltbevoelkerung`; das IC-Recht **Welt** enthält
+sie nicht.
 
 !!! warning "NPCs anderer Systeme"
     Manche NPCs gehören zu anderen Skripten (z. B. Shops, die über `ox_target` am NPC hängen). Wer so

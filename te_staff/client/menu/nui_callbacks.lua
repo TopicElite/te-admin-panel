@@ -17,6 +17,18 @@ RegisterNUICallback('closePanel', function(_, cb)
     cb({})
 end)
 
+-- The page of an admin tool steps aside for a moment (walking to a spot) and comes back: the menu stays open, only
+-- the focus goes to the game and back.
+RegisterNUICallback('toolHide', function(_, cb)
+    if panelOpen then SetNuiFocus(false, false) end
+    cb({})
+end)
+
+RegisterNUICallback('toolShow', function(_, cb)
+    if panelOpen then SetNuiFocus(true, true) end
+    cb({})
+end)
+
 -- A message from the NUI while no menu is open (actionError, noclip speed). Only shows at the own player, so no
 -- token; the length is capped anyway.
 local HUD_KINDS = { success = true, error = true, warning = true, info = true }
@@ -39,8 +51,7 @@ RegisterNUICallback('enterQmPositionMode', function(_, cb)
     cb({})
     closePanel()
     Citizen.SetTimeout(100, function()
-        SetNuiFocus(true, true)
-        SendNUIMessage({ action = 'openQmPositionMode' })
+        StaffNui.open({ action = 'openQmPositionMode' })
     end)
 end)
 
@@ -149,6 +160,15 @@ end)
 RegisterNUICallback('togglePropEditor', function(data, cb)
     action('propeditor', nil, { active = data.active == true, model = data.model })
     cb({})
+end)
+
+-- An admin tool of another resource (te_bridge area admin): the menu closes so the tool's own UI gets the focus;
+-- te_bridge checks the right again before it opens it.
+RegisterNUICallback('openAdminTool', function(data, cb)
+    cb({})
+    if type(data) ~= 'table' or type(data.key) ~= 'string' then return end
+    closePanel()
+    TriggerServerEvent('te_staff:openAdminTool', cachedToken, data.key)
 end)
 
 RegisterNUICallback('requestStaffCenter', function(_, cb)

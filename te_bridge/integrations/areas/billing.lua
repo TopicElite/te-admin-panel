@@ -34,6 +34,16 @@ function Billing_clean(data)
     }
 end
 
+-- te_banking: sends, lists and pays invoices (due in 7 days; a society invoice goes to the job's business account).
+Integrations.provide("billing", {
+    id = "te_banking",
+    resources = { "te_banking" },
+    priority = 10,
+    create = function(data) return exports.te_banking:ProviderInvoice(data) end,
+    list = function(src) return exports.te_banking:ProviderInvoices(src) end,
+    pay = function(src, id) return exports.te_banking:ProviderPayInvoice(src, id) == true end,
+})
+
 -- esx_billing (ESX): only sending has a server export (BillPlayer); its list and payment are callbacks of the
 -- player's own client. A bill without society and without sender cannot be paid there, so it is refused.
 Integrations.provide("billing", {

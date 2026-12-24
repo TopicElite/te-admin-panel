@@ -23,5 +23,51 @@ object UpdateCheckSettings {
         validate = { if (REPOSITORY_NAME.matches(it) && ".." !in it) null else UiMessage("setting.rule.repository") },
     )
 
-    val all: List<SettingKey<*>> = listOf(ENABLED, REPOSITORY)
+    /**
+     * Panel updates through the start script (`deploy/jar/start.sh`, `start.ps1`): off, by the owner's click, or also on
+     * their own for PATCH releases in [PANEL_HOUR]. Off by default: with it on, the service may write its own program
+     * (the app folder). Without that start script the setting has no effect.
+     */
+    const val PANEL_OFF = "off"
+    const val PANEL_MANUAL = "manual"
+    const val PANEL_PATCH = "patch"
+
+    val PANEL_MODE = SettingKey(
+        key = "update-panel.mode",
+        type = SettingType.Choice(listOf(PANEL_OFF, PANEL_MANUAL, PANEL_PATCH), optionKeyPrefix = "setting.update-panel.mode.option."),
+        default = PANEL_OFF,
+        category = SettingCategory.OPERATIONS,
+    )
+
+    /** Hour in the system time zone; an automatic update waits for it, so the restart lands when few people work. */
+    val PANEL_HOUR = SettingKey(
+        key = "update-panel.hour",
+        type = SettingType.Number,
+        default = 4,
+        category = SettingCategory.OPERATIONS,
+        validate = SettingRules.within(0..23),
+    )
+
+    /**
+     * Optional token for the attestation lookups of one-click updates (60 an hour per IP without one, shared with the
+     * notice). Read access to public repositories is enough; downloads never use it.
+     */
+    val GITHUB_TOKEN = SettingKey(
+        key = "update.github-token",
+        type = SettingType.Text,
+        default = null,
+        category = SettingCategory.OPERATIONS,
+        module = "resource-updates",
+        secret = true,
+    )
+    val DOWNLOAD_MAX_MB = SettingKey(
+        key = "update.download-max-mb",
+        type = SettingType.Number,
+        default = 512,
+        category = SettingCategory.OPERATIONS,
+        module = "resource-updates",
+        validate = SettingRules.within(1..4096),
+    )
+
+    val all: List<SettingKey<*>> = listOf(ENABLED, REPOSITORY, PANEL_MODE, PANEL_HOUR, GITHUB_TOKEN, DOWNLOAD_MAX_MB)
 }

@@ -31,8 +31,8 @@
                     <div class="t-ui" th:switch="${report.status}">
                         <span th:case="'TICKET'" th:text="#{activity.ratings.ticket-number(${#numbers.formatInteger(report.ticketNumber, 4)})}"></span>
                         <span th:case="'SAVED'" th:text="#{activity.report.status.saved}">Gespeichert (kein Ticket, Panel sendet nicht an Discord)</span>
-                        <span class="t-bad" th:case="'TICKET_FAILED'" th:text="#{activity.reports.status.ticket-failed-reason(${report.rejectReason})}"></span>
-                        <span th:case="'REJECTED'" th:text="#{activity.reports.status.rejected-reason(${report.rejectReason})}"></span>
+                        <span class="t-bad" th:case="'TICKET_FAILED'" th:with="reason=${@panelMessages.stored(report.rejectReason)}" th:text="#{activity.reports.status.ticket-failed-reason(${reason})}"></span>
+                        <span th:case="'REJECTED'" th:with="reason=${@panelMessages.stored(report.rejectReason)}" th:text="#{activity.reports.status.rejected-reason(${reason})}"></span>
                     </div>
                 </div>
                 <div>

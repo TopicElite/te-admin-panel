@@ -50,7 +50,7 @@ AddEventHandler('te_bridge:characterLoaded', function(playerId, character)
 end)
 
 -- Start of te_staff (`restart te_staff`, or `restart te_bridge`, which starts te_staff again): players already in
--- the game get no te_bridge:characterLoaded any more, so without this pass nobody had a token (no menu, no duty)
+-- the game get no te_bridge:characterLoaded again, so without this pass nobody has a token (no menu, no duty)
 -- until the next character change. Every loaded character goes through the same setup as on login; the login itself
 -- is not reported to the panel again. Duty is off after a start (dutyPlayers is empty), so a state bag left by a
 -- stop that did not finish is cleared. The client asks once on its own start too (te_staff:requestAutoToken), in
@@ -75,7 +75,7 @@ local function setUpLoadedCharacters()
             end
         end
     end
-    if count > 0 then consolePrint("[Start] rights and token set up again for %d players in the game", count) end
+    if count > 0 then debugPrint("[Start] rights and token set up again for %d players in the game", count) end
 end
 
 Citizen.SetTimeout(START_SETTLE_MS, setUpLoadedCharacters)

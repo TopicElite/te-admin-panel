@@ -55,6 +55,8 @@ server: those stay with people in the browser.
 - Every error has the form `{"code": "...", "message": "...", "apiRevision": N}`. Typical codes:
   `MISSING_SCOPE`, `NO_PERMISSION`, `IP_NOT_ALLOWED`, `INVALID_FIELD`, `VALIDATION_FAILED`,
   `UNKNOWN_SERVER`, `NOT_CONFIGURED`.
+- `message` is always **English**, whatever language the owner or the panel uses. `VALIDATION_FAILED` carries the
+  same reason the page shows. Match on `code`, never on the text: texts may change.
 - `429` comes with `Retry-After`.
 - `PATCH` changes only the fields in the body; `null` clears a field. A list field that is sent
   (`items`, `ingredients`) replaces all rows.

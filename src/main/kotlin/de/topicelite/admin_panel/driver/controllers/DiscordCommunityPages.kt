@@ -62,13 +62,13 @@ class DiscordCommunityPages(
         model.addAttribute("activeTab", activeTab)
         model.addAttribute(
             "botIssues",
-            (safe("Bot-Rechte") { roleCheckService.botIssues(false, false) }
+            (safe("bot permissions") { roleCheckService.botIssues(false, false) }
                 ?: listOf(UiMessage("discord-admin.bot-issue.unchecked"))).map { messages.get(it) },
         )
         model.addAttribute("placeholders", DiscordPlaceholderService.PLACEHOLDERS)
-        model.addAttribute("customEmojis", safe("Emojis") { guildOptionsService.customEmojis() } ?: emptyList<Any>())
-        model.addAttribute("roleNames", safe("Rollennamen") { guildOptionsService.roleNames() } ?: emptyMap<Long, String>())
-        model.addAttribute("channelNames", safe("Kanalnamen") { guildOptionsService.channelNames() } ?: emptyMap<Long, String>())
+        model.addAttribute("customEmojis", safe("emojis") { guildOptionsService.customEmojis() } ?: emptyList<Any>())
+        model.addAttribute("roleNames", safe("role names") { guildOptionsService.roleNames() } ?: emptyMap<Long, String>())
+        model.addAttribute("channelNames", safe("channel names") { guildOptionsService.channelNames() } ?: emptyMap<Long, String>())
         addPreviewSamples(model, webUser)
     }
 
@@ -78,17 +78,17 @@ class DiscordCommunityPages(
         model.addAttribute("sampleUser", name)
         model.addAttribute("sampleName", name)
         model.addAttribute("sampleAvatar", webUser.discordAvatarUrl)
-        model.addAttribute("serverName", safe("Servername") { guild.name } ?: messages.get("discord-admin.preview.server"))
-        model.addAttribute("memberCount", safe("Mitgliederzahl") { guild.memberCount } ?: 0)
-        model.addAttribute("botName", safe("Bot-Name") { guild.selfMember.effectiveName } ?: "Bot")
-        model.addAttribute("botAvatar", safe("Bot-Avatar") { guild.selfMember.effectiveAvatarUrl } ?: "")
+        model.addAttribute("serverName", safe("server name") { guild.name } ?: messages.get("discord-admin.preview.server"))
+        model.addAttribute("memberCount", safe("member count") { guild.memberCount } ?: 0)
+        model.addAttribute("botName", safe("bot name") { guild.selfMember.effectiveName } ?: "Bot")
+        model.addAttribute("botAvatar", safe("bot avatar") { guild.selfMember.effectiveAvatarUrl } ?: "")
     }
 
     fun textChannels(): List<DiscordOption> =
-        safe("Textkanäle") { guildOptionsService.textChannels() } ?: emptyList()
+        safe("text channels") { guildOptionsService.textChannels() } ?: emptyList()
 
     fun roles(): List<DiscordRoleOption> =
-        safe("Rollen") { guildOptionsService.roles() } ?: emptyList()
+        safe("roles") { guildOptionsService.roles() } ?: emptyList()
 
     /** Channel select; a stored channel that was deleted in Discord stays as an entry. */
     fun channelSelect(channels: List<DiscordOption>, selectedId: Long): List<ChannelSelectOption> {
@@ -124,14 +124,14 @@ class DiscordCommunityPages(
 
     fun roleIssues(setLabel: UiMessage, ids: Collection<Long>, purpose: RolePurpose): List<IssueView> {
         if (ids.isEmpty()) return emptyList()
-        val issues = safe("Rollenprüfung") { roleCheckService.checkRoles(ids, purpose) }
+        val issues = safe("role check") { roleCheckService.checkRoles(ids, purpose) }
             ?: return listOf(IssueView("warn", messages.get("discord-admin.issue.roles-unchecked", setLabel)))
         return issues.map { IssueView(levelOf(it), messages.get("discord-admin.issue.role", setLabel, it.roleName, it.message)) }
     }
 
     fun channelIssues(label: UiMessage, channelId: Long, purpose: ChannelPurpose): List<IssueView> {
         if (channelId == 0L) return emptyList()
-        val issues = safe("Kanalprüfung") { roleCheckService.checkChannel(channelId, purpose) }
+        val issues = safe("channel check") { roleCheckService.checkChannel(channelId, purpose) }
             ?: return listOf(IssueView("warn", messages.get("discord-admin.issue.channel-unchecked", label)))
         return issues.map { IssueView("bad", messages.get("discord-admin.issue.channel", label, it)) }
     }
@@ -195,7 +195,7 @@ class DiscordCommunityPages(
 
     fun status(channelId: Long, messageId: Long): StatusView {
         if (messageId == 0L) return StatusView("NOT_POSTED", messages.get("discord-admin.status.not-posted"), "muted")
-        val status = safe("Nachrichtenstatus") { publisher.messageStatus(channelId, messageId) }
+        val status = safe("message status") { publisher.messageStatus(channelId, messageId) }
             ?: PanelMessageStatus.UNKNOWN
         return when (status) {
             PanelMessageStatus.OK -> StatusView("OK", messages.get("discord-admin.status.ok"), "ok")
@@ -212,7 +212,7 @@ class DiscordCommunityPages(
 
     fun messageUrl(channelId: Long, messageId: Long): String? {
         if (messageId == 0L || channelId == 0L) return null
-        return safe("Nachrichten-Link") { publisher.messageUrl(channelId, messageId) }
+        return safe("message link") { publisher.messageUrl(channelId, messageId) }
     }
 
     /** Result of an update after saving as (ok, text). */

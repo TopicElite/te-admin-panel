@@ -1,5 +1,6 @@
 ﻿package de.topicelite.admin_panel.services.settings
 
+import de.topicelite.admin_panel.gameserver.GameServer
 import de.topicelite.admin_panel.entities.User
 import de.topicelite.admin_panel.entities.UserFivemGroup
 import de.topicelite.admin_panel.entities.WebUser
@@ -33,6 +34,9 @@ class UserFivemGroupService(
         return group.name
     }
 
-    fun getGroupNamesForUser(user: User): List<String> =
-        repository.findByUserOrderByAssignedAtDesc(user).map { it.fivemGroup.name }
+    /** Names of the user's FiveM groups that apply on [server] (`null` = all of them); the default group applies everywhere. */
+    fun getGroupNamesForUser(user: User, server: GameServer? = null): List<String> =
+        repository.findByUserOrderByAssignedAtDesc(user)
+            .filter { it.fivemGroup.isDefault || it.fivemGroup.appliesOn(server) }
+            .map { it.fivemGroup.name }
 }

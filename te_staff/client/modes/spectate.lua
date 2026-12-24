@@ -9,10 +9,31 @@ local spectateReturnCoords = nil
 -- script everything stays as before (hearing from the own, invisible position).
 -- The server mutes the admin, not the client.
 
+-- Not every voice script can do both (getVoiceFeatures): the admin gets a hint instead of silence. An older te_bridge
+-- without getVoiceFeatures counts as "can do both", as before.
+local voiceListens = true
+
+local function checkVoiceFeatures()
+    local ok, features = pcall(function() return exports.te_bridge:getVoiceFeatures() end)
+    if not ok or type(features) ~= 'table' then
+        voiceListens = true
+        return
+    end
+    voiceListens = features.listen == 'target'
+    if not features.provider then return end
+    if not voiceListens then
+        hudNotify('Spectate', T('spectate.voice_no_listen', { provider = features.provider }), 'info')
+    end
+    if not features.mute then
+        hudNotify('Spectate', T('spectate.voice_no_mute', { provider = features.provider }), 'warning')
+    end
+end
+
 -- serverId = target, false = reset.
 -- `onlyIfDifferent`: in the follow-up tick only when the voice script holds something else
 -- (restarted, txAdmin spectate overwrote it).
 local function setVoiceSpectating(serverId, onlyIfDifferent)
+    if not voiceListens then return end
     if onlyIfDifferent and exports.te_bridge:getVoiceListenTarget() == serverId then return end
     exports.te_bridge:setVoiceListenTarget(serverId)
 end
@@ -51,8 +72,10 @@ RegisterNetEvent('te_staff:doSpectate', function(targetServerId, targetCoords)
         return
     end
 
+    local firstTarget = spectateTarget == nil
     spectateTarget = targetServerId
     local adminPed = PlayerPedId()
+    if firstTarget then checkVoiceFeatures() end
 
     if not spectateReturnCoords then
         spectateReturnCoords = GetEntityCoords(adminPed)

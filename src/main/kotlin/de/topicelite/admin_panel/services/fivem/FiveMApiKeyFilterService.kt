@@ -32,9 +32,9 @@ import java.time.Instant
  *
  * A request counts when it carries a valid signature ([BridgeSignature]) made with the bridge key of a
  * configured server, is no replay ([BridgeReplayGuard]) and comes from the host of that server's bridge
- * address or one of its allowed senders ([BridgeOrigin]). Only the main server is admitted for now: the
- * panel does not yet keep the game data of several servers apart, a valid request of another server is
- * refused with a clear log line. Every refusal of a signed request and every admitted request is noted in
+ * address or one of its allowed senders ([BridgeOrigin]). Every configured server is admitted; what a server
+ * other than the main server may do is decided per route ([BridgeRoute], [BridgeRouteKindInterceptor]): rights
+ * and settings yes, player data no. Every refusal of a signed request and every admitted request is noted in
  * [BridgeRefusals], so the server page shows the refused address without the log (Docker, NAT, proxy).
  * Freshness is checked before the address: a captured request replayed from elsewhere must not show up as
  * an address to allow.
@@ -65,6 +65,9 @@ class FiveMApiKeyFilterService(
 
         /** Request attribute: key of the game server whose bridge sent the request. */
         const val SERVER_ATTRIBUTE = "de.topicelite.admin_panel.fivemApiServer"
+
+        /** Request attribute: the [GameServer] whose bridge sent the request, as loaded for the signature check. */
+        const val SERVER_ENTITY_ATTRIBUTE = "de.topicelite.admin_panel.fivemApiServerEntity"
 
         /** Largest body read for the signature (report screenshots are the largest, well below). */
         const val MAX_BODY_BYTES = 32 * 1024 * 1024
@@ -104,6 +107,7 @@ class FiveMApiKeyFilterService(
                 val wrapped = CachedBodyRequest(httpRequest, body)
                 wrapped.setAttribute(VERIFIED_ATTRIBUTE, true)
                 wrapped.setAttribute(SERVER_ATTRIBUTE, verdict.server.key)
+                wrapped.setAttribute(SERVER_ENTITY_ATTRIBUTE, verdict.server)
                 refusals.admitted(verdict.server.key, remoteAddr)
                 chain.doFilter(wrapped, response)
             }
@@ -116,7 +120,7 @@ class FiveMApiKeyFilterService(
         return request.inputStream.readNBytes(MAX_BODY_BYTES + 1).takeIf { it.size <= MAX_BODY_BYTES }
     }
 
-    /** Signature, freshness, origin and main server, in this order. */
+    /** Signature, freshness and origin, in this order. */
     private fun verify(request: HttpServletRequest, body: ByteArray, remoteAddr: String): Verdict {
         val signed = SignedRequest.of(request, body) ?: return Verdict.Refused(Refusal.UNSIGNED)
 
@@ -153,13 +157,6 @@ class FiveMApiKeyFilterService(
             return refused(Refusal.ORIGIN, BridgeRefusalReason.ORIGIN)
         }
 
-        if (!server.primaryServer) {
-            // Expected for a test server, whose bridge keeps reporting: said once, not for every report
-            if (refusals.lastRefusal(server.key)?.reason != BridgeRefusalReason.NOT_MAIN_SERVER) {
-                log.info("Bridge reports of server {} are not taken: only the main server's bridge reports to the panel so far", server.key)
-            }
-            return refused(Refusal.NOT_MAIN_SERVER, BridgeRefusalReason.NOT_MAIN_SERVER)
-        }
         return Verdict.Admitted(server)
     }
 
@@ -170,9 +167,9 @@ class FiveMApiKeyFilterService(
 
     /**
      * Answers of the filter. [countsAsFailure]: counts towards the rate limit of the address. A wrong
-     * clock, a refused sender address and a valid request of another server do not: each carries a valid
-     * signature, so they are setup questions, not guesses (and the bridge repeats a refused report until the
-     * address is allowed, which would otherwise block it for a minute after the fix).
+     * clock and a refused sender address do not: both carry a valid signature, so they are setup questions,
+     * not guesses (and the bridge repeats a refused report until the address is allowed, which would
+     * otherwise block it for a minute after the fix).
      */
     private enum class Refusal(val status: Int, val message: String, val code: String, val countsAsFailure: Boolean) {
         TOO_MANY_REQUESTS(HTTP_TOO_MANY_REQUESTS, "Too many failed requests", "TOO_MANY_REQUESTS", false),
@@ -181,10 +178,9 @@ class FiveMApiKeyFilterService(
         ORIGIN(HttpServletResponse.SC_FORBIDDEN, "Request origin not allowed", "FORBIDDEN", false),
         CLOCK_SKEW(HttpServletResponse.SC_UNAUTHORIZED, "Timestamp outside the allowed window", "CLOCK_SKEW", false),
         REPLAY(HttpServletResponse.SC_UNAUTHORIZED, "Request already seen", "REPLAY", true),
-        NOT_MAIN_SERVER(HttpServletResponse.SC_FORBIDDEN, "Only the main server may report", "NOT_MAIN_SERVER", false),
     }
 
-    /** The server whose bridge key produced the signature: the main server first, the others only to name them in the log. */
+    /** The server whose bridge key produced the signature; the main server is tried first as it sends the most. */
     private fun signingServer(signed: SignedRequest): GameServer? {
         val main = primary.main()
         if (main != null && signed.isSignedWith(connections.bridge(main).key)) return main

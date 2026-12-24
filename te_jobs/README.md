@@ -1,8 +1,8 @@
 # te_jobs
 
 Job creator for ESX, QBCore and Qbox: jobs and grades, stashes and cloakrooms per job, faction bans.
-Edited in the TE Admin Panel (**FiveM → Jobs**) and in te_staff (tab "Jobs"). The framework is reached
-only through te_bridge.
+Edited in the game with `/jobadmin`, or in the TE Admin Panel (**FiveM config → Jobs**); neither the panel nor te_staff
+is needed. The framework is reached only through te_bridge.
 
 ## Install
 
@@ -20,12 +20,42 @@ Tables (created at the first start): `te_jobs`, `te_jobs_grades`, `te_jobs_point
 `te_jobs_staff_notes`. Settings: copy lines from `config.default.lua` into a `config.lua` next to
 it (only what differs).
 
+## Job editor in the game
+
+`/jobadmin` (with `locale = "de"` also `/jobverwaltung`) opens it. It needs the ACE `command.jobadmin`:
+
+```cfg
+add_ace group.admin command.jobadmin allow
+```
+
+It is an admin tool of te_bridge as well: `/teadmin` lists it, and while te_staff runs, it is the item **Jobs** of te_staff's bottom bar, shown inside te_staff's window.
+
+- **Jobs:** create, change and delete jobs; grades with name, salary, boss flag, order (members keep their grade and get
+  its new number); type; entry of the services app.
+- **Locations:** stashes and cloakrooms, placed where you stand or by coordinates, moved with **Move here**, visited with
+  **Go to**. Your input stays while the window is closed, so close it, walk to the place and open it again. The markers of
+  the selected job stay visible for ten minutes.
+- **Game rules** and **Faction bans:** the settings below, and setting or lifting bans, also for characters offline.
+
+Everything is checked on the server for each call and applies at once. Two settings let a right of te_staff count as
+well, only while te_staff runs:
+
+| Setting | Default | Allows |
+|---|---|---|
+| `admin.staffRight` | `false` | everything, like the ACE |
+| `admin.staffEditRight` | `"editjobs"` | jobs, grades, locations and the settings of a job; not deleting a job, game rules or faction bans |
+
+A value is the name of an IC right of the panel, `"*"` for its group with all IC rights, or `false` for none.
+
+Only the panel can do two things, because only it has the data: refuse to delete a job that one of its factions uses, and
+write an SQL backup before it deletes one. In the game, deleting asks for the name of the job instead and is final.
+
 ## Game rules
 
 The settings marked "(panel)" in `config.default.lua` (`defaultJob`, `factionBanTypes`, `factionBan.*`, `stash.*`) can also be
-changed by owners and admins in the panel (**FiveM config → Jobs**, card "Game rules"). te_jobs writes the values of
-its files into `te_jobs_settings` at every start; the panel stores its own value next to them. A value from the panel
-wins, te_jobs reads it within 10 seconds and checks it again (an invalid one is reported in the console, the file value
+changed in the game (`/jobadmin`, **Game rules**) and by owners and admins in the panel (**FiveM config → Jobs**, card
+"Game rules"); both change the same values. te_jobs writes the values of its files into `te_jobs_settings` at every
+start; a changed value is stored next to them and wins. te_jobs reads one from the panel within a few seconds and checks it again (an invalid one is reported in the console, the file value
 counts).
 
 ## How jobs are stored
@@ -35,7 +65,7 @@ counts).
   QBCore and Qbox only know jobs added at run time until they restart, which is why te_jobs adds them
   again at its start. Start te_jobs before players join, or they lose a job the core does not know yet.
 - Jobs that only the framework knows (ESX tables, QBCore/Qbox shared files) are **mirrored** into
-  `te_jobs` at every start, so the panel lists them. Saving one in the panel makes it managed.
+  `te_jobs` at every start, so the editor lists them. Saving one makes it managed.
 - Job names: `a-z`, `0-9` and `_` only. Grade names follow the same rule, except names that already
   exist.
 - Moving grades (`from` in `SaveJob`) renumbers the members in the same step: in the database
@@ -99,9 +129,15 @@ services = {
 the job, or its highest grade) manage staff, personnel files, bonuses and the business account from the tablet;
 changing an offline member needs a multijob script in te_bridge.
 
-The entries in `services.directory` are the default. In the TE Admin Panel (job page → Settings → card "Services
-app") a job can get its own entry instead: shown or not, call, message, place and the locations on the map, plus
+A boss manages only people of the same or a lower grade; a higher grade, the own entry and people without the job are
+refused. A suspended boss has no boss menu. Bonus, deposit and withdrawal book one after the other per company and only
+when the money is there (`services.bonusMax`, `services.moneyMax` per booking). The other person has one open job offer at
+a time, the same company may ask again after 20 seconds. Pages of the menu card load only from `services.imageHosts`
+(default `fivemanage.com`): whoever looks at a page contacts that host. An employee who is online gets a message when a
+boss promotes, demotes, suspends, reinstates or fires them.
+
+The entries in `services.directory` are the default. In `/jobadmin` (job → Settings) or the TE Admin Panel (job page →
+Settings → card "Services app") a job can get its own entry instead: shown or not, call, message, place and the locations on the map, plus
 `label`, `logo` (an `https://` link), `top`, `shop`, `menu` and `autoDuty`. It is stored with the job (column `data`
 of `te_jobs`). Shown, call, message, place and locations always replace the config entry; the other six fields only
-when the panel sets them, otherwise the value from `config.lua` stays (field by field). "Default" in the panel
-removes the own entry again.
+when they are set, otherwise the value from `config.lua` stays (field by field). "Default" removes the own entry again.

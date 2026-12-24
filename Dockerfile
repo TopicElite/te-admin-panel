@@ -71,7 +71,9 @@ ENV HOME=/home/panel \
     # Log to stdout only (an empty name switches Spring Boot's file log off).
     LOGGING_FILE_NAME="" \
     # Everything the panel writes goes below /data (setup code, recovery request: PANEL_DATA_DIR).
-    PANEL_DATA_DIR=/data
+    PANEL_DATA_DIR=/data \
+    # The update card offers the compose commands instead of the JAR steps (panel.install).
+    PANEL_INSTALL=docker
 
 VOLUME ["/data"]
 EXPOSE 8080

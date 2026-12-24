@@ -1,0 +1,2 @@
+-- Empty game database for the config channel of te_bridge. The tests run te_bridge/sql/items.sql (mailbox) and
+-- te_bridge/sql/config.sql themselves (ConfigChannelDbTest), the same files the bridge runs at every start.

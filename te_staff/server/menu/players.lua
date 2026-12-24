@@ -102,7 +102,7 @@ end
 RegisterNetEvent('te_staff:requestStaffCenter', function(token)
     local src = source
     if not MenuShared.session(src, token, 'requestStaffCenter') then return end
-    TriggerClientEvent('te_staff:staffCenterData', src, GetStaffCenterData())
+    TriggerClientEvent('te_staff:staffCenterData', src, GetStaffCenterData(src))
 end)
 
 RegisterNetEvent('te_staff:requestVehicles', function(token, targetId)
@@ -124,7 +124,7 @@ RegisterNetEvent('te_staff:requestMoney', function(token, targetId)
     targetId = targetId and math.tointeger(tonumber(targetId))
     if not targetId then return end
     if not Bridge:getCharacterId(targetId) then
-        errorPrint("[Money] no character loaded for player %s", tostring(targetId))
+        debugPrint("[Money] no character loaded for player %s", tostring(targetId))
     end
     MenuPlayers.sendMoney(src, targetId)
 end)

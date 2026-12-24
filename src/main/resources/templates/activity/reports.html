@@ -62,8 +62,8 @@
                             <span th:switch="${row.report.status}">
                                 <span th:case="'TICKET'" th:text="#{activity.ratings.ticket-number(${#numbers.formatInteger(row.report.ticketNumber, 4)})}">Ticket</span>
                                 <span th:case="'SAVED'" th:text="#{reports.status.saved}" th:title="#{reports.status.saved.hint}">Gespeichert</span>
-                                <span class="t-bad" th:case="'TICKET_FAILED'" th:title="${row.report.rejectReason}" th:text="#{activity.reports.status.ticket-failed}">Ticket gescheitert</span>
-                                <span th:case="'REJECTED'" class="t-muted" th:text="#{activity.reports.status.rejected-reason(${row.report.rejectReason})}">Abgelehnt</span>
+                                <span class="t-bad" th:case="'TICKET_FAILED'" th:with="reason=${@panelMessages.stored(row.report.rejectReason)}" th:title="${reason}" th:text="#{activity.reports.status.ticket-failed}">Ticket gescheitert</span>
+                                <span th:case="'REJECTED'" class="t-muted" th:with="reason=${@panelMessages.stored(row.report.rejectReason)}" th:text="#{activity.reports.status.rejected-reason(${reason})}">Abgelehnt</span>
                             </span>
                         </td>
                         <td class="t-body te-num" th:text="${row.playerCount}">0</td>

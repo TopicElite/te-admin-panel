@@ -10,7 +10,7 @@
         <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;">
             <div>
                 <h1 th:text="#{world.title}">Welt</h1>
-                <p class="page-desc"><th:block th:text="#{world.intro.before}">Karten-Blips, NPCs, Fahrstühle und die Bevölkerung (Fußgänger, Verkehr), über die Resource</th:block> <code>te_world</code><th:block th:text="#{world.intro.after}">. Ingame setzt man Positionen im IC-Menü im Reiter „Welt“ („Hier setzen“); löschen geht nur hier.</th:block></p>
+                <p class="page-desc"><th:block th:text="#{world.intro.before}">Karten-Blips, NPCs, Fahrstühle und die Bevölkerung (Fußgänger, Verkehr), über die Resource</th:block> <code>te_world</code><th:block th:text="#{world.intro.after}">. Ingame setzt der Editor /world (mit te_staff der Punkt „Welt“ seines Menüs) Positionen mit „Hier setzen“.</th:block></p>
             </div>
             <button type="button" class="btn btn-primary" th:if="${canManage and installed and tab != 'population'}" data-world-new th:attr="data-world-new=${tab}"
                     th:text="${tab == 'blips'} ? #{world.blips.new} : (${tab == 'npcs'} ? #{world.npcs.new} : #{world.elevators.new})">+ Neu</button>

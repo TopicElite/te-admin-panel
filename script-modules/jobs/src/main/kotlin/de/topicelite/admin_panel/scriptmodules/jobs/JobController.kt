@@ -183,7 +183,7 @@ class JobController(
 
     /**
      * Game rules of te_jobs (faction ban on/off, types, durations, dismiss on set, default job). Writes
-     * `te_jobs_settings.panel_value` straight into the game database; te_jobs reads it within 10 seconds.
+     * `te_jobs_settings.panel_value` straight into the game database; te_jobs reads it within a few seconds.
      */
     @PostMapping("/fivem/jobs/rules")
     fun saveRules(

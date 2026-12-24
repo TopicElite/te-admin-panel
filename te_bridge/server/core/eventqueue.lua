@@ -13,6 +13,7 @@ local KVP_TAIL  = "evq:tail"   -- number of the next free place
 local KVP_ENTRY = "evq:e:%d"
 
 local MAX_EVENTS         = 10000  -- above this the oldest are dropped
+local MAX_REPLAY_AGE_MS  = 7 * 24 * 3600 * 1000
 local RETRY_MS           = 15000
 local REQUEST_TIMEOUT_MS = 15000  -- PerformHttpRequest has no timeout of its own
 local IDLE_POLL_MS       = 100
@@ -84,11 +85,29 @@ function EventQueue.pending()
     return tail - head
 end
 
+-- One-shot time for the next push, set by EventQueue.replayed only.
+local replayAt = nil
+
+--- Runs fn(...) so that the first report it queues carries occurredAtMs instead of now: a call another resource kept
+--- while te_bridge restarted (imports/lib.lua) keeps the time it was made. One-shot and cleared after fn, so a
+--- report of another thread can take it only while fn yields before its own push. A time in the future or older
+--- than a week counts as now.
+function EventQueue.replayed(occurredAtMs, fn, ...)
+    local now = EventQueue.nowUtcMs()
+    local at = math.tointeger(tonumber(occurredAtMs))
+    replayAt = (at and at <= now and now - at <= MAX_REPLAY_AGE_MS) and at or nil
+    local result = table.pack(pcall(fn, ...))
+    replayAt = nil
+    if not result[1] then error(result[2], 0) end
+    return table.unpack(result, 2, result.n)
+end
+
 --- Queues a report. path = route of the panel ("/api/fivem/player/join"), label = name in the console.
 --- Adds occurredAt and eventId to payload.
 function EventQueue.push(path, label, payload)
     local seq = tail
-    payload.occurredAt = EventQueue.nowUtcMs()
+    payload.occurredAt = replayAt or EventQueue.nowUtcMs()
+    replayAt = nil
     payload.eventId    = ("%d-%d-%06x"):format(payload.occurredAt, seq, math.random(0, 0xFFFFFF))
     SetResourceKvp(KVP_ENTRY:format(seq), json.encode({ path = path, label = label, body = json.encode(payload) }))
     tail = seq + 1

@@ -36,7 +36,8 @@ curl -s -H "Authorization: Bearer $PANEL_TOKEN" "$PANEL_URL/api/v1/me"
 
 - Adresse: `{{API_BASE}}`. Jede Anfrage braucht `Authorization: Bearer $PANEL_TOKEN`.
 - Rümpfe sind JSON (`Content-Type: application/json`). **Unbekannte Felder werden abgewiesen** (`400 UNKNOWN_FIELD`).
-- Fehler haben immer `{"code": "...", "message": "...", "apiRevision": N}`.
+- Fehler haben immer `{"code": "...", "message": "...", "apiRevision": N}`. `message` ist englisch, egal welche Sprache das
+  Panel hat; auf `code` prüfen, nicht auf den Text.
 
 ## API-Stand
 

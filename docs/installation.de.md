@@ -240,10 +240,11 @@ curl -fsSLO $base/releases/download/v<version>/te-admin-panel-<version>.jar
 curl -fsSLO $base/releases/download/v<version>/te-admin-panel-<version>.jar.sha256
 curl -fsSLO https://raw.githubusercontent.com/TopicElite/te-admin-panel/v<version>/deploy/systemd/te-admin-panel.service
 curl -fsSLO https://raw.githubusercontent.com/TopicElite/te-admin-panel/v<version>/deploy/jar/panel.env.example
+curl -fsSLO https://raw.githubusercontent.com/TopicElite/te-admin-panel/v<version>/deploy/jar/start.sh
 sha256sum -c te-admin-panel-<version>.jar.sha256      # muss "OK" melden
 ```
 
-`start.sh` aus `deploy/jar/` brauchst du nur [ohne systemd](#ohne-systemd).
+Die Unit startet das Panel über `start.sh`, das auch [Panel-Updates](#panel-update) ausführt.
 
 ### Datenbank
 
@@ -263,7 +264,7 @@ useradd --system --home-dir /var/lib/te-panel --shell /usr/sbin/nologin te-panel
 
 # Programm
 install -d -m 0755 /opt/te-panel
-install -m 0644 te-admin-panel-<version>.jar /opt/te-panel/te-admin-panel.jar
+install -m 0644 te-admin-panel-<version>.jar start.sh /opt/te-panel/
 
 # Einstellungen: systemd liest sie als root und reicht sie ans Panel weiter, sonst liest sie niemand
 install -d -m 0700 /etc/te-panel
@@ -304,7 +305,9 @@ Developer Portal und die Warnung zu TLS gelten wie unter [Adresse und Port](#adr
 
 Für einen kurzen Test oder in `screen`/`tmux`: Leg die JAR, `start.sh` (aus `deploy/jar/`) und eine
 ausgefüllte `panel.env` in einen Ordner und starte `./start.sh` als normaler Nutzer. Der Datenordner ist
-dann `./data`. Nichts startet das Panel neu, wenn es stoppt oder der Host neu startet — nimm auf einem
+dann `./data`. Liegen mehrere JARs im Ordner, startet `start.sh` die höchste Version (`1.10.0` vor `1.9.0`, ein
+Release vor seinem `-SNAPSHOT`); eine Datei `current` daneben mit dem Dateinamen einer JAR wählt stattdessen diese.
+Nichts startet das Panel neu, wenn es stoppt oder der Host neu startet — nimm auf einem
 Server also die systemd-Unit.
 
 ### Härtung
@@ -456,8 +459,11 @@ frei davon.
 - **Ohne Dienst**, für einen kurzen Test: als normaler Nutzer (nicht als Administrator) in `C:\te-panel`
   `powershell -ExecutionPolicy Bypass -File .\start.ps1`. Strg+C beendet es.
 - **Neu starten** nach einer Änderung an `panel.env`: `Restart-Service te-admin-panel`.
-- **Aktualisieren:** `Stop-Service te-admin-panel`, neue JAR wie oben holen und prüfen, **die alte JAR
-  löschen** (`start.ps1` nimmt die erste `te-admin-panel*.jar` nach Namen), `Start-Service te-admin-panel`.
+- **Aktualisieren:** mit einem Klick im Dashboard ([Panel-Update](#panel-update)) oder von Hand:
+  `Stop-Service te-admin-panel`, neue JAR wie oben holen und prüfen, `Start-Service te-admin-panel`. `start.ps1`
+  startet die höchste Version der `te-admin-panel-*.jar` (ein Release vor seinem `-SNAPSHOT`), die alte JAR kann also
+  für den Rückweg liegen bleiben; eine bestimmte startet, wenn ihr Dateiname in einer Datei `current` im App-Ordner
+  steht (`current` löschen = wieder die höchste Version).
 - **Entfernen:** `Stop-Service te-admin-panel`, dann `.\te-admin-panel.exe uninstall`.
 
 - **Starte das Panel nie als Administrator.** Es schreibt Dateien in deine Spielserver; mit
@@ -764,14 +770,70 @@ fragt es zweimal am Tag die Releases-API von GitHub und schickt sonst nichts
 Lies zuerst die Release Notes: Sie sagen, wann ein Update mehr braucht, als das Programm zu ersetzen.
 
 - *Docker:* `PANEL_VERSION` in der `.env` auf die neue Version setzen (mit `latest` musst du nichts
-  ändern), dann `docker compose pull && docker compose up -d`.
-- *JAR:* Lade das neue JAR und seine `.sha256` aus dem Release herunter, prüfe es mit
-  `sha256sum -c te-admin-panel-<version>.jar.sha256`, ersetze `/opt/te-panel/te-admin-panel.jar` und
-  starte mit `systemctl restart te-admin-panel` neu.
+  ändern), dann `docker compose pull && docker compose up -d`. *Seit 1.2.0* zeigt die Update-Karte auf dem
+  Dashboard diese Befehle zum Kopieren, für eine Shell und für PowerShell, samt Sicherung der Datenbank: mit dem
+  Dienst `mariadb` der Compose-Datei läuft `mariadb-dump` in diesem Container, mit einer anderen Datenbank das
+  Werkzeug ihrer Art (`mariadb-dump`, `mysqldump`, `pg_dump`), das nach dem Passwort fragt. Den eigenen Container
+  aktualisiert das Panel nie.
+- *JAR:* *seit 1.2.0* mit einem Klick im Dashboard, siehe [unten](#panel-update). Von Hand: Lade das neue JAR und
+  seine `.sha256` aus dem Release herunter, prüfe es mit `sha256sum -c te-admin-panel-<version>.jar.sha256`, leg es
+  nach `/opt/te-panel/` (`start.sh` nimmt die höchste Version) und starte mit `systemctl restart te-admin-panel` neu.
 
 Das Panel aktualisiert sein Datenbankschema beim Start. **Sichere die Panel-Datenbank vor jedem
 Update**; sobald sich das Schema geändert hat, gibt es keinen automatischen Weg zurück zu einer älteren
 Version.
+
+### Panel-Update mit einem Klick { #panel-update }
+
+*Seit 1.2.0, nur JAR-Installationen.* Läuft das Panel über `start.sh` (Linux, die systemd-Unit oben) oder
+`start.ps1` (Windows, WinSW), bietet die Update-Karte dem Owner **Jetzt einspielen**. Das Panel lädt die JAR dann nur
+aus dem offiziellen Release und prüft ihre SHA-256 und Build-Attestation, sichert seine Datenbank nach
+`<data>/update/backup/panel-<alte Version>-<Zeit>.sql.gz` (nur Zeilen, jede der drei Datenbanken, ohne Dump-Werkzeug;
+die letzten drei bleiben), legt die JAR in den App-Ordner und startet sich über das Startskript neu (Exit-Code 75).
+Es wartet, solange ein Deploy, ein Resource-Update, ein Import oder eine Massen-Entbannung läuft.
+**Einstellungen → Betrieb → Panel-Updates mit einem Klick**: aus (Standard, zuerst einschalten), per Klick des Owners oder zusätzlich
+Patch-Releases (`x.y.Z`) von selbst in einer gewählten Stunde; Minor- und Major-Releases brauchen immer den Klick.
+
+Der App-Ordner ist `PANEL_APP_DIR`: `/var/lib/te-panel/app` in der systemd-Unit, `%BASE%\app` in der WinSW-Datei
+(dort dem Dienstkonto Änderungsrechte geben, siehe Kommentar in der Datei); die JAR aus dem Release bleibt, wo sie
+ist. Ältere Unit? Übernimm `ExecStart`, `PANEL_APP_DIR` und die Startgrenze aus
+[`te-admin-panel.service`](../deploy/systemd/te-admin-panel.service) und installiere `start.sh`, sonst zeigt die
+Karte weiter die Schritte von Hand.
+
+Startet die neue JAR nicht:
+
+- **Bevor sie die Datenbank geändert hat** (kein neues Liquibase-Changeset, etwa bei einer falschen Einstellung),
+  geht das Startskript von selbst zur vorigen JAR zurück, und das Dashboard sagt es.
+- **Nach einem Changeset** versucht es noch einmal und hört dann auf: Die alte JAR kennt das neue Schema nicht. Geh
+  mit `--rollback` zur alten JAR zurück, lass sie ihr Schema in einer leeren Datenbank anlegen und spiel dann die
+  Sicherung ein:
+
+```bash
+systemctl stop te-admin-panel
+sudo -u te-panel env PANEL_DATA_DIR=/var/lib/te-panel PANEL_APP_DIR=/var/lib/te-panel/app \
+  /bin/sh /opt/te-panel/start.sh --env-from-service --rollback
+# Datenbank löschen und neu anlegen (Schnipsel in docs/database.de.md), dann:
+systemctl start te-admin-panel      # die alte JAR legt ihr Schema an; auf "Started" warten
+systemctl stop te-admin-panel
+gunzip -c /var/lib/te-panel/update/backup/panel-<alt>-<zeit>.sql.gz | mariadb -u te_panel -p te_panel
+systemctl start te-admin-panel
+```
+
+Unter Windows dasselbe mit `start.ps1 --rollback` im Panel-Ordner. Für PostgreSQL `psql -U te_panel te_panel` statt
+`mariadb`. Die Sicherung enthält nur Zeilen und leert jede Tabelle,
+bevor sie sie füllt, deshalb passt sie auch auf das Schema, das die alte JAR gerade angelegt hat.
+
+### te-Resources { #updating-resources }
+
+*Seit 1.2.0.* Die te-Resources eines Testservers lassen sich aus dem Panel aktualisieren, ein Live-Server übernimmt
+ein getestetes Update zum nächsten Neustart: **Updates** im Menü
+vergleicht, was läuft, mit den offiziellen Releases, lädt ein Release nur aus den offiziellen Repositories, prüft
+seine SHA-256 und seine Build-Attestation (Sigstore), zeigt den Plan, behält die Dateien des Betreibers
+(`config.lua`, `*.local.lua`, was die Resource in [`te_update_keep`](bridge-api.de.md#update-keep) nennt), sichert
+den Ordner und lässt sich zurücknehmen ([Handbuch](handbook/txadmin.de.md#updates)). Dafür braucht es
+Dateizugriff mit Schreibrecht auf den `resources`-Ordner des Servers und ausgehendes HTTPS zu `github.com`,
+`api.github.com`, `release-assets.githubusercontent.com` und `tuf-repo-cdn.sigstore.dev`. Ohne GitHub-Token erlaubt
+die Attestations-API 60 Anfragen je Stunde; ein Token (ohne Berechtigungen) gehört unter **Einstellungen → Betrieb**.
 
 ## Backups
 

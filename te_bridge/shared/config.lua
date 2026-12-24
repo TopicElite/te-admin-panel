@@ -58,6 +58,21 @@ local function merge(target, override, path, problems, whole)
     end
 end
 
+local POSITION_KEYS = { "x", "y", "z", "w", "h", "heading" }
+
+--- Turns whole numbers in every position ({ x, y, z, … }) of a settings table into floats, in place: natives read an
+--- integer as a broken float (see imports/lib.lua). → value
+function Config_floatPositions(value)
+    if type(value) ~= "table" then return value end
+    if tonumber(value.x) and tonumber(value.y) and tonumber(value.z) then
+        for _, key in ipairs(POSITION_KEYS) do
+            if math.type(value[key]) == "integer" then value[key] = value[key] + 0.0 end
+        end
+    end
+    for _, entry in pairs(value) do Config_floatPositions(entry) end
+    return value
+end
+
 --- Merges the override file `path` into `defaults`; false when it does not exist.
 local function applyOverride(defaults, resource, path, whole)
     local override, err = readFile(resource, path)
@@ -82,7 +97,7 @@ function Config_load(resource, folder, whole)
         defaults = {}
     end
     applyOverride(defaults, resource, folder .. "config.lua", type(whole) == "table" and whole or nil)
-    return defaults
+    return Config_floatPositions(defaults)
 end
 
 --- The settings of te_bridge itself, with the operator's file from its old place as long as it is there.

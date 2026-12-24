@@ -266,7 +266,7 @@ class TxAdminService(
             hub(server).emit("consoleCommand", cmd)
             ActionResult(true, "Befehl gesendet.", UiMessage("txadmin.console.sent"))
         } catch (e: Exception) {
-            ActionResult(false, "Befehl nicht gesendet: ${e.message}", UiMessage("txadmin.console.failed", e.message ?: ""))
+            ActionResult(false, "Befehl nicht gesendet: ${e.message}", UiMessage("txadmin.console.failed", (e as? TxAdminException)?.ui ?: e.message ?: ""))
         }
         entry.success = result.success
         entry.message = logText(result)
@@ -292,7 +292,7 @@ class TxAdminService(
 
     /** txAdmin's own system log (`console`) or action log (`action`); needs `txadmin.log.view`. */
     fun systemLog(server: GameServer, scope: String): String {
-        if (scope != "console" && scope != "action") throw TxAdminException(UiMessage("txadmin.log.unknown"), "Unbekanntes Log.")
+        if (scope != "console" && scope != "action") throw TxAdminException(UiMessage("txadmin.log.unknown"), "Unknown log.")
         val json = requireNoError(client(server).getApi("/systemLog/$scope"))
         // ANSI colours stay in; the browser renders them.
         return json.path("data").asText("")

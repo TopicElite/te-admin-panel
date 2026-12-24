@@ -36,7 +36,18 @@ end
 
 --- Picture link of the directory: https only, like the boss's own picture in server/services.lua.
 function TeJobsDirectory.isLink(value)
-    return type(value) == 'string' and #value <= TeJobsDirectory.MAX_LOGO and value:match('^https://[%w%.%-]+/%S*$') ~= nil
+    return type(value) == 'string' and #value <= TeJobsDirectory.MAX_LOGO and value:match('^https://[%w%.%-]+/[^%s"\'<>()\\]*$') ~= nil
+end
+
+--- A picture link on one of the hosts (or a subdomain of it).
+function TeJobsDirectory.isHosted(value, hosts)
+    if not TeJobsDirectory.isLink(value) then return false end
+    local host = value:match('^https://([%w%.%-]+)/'):lower()
+    for _, allowed in ipairs(type(hosts) == 'table' and hosts or {}) do
+        allowed = tostring(allowed):lower()
+        if allowed ~= '' and (host == allowed or host:sub(-(#allowed + 1)) == '.' .. allowed) then return true end
+    end
+    return false
 end
 
 --- Checks the job data of the app. → { show, call, message, place, blips, label?, logo?, top?, shop?, menu?,

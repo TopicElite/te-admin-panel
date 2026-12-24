@@ -12,7 +12,7 @@ documentation; the links point there.
 
 | Where | What | Permission |
 |---|---|---|
-| **Settings** (sidebar) | Appearance, Discord, Login, Operations, Servers, Integrations, Modules, Log, Guide | Admin |
+| **Settings** (sidebar) | Appearance, Game UI, Discord, Login, Operations, Servers, Integrations, Modules, Log, Guide | Admin |
 | **Administration → Tool groups**, **IC menu groups**, **FiveM groups**, **FiveM permissions** | Permission groups, see [Groups](groups.md) | own permission each |
 | **Templates → Sanction templates**, **ACE templates** | Templates, see [Groups](groups.md#sanction-templates) | own permission each |
 | **Administration → Quick links** | Links on the dashboard | `canManageQuickLinks` |
@@ -36,9 +36,10 @@ single setting is described under [Configuration](../configuration.md).
 |---|---|
 | **Guide** | Setup step by step, see [Setup guide](#setup-guide). |
 | **Appearance** | System language, name and images of the panel, see [Appearance](#appearance). |
+| **Game UI** | Look of the in-game screens: accent colour, font, corners, motion, glow, surfaces, logo, size, currency and number format, plus the **Interaction** (target script or key prompt `[E]`). Every field is optional; empty means the game server keeps its own value. Pick the accent colour in the colour field next to the text field or type it as `#rrggbb`; **Use panel accent** copies the panel's accent colour. More under [Configuration](../configuration.md#game-ui). |
 | **Discord** | Sub-tab **Bot and assignment**: bot token, server ID, connection state, **This instance sends to Discord**, **Whitelist required**, **Discord membership required** (players must be on the Discord server; on by default), and which roles and channels serve which purpose. You pick roles and channels from lists once the bot is connected; anything not assigned is skipped. Sub-tab **Templates**: see [Discord templates](#discord-templates). |
 | **Login** | Client ID and client secret of the Discord login, the owners and the further login providers. Only owners may change it; admins see the tab locked. |
-| **Operations** | Retention of deploy backups, inventory limits and the **check for new versions** with **Check now**. When a newer version is out, the dashboard shows owners and admins a notice; **Hide** applies until the next version. The same card lists newer versions of resources that te_bridge found on the game servers. |
+| **Operations** | Retention of deploy backups, inventory limits and the **check for new versions** with **Check now**. When a newer version is out, the dashboard shows owners and admins a notice; **Hide** applies until the next version. The same card lists newer versions of resources that te_bridge found on the game servers. With the start script of a JAR installation the owner installs the panel update there with **Install now**; **Panel updates with a click** turns that off or also lets patch releases go in on their own in a chosen hour. |
 | **Item images** | Where item images come from (panel, your own web server or `ox_inventory`), with **Test connection**. |
 | **Servers** | The FiveM servers with file access, txAdmin, game database and bridge, each with **Test connection**, plus the jobs **Workshop server** and **Default target**. More under [Servers](../servers.md) and [Game database](../game-database.md). |
 | **Integrations** | Grafana, Twitch, Plane, CheaterStats, Roadmap and website: per service the module switch, credentials and **Test connection**, see [Integrations](../integrations.md). |

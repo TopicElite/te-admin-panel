@@ -101,6 +101,9 @@
                             Keine ACE-Permissions für diese Gruppe
                         </div>
                     </div>
+                    <th:block th:unless="${selectedGroup.isDefault}">
+                        <div th:replace="~{fragments/server-scope :: form(${'/admin/fivem-groups/' + selectedGroup.id + '/scope'}, ${selectedGroup}, ${scopeServers}, ${canEdit}, 'server-scope.hint.fivem')}"></div>
+                    </th:block>
                 </div>
                 <div th:if="${selectedGroup == null}" class="panel-card panel-card--padded t-muted" style="display: flex; align-items: center; justify-content: center; min-height: 200px;" th:text="#{team.fivem-group.choose}">
                     Wähle eine Gruppe aus der linken Spalte

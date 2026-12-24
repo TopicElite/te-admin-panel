@@ -5,8 +5,10 @@ import de.topicelite.admin_panel.gameserver.GameServer
 import de.topicelite.admin_panel.gameserver.GameServerKind
 import de.topicelite.admin_panel.gameserver.GameServerService
 import de.topicelite.admin_panel.gameserver.ServerKey
+import de.topicelite.admin_panel.services.txadmin.TxAdminException
 import de.topicelite.admin_panel.services.txadmin.TxAdminRights
 import de.topicelite.admin_panel.repositories.WebUserRepository
+import de.topicelite.admin_panel.services.apitoken.ApiErrors
 import de.topicelite.admin_panel.services.apitoken.ApiPrincipal
 import de.topicelite.admin_panel.services.apitoken.ApiRequestException
 import de.topicelite.admin_panel.services.apitoken.ApiTokenRateLimiter
@@ -70,12 +72,12 @@ class ApiV1TxAdminController(
     @GetMapping("/{server}/resources")
     fun resources(authentication: Authentication, @PathVariable server: String, request: HttpServletRequest): Map<String, Any?> = ApiV1.logged(request) {
         val principal = ApiV1.principal(authentication)
-        requireRight(principal, "txAdmin Resources ansehen (Testserver)") { it.viewResources }
+        requireRight(principal, "View txAdmin resources (test server)") { it.viewResources }
         val target = configured(server)
         val list = try {
             txAdminService.resources(target)
         } catch (e: Exception) {
-            throw ApiRequestException(422, "TXADMIN_ERROR", e.message ?: "Resource-Liste nicht abrufbar.")
+            throw ApiRequestException(422, "TXADMIN_ERROR", ApiErrors.text(TxAdminException.uiOf(e, "txadmin.resources.unavailable")))
         }
         linkedMapOf("count" to list.size, "resources" to list)
     }
@@ -89,7 +91,7 @@ class ApiV1TxAdminController(
         request: HttpServletRequest,
     ): Map<String, Any?> = ApiV1.logged(request) {
         val principal = ApiV1.principal(authentication)
-        requireRight(principal, "txAdmin Konsole ansehen (Testserver)") { it.viewConsole }
+        requireRight(principal, "Watch the txAdmin console (test server)") { it.viewConsole }
         val target = configured(server)
         linkedMapOf("text" to txAdminService.consoleTail(target, chars.coerceIn(100, MAX_CONSOLE_CHARS)))
     }
@@ -103,12 +105,12 @@ class ApiV1TxAdminController(
         request: HttpServletRequest,
     ): Map<String, Any?> = ApiV1.logged(request) {
         requireLogs(ApiV1.principal(authentication))
-        if (scope !in setOf("console", "action")) throw ApiRequestException(400, "INVALID_FIELD", "scope: console oder action.")
+        if (scope !in setOf("console", "action")) throw ApiRequestException(400, "INVALID_FIELD", "scope: console or action.")
         val target = configured(server)
         val data = try {
             txAdminService.systemLog(target, scope)
         } catch (e: Exception) {
-            throw ApiRequestException(422, "TXADMIN_ERROR", e.message ?: "Log nicht abrufbar.")
+            throw ApiRequestException(422, "TXADMIN_ERROR", ApiErrors.text(TxAdminException.uiOf(e, "txadmin.log.unavailable")))
         }
         linkedMapOf("scope" to scope, "text" to data)
     }
@@ -136,7 +138,7 @@ class ApiV1TxAdminController(
         request: HttpServletRequest,
     ): Map<String, Any?> = ApiV1.logged(request) {
         val principal = ApiV1.principal(authentication)
-        requireRight(principal, "txAdmin Resources steuern (Testserver)") { it.manageResources }
+        requireRight(principal, "Control txAdmin resources (test server)") { it.manageResources }
         val target = configured(server)
         ApiV1.rejectUnknown(body, setOf("action", "resource"))
         val action = ApiV1.enumValue<TxAdminService.ResourceAction>(body, "action", required = true)!!
@@ -154,11 +156,11 @@ class ApiV1TxAdminController(
         request: HttpServletRequest,
     ): Map<String, Any?> = ApiV1.logged(request) {
         val principal = ApiV1.principal(authentication)
-        requireRight(principal, "txAdmin Konsole benutzen (Testserver)") { it.useConsole }
+        requireRight(principal, "Use the txAdmin console (test server)") { it.useConsole }
         val target = configured(server)
         ApiV1.rejectUnknown(body, setOf("command"))
         val command = ApiV1.text(body, "command", required = true)!!
-        if (command.length > MAX_COMMAND) throw ApiV1.invalid("command", "höchstens $MAX_COMMAND Zeichen")
+        if (command.length > MAX_COMMAND) throw ApiV1.invalid("command", "at most $MAX_COMMAND characters")
         writeLimit(principal)
         log.info("API token {} ({}): txAdmin {} console command", principal.tokenId, principal.displayPrefix, target.key)
         result(txAdminService.consoleCommand(target, command, owner(principal)))
@@ -176,11 +178,11 @@ class ApiV1TxAdminController(
         request: HttpServletRequest,
     ): Map<String, Any?> = ApiV1.logged(request) {
         val principal = ApiV1.principal(authentication)
-        requireRight(principal, "txAdmin Server steuern (Testserver)") { it.control }
+        requireRight(principal, "Control the txAdmin server (test server)") { it.control }
         val target = configured(server)
         ApiV1.rejectUnknown(body, setOf("action", "confirmName"))
         val action = ApiV1.text(body, "action", required = true)!!.lowercase()
-        if (action !in setOf("start", "stop", "restart")) throw ApiV1.invalid("action", "start, stop oder restart")
+        if (action !in setOf("start", "stop", "restart")) throw ApiV1.invalid("action", "allowed: start, stop, restart")
         if (action != "start" && !ConfirmName.matches(ApiV1.text(body, "confirmName", required = false), target.name)) {
             throw ApiRequestException(400, "CONFIRM_NAME", ConfirmName.mismatch(target.name),
                 mapOf("expected" to target.name))
@@ -197,12 +199,12 @@ class ApiV1TxAdminController(
 
     private fun testServer(key: String): GameServer =
         servers.find(ServerKey.parse(key))?.takeUnless { it.isLive }
-            ?: throw ApiRequestException(404, "UNKNOWN_SERVER", "Keinen Testserver „$key“ gefunden. GET /api/v1/txadmin/servers nennt die Server.")
+            ?: throw ApiRequestException(404, "UNKNOWN_SERVER", "There is no test server “$key”. GET /api/v1/txadmin/servers lists the servers.")
 
     private fun configured(key: String): GameServer {
         val server = testServer(key)
         if (!txAdminService.isConfigured(server)) {
-            throw ApiRequestException(422, "NOT_CONFIGURED", "Für ${server.name} ist kein txAdmin-Zugang eingerichtet.")
+            throw ApiRequestException(422, "NOT_CONFIGURED", "No txAdmin access is set up for ${server.name}.")
         }
         return server
     }
@@ -211,11 +213,11 @@ class ApiV1TxAdminController(
         ApiV1.requireRight(principal, label) { right(TxAdminRights.of(it, GameServerKind.TEST)) }
 
     private fun requireLogs(principal: ApiPrincipal) =
-        requireRight(principal, "txAdmin Logs ansehen (Testserver)") { it.viewLogs }
+        requireRight(principal, "View txAdmin logs (test server)") { it.viewLogs }
 
     private fun writeLimit(principal: ApiPrincipal) {
         rateLimiter.tryAcquire("txadmin:${principal.tokenId}", WRITES_PER_MINUTE, ApiV1.MINUTE_SECONDS)?.let { retry ->
-            throw ApiV1.rateLimited(retry, "Höchstens $WRITES_PER_MINUTE txAdmin-Befehle je Minute. In $retry s erneut versuchen.")
+            throw ApiV1.rateLimited(retry, "At most $WRITES_PER_MINUTE txAdmin commands per minute. Try again in $retry s.")
         }
     }
 
@@ -223,8 +225,10 @@ class ApiV1TxAdminController(
 
     /** txAdmin refuses → 422 with the message, otherwise 200. */
     private fun result(r: ActionResult): Map<String, Any?> {
-        if (!r.success) throw ApiRequestException(422, "TXADMIN_REJECTED", r.message)
-        return linkedMapOf("success" to true, "message" to r.message)
+        // txAdmin's own reply goes through as it came, the panel's texts in English
+        val text = r.ui?.takeUnless { r.isTxAdminReply }?.let(ApiErrors::text) ?: r.message
+        if (!r.success) throw ApiRequestException(422, "TXADMIN_REJECTED", text)
+        return linkedMapOf("success" to true, "message" to text)
     }
 
     companion object {

@@ -116,6 +116,8 @@
                 </form>
 
                 <form id="deleteForm" th:action="@{'/admin/ic-groups/' + ${selectedGroup.id} + '/delete'}" method="post" style="display: none;"></form>
+
+                <div th:replace="~{fragments/server-scope :: form(${'/admin/ic-groups/' + selectedGroup.id + '/scope'}, ${selectedGroup}, ${scopeServers}, ${canEdit}, 'server-scope.hint.ic')}"></div>
             </div>
 
             <div th:if="${selectedGroup == null}" class="panel-card panel-card--padded" style="display: flex; align-items: center; justify-content: center; min-height: 200px;">

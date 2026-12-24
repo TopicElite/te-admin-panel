@@ -3,6 +3,7 @@ package de.topicelite.admin_panel.utils
 import de.topicelite.admin_panel.entities.ChangelogEntry
 import de.topicelite.admin_panel.enums.DeployCategory
 import de.topicelite.admin_panel.enums.DeployChangeType
+import de.topicelite.admin_panel.i18n.UiMessage
 import de.topicelite.admin_panel.repositories.DeployRequestRepository
 import de.topicelite.admin_panel.services.database.ChangelogEntryService
 import de.topicelite.admin_panel.services.database.DeployRequestService
@@ -25,19 +26,19 @@ class ChangelogLinesTest {
 
     @Test
     fun `Grenzen 10 Punkte mit je 200 Zeichen`() {
-        assertNull(ChangelogLines.problem((1..10).joinToString("\n") { "Punkt $it" }))
-        assertNotNull(ChangelogLines.problem((1..11).joinToString("\n") { "Punkt $it" }))
-        assertNull(ChangelogLines.problem("x".repeat(200)))
-        assertEquals("Punkt 2 hat 201 Zeichen, erlaubt sind 200.", ChangelogLines.problem("kurz\n" + "x".repeat(201)))
-        assertNotNull(ChangelogLines.problem("  \n "))
+        assertNull(ChangelogLines.problemMessage((1..10).joinToString("\n") { "Punkt $it" }))
+        assertNotNull(ChangelogLines.problemMessage((1..11).joinToString("\n") { "Punkt $it" }))
+        assertNull(ChangelogLines.problemMessage("x".repeat(200)))
+        assertEquals(UiMessage("deploy.changelog.problem.too-long", 2, 201, 200), ChangelogLines.problemMessage("kurz\n" + "x".repeat(201)))
+        assertNotNull(ChangelogLines.problemMessage("  \n "))
     }
 
     @Test
     fun `unveraenderter Alttext darf laenger bleiben`() {
         val old = "x".repeat(450)
-        assertNull(ChangelogLines.problem(old, old))
-        assertNotNull(ChangelogLines.problem(old + "y", old))
-        assertNotNull(ChangelogLines.problem("", ""))
+        assertNull(ChangelogLines.problemMessage(old, old))
+        assertNotNull(ChangelogLines.problemMessage(old + "y", old))
+        assertNotNull(ChangelogLines.problemMessage("", ""))
     }
 
     @Test

@@ -60,10 +60,10 @@ class DiscordLogConfigController(
             DiscordLogCategory.entries.mapNotNull { cat -> byCategory[cat]?.let { cat to it } }
 
         // Discord data may be missing (bot not connected) — the page still renders.
-        val channels = safe("Textkanäle") { guildOptionsService.textChannels() } ?: emptyList()
-        val categories = safe("Kategorien") { guildOptionsService.categories() } ?: emptyList()
-        val roles = safe("Rollen") { guildOptionsService.roles() } ?: emptyList()
-        val channelNames = safe("Kanalnamen") { guildOptionsService.channelNames() } ?: emptyMap()
+        val channels = safe("text channels") { guildOptionsService.textChannels() } ?: emptyList()
+        val categories = safe("categories") { guildOptionsService.categories() } ?: emptyList()
+        val roles = safe("roles") { guildOptionsService.roles() } ?: emptyList()
+        val channelNames = safe("channel names") { guildOptionsService.channelNames() } ?: emptyMap()
         val roleOptions = roles.map { DiscordOption(it.id, it.name) }
 
         // Stored IDs since deleted in Discord stay as options —
@@ -74,7 +74,7 @@ class DiscordLogConfigController(
         val ignoredCategoryOptions = withMissing(categories, config.ignoredCategoryIds, "discord-admin.unknown-category")
         val ignoredRoleOptions = withMissing(roleOptions, config.ignoredRoleIds, "discord-admin.unknown-role")
 
-        val botIssues = (safe("Bot-Rechte") {
+        val botIssues = (safe("bot permissions") {
             roleCheckService.botIssues(needAuditLog = true, needInvites = true)
         } ?: listOf(UiMessage("discord-admin.bot-issue.unchecked"))).map { messages.get(it) }
 
@@ -82,7 +82,7 @@ class DiscordLogConfigController(
             .filter { it != 0L }
             .distinct()
         val channelIssues: Map<Long, List<String>> = checkedChannelIds.associateWith { id ->
-            (safe("Kanal $id") { roleCheckService.checkChannel(id, ChannelPurpose.LOG) }
+            (safe("channel $id") { roleCheckService.checkChannel(id, ChannelPurpose.LOG) }
                 ?: listOf(UiMessage("discord-admin.logs.channel-unchecked"))).map { messages.get(it) }
         }
         val channelIssuesFound = channelIssues.values.any { it.isNotEmpty() }

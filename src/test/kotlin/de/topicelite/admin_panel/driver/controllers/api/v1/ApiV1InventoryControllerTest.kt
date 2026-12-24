@@ -2,7 +2,6 @@ package de.topicelite.admin_panel.driver.controllers.api.v1
 
 import de.topicelite.admin_panel.gameserver.GameServer
 import de.topicelite.admin_panel.gameserver.GameServerKind
-import de.topicelite.admin_panel.i18n.PanelMessages
 import de.topicelite.admin_panel.inventory.InventoryFile
 import de.topicelite.admin_panel.inventory.InventoryPublishPaths
 import de.topicelite.admin_panel.services.deploy.DeployRoute
@@ -55,7 +54,7 @@ class ApiV1InventoryControllerTest {
     private val inventory = ApiV1InventoryController(
         itemService, mock(ItemDefinitionRepository::class.java), shopService, luaDeploy,
         mock(InventoryWorkflowService::class.java), deployRequests, routes, mock(DeployRequestRepository::class.java),
-        publishPaths, mock(PanelMessages::class.java), mock(PlaneDeploySyncService::class.java),
+        publishPaths, mock(PlaneDeploySyncService::class.java),
         mock(WebUserRepository::class.java), ApiTokenRateLimiter(), mainConfig, luaFiles,
     )
     private val shops = ApiV1ShopCraftingController(

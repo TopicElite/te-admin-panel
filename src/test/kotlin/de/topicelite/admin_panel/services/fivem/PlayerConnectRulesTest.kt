@@ -11,6 +11,8 @@ import de.topicelite.admin_panel.discord.gateway.DiscordGateway
 import de.topicelite.admin_panel.discord.gateway.DiscordGatewayStatus
 import de.topicelite.admin_panel.discord.gateway.DiscordUnavailableException
 import de.topicelite.admin_panel.entities.User
+import de.topicelite.admin_panel.entities.UserBan
+import de.topicelite.admin_panel.gameserver.GameServer
 import de.topicelite.admin_panel.models.PlayerConnectRequest
 import de.topicelite.admin_panel.modules.ModuleService
 import de.topicelite.admin_panel.modules.PanelModules
@@ -34,6 +36,7 @@ import net.dv8tion.jda.api.requests.restaction.CacheRestAction
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.mockingDetails
 import org.mockito.Mockito.`when`
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -51,18 +54,21 @@ class PlayerConnectRulesTest {
     private val guild = mock(Guild::class.java)
     private val userService = mock(UserService::class.java)
     private val securityCheckService = mock(SecurityCheckService::class.java)
+    private val banService = mock(UserBanService::class.java)
+    private val fiveMUserService = mock(FiveMUserService::class.java)
+    private val maintenance = mock(MaintenanceService::class.java)
     private val gate = WhitelistGate(settings, mock(DiscordBindingService::class.java), gateway)
 
     private fun service(modules: ModuleService = TestSettings.modules()) = PlayerConnectService(
         userService,
-        mock(FiveMUserService::class.java),
-        mock(UserBanService::class.java),
+        fiveMUserService,
+        banService,
         mock(UserTempBanService::class.java),
         securityCheckService,
         gateway,
         gate,
         mock(ConfigQueueRankingRepository::class.java),
-        mock(MaintenanceService::class.java),
+        maintenance,
         DiscordTemplateService(
             mock(StoredMessageTemplateRepository::class.java), mock(PanelAuditEntryRepository::class.java),
             mock(Branding::class.java), settings, MainConfig(), gateway,
@@ -94,9 +100,34 @@ class PlayerConnectRulesTest {
         `when`(gateway.requireGuild()).thenThrow(DiscordUnavailableException(DiscordGatewayStatus.FAILED))
     }
 
-    private fun join(service: PlayerConnectService = service()) = service.checkPlayerConnect(
+    private fun join(service: PlayerConnectService = service(), server: GameServer? = null) = service.checkPlayerConnect(
         PlayerConnectRequest("Spieler", "discord:$PLAYER_ID", null, null, null, null, null, null),
+        server,
     )
+
+    private fun testServer(enforceBans: Boolean) = GameServer().apply { key = "test"; id = 2; this.enforceBans = enforceBans }
+
+    @Test
+    fun `bans apply on every server unless the server switches them off`() {
+        membershipRequired(false)
+        `when`(banService.getActiveBan(user)).thenReturn(UserBan(affectedUser = user, reason = "Cheating"))
+        assertTrue(join().banned, "main server")
+        assertTrue(join(server = testServer(enforceBans = true)).banned, "test server with the switch on")
+        assertTrue(join(server = testServer(enforceBans = false)).allowed, "test server with the switch off")
+        assertTrue(join(server = GameServer().apply { key = "live"; primaryServer = true; enforceBans = false }).banned,
+            "the main server always checks")
+    }
+
+    @Test
+    fun `another server keeps no identifiers and has no maintenance mode`() {
+        membershipRequired(false)
+        `when`(maintenance.isActive()).thenReturn(true)
+        val answer = join(server = testServer(enforceBans = true))
+        assertTrue(answer.allowed)
+        assertFalse(answer.maintenanceActive)
+        assertTrue(mockingDetails(fiveMUserService).invocations.none { it.method.name == "createOrUpdateFiveMUserWithIds" })
+        assertTrue(join().maintenanceActive, "the main server keeps its maintenance mode")
+    }
 
     @Test
     fun `membership is a live setting and required by default`() {

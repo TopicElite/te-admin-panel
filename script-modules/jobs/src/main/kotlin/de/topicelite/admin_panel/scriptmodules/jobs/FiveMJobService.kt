@@ -24,7 +24,7 @@ import java.time.LocalDateTime
  * Jobs of `te_jobs`, see `docs/jobs-world.md`.
  *
  * **Reads straight from the game DB (tables of `te_jobs`), writes only through the FiveM server**
- * ([FiveMApiService.jobSave] etc. → `te_bridge` → `te_staff` → `exports.te_jobs`). `te_jobs` keeps everything in memory,
+ * ([FiveMApiService.jobSave] etc. → `te_bridge` → `exports.te_jobs`). `te_jobs` keeps everything in memory,
  * writes jobs into the framework and pushes changes to the clients; a DB write past the server would stay invisible
  * in the game until the restart. That is why there is deliberately no DB fallback.
  *

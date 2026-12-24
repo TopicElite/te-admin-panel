@@ -25,6 +25,11 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: "org.jetbrains.kotlin:*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The kotlin("…") plugin shorthand reaches Dependabot under its short id, not the full plugin id.
+      - dependency-name: "jvm"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "plugin.*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   # Base images of the Dockerfile (JDK build stage, JRE runtime).
   - package-ecosystem: docker
@@ -47,6 +52,13 @@ updates:
       day: monday
     commit-message:
       prefix: build
+    ignore:
+      # The documented and tested database versions are the LTS lines (MariaDB 11.4, MySQL 8.4); a new major
+      # can change defaults on an operator's data, so it is taken by hand after testing.
+      - dependency-name: mariadb
+        update-types: ["version-update:semver-major"]
+      - dependency-name: mysql
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

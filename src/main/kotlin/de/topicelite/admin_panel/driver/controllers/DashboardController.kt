@@ -8,6 +8,8 @@ import de.topicelite.admin_panel.services.fivem.BridgeRefusal
 import de.topicelite.admin_panel.services.fivem.BridgeRefusals
 import de.topicelite.admin_panel.services.login.DiscordOAuth2Service
 import de.topicelite.admin_panel.services.settings.QuickLinkService
+import de.topicelite.admin_panel.services.update.PanelInstallation
+import de.topicelite.admin_panel.services.update.PanelSelfUpdateService
 import de.topicelite.admin_panel.services.update.ResourceUpdateNotices
 import de.topicelite.admin_panel.services.update.UpdateCheckService
 import jakarta.servlet.http.HttpServletRequest
@@ -27,6 +29,8 @@ class DashboardController(
     private val bridgeRefusals: BridgeRefusals,
     private val servers: GameServerService,
     private val modules: ModuleService,
+    private val installation: PanelInstallation,
+    private val selfUpdate: PanelSelfUpdateService,
 ) {
     /** A refused bridge request for the dashboard card; [serverKey]/[serverName] `null` = key of no server. */
     data class BridgeRefusalCard(val serverKey: String?, val serverName: String?, val refusal: BridgeRefusal)
@@ -38,7 +42,10 @@ class DashboardController(
         model.addAttribute("noPermission", isNoPermissionRedirect(request.parameterMap.keys))
         model.addAttribute("quickLinks", quickLinkService.getVisibleFor(webUser))
         model.addAttribute("setupGuide", setupGuide.dashboardCard(webUser))
-        model.addAttribute("updateNotice", updateCheck.notice(webUser, locale))
+        val notice = updateCheck.notice(webUser, locale)
+        model.addAttribute("updateNotice", notice)
+        model.addAttribute("dockerUpdate", notice?.let { installation.dockerCommands(it.latest) })
+        model.addAttribute("panelUpdate", if (webUser.administrator) selfUpdate.state(webUser) else null)
         model.addAttribute("resourceUpdates", resourceUpdates.card(webUser))
         model.addAttribute("bridgeRefusals", if (webUser.administrator) bridgeRefusalCards() else emptyList())
         // The immigration cards only make sense with the module on (off by default)

@@ -5,6 +5,8 @@ import de.topicelite.admin_panel.entities.ShopDefinition
 import de.topicelite.admin_panel.entities.ShopItem
 import de.topicelite.admin_panel.entities.WebUserPermissions
 import de.topicelite.admin_panel.enums.ConsumeType
+import de.topicelite.admin_panel.i18n.InvalidInputException
+import de.topicelite.admin_panel.i18n.UiMessage
 import de.topicelite.admin_panel.services.apitoken.ApiPrincipal
 import de.topicelite.admin_panel.services.apitoken.ApiRequestException
 import java.time.LocalDateTime
@@ -134,10 +136,10 @@ class ApiV1InventoryFieldsTest {
 
     @Test
     fun `Service-Pruefungen werden 422 mit der Browser-Meldung`() {
-        val e = error { ApiV1InventoryFields.validated { require(false) { "Item 'bread' existiert bereits." } } }
+        val e = error { ApiV1InventoryFields.validated { throw InvalidInputException(UiMessage("inventory.check.item-exists", "bread")) } }
         assertEquals(422, e.status)
         assertEquals("VALIDATION_FAILED", e.code)
-        assertEquals("Item 'bread' existiert bereits.", e.message)
+        assertEquals("Item “bread” already exists.", e.message)
     }
 
     @Test

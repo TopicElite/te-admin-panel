@@ -111,7 +111,7 @@ class TxAdminClient(
         get() = connection.url
 
     private val notConfiguredMessage: String
-        get() = "txAdmin-Zugang für ${connection.serverName} ist nicht eingerichtet (Einstellungen → Server)."
+        get() = "txAdmin access for ${connection.serverName} is not set up."
 
     private val notConfigured: UiMessage
         get() = UiMessage("txadmin.client.not-configured", connection.serverName)
@@ -141,6 +141,9 @@ class TxAdminClient(
         if (!connection.isConfigured) return ActionResult(false, notConfiguredMessage, notConfigured)
         return try {
             toActionResult(withRelogin({ postJson(path, body, it) }, ::loggedOut))
+        } catch (e: TxAdminException) {
+            logger.warn("txAdmin {} POST {} failed: {}", connection.serverKey, path, e.message)
+            ActionResult(false, e.message.orEmpty(), e.ui)
         } catch (e: Exception) {
             logger.warn("txAdmin {} POST {} failed: {}", connection.serverKey, path, e.message)
             ActionResult(false, "${connection.serverName} nicht erreichbar: ${e.message}",
@@ -180,7 +183,7 @@ class TxAdminClient(
             .headers { h -> authHeaders(h, s); h.contentType = MediaType.APPLICATION_JSON }
             .body(body)
             .retrieve()
-            .body(String::class.java) ?: throw IllegalStateException("Leere Antwort von txAdmin.")
+            .body(String::class.java) ?: throw TxAdminException(UiMessage("txadmin.client.empty-reply"), "Empty reply from txAdmin.")
         return mapper.readTree(response)
     }
 
@@ -192,7 +195,7 @@ class TxAdminClient(
             .uri("$baseUrl$path")
             .headers { h -> authHeaders(h, s) }
             .retrieve()
-            .body(String::class.java) ?: throw IllegalStateException("Leere Antwort von txAdmin.")
+            .body(String::class.java) ?: throw TxAdminException(UiMessage("txadmin.client.empty-reply"), "Empty reply from txAdmin.")
 
     private fun authHeaders(h: HttpHeaders, s: Session) {
         h.set(HttpHeaders.COOKIE, s.cookie)
@@ -235,23 +238,23 @@ class TxAdminClient(
     private fun sessionFrom(json: JsonNode, cookies: List<String>): Session {
         val error = json.path("error").asText("")
         if (error.isNotBlank()) {
-            throw IllegalStateException("txAdmin-Login abgelehnt: $error")
+            throw TxAdminException(UiMessage("txadmin.client.login-refused", error), "txAdmin refused the login: $error")
         }
         val csrf = json.path("csrfToken").asText("")
         if (csrf.isBlank()) {
-            throw IllegalStateException("txAdmin lieferte keinen CSRF-Token — Login unvollständig.")
+            throw TxAdminException(UiMessage("txadmin.client.no-csrf"), "txAdmin returned no CSRF token, the login is incomplete.")
         }
         // Freshly created txAdmin passwords are marked temporary; every further action fails
         // until the account has reset its password once in the browser.
         if (json.path("isTempPassword").asBoolean(false)) {
-            throw IllegalStateException(
-                "Das txAdmin-Passwort ist noch als temporär markiert. Einmal im txAdmin einloggen " +
-                    "und ein endgültiges Passwort setzen."
+            throw TxAdminException(
+                UiMessage("txadmin.client.temp-password"),
+                "The txAdmin password is still marked as temporary. Log into txAdmin once and set a final password.",
             )
         }
 
         val cookie = cookies.joinToString("; ") { it.substringBefore(';') }
-        if (cookie.isBlank()) throw IllegalStateException("txAdmin lieferte kein Session-Cookie.")
+        if (cookie.isBlank()) throw TxAdminException(UiMessage("txadmin.client.no-cookie"), "txAdmin returned no session cookie.")
 
         return Session(cookie, csrf, AccountRights.of(json))
     }

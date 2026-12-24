@@ -23,19 +23,7 @@ object ChangelogLines {
     /** The text as stored: one point per line, without bullets and blank lines. */
     fun clean(text: String?): String = points(text).joinToString("\n")
 
-    /** Error text (German, for the API and the inventory pages), `null` = fine. Panel pages: [problemMessage]. */
-    fun problem(text: String?): String? {
-        val points = points(text)
-        return when {
-            points.isEmpty() -> "Changelog-Text darf nicht leer sein."
-            points.size > MAX_POINTS -> "Höchstens $MAX_POINTS Punkte, es sind ${points.size}."
-            else -> points.indexOfFirst { it.length > MAX_POINT_LENGTH }.takeIf { it >= 0 }?.let {
-                "Punkt ${it + 1} hat ${points[it].length} Zeichen, erlaubt sind $MAX_POINT_LENGTH."
-            }
-        }
-    }
-
-    /** [problem] for the panel pages, in the language of the request. */
+    /** What is wrong with the text, `null` = fine. */
     fun problemMessage(text: String?): UiMessage? {
         val points = points(text)
         return when {
@@ -47,13 +35,9 @@ object ChangelogLines {
         }
     }
 
-    /** [problemMessage] with the exception of [problem] for an unchanged old text. */
+    /** Like [problemMessage], but an unchanged old text (up to 500 characters in one line) passes. */
     fun problemMessage(text: String?, previous: String?): UiMessage? =
         if (!previous.isNullOrBlank() && clean(text) == clean(previous)) null else problemMessage(text)
-
-    /** Like [problem], but an unchanged old text (up to 500 characters in one line) passes. */
-    fun problem(text: String?, previous: String?): String? =
-        if (!previous.isNullOrBlank() && clean(text) == clean(previous)) null else problem(text)
 
     /** Single-line form, e.g. for Plane comments. */
     fun inline(text: String?): String = points(text).joinToString(" · ")

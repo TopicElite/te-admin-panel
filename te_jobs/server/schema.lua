@@ -5,6 +5,10 @@
 -- writes it into the framework at every start. Jobs only the framework knows are mirrored with
 -- managed = 0 so the panel can list them; the mirror follows the framework at every start.
 
+-- Times. DATETIME and DATE columns hold UTC: they are written with UTC_TIMESTAMP()/UTC_DATE(). TIMESTAMP columns
+-- (created_at, updated_at) are filled by the database, which keeps the moment and shows it in the time zone of the
+-- session: never write UTC_TIMESTAMP() into them (it would be shifted), read them with UNIX_TIMESTAMP.
+
 TeJobs = TeJobs or {}
 
 local SCHEMA = {

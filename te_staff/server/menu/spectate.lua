@@ -8,7 +8,8 @@ local returnBuckets = {}
 
 -- The admin hears from the target (client), but their own ped stands invisible 15 m below it. With a voice range of
 -- 15 m and more the people there would hear the admin "from the ground", so the server mutes them meanwhile
--- (te_bridge, area voice). Only what was muted here is freed; without a voice script nothing happens.
+-- (te_bridge, area voice). Only what was muted here is freed; without a voice script, or one that cannot mute, nothing
+-- happens (the client tells the admin).
 local muted = {}
 
 local function mute(src)

@@ -1,5 +1,7 @@
 package de.topicelite.admin_panel.services.fivem
 
+import de.topicelite.admin_panel.i18n.UiMessage
+
 /**
  * Building blocks of the generated Lua files: split lines, number tokens, escape strings, vectors, indent raw Lua.
  * One place for [LuaGeneratorService], [ShopLuaGenerator] and the garages.
@@ -22,7 +24,7 @@ internal object LuaText {
     fun tok(s: String?): String {
         val t = s?.trim().orEmpty()
         if (t.isEmpty()) return "0"
-        LuaGeneratorService.requireLuaNumber("Zahlenfeld", t)
+        LuaGeneratorService.requireLuaNumber(UiMessage("inventory.check.field.number"), t)
         return t
     }
 

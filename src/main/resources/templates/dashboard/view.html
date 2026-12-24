@@ -41,13 +41,43 @@
             </div>
         </section>
 
+        <!-- The start script went back to the previous JAR after a failed start of an update (PanelSelfUpdateService.state) -->
+        <section th:if="${panelUpdate != null and panelUpdate.rolledBackFrom != null}" class="update-card" aria-labelledby="rollbackCardTitle">
+            <div class="update-card__text">
+                <h2 id="rollbackCardTitle" class="t-ui t-fg" th:text="#{panel-update.rolled-back.title}">Panel-Update zurückgenommen</h2>
+                <p class="t-meta t-muted" th:text="#{panel-update.rolled-back.text(${panelUpdate.rolledBackFrom})}"></p>
+                <p class="t-meta t-muted" th:if="${panelUpdate.rolledBackReason != null}"><code th:text="${panelUpdate.rolledBackReason}">Grund</code></p>
+            </div>
+            <div class="update-card__actions">
+                <form th:action="@{/settings/update-check/panel/dismiss-rollback}" method="post">
+                    <button type="submit" class="btn btn-sm" th:text="#{dashboard.update.dismiss}">Ausblenden</button>
+                </form>
+            </div>
+        </section>
+
         <!-- New panel version and newer resource releases reported by te_bridge: owners and admins only, can be hidden
              (UpdateCheckService.notice per panel version, ResourceUpdateNotices.card per set of lines) -->
         <section th:if="${updateNotice != null or resourceUpdates != null}" class="update-card" aria-labelledby="updateCardTitle">
             <div class="update-card__text">
                 <h2 id="updateCardTitle" class="t-ui t-fg" th:if="${updateNotice != null}" th:text="#{dashboard.update.title(${updateNotice.latest}, ${updateNotice.running})}">Neue Version</h2>
                 <h2 id="updateCardTitle" class="t-ui t-fg" th:if="${updateNotice == null}" th:text="#{dashboard.update.resources.title}">Neue Versionen von Resources</h2>
-                <details class="update-card__steps" th:if="${updateNotice != null}">
+                <details class="update-card__steps" th:if="${updateNotice != null and dockerUpdate != null}">
+                    <summary class="t-meta t-sub" th:text="#{dashboard.update.how}">So aktualisierst du</summary>
+                    <p class="t-meta t-muted" th:text="${dockerUpdate.bundledDatabase} ? #{dashboard.update.docker.intro} : #{dashboard.update.docker.intro-external}">Im Ordner mit der docker-compose.yml:</p>
+                    <div class="update-card__command">
+                        <pre id="dockerUpdateShell" class="t-meta"><code th:text="${dockerUpdate.shell}">docker compose pull</code></pre>
+                        <button type="button" class="btn btn-sm" data-action="copyUpdateCommand" data-copy-target="dockerUpdateShell" th:text="#{dashboard.update.docker.copy}">Kopieren</button>
+                    </div>
+                    <details>
+                        <summary class="t-meta t-sub" th:text="#{dashboard.update.docker.windows}">Windows (PowerShell)</summary>
+                        <div class="update-card__command">
+                            <pre id="dockerUpdatePowerShell" class="t-meta"><code th:text="${dockerUpdate.powerShell}">docker compose pull</code></pre>
+                            <button type="button" class="btn btn-sm" data-action="copyUpdateCommand" data-copy-target="dockerUpdatePowerShell" th:text="#{dashboard.update.docker.copy}">Kopieren</button>
+                        </div>
+                    </details>
+                    <p class="t-meta t-muted" th:text="#{dashboard.update.docker.version-hint}">Mit latest ändert die zweite Zeile nichts.</p>
+                </details>
+                <details class="update-card__steps" th:if="${updateNotice != null and dockerUpdate == null}">
                     <summary class="t-meta t-sub" th:text="#{dashboard.update.how}">So aktualisierst du</summary>
                     <ol class="t-meta t-muted">
                         <li th:text="#{dashboard.update.step.backup}">Panel-Datenbank sichern und die Release-Notes lesen.</li>
@@ -57,6 +87,12 @@
                             <span th:text="#{dashboard.update.step.jar.replace}">prüfen, die alte ersetzen, dann</span> <code>systemctl restart te-admin-panel</code>.</li>
                     </ol>
                 </details>
+                <th:block th:if="${updateNotice != null and panelUpdate != null and panelUpdate.available}">
+                    <p class="t-meta t-muted" th:if="${panelUpdate.working}" th:text="#{panel-update.working(${updateNotice.latest})}">Das Panel lädt die neue Version.</p>
+                    <p class="t-meta t-warn" th:if="${panelUpdate.problem != null}" th:text="${@panelMessages.get(panelUpdate.problem)}">Fehler</p>
+                    <p class="t-meta t-muted" th:if="${!panelUpdate.working and panelUpdate.mayInstall}" th:text="#{panel-update.intro}">Mit einem Klick: Sicherung, Prüfung, Neustart.</p>
+                    <p class="t-meta t-muted" th:if="${!panelUpdate.mayInstall}" th:text="#{panel-update.owner-only}">Nur der Owner kann das Update einspielen.</p>
+                </th:block>
                 <ul th:if="${resourceUpdates != null}" class="update-card__resources t-meta t-muted">
                     <li th:each="u : ${resourceUpdates.lines}">
                         <a th:href="@{'/settings/servers/' + ${u.serverKey} + '#resource-updates'}" th:text="${u.serverName}">Server</a>:
@@ -70,6 +106,11 @@
             <div class="update-card__actions">
                 <a th:if="${updateNotice != null}" class="btn btn-sm" th:href="${updateNotice.releaseUrl}" target="_blank" rel="noopener noreferrer" th:text="#{dashboard.update.release-notes}">Release-Notes</a>
                 <a th:if="${updateNotice != null}" class="btn btn-sm" th:href="${updateNotice.guideUrl}" target="_blank" rel="noopener noreferrer" th:text="#{dashboard.update.guide}">Anleitung</a>
+                <form th:if="${updateNotice != null and panelUpdate != null and panelUpdate.mayInstall and !panelUpdate.working}" th:action="@{/settings/update-check/panel/install}" method="post">
+                    <input type="hidden" name="version" th:value="${updateNotice.latest}">
+                    <button type="submit" class="btn btn-sm btn-primary" th:data-te-confirm="#{panel-update.confirm(${updateNotice.latest})}"
+                            th:data-te-confirm-label="#{panel-update.button}" th:text="#{panel-update.button}">Jetzt einspielen</button>
+                </form>
                 <form th:action="@{/settings/update-check/dismiss}" method="post">
                     <input th:if="${updateNotice != null}" type="hidden" name="version" th:value="${updateNotice.latest}">
                     <input th:if="${resourceUpdates != null}" type="hidden" name="resources" th:value="${resourceUpdates.fingerprint}">

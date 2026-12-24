@@ -65,6 +65,10 @@ panel. **What** they may do you grant per member:
 - **FiveM groups** and ACEs: *Team → member → FiveM permissions*; groups under *Administration → FiveM groups*.
 - The **admin permission** gives every panel permission and only an owner grants it (see above).
 
+With several servers (live and test) every tool, IC and FiveM group has **Applies on**: all servers (the
+default), live servers only, test servers only or selected servers. Outside its scope the group does not count
+in the game; panel permissions in the browser stay as they are ([Servers](servers.md#several-servers)).
+
 So a new team member has **no** permissions at first. Discord roles do not give a tool group; the panel
 never maps roles to groups. A tool group is only assigned automatically through a further login provider
 with **group mappings** (*Settings → Login → provider*, owners only): on every login through the provider

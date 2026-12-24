@@ -56,9 +56,26 @@ class WorldController(
     private fun flash(ra: RedirectAttributes, result: FiveMCallResult, ok: UiMessage) {
         when (result) {
             FiveMCallResult.Ok -> ra.addFlashAttribute("success", messages.get(ok))
-            is FiveMCallResult.Rejected -> ra.addFlashAttribute("error", messages.get("world.error.rejected", result.reason))
+            is FiveMCallResult.Rejected -> ra.addFlashAttribute("error", messages.get("world.error.rejected", rejectText(result.reason)))
             FiveMCallResult.Unreachable -> ra.addFlashAttribute("error", messages.get("world.error.unreachable"))
         }
+    }
+
+    /** Reasons arrive as keys from `te_world` and are made readable here; unknown ones (an older `te_bridge` sends text) stay verbatim. */
+    private fun rejectText(reason: String): String = when (reason) {
+        "bad_coords" -> messages.get("world.reject.bad-coords")
+        "bad_model" -> messages.get("world.reject.bad-model")
+        "bad_scenario" -> messages.get("world.reject.bad-scenario")
+        "bad_name" -> messages.get("world.reject.bad-name")
+        "need_two_floors" -> messages.get("world.reject.need-two-floors")
+        "too_many_floors" -> messages.get("world.reject.too-many-floors")
+        "no_stop" -> messages.get("world.reject.no-stop")
+        "direct_two_floors" -> messages.get("world.reject.direct-two-floors")
+        "bad_jobs" -> messages.get("world.reject.bad-jobs")
+        "not_found" -> messages.get("world.reject.not-found")
+        "bad_percent" -> messages.get("world.reject.bad-percent")
+        "bad_data" -> messages.get("world.reject.bad-data")
+        else -> reason
     }
 
     @GetMapping("/fivem/world")
@@ -231,8 +248,8 @@ class WorldController(
     }
 
     /**
-     * Switches population control of te_world on or off (`te_world_settings.panel_value`, read by te_world within
-     * 10 seconds). Off = te_world leaves density, traffic and the AI services alone. Owners and admins only.
+     * Switches population control of te_world on or off (`te_world_settings.panel_value`, read by te_world on the
+     * notice of te_bridge). Off = te_world leaves density, traffic and the AI services alone. Owners and admins only.
      */
     @PostMapping("/fivem/world/population/control")
     fun savePopulationControl(
@@ -260,7 +277,7 @@ class WorldController(
         return back("population")
     }
 
-    // ══════════════ Delete (only here, not in game) ══════════════
+    // ══════════════ Delete ══════════════
 
     @PostMapping("/fivem/world/{kind}/{id}/delete")
     fun delete(
