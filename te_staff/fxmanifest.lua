@@ -5,7 +5,7 @@ lua54 'yes'
 name 'te_staff'
 description 'te_staff - admin menu, staff actions, connect queue'
 author 'TopicElite'
-version '1.2.0-rc.1'
+version '1.2.0'
 
 -- Framework, vehicles, inventory and every call to the panel go through te_bridge (docs/bridge.md).
 dependencies {
