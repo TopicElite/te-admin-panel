@@ -53,7 +53,7 @@ services:
         max-file: "5"
 
   mariadb:
-    image: mariadb:11.4
+    image: mariadb:11.8
     environment:
       MARIADB_DATABASE: ${PANEL_DB_NAME:-admin_panel}
       MARIADB_USER: ${SPRING_DATASOURCE_USERNAME:-panel}
