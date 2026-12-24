@@ -70,7 +70,7 @@ services:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
 
   postgres:
-    image: postgres:17
+    image: postgres:18
     restart: unless-stopped
     profiles: ["postgres"]
     environment:
