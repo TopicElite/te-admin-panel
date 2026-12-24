@@ -1,0 +1,30 @@
+# te_garage: adds garage_id, type, fuel, engine, body, nickname and min_grade to the vehicle table of the framework
+# (ESX owned_vehicles, QBCore/Qbox player_vehicles; plate, owner, props and the parking state stay as the framework
+# profile maps them, 0/1/2 = out, parked, impounded), impound details in impound_records, favourites and hall slots
+# by plate. The spawn name stays with the framework profile: te_garage writes model_name only where another script
+# created that column.
+key: te_garage
+label: te_garage
+kind: script
+resources: [te_garage]
+detect: [impound_records.plate, te_garage_favourites.plate]
+entities:
+  vehicle:
+    fields:
+      type: type
+      garage: garage_id
+      body: body
+      engine: engine
+      fuel: fuel
+  impound:
+    table: impound_records
+    fields:
+      plate: plate
+      reason: reason
+      releaseAt: release_at
+      permanent: permanent
+      fee: fee
+references:
+  - { kind: PLATE, table: impound_records, column: plate }
+  - { kind: PLATE, table: te_garage_favourites, column: plate }
+  - { kind: PLATE, table: te_garage_hall_slots, column: plate }

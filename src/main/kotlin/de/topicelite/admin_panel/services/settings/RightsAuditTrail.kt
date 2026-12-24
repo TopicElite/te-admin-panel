@@ -1,5 +1,7 @@
 package de.topicelite.admin_panel.services.settings
 
+import de.topicelite.admin_panel.entities.ServerScope
+import de.topicelite.admin_panel.entities.ServerScoped
 import de.topicelite.admin_panel.entities.FivemAceGroup
 import de.topicelite.admin_panel.entities.IcPermissionGroup
 import de.topicelite.admin_panel.entities.IcPermissions
@@ -28,7 +30,7 @@ import de.topicelite.admin_panel.settings.AuditActor
  * technical keys (`canBan`), stable across languages. No secrets pass through here.
  *
  * Subjects:
- * `tool-group:<id>[:name|:rights]`, `ic-group:<id>[:name|:rights]`, `fivem-group:<name>[:aces|:parent|:default]`,
+ * `tool-group:<id>[:name|:rights|:scope]`, `ic-group:<id>[:name|:rights|:scope]`, `fivem-group:<name>[:aces|:parent|:default|:scope]`,
  * `member:<discordId>:<tool-group|rights|ic-group|ic-rights|fivem-groups|fivem-aces>` and per character
  * `member:<discordId>:char:<identifier>:<ic-group|ic-rights|fivem-groups|fivem-aces>`.
  */
@@ -49,6 +51,10 @@ class RightsAuditTrail(private val repository: PanelAuditEntryRepository) {
         rightsChanged("$TOOL_GROUP${group.id}:rights", before, toolGroupRights(group), actor(actor))
     }
 
+    /** [before] from [scope], taken before the change; servers by id. */
+    fun toolGroupScope(group: ToolPermissionGroup, before: String, actor: WebUser) =
+        scopeChanged("$TOOL_GROUP${group.id}:scope", before, group, actor)
+
     // ─── IC groups ───
 
     fun icGroupCreated(group: IcPermissionGroup, actor: WebUser) =
@@ -61,6 +67,9 @@ class RightsAuditTrail(private val repository: PanelAuditEntryRepository) {
         if (nameBefore != group.name) record("$IC_GROUP${group.id}:name", nameBefore, group.name, actor(actor))
         rightsChanged("$IC_GROUP${group.id}:rights", before, icGroupRights(group), actor(actor))
     }
+
+    fun icGroupScope(group: IcPermissionGroup, before: String, actor: WebUser) =
+        scopeChanged("$IC_GROUP${group.id}:scope", before, group, actor)
 
     // ─── FiveM groups ───
 
@@ -138,6 +147,14 @@ class RightsAuditTrail(private val repository: PanelAuditEntryRepository) {
     fun charAceRemoved(user: User, charIdentifier: String, ace: String, value: String, actor: WebUser) =
         record(char(user, charIdentifier, "fivem-aces"), ace(ace, value), null, actor(actor))
 
+    fun fivemGroupScope(group: FivemAceGroup, before: String, actor: WebUser) =
+        scopeChanged("$FIVEM_GROUP${group.name}:scope", before, group, actor)
+
+    private fun scopeChanged(subject: String, before: String, group: ServerScoped, actor: WebUser) {
+        val after = scope(group)
+        if (before != after) record(subject, before, after, actor(actor))
+    }
+
     private fun rightsChanged(subject: String, before: Set<String>, after: Set<String>, actor: String) {
         val changed = (before - after) + (after - before)
         if (changed.isEmpty()) return
@@ -166,6 +183,10 @@ class RightsAuditTrail(private val repository: PanelAuditEntryRepository) {
         /** Granted single panel rights of a member, by key. */
         fun memberRights(permissions: WebUserPermissions): Set<String> =
             ModuleRegistry.permissions.filter { it.get(permissions) }.mapTo(sortedSetOf()) { it.key }
+
+        /** `ALL`, `LIVE`, `TEST` or `SERVERS:<id>,<id>`. */
+        fun scope(group: ServerScoped): String =
+            if (group.serverScope == ServerScope.SERVERS) "SERVERS:" + group.scopeServerIds.sorted().joinToString(",") else group.serverScope.name
 
         /** Switched-on IC rights, `dutyExempt` included; `null` = none. */
         fun icRights(permissions: IcPermissions?): Set<String> =

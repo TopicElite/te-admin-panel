@@ -404,17 +404,17 @@ class ApiV1ShopCraftingController(
         }
     }
 
-    private fun requireShops(p: ApiPrincipal) = ApiV1.requireRight(p, "Shops verwalten") { it.canManageShops }
-    private fun requireCrafting(p: ApiPrincipal) = ApiV1.requireRight(p, "Crafting verwalten") { it.canManageCrafting }
+    private fun requireShops(p: ApiPrincipal) = ApiV1.requireRight(p, "Manage shops") { it.canManageShops }
+    private fun requireCrafting(p: ApiPrincipal) = ApiV1.requireRight(p, "Manage crafting") { it.canManageCrafting }
 
     private fun findShop(key: String): ShopDefinition =
         service.allShops().firstOrNull { it.shopKey == key.trim() } ?: notFound("Shop", key)
     private fun findSellShop(key: String): SellShop =
-        service.allSellShops().firstOrNull { it.sellKey == key.trim() } ?: notFound("Ankauf-Shop", key)
+        service.allSellShops().firstOrNull { it.sellKey == key.trim() } ?: notFound("Sell shop", key)
     private fun findCategory(key: String): CraftCategory =
-        service.allCategories().firstOrNull { it.catKey == key.trim() } ?: notFound("Kategorie", key)
-    private fun findRecipe(id: Long): CraftRecipe = service.recipe(id) ?: notFound("Rezept", id)
-    private fun findWorkbench(id: Long): CraftWorkbench = service.workbench(id) ?: notFound("Werkbank", id)
+        service.allCategories().firstOrNull { it.catKey == key.trim() } ?: notFound("Category", key)
+    private fun findRecipe(id: Long): CraftRecipe = service.recipe(id) ?: notFound("Recipe", id)
+    private fun findWorkbench(id: Long): CraftWorkbench = service.workbench(id) ?: notFound("Workbench", id)
 
     private fun shopItemNames(s: ShopDefinition) = service.shopItems(s).map { it.itemName }
 
@@ -424,14 +424,14 @@ class ApiV1ShopCraftingController(
     private fun recipeWritten(r: CraftRecipe): Map<String, Any?> {
         val names = listOf(r.itemName) + service.ingredients(r).map { it.itemName }
         val cat = if (service.allCategories().none { it.catKey == r.categoryKey }) {
-            listOf("Kategorie „${r.categoryKey}“ gibt es nicht — das Rezept erscheint an keiner Werkbank.")
+            listOf("There is no category “${r.categoryKey}” — the recipe appears at no workbench.")
         } else emptyList()
         return written(recipeDto(r), names, cat)
     }
 
     private fun workbenchWritten(w: CraftWorkbench): Map<String, Any?> {
         val known = service.allCategories().map { it.catKey }.toSet()
-        val missing = service.workbenchCategoryKeys(w).filter { it !in known }.map { "Kategorie „$it“ gibt es nicht." }
+        val missing = service.workbenchCategoryKeys(w).filter { it !in known }.map { "There is no category “$it”." }
         return written(workbenchDto(w), emptyList(), missing)
     }
 

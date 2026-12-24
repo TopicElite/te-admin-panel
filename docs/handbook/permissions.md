@@ -117,6 +117,7 @@ live servers. The label is the same for both.
 | `canUseTxAdminConsoleTest` · `canUseTxAdminConsoleLive` | Enter console commands | commands run on the server without confirmation, each one is logged; includes following |
 | `canViewTxAdminLogsTest` · `canViewTxAdminLogsLive` | View logs & panel log | server log, txAdmin actions, system log and panel log |
 | `canManageTxAdminConfigsTest` · `canManageTxAdminConfigsLive` | Configs: all files, create, grant access (only admins grant) | see and edit every `.cfg` of the server (including secrets), create new ones, grant access per file; without this permission only the files shared with you; only an admin grants |
+| `canUpdateResourcesTest` · `canUpdateResourcesLive` | Update te resources (only admins grant) · Take te resource updates to live (only admins grant) | the **Updates** page: update a te resource on a test server from the official release with backup and way back, then take the tested update to live; restarting a resource right away also needs *Control resources*; only an admin grants |
 | `canManageMaintenance` | Manage maintenance mode (this panel's server) | **Maintenance mode** tab on the main server: switch on and off, texts, exemptions; needs no other txAdmin permission |
 
 ### Activity { #rights-activity }
@@ -306,8 +307,8 @@ character is logged in.
 | Tools | `canDevlaser` | Dev laser | dev laser and prop editor |
 | Tools | `canCopyvector` | Copy vector | copy the position as Vector3 or Vector4 |
 | Tools | `canCopyheading` | Copy heading | copy the facing direction |
-| Editors | `canEditjobs` | Job creator | **Jobs** tab: maintain jobs, grades, settings and locations in the game, effective immediately; deleting only in the panel |
-| Editors | `canEditworld` | World: blips, NPCs, elevators | **World** tab: maintain blips, NPCs and elevators in the game, effective immediately; deleting only in the panel |
+| Editors | `canEditjobs` | Job creator | **Jobs** in the bottom bar: the job editor of `te_jobs` inside the menu, for jobs, grades, settings and locations in the game, effective immediately; deleting needs its ACE or the panel |
+| Editors | `canEditworld` | World: blips, NPCs, elevators | **World** in the bottom bar: editor for blips, NPCs and elevators inside the menu, effective immediately; deleting needs the server right `command.world` or the panel |
 
 ## Which permission unlocks which page? { #pages data-rights="admin canChangePermission" }
 

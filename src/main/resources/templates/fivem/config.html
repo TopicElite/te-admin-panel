@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{config.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <h1 th:text="#{config.title}">Live-Konfiguration</h1>
+            <p class="page-desc" th:text="#{config.intro}"></p>
+        </div>
+
+        <div th:unless="${#lists.isEmpty(servers)}" class="panel-card panel-card--padded" style="margin-bottom: 20px;">
+                <form th:action="@{/fivem/config}" method="get" class="filter-bar filter-bar--flush">
+                    <div class="form-group" th:unless="${#lists.isEmpty(blocks)}"><label for="config-block" class="form-label" th:text="#{config.block}">Config-Block</label>
+                        <select id="config-block" name="block" class="form-input" style="width:280px;" data-action-change="submitForm">
+                            <option th:each="b : ${blocks}" th:value="${b.key}" th:selected="${selectedBlock != null and selectedBlock.key == b.key}"
+                                    th:text="${#messages.msg(b.labelKey) + ' (' + b.key + ')'}"></option>
+                        </select></div>
+                    <div class="form-group"><label for="config-server" class="form-label" th:text="#{config.server}">Server</label>
+                        <select id="config-server" name="server" class="form-input" style="width:280px;" data-action-change="submitForm">
+                            <option th:each="s : ${servers}" th:value="${s.key}" th:selected="${selected != null and selected.key == s.key}"
+                                    th:text="${s.name + ' (' + #messages.msg(s.kind.labelKey) + ')'}"></option>
+                        </select></div>
+                    <noscript><button type="submit" class="btn" th:text="#{config.show}">Anzeigen</button></noscript>
+                </form>
+        </div>
+
+        <div th:if="${selected != null and not #lists.isEmpty(channelMissing)}" class="warn-banner" style="margin-bottom: 20px;"><span class="icon">&#9888;</span>
+            <span><b th:text="#{config.missing.heading(${selected.name})}">Config-Kanal fehlt</b><br/>
+                <th:block th:text="#{config.missing.tables}">Fehlende Tabellen:</th:block>
+                <code th:text="${#strings.listJoin(channelMissing, ', ')}"></code><br/>
+                <th:block th:text="#{config.missing.fix}">te_bridge ≥ 1.2.0 legt sie beim Start an.</th:block></span></div>
+        <div th:if="${selected != null and channelUnreachable == true}" class="error-banner" style="margin-bottom: 20px;"><span class="icon">&#9888;</span>
+            <span th:text="#{config.error.unreachable(${selected.name})}"></span></div>
+
+        <div th:if="${#lists.isEmpty(blocks) and #lists.isEmpty(channelMissing) and channelUnreachable != true}" class="panel-card panel-card--padded">
+            <p class="t-body t-muted" style="margin:0;" th:text="#{config.empty}">Noch kein Skript-Modul nutzt den Config-Kanal.</p>
+        </div>
+
+        <th:block th:unless="${#lists.isEmpty(blocks)}">
+
+            <div th:if="${selected == null}" class="error-banner"><span class="icon">&#9888;</span>
+                <span th:text="#{config.no-server}">Noch kein Server eingerichtet (Einstellungen → Server).</span></div>
+
+            <th:block th:if="${selected != null and view != null}">
+                <div class="panel-card panel-card--padded" style="margin-bottom: 20px;">
+                    <h2 class="t-body t-muted" style="margin:0 0 8px;text-transform:uppercase;" th:text="#{config.route.heading}">Weg auf diesem Server</h2>
+                    <p class="t-body" style="margin:0 0 8px;"><b th:text="#{${view.route.labelKey}}"></b> — <span th:text="#{${view.route.descriptionKey}}"></span></p>
+                    <form th:if="${isAdmin and view.block.supportsFile}" th:action="@{/fivem/config/{key}/route(key=${selected.key})}" method="post"
+                          style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                        <input type="hidden" name="block" th:value="${view.block.key}"/>
+                        <select name="route" class="form-input" style="width:240px;" th:aria-label="#{config.route.heading}">
+                            <option th:each="k : ${routeKinds}" th:value="${k.name()}" th:selected="${k == view.route}" th:text="#{${k.labelKey}}"></option>
+                        </select>
+                        <button type="submit" class="btn" th:text="#{config.route.save}">Weg speichern</button>
+                    </form>
+                </div>
+
+                <div th:if="${view.generic}" class="panel-card panel-card--padded" style="margin-bottom: 20px;">
+                    <p class="t-body" style="margin:0;" th:text="#{config.generic.hint}">Block ohne Panel-Modul.</p>
+                </div>
+
+                <div th:if="${view.problem != null}" class="error-banner"><span class="icon">&#9888;</span><span th:text="${@panelMessages.get(view.problem)}"></span></div>
+
+                <div th:if="${view.state != null}" class="panel-card panel-card--padded" style="margin-bottom: 20px;">
+                    <h2 class="t-body t-muted" style="margin:0 0 8px;text-transform:uppercase;" th:text="#{config.state.heading}">Stand auf diesem Server</h2>
+                    <div class="t-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 20px;">
+                        <div><span th:text="#{config.state.revision}">Gilt:</span>
+                            <b th:text="${view.state.revision > 0} ? ${view.state.revision} : #{config.state.file}"></b></div>
+                        <div><span th:text="#{config.state.applied}">Von der Resource übernommen:</span>
+                            <b th:text="${view.state.appliedRevision == null} ? #{config.state.never} : (${view.state.appliedRevision > 0} ? ${view.state.appliedRevision} : #{config.state.file})"
+                               th:class="${view.state.inSync} ? 't-ok' : (${view.state.partial} ? 't-warn' : 't-bad')"></b></div>
+                        <div th:if="${view.state.appliedAt != null}"><span th:text="#{config.state.applied-at}">Rückmeldung:</span>
+                            <b th:text="${#times.format(view.state.appliedAt, #messages.msg('format.date-time'))}"></b></div>
+                        <div><span th:text="#{config.state.file-data}">Dateistand der Resource:</span>
+                            <b th:text="${view.state.fileUpdatedAt != null} ? ${#times.format(view.state.fileUpdatedAt, #messages.msg('format.date-time'))} : #{config.state.never}"></b></div>
+                    </div>
+                    <div th:if="${view.state.report != null}" th:with="report=${view.state.report}" style="margin-top:10px;"
+                         th:class="${report.partial} ? 'warn-banner' : 'error-banner'"><span class="icon">&#9888;</span>
+                        <div><b th:text="${report.partial} ? #{config.state.partial(${report.revision.toString()})} : #{config.state.problem(${report.revision.toString()})}"></b>
+                            <ul style="margin:4px 0 0;padding-left:18px;overflow-wrap:anywhere;"><li th:each="p : ${report.problems}" th:text="${p}"></li></ul></div></div>
+                    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+                        <a th:href="@{/fivem/config(server=${selected.key},block=${view.block.key})}" class="btn" th:text="#{config.refresh}">Neu laden</a>
+                        <form th:if="${mayPublish and view.state.revision > 0}" th:action="@{/fivem/config/{key}/file(key=${selected.key})}" method="post" style="margin:0;">
+                            <input type="hidden" name="block" th:value="${view.block.key}"/>
+                            <input type="hidden" name="base" th:value="${view.currentRevision}"/>
+                            <button type="submit" class="btn" th:data-te-confirm="#{config.file.confirm(${selected.name})}"
+                                    th:data-te-confirm-label="#{config.file.submit}" th:text="#{config.file.submit}">Zurück zur Datei</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div th:if="${view.state != null and view.route.name() == 'DATABASE'}" class="panel-card panel-card--padded" style="margin-bottom: 20px;">
+                    <h2 class="t-body t-muted" style="margin:0 0 8px;text-transform:uppercase;" th:text="#{config.publish.heading}">Veröffentlichen</h2>
+                    <p class="t-body" style="margin:0 0 8px;" th:unless="${isLive or view.generic}" th:text="#{config.publish.test}"></p>
+                    <p class="t-body" style="margin:0 0 8px;" th:if="${view.generic and not isLive}" th:text="#{config.generic.publish.test}"></p>
+                    <p class="t-body" style="margin:0 0 8px;" th:if="${isLive}" th:text="#{config.publish.live}"></p>
+                    <form th:if="${mayPublish}" th:action="@{/fivem/config/{key}/publish(key=${selected.key})}" method="post"
+                          style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+                        <input type="hidden" name="block" th:value="${view.block.key}"/>
+                        <input type="hidden" name="base" th:value="${view.currentRevision}"/>
+                        <div th:if="${view.generic and not isLive}" style="flex-basis:100%;"><label for="config-data" class="form-label" th:text="#{config.generic.data}">Inhalt (JSON)</label>
+                            <textarea id="config-data" name="data" rows="18" class="form-input json-input" data-json-editor spellcheck="false" required
+                                      th:text="${view.editorData}"></textarea></div>
+                        <div th:if="${isLive}"><label for="config-source" class="form-label" th:text="#{config.publish.source}">Quelle (Testserver)</label>
+                            <select id="config-source" name="source" class="form-input" style="width:220px;">
+                                <option th:each="s : ${sources}" th:value="${s.key}"
+                                        th:selected="${defaultSource != null and defaultSource.key == s.key}" th:text="${s.name}"></option>
+                            </select></div>
+                        <div><label for="config-comment" class="form-label" th:text="#{config.publish.comment}">Kommentar (optional)</label>
+                            <input id="config-comment" type="text" name="comment" maxlength="500" class="form-input" style="width:320px;"/></div>
+                        <button type="submit" class="btn btn-primary"
+                                th:data-te-confirm="#{config.publish.confirm(${selected.name})}"
+                                th:data-te-confirm-label="#{config.publish.submit}" data-te-confirm-level="normal" th:text="#{config.publish.submit}">Veröffentlichen</button>
+                    </form>
+                    <p th:unless="${mayPublish}" class="t-body t-muted" style="margin:0;" th:text="#{config.publish.no-right}"></p>
+
+                    <section th:if="${mayEmergency}" aria-labelledby="config-emergency-heading"
+                             style="margin-top:20px;padding-top:16px;border-top:1px solid var(--te-line);">
+                    <h3 id="config-emergency-heading" class="t-body t-muted" style="margin:0 0 8px;text-transform:uppercase;" th:text="#{config.emergency.heading}">Notfall (nur Admins)</h3>
+                    <p class="t-body" style="margin:0 0 8px;" th:text="#{config.emergency.hint}"></p>
+                    <form th:action="@{/fivem/config/{key}/emergency(key=${selected.key})}" method="post"
+                          style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+                        <input type="hidden" name="block" th:value="${view.block.key}"/>
+                        <input type="hidden" name="base" th:value="${view.currentRevision}"/>
+                        <details th:if="${view.generic}" style="flex-basis:100%;">
+                            <summary class="form-label" th:text="#{config.emergency.editor}">Inhalt bearbeiten (JSON)</summary>
+                            <label for="config-emergency-data" class="sr-only" th:text="#{config.generic.data}">Inhalt (JSON)</label>
+                            <textarea id="config-emergency-data" name="data" rows="18" class="form-input json-input" data-json-editor spellcheck="false"
+                                      th:text="${view.editorData}"></textarea></details>
+                        <div><label for="config-emergency" class="form-label" th:text="#{config.emergency.reason}">Grund (Pflicht)</label>
+                            <input id="config-emergency" type="text" name="comment" maxlength="500" required class="form-input" style="width:320px;"/></div>
+                        <button type="submit" class="btn btn-danger"
+                                th:data-te-confirm="#{config.emergency.confirm(${selected.name})}"
+                                th:data-te-confirm-label="#{config.emergency.submit}" data-te-confirm-level="destructive" th:text="#{config.emergency.submit}">Notfall: Arbeitsstand direkt live</button>
+                    </form>
+                    </section>
+                </div>
+
+                <div class="panel-card panel-card--padded" style="margin-bottom: 20px;" th:unless="${#lists.isEmpty(view.entries)}">
+                    <h2 class="t-body t-muted" style="margin:0 0 8px;text-transform:uppercase;" th:text="#{config.history.heading}">Verlauf</h2>
+                    <div class="user-table-container"><table class="user-table">
+                        <thead><tr>
+                            <th scope="col" th:text="#{config.history.col.revision}">Revision</th>
+                            <th scope="col" th:text="#{config.history.col.kind}">Art</th>
+                            <th scope="col" th:text="#{config.history.col.time}">Zeit</th>
+                            <th scope="col" th:text="#{config.history.col.by}">Von</th>
+                            <th scope="col" th:text="#{config.history.col.comment}">Kommentar</th>
+                            <th scope="col"><span class="sr-only" th:text="#{config.history.col.action}">Aktion</span></th>
+                        </tr></thead>
+                        <tbody>
+                            <tr th:each="e, st : ${view.entries}" th:with="p=${e.publication}">
+                                <td th:text="${e.revision}"></td>
+                                <td th:if="${e.inGame}"><span th:text="#{config.kind.game}">Im Spiel gespeichert</span></td>
+                                <td th:unless="${e.inGame}"><span th:text="#{${p.kind.labelKey}}"></span>
+                                    <span th:if="${p.sourceServerId != null}" class="t-meta t-muted"
+                                          th:text="#{config.history.from(${serverNames[p.sourceServerId] ?: '?'}, ${p.sourceRevision})}"></span>
+                                    <span th:if="${p.rollbackOf != null}" class="t-meta t-muted" th:text="#{config.history.rollback-of(${p.rollbackOf})}"></span></td>
+                                <td th:text="${e.createdAt != null} ? ${#times.format(e.createdAt, #messages.msg('format.date-time'))} : ''"></td>
+                                <td th:text="${e.createdBy}"></td>
+                                <td th:text="${p != null} ? ${p.comment} : ''"></td>
+                                <td><form th:if="${mayPublish and not st.first}" th:action="@{/fivem/config/{key}/rollback(key=${selected.key})}"
+                                          method="post" style="margin:0;">
+                                        <input type="hidden" name="block" th:value="${view.block.key}"/>
+                                        <input type="hidden" name="revision" th:value="${e.revision}"/>
+                                        <input type="hidden" name="base" th:value="${view.currentRevision}"/>
+                                        <button type="submit" class="btn btn-sm"
+                                                th:data-te-confirm="#{config.history.rollback.confirm(${e.revision.toString()}, ${selected.name})}"
+                                                th:data-te-confirm-label="#{config.history.rollback}" th:text="#{config.history.rollback}">Zurückrollen</button>
+                                    </form></td>
+                            </tr>
+                        </tbody>
+                    </table></div>
+                </div>
+            </th:block>
+        </th:block>
+    </main>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:if="${view != null and view.generic}" th:src="@{/js/json-editor.js}"></script>
+</body>
+</html>

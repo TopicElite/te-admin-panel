@@ -9,6 +9,10 @@
 // scripts/ci/check-comment-language.allow (one glob per line, # starts a comment) are skipped as well.
 // Output: <file>:<line>: <reason>: <comment excerpt>. Exit 1 on findings, 0 without; with
 // CHECK_COMMENTS_REPORT_ONLY=1 the findings are printed but the exit code stays 0.
+//
+// A second pass only warns and never changes the exit code: comments that tell history (dates, version numbers,
+// `previously`, `we fixed`, `incident` …) instead of the current reason. They go to stderr after the findings,
+// prefixed with "warning:"; CHECK_COMMENTS_NO_HISTORY=1 skips the pass.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
@@ -36,7 +40,7 @@ const LANGUAGE_FILES = [
     /\.de\.md$/,
 ];
 // Third-party and generated code.
-const SKIPPED = [/(^|\/)vendor\//, /(^|\/)node_modules\//, /(^|\/)dist\//, /\.min\.(js|css)$/, /(^|\/)package-lock\.json$/];
+const SKIPPED = [/(^|\/)vue\.global(\.prod)?\.js$/, /(^|\/)vendor\//, /(^|\/)node_modules\//, /(^|\/)dist\//, /\.min\.(js|css)$/, /(^|\/)package-lock\.json$/];
 
 const SYNTAX = {
     c: { line: ['//'], block: [['/*', '*/']], strings: ['"', "'", '`'], regex: true },
@@ -211,6 +215,55 @@ export function germanReason(comment) {
     return null;
 }
 
+// History in a comment goes stale and tells the reader nothing about the code as it is. Code in backticks and
+// URLs are left out, and so is quoted text, so a format example ('20.09.2026 14:37') or a link does not count.
+const HISTORY_PATTERNS = [
+    // dd.mm. and dd.mm.yyyy: a two-digit month keeps decimals such as "1.5 to 1.9." out
+    [/(?<![\d.])(?:0?[1-9]|[12]\d|3[01])\.(?:0[1-9]|1[0-2])\.(?:\d{4}(?!\.?\d))?(?!\d)/, 'date'],
+    [/(?<![\d.])(?:0?[1-9]|[12]\d|3[01])\.[1-9]\.\d{4}(?![.\d])/, 'date'],
+    [/\b(?:19|20)\d{2}-\d{2}-\d{2}\b/, 'date'],
+    [/(?<![\w.])v?\d+\.\d+\.\d+(?![\w.]*\d)/, 'version number'],
+    [/\bpreviously\b/i, '"previously"'],
+    [/\bformerly\b/i, '"formerly"'],
+    // not the passive "can be used to ban", "got used to"
+    [/(?<!\b(?:be|been|being|is|are|was|were|got|get|gets|getting)\s+)\bused to\b/i, '"used to"'],
+    [/\buntil\s+\d{1,2}\.\d{1,2}\./i, '"until <date>"'],
+    [/\bwas a bug\b/i, '"was a bug"'],
+    [/\bwe fixed\b/i, '"we fixed"'],
+    [/\bincident\b/i, '"incident"'],
+    [/\brun #\s*\d*/i, '"run #"'],
+    [/\bhotfix\b/i, '"hotfix"'],
+    [/\bregression of\b/i, '"regression of"'],
+];
+
+// Why a comment reads as history, or null.
+export function historyReason(comment) {
+    const text = comment.replace(/`[^`\n]*`/g, '``').replace(/\b(?:https?|ftp):\/\/\S+/g, '')
+        .replace(/"[^"\n]*"/g, '""').replace(/(?<!\p{L})'[^'\n]*'/gu, "''").replace(/“[^”\n]*”/g, '“”');
+    const lines = text.split('\n');
+    for (let k = 0; k < lines.length; k++) {
+        // the last word of the line before, so a lookbehind sees across a wrapped line
+        const before = k > 0 ? (/(\S+)\s*$/.exec(lines[k - 1]) || ['', ''])[1] : '';
+        const line = `${before} ${lines[k].replace(/^\s*\*(?!\/)/, '')}`;
+        const hit = HISTORY_PATTERNS.find(([re]) => re.test(line));
+        if (hit) return { reason: `history (${hit[1]})`, offset: k };
+    }
+    return null;
+}
+
+export function historySource(file, source) {
+    const syntax = syntaxOf(file);
+    if (!syntax) return [];
+    const warnings = [];
+    for (const c of comments(source, syntax)) {
+        const hit = historyReason(c.text);
+        if (!hit) continue;
+        const excerpt = c.text.split('\n')[hit.offset].trim().slice(0, 120);
+        warnings.push({ file, line: c.line + hit.offset, reason: hit.reason, excerpt });
+    }
+    return warnings;
+}
+
 export function isLanguageFile(file) {
     return LANGUAGE_FILES.some(re => re.test(file));
 }
@@ -249,8 +302,8 @@ export function checkSource(file, source) {
     return findings;
 }
 
-export function checkFiles(files, root, allow = loadAllowlist(root)) {
-    const findings = [];
+function readChecked(files, root, allow, check) {
+    const out = [];
     for (const file of files) {
         if (!syntaxOf(file) || isLanguageFile(file) || SKIPPED.some(re => re.test(file))) continue;
         if (allow.some(re => re.test(file))) continue;
@@ -258,9 +311,17 @@ export function checkFiles(files, root, allow = loadAllowlist(root)) {
         if (!existsSync(full)) continue;
         const data = readFileSync(full);
         if (data.includes(0)) continue;
-        findings.push(...checkSource(file, data.toString('utf8').replace(/\r\n/g, '\n')));
+        out.push(...check(file, data.toString('utf8').replace(/\r\n/g, '\n')));
     }
-    return findings;
+    return out;
+}
+
+export function checkFiles(files, root, allow = loadAllowlist(root)) {
+    return readChecked(files, root, allow, checkSource);
+}
+
+export function historyFiles(files, root, allow = loadAllowlist(root)) {
+    return readChecked(files, root, allow, historySource);
 }
 
 function main() {
@@ -270,8 +331,17 @@ function main() {
         files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 })
             .split('\0').filter(Boolean);
     }
-    const findings = checkFiles(files, root);
+    const allow = loadAllowlist(root);
+    const findings = checkFiles(files, root, allow);
     for (const f of findings) console.log(`${f.file}:${f.line}: ${f.reason}: ${f.excerpt}`);
+    if (process.env.CHECK_COMMENTS_NO_HISTORY !== '1') {
+        const warnings = historyFiles(files, root, allow);
+        for (const w of warnings) console.error(`warning: ${w.file}:${w.line}: ${w.reason}: ${w.excerpt}`);
+        if (warnings.length > 0) {
+            console.error(`${warnings.length} comment(s) look like history (warning only). A comment says why the code `
+                + 'is as it is now; dates, versions and "previously/we fixed" belong in the commit message.');
+        }
+    }
     const reportOnly = process.env.CHECK_COMMENTS_REPORT_ONLY === '1';
     if (findings.length > 0) {
         console.error(`${findings.length} comment(s) not in English. Comments are English only; translations belong in `

@@ -3,7 +3,7 @@
 -- server/settings.lua keeps the values in the table te_jobs_settings and applies them to Config.
 --
 -- A setting comes from config.default.lua + config.lua (file value) and may be overridden in the
--- panel (panel value, wins). Only the keys in EDITABLE can be overridden.
+-- panel or in the admin UI of te_jobs (panel value, wins). Only the keys in EDITABLE can be overridden.
 
 TeJobsRules = {}
 
@@ -144,6 +144,40 @@ function TeJobsRules.apply(fileConfig, panelValues)
     stash.slots = integer(TeJobsRules.STASH_SLOTS.min, TeJobsRules.STASH_SLOTS.max)(stash.slots) or TeJobsRules.STASH_SLOTS.default
     stash.maxWeight = integer(TeJobsRules.STASH_WEIGHT.min, TeJobsRules.STASH_WEIGHT.max)(stash.maxWeight) or TeJobsRules.STASH_WEIGHT.default
     return config, refused
+end
+
+--- Checks all rules sent together. → { [key] = clean value } | nil, reason ('bad_data', 'bad_rule:<key>',
+--- 'bad_default_days'). Stricter than apply: whoever types a value gets told, instead of te_jobs lowering it later.
+function TeJobsRules.checkAll(values)
+    if type(values) ~= 'table' then return nil, 'bad_data' end
+    local clean = {}
+    for _, key in ipairs(TeJobsRules.editableKeys()) do
+        local value = TeJobsRules.check(key, values[key])
+        if value == nil then return nil, ('bad_rule:%s'):format(key) end
+        clean[key] = value
+    end
+    if clean['factionBan.defaultDays'] > clean['factionBan.maxDays'] then return nil, 'bad_default_days' end
+    return clean
+end
+
+--- Equal values; lists (job types) without regard to their order.
+local function same(a, b)
+    if type(a) ~= 'table' or type(b) ~= 'table' then return a == b end
+    if #a ~= #b then return false end
+    local seen = {}
+    for _, v in ipairs(a) do seen[v] = true end
+    for _, v in ipairs(b) do if not seen[v] then return false end end
+    return true
+end
+
+--- What to store per key: { value = v }, or { file = true } for a value equal to the file, so nothing of its own is
+--- stored and a later change in config.lua counts. The panel does the same.
+function TeJobsRules.overrides(fileConfig, clean)
+    local out = {}
+    for key, value in pairs(clean) do
+        out[key] = same(get(fileConfig, key), value) and { file = true } or { value = value }
+    end
+    return out
 end
 
 --- Size of a new stash without own values: slots, maxWeight.

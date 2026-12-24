@@ -24,7 +24,7 @@ werden sie unter **Einstellungen → Server** (`/settings/servers`, nur für Adm
 | Zeitzone der Spiel-Datenbank | Die Zeitzone, in der die Spiel-Datenbank ihre Zeiten schreibt, meist die des Spielservers (`Europe/Berlin`). Leer = die [Systemzeitzone](configuration.de.md#time-zone) des Panels. Das Panel rechnet jede Zeit um, die es dort liest oder schreibt; die Seiten zeigen sie in der Systemzeitzone |
 | Bridge | Adresse (`http://<host>:30120/te_bridge`) und Schlüssel der Resource [te_bridge](bridge.de.md). Jeder Server bekommt einen eigenen Schlüssel; er steht auf dem Spielserver als `te_bridge_key` und wird nie verschickt, beide Seiten signieren damit jede Anfrage; **Schlüssel erzeugen** legt einen an und zeigt ihn einmal. Das Panel sendet an die Bridge des Hauptservers und nimmt Meldungen nur von dessen Bridge an, von dessen Host oder einem **weiteren erlaubten Absender** (Adressen oder Netze, für ein Panel in Docker, hinter NAT oder Proxy: [te_bridge](bridge.de.md#panel-in-docker-hinter-nat-oder-proxy)) |
 | Framework | Meldet te_bridge (ESX, QBCore, Qbox), wenn du **Verbindung testen** drückst; nur lesbar. Bestimmt das Framework-Profil der [Zuordnung der Spiel-Datenbank](game-database.de.md), sofern du dort keins auswählst |
-| Im Spiel erkannt | Meldet te_bridge beim selben Test: je [Integrations-Bereich](bridge-api.de.md#integrationen) (Framework, Inventar, Tanken, Schlüssel …) die Einstellung, das genutzte Skript mit Version und ob der eingebaute Rückfall antwortet und warum. Nur lesbar; geändert wird auf dem Spielserver in `te_bridge/config/config.lua`. Darunter, von einer te_bridge, die das prüft: Resources, die eine neuere te_bridge brauchen, und neuere Releases der laufenden Resources ([Update-Prüfung](configuration.de.md#update-prufung)) |
+| Im Spiel erkannt | Meldet te_bridge beim selben Test: je [Integrations-Bereich](bridge-api.de.md#integrationen) (Framework, Inventar, Tanken, Schlüssel …) die Einstellung, das genutzte Skript mit Version und ob der eingebaute Rückfall antwortet und warum. Nur lesbar; geändert wird auf dem Spielserver in `te_bridge/config/config.lua`. Darunter, von einer te_bridge, die das prüft: Resources, die eine neuere te_bridge brauchen, und neuere Releases der laufenden Resources ([Update-Prüfung](configuration.de.md#update-prufung)); **Updates** im Menü spielt sie ein ([te-Resources aktualisieren](installation.de.md#updating-resources)) |
 
 Passwörter und Schlüssel werden mit `panel.secret-key` verschlüsselt
 ([Konfiguration](configuration.de.md#geheimer-schlussel)). Sie gehen nie zurück an den Browser: Das Formular
@@ -234,6 +234,30 @@ zweiten an, ohne den Hauptserver umzustellen. Unter der Überschrift von **Chara
 Einen anderen Server zum **Hauptserver** zu machen, ändert all das für alle; die Server-Seite fragt vor dem
 Speichern nach.
 
+## Mehrere Server { #mehrere-server }
+
+Ein Panel kann die Rechte eines Live- und eines Testservers führen. Jeder eingerichtete Server mit
+Bridge-Schlüssel darf das Panel aufrufen.
+
+- **Rechte und Einstellungen** gelten auf jedem Server: Tool-, IC-Menü- und FiveM-Gruppen, die Teamliste, der
+  Kick-Filter der Wartung, die Bann-Prüfung beim Verbinden, Banns und Verwarnungen aus dem Staff-Menü,
+  Team-Aktionen.
+- **Spielerdaten** kommen nur vom Hauptserver: Spieler online, Spielzeit, Beitritte und Charaktere, Dienst,
+  Reports, Anti-Cheat-Ereignisse. Solche Meldungen eines anderen Servers nimmt das Panel mit `204` an und
+  verwirft sie, ohne Eintrag unter *Anfragen der Bridge* und ohne Karte im Dashboard.
+- **Wo eine Gruppe gilt**: Jede Tool-, IC-Menü- und FiveM-Gruppe hat *Gilt auf* mit *Allen Servern*
+  (Standard), *Nur Live-Servern*, *Nur Testservern* oder *Ausgewählten Servern*. Auf einem Server außerhalb zählt
+  die Gruppe nicht: eine Tool-Gruppe außerhalb macht das Mitglied dort im Spiel zu keinem Teammitglied, eine
+  IC-Gruppe lässt nur die eigenen IC-Rechte übrig, eine FiveM-Gruppe wird nicht vergeben. Die Standardgruppe
+  gilt immer. Admins und Owner zählen überall. Die Panel-Rechte im Browser ändern sich nicht.
+- **Schalter je Server** (Server-Seite, Karte *Weitere Server*, nicht beim Hauptserver): *Banns prüfen*
+  (Standard an) prüft Panel-Banns und Bann-Umgehung, wenn sich ein Spieler mit diesem Server verbindet;
+  *Team-Aktionen protokollieren* (Standard an) übernimmt die Team-Aktionen dieses Servers ins Protokoll, mit dem
+  Server vermerkt. Der Hauptserver tut immer beides.
+- Der Wartungsmodus gilt nur für den Hauptserver. Eigene Meldungen (Rechte neu laden, Gruppenänderungen,
+  Wartung, Oberflächen-Design) schickt das Panel weiter nur an den Hauptserver; ein anderer Server holt die
+  Rechte, wenn sich ein Spieler verbindet oder einen Charakter lädt, und die Gruppen beim Start von te_bridge.
+
 ## Deploy-Anfragen
 
 Eine Deploy-Anfrage nennt ihren **Quell-** und ihren **Zielserver**: zwei beliebige verschiedene Server
@@ -248,7 +272,7 @@ löschen" hat keine Quelle.
 
 `rsync` nimmt das Panel, wenn der Panel-Rechner es hat (nie, wenn das Panel direkt unter Windows läuft) und
 jeder per SSH erreichte Server es anbietet: Das Panel fragt einen solchen Server einmal (`rsync --version` über
-SSH, die Antwort gilt zehn Minuten), ein Spielserver unter Windows zählt nie. Sonst kopiert das Panel den Pfad
+SSH, die Antwort gilt zehn Minuten), ein Spielserver unter Windows zählt nie. Verglichen wird der Inhalt der Dateien, nicht Größe und Zeit. Sonst kopiert das Panel den Pfad
 selbst, Datei für Datei per SFTP oder über seinen lokalen Dateizugriff, auf denselben Wegen wie in der Tabelle:
 Das Ergebnis ist gleich (Dateien, die nur das Ziel hat, bleiben; Symlinks bleiben Symlinks), nur wird jede Datei
 neu geschrieben, statt unveränderte zu überspringen, große Pfade dauern also länger. Dateien jeder Größe gehen

@@ -55,6 +55,24 @@ local function firstPresent(columns, candidates)
     return nil
 end
 
+--- Column the running garage script reads the garage from (area garage), else the first one the table has.
+local function garageColumn(own)
+    local provider = Integrations.get("garage")
+    return firstPresent(own, { provider and provider.garageColumn or false, table.unpack(GARAGE_COLUMNS) })
+end
+
+--- withSchema for a write of the garage: a garage script adds its column on its first start, which can be after the
+--- names were read; without it the vehicle would land in a column that script never looks at.
+local function withGarageColumn(cb)
+    withSchema(function(columns)
+        local spec, provider = vehicleSchema(), Integrations.get("garage")
+        local wanted = provider and provider.garageColumn
+        if not columns or not spec or not wanted or columns[spec.table][wanted] then return cb(columns) end
+        schema = nil
+        withSchema(cb)
+    end)
+end
+
 local function affected(result)
     if type(result) == "number" then return result end
     if type(result) == "table" then return tonumber(result.affectedRows) or 0 end
@@ -100,7 +118,23 @@ local function status(spec, stored)
     return "out"
 end
 
---- cb(list) with { plate, model, type, status = stored|out|impound, garage, impoundReason, position }
+--- cb(list) with { plate, model, type, status = stored|out|impound, garage, place, impoundReason, position }
+--- Lets the garage script say where a stored or impounded vehicle can be collected: a vehicle without a garage of
+--- that script may still be offered in some or all of its garages, which the raw column cannot tell. Sets
+--- entry.place (text for the player) and, when the script names one, entry.garage. Global for the tests.
+function Vehicles_describe(entry, row)
+    if entry.status == "out" then return entry end
+    local handled, where = Integrations.call("garage", "describeVehicle", {
+        plate = entry.plate, type = entry.type, status = entry.status, garage = row.garage,
+        legacyGarage = row.legacyGarage, legacyJob = row.legacyJob, impoundGarage = row.impoundGarage,
+    })
+    if handled and type(where) == "table" then
+        if type(where.garage) == "string" and where.garage ~= "" then entry.garage = where.garage end
+        if type(where.place) == "string" and where.place ~= "" then entry.place = where.place end
+    end
+    return entry
+end
+
 local function getOwnedVehicles(characterId, cb)
     withSchema(function(columns)
         local spec = vehicleSchema()
@@ -115,7 +149,13 @@ local function getOwnedVehicles(characterId, cb)
             if column and own[column] then select[#select + 1] = ("v.%s AS %s"):format(quote(column), alias) end
         end
         optional(spec.type, "vehicleType")
-        optional(firstPresent(own, GARAGE_COLUMNS), "garage")
+        local column = garageColumn(own)
+        optional(column, "garage")
+        -- the framework's own column next to a garage script's: vehicles other scripts add name their garage only there
+        for _, other in ipairs({ "garage", "parking" }) do
+            if other ~= column and own[other] then optional(other, "legacyGarage") break end
+        end
+        optional("job", "legacyJob")
         optional("model_name", "modelName")
         optional("vehiclename", "vehicleName")
         optional(spec.model, "model")
@@ -124,6 +164,7 @@ local function getOwnedVehicles(characterId, cb)
         local impound = columns.impound_records
         if impound and impound.plate and impound.reason then
             select[#select + 1] = "ir.reason AS impoundReason"
+            if impound.garage_id then select[#select + 1] = "ir.garage_id AS impoundGarage" end
             joins[#joins + 1] = ("LEFT JOIN impound_records ir ON ir.plate = v.%s"):format(quote(spec.plate))
         end
         local parking = columns.vehicle_parking
@@ -140,7 +181,7 @@ local function getOwnedVehicles(characterId, cb)
                 local ok, props = pcall(json.decode, row.props or "")
                 props = ok and props or nil
                 local vehicleStatus = status(spec, row.stored)
-                list[#list + 1] = {
+                local entry = {
                     plate         = row.plate or "",
                     model         = modelName(row, props),
                     type          = row.vehicleType or "car",
@@ -150,17 +191,34 @@ local function getOwnedVehicles(characterId, cb)
                     position      = (vehicleStatus == "out" and row.posX)
                         and { x = tonumber(row.posX), y = tonumber(row.posY), z = tonumber(row.posZ) } or nil,
                 }
+                Vehicles_describe(entry, row)
+                list[#list + 1] = entry
             end
             cb(list)
         end)
     end)
 end
 
---- Adds a vehicle to the character loaded by `src`, stored in its garage.
---- data = { plate, props (table), model, type, garage, nickname }. cb(ok, err)
+--- Properties of a new vehicle with what the caller left out. Without stored colours the game rolls new ones each
+--- time the vehicle is created (preview, every take-out), so a row always gets some (VehicleLook). Extras and livery
+--- stay with the caller: which ones a model has only a client can tell.
+local function newVehicleProps(data)
+    local props = {}
+    for key, value in pairs(data.props or { model = data.model, plate = data.plate }) do props[key] = value end
+    VehicleLook.complete(props)
+    local defaults = { dirtLevel = 0.0, fuelLevel = 100.0, bodyHealth = 1000.0, engineHealth = 1000.0, tankHealth = 1000.0 }
+    for key, value in pairs(defaults) do
+        if props[key] == nil then props[key] = value end
+    end
+    return props
+end
+
+--- Adds a vehicle to the character loaded by `src`, stored in its garage. Missing colours and condition are filled in.
+--- data = { plate, props (table), model, type, garage, nickname }; garage goes into the column the running garage
+--- script reads. cb(ok, err)
 local function addOwnedVehicle(src, data, cb)
     cb = cb or function() end
-    withSchema(function(columns)
+    withGarageColumn(function(columns)
         local spec = vehicleSchema()
         local owner = Framework.call("vehicleOwnerValues", src)
         if not columns or not spec then return cb(false, "no framework or vehicle table") end
@@ -176,10 +234,10 @@ local function addOwnedVehicle(src, data, cb)
         end
         for column, value in pairs(owner) do put(column, value) end
         put(spec.plate, data.plate)
-        put(spec.props, json.encode(data.props or { model = data.model, plate = data.plate }))
+        put(spec.props, json.encode(newVehicleProps(data)))
         put(spec.stored, spec.storedValue)
-        put(spec.type, data.type)
-        put(firstPresent(own, GARAGE_COLUMNS), data.garage)
+        put(spec.type or "type", data.type)
+        put(garageColumn(own), data.garage)
         put(spec.model, data.model)
         put("hash", data.model and GetHashKey(data.model) or nil)
         put("model_name", data.model)
@@ -244,7 +302,7 @@ end
 local function getGarageNames(cb)
     withSchema(function(columns)
         local spec = vehicleSchema()
-        local column = columns and spec and firstPresent(columns[spec.table], GARAGE_COLUMNS)
+        local column = columns and spec and garageColumn(columns[spec.table])
         if not column then return cb({ column = nil, names = {} }) end
         Db.query(
             ("SELECT DISTINCT %s AS g FROM %s WHERE %s IS NOT NULL AND %s <> '' ORDER BY g LIMIT 200")

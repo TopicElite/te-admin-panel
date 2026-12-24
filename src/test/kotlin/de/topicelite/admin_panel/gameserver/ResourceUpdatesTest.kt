@@ -57,4 +57,17 @@ class ResourceUpdatesTest {
         assertEquals(RunningResource("te_jobs", "1.0.0", "1.1.0", false), checked!!.single())
         assertEquals(checked, RunningResources.read(RunningResources.write(checked)))
     }
+
+    @Test
+    fun `the folder of a resource is kept only as a plain relative path`() {
+        val list = RunningResources.fromHealth(
+            listOf(
+                mapOf("name" to "te_garage", "folder" to "[te]/te_garage"),
+                mapOf("name" to "evil", "folder" to "../../etc"),
+                mapOf("name" to "abs", "folder" to "C:/x"),
+                mapOf("name" to "old"),
+            ),
+        )!!.associate { it.name to it.folder }
+        assertEquals(mapOf("te_garage" to "[te]/te_garage", "evil" to null, "abs" to null, "old" to null), list)
+    }
 }

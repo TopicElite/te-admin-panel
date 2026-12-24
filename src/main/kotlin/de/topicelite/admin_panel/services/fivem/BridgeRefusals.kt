@@ -18,8 +18,6 @@ enum class BridgeRefusalReason : Translatable {
     CLOCK_SKEW,
     /** Nonce already seen. */
     REPLAY,
-    /** A valid request of a server that is not the main server (expected for test servers). */
-    NOT_MAIN_SERVER,
     /** Signed with a key that belongs to no configured server. */
     UNKNOWN_KEY;
 
@@ -75,14 +73,11 @@ class BridgeRefusals {
     fun openOriginRefusal(serverKey: String): BridgeRefusal? =
         lastRefusal(serverKey)?.takeIf { it.reason == BridgeRefusalReason.ORIGIN && stillOpen(serverKey, it) }
 
-    /**
-     * Refusals of the last [RECENT] that need a person: not answered by an admitted request since, and not
-     * [NOT_MAIN_SERVER][BridgeRefusalReason.NOT_MAIN_SERVER] (a test server's bridge is expected to get it).
-     */
+    /** Refusals of the last [RECENT] that need a person: not answered by an admitted request since. */
     fun open(): List<OpenBridgeRefusal> {
         val since = utcNow().minus(RECENT)
         val perServer = refused.entries
-            .filter { (key, refusal) -> refusal.reason != BridgeRefusalReason.NOT_MAIN_SERVER && refusal.at.isAfter(since) && stillOpen(key, refusal) }
+            .filter { (key, refusal) -> refusal.at.isAfter(since) && stillOpen(key, refusal) }
             .map { (key, refusal) -> OpenBridgeRefusal(key, refusal) }
         val unknown = unknownKey?.takeIf { it.at.isAfter(since) }?.let { OpenBridgeRefusal(null, it) }
         return (perServer + listOfNotNull(unknown)).sortedByDescending { it.refusal.at }

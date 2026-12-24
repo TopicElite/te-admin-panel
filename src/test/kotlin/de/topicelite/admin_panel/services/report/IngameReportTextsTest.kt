@@ -1,7 +1,9 @@
 package de.topicelite.admin_panel.services.report
 
+import de.topicelite.admin_panel.discord.texts.BotTexts
 import de.topicelite.admin_panel.entities.IngameReportPlayer
 import de.topicelite.admin_panel.entities.IngameReportShot
+import de.topicelite.admin_panel.i18n.PanelLanguage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -11,6 +13,8 @@ import kotlin.test.assertTrue
 
 /** Text logic of `/report`: above all, that no mention reaches the internal thread. */
 class IngameReportTextsTest {
+
+    private val bot = BotTexts.fixed(PanelLanguage.GERMAN)
 
     @Test
     fun `defuse macht Erwaehnungen unwirksam`() {
@@ -28,8 +32,8 @@ class IngameReportTextsTest {
 
     @Test
     fun `validateTopic verlangt mindestens fuenf Zeichen`() {
-        assertNotNull(IngameReportTexts.validateTopic("abc"))
-        assertNull(IngameReportTexts.validateTopic("abcde"))
+        assertNotNull(IngameReportTexts.validateTopic("abc", bot))
+        assertNull(IngameReportTexts.validateTopic("abcde", bot))
     }
 
     @Test
@@ -47,9 +51,9 @@ class IngameReportTextsTest {
         assertEquals("+3 m", IngameReportTexts.signedMeters(2.6))
         assertEquals("−8 m", IngameReportTexts.signedMeters(-8.0))
         assertEquals("±0 m", IngameReportTexts.signedMeters(0.2))
-        assertEquals("Fahrer", IngameReportTexts.seatLabel(-1))
-        assertEquals("Sitz 3", IngameReportTexts.seatLabel(1))
-        assertNull(IngameReportTexts.seatLabel(null))
+        assertEquals("Fahrer", IngameReportTexts.seatLabel(-1, bot))
+        assertEquals("Sitz 3", IngameReportTexts.seatLabel(1, bot))
+        assertNull(IngameReportTexts.seatLabel(null, bot))
     }
 
     @Test
@@ -57,11 +61,12 @@ class IngameReportTextsTest {
         val p = IngameReportPlayer(serverId = 87, discordId = 193000000000000441, fivemName = "tony", charName = "Tony Ricci",
             job = "LSPD", jobGrade = "Officer", distance = 9.0, heightDiff = 0.0, weapon = "Pistole",
             screenshotStatus = IngameReportShot.TIMEOUT)
-        val block = IngameReportTexts.playerBlock(p, "tonyr")
+        val block = IngameReportTexts.playerBlock(p, "tonyr", bot)
         assertTrue(block.contains("`193000000000000441`"))
         assertFalse(block.contains("<@"))
         assertTrue(block.length <= IngameReportTexts.PLAYER_BLOCK_MAX)
         assertTrue(block.contains("Zeitüberschreitung"))
+        assertTrue(IngameReportTexts.playerBlock(p, "tonyr", BotTexts.fixed(PanelLanguage.ENGLISH)).contains("timed out"))
     }
 
     @Test

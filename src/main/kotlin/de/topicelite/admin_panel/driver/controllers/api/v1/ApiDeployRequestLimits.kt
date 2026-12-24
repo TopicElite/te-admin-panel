@@ -20,14 +20,14 @@ class ApiDeployRequestLimits(
     fun check(principal: ApiPrincipal, newRequests: String) {
         rateLimiter.tryAcquire("create:${principal.tokenId}", ApiTokenRateLimiter.CREATES_PER_HOUR, ApiV1.HOUR_SECONDS)?.let { retry ->
             throw ApiV1.rateLimited(retry,
-                "Höchstens ${ApiTokenRateLimiter.CREATES_PER_HOUR} $newRequests je Stunde und Token. In $retry s erneut versuchen.")
+                "At most ${ApiTokenRateLimiter.CREATES_PER_HOUR} $newRequests per hour and token. Try again in $retry s.")
         }
         val open = deployRequestRepository.countByCreatedBy_IdAndStatusAndCreatedViaTokenIdIsNotNull(
             principal.webUserId, DeployRequestStatus.PENDING,
         )
         if (open >= MAX_OPEN_API_REQUESTS) {
             throw ApiRequestException(409, "TOO_MANY_OPEN",
-                "Du hast schon $open offene Anfragen über API-Tokens (höchstens $MAX_OPEN_API_REQUESTS). Warte auf die Freigabe oder ziehe im Panel welche zurück.")
+                "You already have $open open requests from API tokens (at most $MAX_OPEN_API_REQUESTS). Wait for the approval or withdraw some in the panel.")
         }
     }
 

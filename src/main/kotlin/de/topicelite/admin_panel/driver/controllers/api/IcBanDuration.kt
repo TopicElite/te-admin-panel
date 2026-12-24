@@ -18,8 +18,8 @@ sealed interface IcBanDuration {
 
         fun parse(minutes: Int?): IcBanDuration = when {
             minutes == null -> Permanent
-            minutes < 1 -> Invalid("Die Dauer muss mindestens 1 Minute sein.")
-            minutes > MAX_MINUTES -> Invalid("Die Dauer ist zu lang — ohne Dauer wird permanent gebannt.")
+            minutes < 1 -> Invalid("The duration must be at least 1 minute.")
+            minutes > MAX_MINUTES -> Invalid("The duration is too long. Without a duration the ban is permanent.")
             else -> Temporary(minutes)
         }
     }

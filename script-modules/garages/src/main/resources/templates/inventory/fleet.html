@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{garages.fleet.page-title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+    <main class="container" id="content">
+        <div th:if="${success}" class="success-banner"><span class="icon">&#10003;</span><span th:text="${success}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+        <div th:if="${error}" class="error-banner"><span class="icon">&#9888;</span><span th:text="${error}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+
+        <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;">
+            <div>
+                <h1 th:text="#{garages.fleet.title}">Fraktionsflotte (te_garage)</h1>
+                <p class="page-desc"><span th:text="#{garages.fleet.desc}">Fahrzeuge, die der Fraktion gehören (owner = job:&lt;name&gt;) — ein Eintrag ist genau ein Fahrzeug.</span>
+                    <a href="/fivem/garages" th:text="#{garages.fleet.garages-link}">Die Garagen selbst stehen unter Garagen.</a></p>
+            </div>
+            <button type="button" class="btn btn-primary" data-open-modal="addModal" th:disabled="${#lists.isEmpty(jobGarages) or !fleetSupported}" th:text="#{garages.fleet.add}">+ Fahrzeuge anlegen</button>
+        </div>
+
+        <!-- The page writes straight into the game database without draft or deploy. This belongs at the
+             top, not in the small print: deleting here deletes a real vehicle. -->
+        <div class="error-banner" style="align-items:flex-start;">
+            <span class="icon">&#9888;</span>
+            <span><b th:text="#{garages.fleet.live.title}">Diese Seite wirkt sofort.</b> <span th:text="#{garages.fleet.live.text}">Anlegen, Ändern, Verlegen und Löschen schreiben direkt in die
+                Fahrzeugtabelle des Servers, mit dem dieses Panel verbunden ist — es gibt hier keinen Entwurf und keine
+                Deploy-Anfrage. Ein Neustart von te_garage ist nicht nötig, die Garagen lesen den Bestand
+                bei jedem Öffnen frisch.</span></span>
+        </div>
+
+        <div th:unless="${fleetSupported}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span><b th:text="#{garages.fleet.not-set-up.title}">te_garage ist auf diesem Server nicht eingerichtet.</b> <span th:text="#{garages.fleet.not-set-up.text}">Die Spalten
+                owner und min_grade der Fahrzeugtabelle fehlen — te_garage legt sie beim Start an.
+                Solange sie fehlen, gibt es hier keine Fraktionsflotte und Anlegen ist gesperrt.</span></span>
+        </div>
+
+        <div th:unless="${dbReachable}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{garages.fleet.db-down}">FiveM-Datenbank nicht erreichbar — die Liste ist deshalb leer, das heißt nicht, dass es keine Fahrzeuge gibt.</span>
+        </div>
+
+        <!-- Why "Add vehicles" is off -->
+        <div th:if="${#lists.isEmpty(jobGarages) and fleetSupported}" class="info-banner" data-no-job-garage>
+            <span class="icon">&#8505;</span>
+            <span><span th:text="#{garages.fleet.no-garage}">Im Panel gibt es noch keine Fraktionsgarage, ein Fahrzeug hätte also keinen Platz. Zuerst eine anlegen unter</span> <a href="/fivem/garages" th:text="#{garages.list.heading}">Garagen</a>.</span>
+        </div>
+
+        <!-- Overview per job -->
+        <div class="panel-card panel-card--padded" style="margin-bottom: 20px;" th:if="${!#lists.isEmpty(summary)}">
+            <h2 class="t-body t-muted" style="margin:0 0 12px;text-transform:uppercase;" th:text="#{garages.fleet.summary}">Bestand je Fraktion</h2>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <a th:each="s : ${summary}" th:href="@{/fivem/fleet(job=${s.jobName})}"
+                   style="text-decoration:none;padding:10px 14px;border-radius: var(--radius-md);border:1px solid color-mix(in srgb, var(--overlay-base) 10%, transparent);min-width:150px;"
+                   th:classappend="${filterJob == s.jobName} ? 'selected-group-item' : 'group-item'">
+                    <div style="font-weight:600;" th:text="${s.jobName}"></div>
+                    <div class="t-meta t-muted">
+                        <span th:text="#{garages.fleet.summary.total(${s.total})}"></span> ·
+                        <span th:text="#{garages.fleet.summary.stored(${s.stored})}"></span>
+                        <span th:if="${s.out > 0}" style="color:var(--accent-orange);" th:text="' · ' + #{garages.fleet.summary.out(${s.out})}"></span>
+                        <span th:if="${s.impounded > 0}" class="t-bad" th:text="' · ' + #{garages.fleet.summary.impounded(${s.impounded})}"></span>
+                    </div>
+                </a>
+            </div>
+        </div>
+
+        <!-- Filter -->
+        <div class="panel-card panel-card--padded" style="margin-bottom: 20px;">
+            <form th:action="@{/fivem/fleet}" method="get" class="filter-bar filter-bar--flush">
+                <div><label for="fleet-job" class="form-label" th:text="#{garages.fleet.col.job}">Fraktion</label>
+                    <input id="fleet-job" type="text" name="job" class="form-input" th:value="${filterJob}" list="jobNames" th:placeholder="#{garages.fleet.filter.all}" style="width:200px;"/></div>
+                <div><label for="garage-id" class="form-label" th:text="#{garages.fleet.col.garage}">Garage</label>
+                    <select id="garage-id" name="garageId" class="form-input" style="width:260px;">
+                        <option value="" th:text="#{garages.fleet.filter.all}">alle</option>
+                        <option th:each="g : ${jobGarages}" th:value="${g.garageKey}" th:selected="${filterGarage == g.garageKey}"
+                                th:text="${g.label + ' (' + g.garageKey + ')'}"></option>
+                    </select></div>
+                <div class="filter-bar__actions">
+                    <button type="submit" class="btn btn-primary" th:text="#{garages.fleet.filter.apply}">Filtern</button>
+                    <a href="/fivem/fleet" class="btn" th:text="#{garages.fleet.filter.reset}">Zurücksetzen</a>
+                </div>
+            </form>
+        </div>
+
+        <div th:replace="~{fragments/fleet :: table}"></div>
+    </main>
+
+    <th:block th:replace="~{fragments/fleet :: modals}"></th:block>
+    <datalist id="jobNames"><option th:each="j : ${jobNames}" th:value="${j.name}" th:label="${#strings.isEmpty(j.label) ? j.name : j.label + ' (' + j.name + ')'}"></option></datalist>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/table-sort.js}"></script>
+    <script th:src="@{/js/garage-fleet.js}"></script>
+</body>
+</html>

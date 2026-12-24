@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40" width="160" height="40">
+  <!-- Neutral sample logo for the TE UI preview page only. -->
+  <g fill="none" stroke="#f0f1ef" stroke-width="2" stroke-linejoin="round">
+    <path d="M20 3 35 11.5v17L20 37 5 28.5v-17Z"/>
+    <path d="M20 3v34M5 11.5l30 17M35 11.5l-30 17" stroke-opacity=".35"/>
+  </g>
+  <circle cx="20" cy="20" r="4" fill="#f0f1ef"/>
+  <g fill="#f0f1ef" font-family="Fira Sans, DM Sans, sans-serif" font-size="17" font-weight="600" letter-spacing=".5">
+    <text x="46" y="26">Sample</text>
+  </g>
+  <rect x="113" y="14" width="40" height="13" rx="2" fill="none" stroke="#f0f1ef" stroke-opacity=".5"/>
+  <text x="133" y="24" text-anchor="middle" fill="#f0f1ef" fill-opacity=".7" font-family="Fira Mono, monospace" font-size="9">LOGO</text>
+</svg>

@@ -37,11 +37,11 @@ class BridgeRefusalsTest {
     }
 
     @Test
-    fun `not the main server is no card, a changed server starts over`() {
+    fun `a clock refusal is no origin refusal, a changed server starts over`() {
         val refusals = BridgeRefusals()
-        refusals.refused("dev", "198.51.100.2", BridgeRefusalReason.NOT_MAIN_SERVER, "/api/fivem/player/join")
+        refusals.refused("dev", "198.51.100.2", BridgeRefusalReason.CLOCK_SKEW, "/api/fivem/player/join")
         refusals.refusedUnknownKey("203.0.113.5", "/api/fivem/player/join")
-        assertEquals(listOf(null), refusals.open().map { it.serverKey }, "only the unknown key needs a person")
+        assertEquals(setOf("dev", null), refusals.open().map { it.serverKey }.toSet())
         assertNull(refusals.openOriginRefusal("dev"))
 
         refusals.refused("live", "172.21.0.1", BridgeRefusalReason.ORIGIN, "/x")
@@ -78,23 +78,25 @@ class BridgeRefusalsTest {
         assertEquals("172.21.0.1", refusals.lastAdmitted("live")?.address)
         assertNull(refusals.openOriginRefusal("live"))
 
-        val notMain = send(filter, "198.51.100.20", "dev-key")
-        assertEquals(403, notMain.status)
-        assertTrue(notMain.contentAsString.contains("NOT_MAIN_SERVER"))
-        assertEquals(BridgeRefusalReason.NOT_MAIN_SERVER, refusals.lastRefusal("dev")?.reason)
+        // Another server is admitted with its own key; the route decides what it may do (BridgeRouteKindInterceptor)
+        val chain = MockFilterChain()
+        assertEquals(200, send(filter, "198.51.100.20", "dev-key", chain).status)
+        assertNull(refusals.lastRefusal("dev"))
+        assertEquals("dev", chain.request!!.getAttribute(FiveMApiKeyFilterService.SERVER_ATTRIBUTE))
+        assertEquals(dev, chain.request!!.getAttribute(FiveMApiKeyFilterService.SERVER_ENTITY_ATTRIBUTE))
 
         assertEquals(401, send(filter, "203.0.113.5", "guess").status)
         assertEquals("203.0.113.5", refusals.lastUnknownKey()?.address)
     }
 
-    private fun send(filter: FiveMApiKeyFilterService, address: String, key: String): MockHttpServletResponse {
+    private fun send(filter: FiveMApiKeyFilterService, address: String, key: String, chain: MockFilterChain = MockFilterChain()): MockHttpServletResponse {
         val headers = BridgeSignature.headers(key, "GET", "/api/fivem/players", ByteArray(0), Instant.now().epochSecond)
         val request = MockHttpServletRequest("GET", "/api/fivem/players").apply {
             remoteAddr = address
             headers.forEach { (name, value) -> addHeader(name, value) }
         }
         val response = MockHttpServletResponse()
-        filter.doFilter(request, response, MockFilterChain())
+        filter.doFilter(request, response, chain)
         return response
     }
 }

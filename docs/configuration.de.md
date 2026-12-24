@@ -27,6 +27,8 @@ Optional:
 | Property | Umgebungsvariable | Standard | Zweck |
 |---|---|---|---|
 | `panel.data-dir` | `PANEL_DATA_DIR` | `data` (Docker: `/data`) | Ordner für Dateien, die das Panel selbst schreibt: `setup-code`, `recover`, `ssh/` (bestätigte Host-Keys), `branding/` (hochgeladene Bilder) |
+| `panel.install` | `PANEL_INSTALL` | leer (Docker-Image: `docker`) | Wie das Panel installiert ist. `docker` lässt die Update-Karte die `docker compose`-Befehle zum Kopieren zeigen statt der JAR-Schritte; setzt das Image, nicht ändern |
+| `panel.app-dir` | `PANEL_APP_DIR` | setzt `start.sh`/`start.ps1` | Ordner für die JARs von [Panel-Updates](installation.de.md#panel-update); `start.sh` und `start.ps1` setzen ihn zusammen mit `PANEL_LAUNCHER` und `PANEL_LAUNCHER_JAR`, die beiden nicht ändern |
 | `panel.recover` | `PANEL_RECOVER` | `false` | `true` gibt bei diesem Start einen neuen Einrichtungs-Code aus ([Wiederherstellung](owner-and-permissions.de.md#wiederherstellung)) |
 | `panel.session-cookie` | `PANEL_SESSION_COOKIE` | leer | Name des Sitzungs-Cookies; leer = einmal je Installation gewählt und in ihrer Datenbank gemerkt, damit sich zwei Panels unter einem Host-Namen nicht abmelden ([Installation](installation.de.md#mehrere-panels-auf-einem-host)) |
 | `panel.trusted-proxies` | `PANEL_TRUSTED_PROXIES` | leer (nur Loopback) | Reverse Proxies, deren Eintrag in `X-Forwarded-For` das Panel neben Loopback glaubt: IP-Adressen oder Netze (`172.28.0.10`, `fd00::/8`) oder `gateway` (das Gateway des Panel-Containers, für einen Proxy auf dem Host), durch Kommas getrennt, beim Start gelesen. Ein Proxy-Container: nur seine feste Adresse, nie sein Netz. Nötig, wenn der Proxy das Panel von einer anderen Adresse aus erreicht, z. B. in Docker ([Client-Adresse](security.de.md#client-adresse)) |
@@ -113,6 +115,8 @@ Der Reiter **Betrieb** enthält Grenzen und Aufbewahrungsfristen:
 | `ic-menu.all-rights-group` | leer | FiveM-Gruppe (ACE-Gruppenname, z. B. `superadmin`), deren Mitglieder jede Rechteprüfung des IC-Menüs bestehen, auch außer Dienst, und daraus bannen und verwarnen dürfen. Leer = keine solche Gruppe. Eine Installation, die schon vor dieser Einstellung lief, behält `superadmin` |
 | `update-check.enabled` | an | Nach neuen Panel-Versionen suchen ([Update-Prüfung](#update-prufung)) |
 | `update-check.repository` | `TopicElite/te-admin-panel` | GitHub-Repository (`owner/name`), dessen Releases geprüft werden; nur für einen Fork mit eigenen Releases ändern |
+| `update-panel.mode` | aus | Panel-Updates mit einem Klick, nur JAR-Installationen über `start.sh`/`start.ps1`: aus, per Klick des Owners oder zusätzlich Patch-Releases von selbst ([Panel-Update](installation.de.md#panel-update)) |
+| `update-panel.hour` | 4 | Stunde (Systemzeitzone) für automatische Patch-Updates des Panels |
 | `docs.website-url` | `https://topicelite.github.io/te-admin-panel/` | Adresse dieser Doku-Website. Das Handbuch zeigt das Panel selbst unter `/docs`, die Links zu Administration und Entwicklung führen hierher. Nur ändern, wenn du die Doku selbst hostest |
 
 Der Reiter **Item-Bilder** legt fest, wo Item-Bilder liegen: im Panel, auf deinem eigenen Webserver oder in
@@ -269,6 +273,30 @@ keinen Link. Das Projekt liefert keine Rechtstexte mit: Verlinke deine eigenen.
 > Item-Bilder kommen aus der Quelle, die im Reiter **Item-Bilder** gewählt ist ([Item-Bilder](items.de.md#item-bilder)):
 > Bei der Quelle „Panel“ liefert das Panel sie unter `/item-images/<Datei>` ohne Anmeldung aus, beim „eigenen
 > Webserver“ lädt der Browser sie von diesem Server — nenne ihn in deiner Erklärung.
+
+## Spiel-Oberfläche { #game-ui }
+
+**Einstellungen → Spiel-Oberfläche** (`/settings/game-ui`, Admins) legt das Aussehen der Oberflächen im Spiel fest,
+die te_bridge und die darauf aufbauenden Resources zeigen. Jedes Feld ist freiwillig: leer (oder „Nicht gesetzt“)
+behält te_bridge seinen eigenen Wert — `ui` in seiner Config, sonst den Standard.
+
+| Schlüssel | Werte | Standard in te_bridge |
+|---|---|---|
+| `game-ui.accent` | Farbe `#rrggbb` (Textfeld mit Farbfeld daneben; **Panel-Akzent übernehmen** übernimmt die Markierungsfarbe des Panels) | `#9fb0c6` |
+| `game-ui.font` | `fira` oder `dm-sans` | `fira` |
+| `game-ui.corners` | `sharp` (eckig) oder `rounded` (abgerundet) | `sharp` |
+| `game-ui.motion` | `normal`, `reduced` (kurze Überblendungen statt Bewegung) oder `off` | `normal` |
+| `game-ui.glow` | `off` oder `on` | `off` |
+| `game-ui.surface` | `opaque` (deckend) oder `translucent` (durchscheinend) | `opaque` |
+| `game-ui.logo` | vollständige `https://`-Adresse oder der bloße Name einer Datei im Ordner `ui/logo/` von te_bridge (`png`, `jpg`, `jpeg`, `webp`, `svg`) | kein Logo |
+| `game-ui.scale` | Zahl von `0.75` bis `1.5` | `1` |
+| `game-ui.currency` | ISO-4217-Code wie `EUR` | `USD` |
+| `game-ui.number-locale` | Sprachkennung wie `de-DE` | die Sprache der Resource |
+| `game-ui.interaction` | `auto` (Target-Skript, wenn eines läuft, sonst Tasten-Hinweis), `target` (genauso) oder `prompt` (immer `[E] …`, auch neben ox_target/qb-target) — wie Spieler Interaktionspunkte benutzen, [Interaktion](bridge.de.md#interaction) | `auto` |
+
+te_bridge holt die Werte beim Start, direkt nach jeder Änderung hier und zur Sicherheit alle 10 Minuten; eine
+Änderung kommt also ohne Neustart im Spiel an. Ein Logo von einer Web-Adresse lädt das Spiel der Spieler; nenne den
+Host in deiner Datenschutzerklärung.
 
 ## Einstellungen aus der Umgebung vorbelegen
 

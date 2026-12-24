@@ -285,7 +285,7 @@
             style: fieldValue(form, 'dialogButtonStyle') || 'PRIMARY'
         }];
         if (fieldValue(form, 'dialogFallback')) {
-            buttons.push({ label: 'Als Buttons anzeigen', emoji: '', style: 'SECONDARY' });
+            buttons.push({ label: TEI18n.t('js.discord-admin.preview.show-as-buttons'), emoji: '', style: 'SECONDARY' });
         }
         return buttons;
     }
@@ -300,7 +300,7 @@
             style: fieldValue(form, 'buttonStyle') || 'SUCCESS'
         }];
         if (fieldValue(form, 'rulesEnabled') && fieldValue(form, 'rulesFallback')) {
-            buttons.push({ label: 'Formular lädt nicht?', emoji: '', style: 'SECONDARY' });
+            buttons.push({ label: TEI18n.t('js.discord-admin.preview.form-not-loading'), emoji: '', style: 'SECONDARY' });
         }
         return buttons;
     }
@@ -478,25 +478,25 @@
             root.appendChild(el('p', 'dc-empty', TEI18n.t('js.discord-admin.preview.rules-off')));
             return;
         }
-        var box = modalShell(trimmedField(form, 'rulesTitle') || 'Server-Regeln');
+        var box = modalShell(trimmedField(form, 'rulesTitle') || TEI18n.t('js.discord-admin.preview.rules-title'));
         var text = trimmedField(form, 'rulesText');
         box.appendChild(text ? textBlock(text, ctx) : el('p', 'dc-empty', TEI18n.t('js.discord-admin.preview.no-rules-text')));
-        box.appendChild(modalField('Bestätigung'));
-        box.appendChild(modalLine('☐ ' + (trimmedField(form, 'rulesCheckboxText') || 'Ich akzeptiere die Regeln.')));
+        box.appendChild(modalField(TEI18n.t('js.discord-admin.preview.confirmation')));
+        box.appendChild(modalLine('☐ ' + (trimmedField(form, 'rulesCheckboxText') || TEI18n.t('js.discord-admin.preview.rules-accept'))));
         appendRulesQuestion(form, box);
         modalFooter(box);
         root.appendChild(box);
     }
 
-    // Radio buttons (plus "Keine") or checkboxes while they fit, otherwise a select list.
+    // Radio buttons (plus "None") or checkboxes while they fit, otherwise a select list.
     function appendRoleChoices(box, roles, unique) {
-        var names = roles.map(function (r) { return (r.label || '').trim() || r.roleName || 'Rolle'; });
+        var names = roles.map(function (r) { return (r.label || '').trim() || r.roleName || TEI18n.t('js.discord-admin.preview.sample.role'); });
         if (unique && roles.length + 1 <= RADIO_MAX) {
-            names.concat(['Keine']).forEach(function (n) { box.appendChild(modalLine('○ ' + n)); });
+            names.concat([TEI18n.t('js.discord-admin.preview.none')]).forEach(function (n) { box.appendChild(modalLine('○ ' + n)); });
         } else if (!unique && roles.length <= CHECKBOX_MAX) {
             names.forEach(function (n) { box.appendChild(modalLine('☐ ' + n)); });
         } else {
-            box.appendChild(modalLine('▾ ' + (unique ? 'Keine Rolle' : 'Keine Rollen') + ' — ' +
+            box.appendChild(modalLine('▾ ' + TEI18n.t(unique ? 'js.discord-admin.preview.placeholder-one' : 'js.discord-admin.preview.placeholder-many') + ' — ' +
                 TEI18n.t(unique ? 'js.discord-admin.preview.select-one' : 'js.discord-admin.preview.select-many', names.length)));
         }
     }
@@ -505,11 +505,11 @@
         root.textContent = '';
         var roles = savedButtons(form);
         var unique = (fieldValue(form, 'mode') || '') === 'DIALOG_UNIQUE';
-        var box = modalShell(trimmedField(form, 'dialogTitle') || 'Rollen anpassen');
+        var box = modalShell(trimmedField(form, 'dialogTitle') || TEI18n.t('js.discord-admin.preview.role-dialog-title'));
         var hint = trimmedField(form, 'dialogDescription') || (unique
-            ? 'Wähle eine Rolle – oder „Keine“, um die Rolle abzugeben.'
-            : 'Haken setzen = Rolle bekommen, Haken entfernen = Rolle abgeben.');
-        box.appendChild(modalField(unique ? 'Deine Rolle' : 'Deine Rollen', hint));
+            ? TEI18n.t('js.discord-admin.preview.hint-unique')
+            : TEI18n.t('js.discord-admin.preview.hint-toggle'));
+        box.appendChild(modalField(TEI18n.t(unique ? 'js.discord-admin.preview.label-one' : 'js.discord-admin.preview.label-many'), hint));
         if (roles.length) appendRoleChoices(box, roles, unique);
         else box.appendChild(el('p', 'dc-empty', TEI18n.t('js.discord-admin.preview.no-roles')));
         modalFooter(box);

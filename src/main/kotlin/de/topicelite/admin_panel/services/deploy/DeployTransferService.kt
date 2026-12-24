@@ -9,11 +9,12 @@ import de.topicelite.admin_panel.gameserver.GameServer
 import de.topicelite.admin_panel.gameserver.GameServerFiles
 import de.topicelite.admin_panel.gameserver.ServerRoot
 import de.topicelite.admin_panel.gameserver.files.FileAccess
-import de.topicelite.admin_panel.gameserver.files.FileAccessException
 import de.topicelite.admin_panel.gameserver.files.FileMissingException
 import de.topicelite.admin_panel.gameserver.files.FileType
-import de.topicelite.admin_panel.gameserver.files.LocalFileAccess
-import de.topicelite.admin_panel.gameserver.files.RelativePath
+import de.topicelite.admin_panel.gameserver.files.BackupStatus
+import de.topicelite.admin_panel.gameserver.files.TreeBackup
+import de.topicelite.admin_panel.gameserver.ServerBusyException
+import de.topicelite.admin_panel.gameserver.ServerFileLocks
 import de.topicelite.admin_panel.gameserver.transfer.TransferProgress
 import de.topicelite.admin_panel.gameserver.transfer.TransferStrategies
 import de.topicelite.admin_panel.gameserver.transfer.TransferStrategy
@@ -21,9 +22,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.nio.file.Files
 import java.nio.file.Path
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 
 data class FileEntry(val name: String, val directory: Boolean, val path: String)
 data class BrowseResult(val currentPath: String, val entries: List<FileEntry>)
@@ -34,7 +33,6 @@ enum class TransferOutcome { SUCCESS, FAILED }
 data class TransferResult(val outcome: TransferOutcome, val backupDir: String, val log: String = "", val targetLocation: String? = null)
 /** [log] goes to `deploy_request.rollback_log`, success or not: which paths came back, which were removed. */
 data class RollbackResult(val outcome: TransferOutcome, val log: String)
-data class BackupStatus(val available: Boolean, val expiresAt: LocalDateTime?)
 
 /** Stops a transfer or rollback; the message goes to the progress log. */
 /** [message] is a [StoredText] token: the log shows it in the reader's language. */
@@ -56,7 +54,9 @@ class DeployTransferService(
     private val deployConfig: DeployConfig,
     private val files: GameServerFiles,
     private val strategies: TransferStrategies,
+    private val locks: ServerFileLocks,
 ) {
+    private val backups = TreeBackup(strategies)
     private val logger = LoggerFactory.getLogger(DeployTransferService::class.java)
     private val backupTimestampFormatter = DateTimeFormatter.ofPattern("yyyy_MM_dd__HH_mm_ss")
 
@@ -112,6 +112,27 @@ class DeployTransferService(
         }
         fun failed() = TransferResult(TransferOutcome.FAILED, backupDir.toString(), log.render())
 
+        val target = request.targetServer
+        if (target != null) {
+            return try {
+                locks.hold(target, ServerFileLocks.Purpose.DEPLOY, "deploy #${request.id}") { transferLocked(request, backupDir, log, emit, percentEmit) }
+            } catch (e: ServerBusyException) {
+                emit("ERROR: " + line("js.deploy.log.locked", target.name, e.holder))
+                failed()
+            }
+        }
+        return transferLocked(request, backupDir, log, emit, percentEmit)
+    }
+
+    private fun transferLocked(
+        request: DeployRequest,
+        backupDir: Path,
+        log: TransferLogCollector,
+        emit: (String) -> Unit,
+        percentEmit: (String) -> Unit,
+    ): TransferResult {
+        fun failed() = TransferResult(TransferOutcome.FAILED, backupDir.toString(), log.render())
+
         val job = try {
             prepare(request)
         } catch (e: Exception) {
@@ -161,35 +182,7 @@ class DeployTransferService(
         return Job(request, paths, target, toTarget, files.location(targetServer, ServerRoot.RESOURCES))
     }
 
-    private fun backUp(job: Job, backupDir: Path, emit: (String) -> Unit): FileAccess {
-        Files.createDirectories(backupDir)
-        val backup = LocalFileAccess(backupDir.toString())
-        val toBackup = strategies.between(job.target, backup)
-        job.paths.forEach { path ->
-            // Only report a backup that exists: a path new on the target has nothing to save.
-            if (job.target.isPresent(path)) {
-                toBackup.copyTree(path)
-                emit("[Backup] " + line("js.deploy.log.backup-saved", path))
-            } else {
-                rememberParent(job.target, backupDir, path)
-                emit("[Backup] " + line("js.deploy.log.backup-nothing", path))
-            }
-        }
-        return backup
-    }
-
-    /**
-     * A path new on the target may bring new folders with it (`[new]/res`). The nearest folder above it that the
-     * target already has is created empty in the backup, so a rollback knows which folders to remove again.
-     */
-    private fun rememberParent(target: FileAccess, backupDir: Path, path: String) {
-        val existing = parentsOf(path).firstOrNull(target::isPresent) ?: return
-        Files.createDirectories(backupDir.resolve(existing))
-    }
-
-    /** Folders above [path], nearest first, without the root. */
-    private fun parentsOf(path: String): List<String> =
-        generateSequence(RelativePath.parse(path).parent) { it.parent }.map { it.toString() }.takeWhile { it.isNotEmpty() }.toList()
+    private fun backUp(job: Job, backupDir: Path, emit: (String) -> Unit): FileAccess = backups.backup(job.target, job.paths, backupDir, emit)
 
     private fun carryOut(job: Job, emit: (String) -> Unit, percentEmit: (String) -> Unit) {
         val overallPercent = OverallPercent(job.paths.size, percentEmit)
@@ -203,7 +196,7 @@ class DeployTransferService(
 
                 override fun percent(percent: Int, speed: String) = overallPercent.update(index, percent, speed)
             })
-            adoptPermissions(job.target, path, emit)
+            backups.adoptPermissions(job.target, path, emit)
         }
     }
 
@@ -242,31 +235,7 @@ class DeployTransferService(
     }
 
     /** Puts back every path that has a backup. Paths that are new on the target stay. */
-    private fun restore(job: Job, backup: FileAccess, emit: (String) -> Unit) {
-        val fromBackup = runCatching { strategies.between(backup, job.target) }.getOrElse {
-            emit("ERROR: ${it.message} - " + line("js.deploy.log.restore-none"))
-            return
-        }
-        job.paths.filter(backup::isPresent).forEach { path ->
-            try {
-                job.target.delete(path)
-                fromBackup.copyTree(path)
-                adoptPermissions(job.target, path, emit)
-                emit("[Rollback] " + line("js.deploy.log.restored", path))
-            } catch (e: Exception) {
-                emit("ERROR: " + line("js.deploy.log.restore-failed", path, e.message))
-            }
-        }
-    }
-
-    /** A failed chmod is no reason to undo a transfer: the files are there, they may only be too strict. */
-    private fun adoptPermissions(target: FileAccess, path: String, emit: (String) -> Unit) {
-        try {
-            target.adoptPermissions(path)
-        } catch (e: FileAccessException) {
-            emit("WARNING: " + line("js.deploy.log.permissions", path, e.message))
-        }
-    }
+    private fun restore(job: Job, backup: FileAccess, emit: (String) -> Unit) = backups.restore(job.target, backup, job.paths, emit)
 
     /**
      * Rollback of a transferred request, days later, from [DeployRequest.lastBackupDir]. Every path is deleted
@@ -280,10 +249,15 @@ class DeployTransferService(
             progressEmit(line)
         }
         try {
-            val job = prepareRollback(request)
-            val backup = LocalFileAccess(request.lastBackupDir!!)
-            val fromBackup = strategies.between(backup, job.target)
-            job.paths.forEach { path -> rollbackPath(job.target, backup, fromBackup, path, emit) }
+            val run = {
+                val job = prepareRollback(request)
+                backups.rollback(job.target, request.lastBackupDir!!, job.paths, emit)
+            }
+            val target = request.targetServer
+            if (target != null) locks.hold(target, ServerFileLocks.Purpose.DEPLOY, "deploy #${request.id}", run) else run()
+        } catch (e: ServerBusyException) {
+            emit("ERROR: " + line("js.deploy.log.locked", request.targetServerName, e.holder))
+            return RollbackResult(TransferOutcome.FAILED, log.render())
         } catch (e: Exception) {
             logger.error("Rollback #{} failed: {}", request.id, e.message)
             emit("ERROR: ${e.message} - " + line("js.deploy.log.rollback-aborted"))
@@ -291,30 +265,6 @@ class DeployTransferService(
         }
         emit("ROLLBACK_DONE")
         return RollbackResult(TransferOutcome.SUCCESS, log.render())
-    }
-
-    private fun rollbackPath(target: FileAccess, backup: FileAccess, fromBackup: TransferStrategy, path: String, emit: (String) -> Unit) {
-        target.delete(path)
-        if (!backup.isPresent(path)) {
-            emit("[Rollback] " + line("js.deploy.log.rollback-removed", path))
-            removeNewFolders(target, backup, path, emit)
-            return
-        }
-        fromBackup.copyTree(path)
-        adoptPermissions(target, path, emit)
-        emit("[Rollback] " + line("js.deploy.log.restored", path))
-    }
-
-    /**
-     * Folders above a removed path that the transfer created: empty now and not in the backup (see
-     * [rememberParent]). Stops at the first folder that holds anything or that the target had before.
-     */
-    private fun removeNewFolders(target: FileAccess, backup: FileAccess, path: String, emit: (String) -> Unit) {
-        for (folder in parentsOf(path)) {
-            if (backup.isPresent(folder) || !target.isPresent(folder) || target.list(folder).isNotEmpty()) return
-            target.delete(folder)
-            emit("[Rollback] " + line("js.deploy.log.rollback-folder-removed", folder))
-        }
     }
 
     private fun prepareRollback(request: DeployRequest): Job {
@@ -335,14 +285,7 @@ class DeployTransferService(
     }
 
     /** Whether the request still has a backup and until when the retention keeps it. */
-    fun backupStatus(request: DeployRequest): BackupStatus {
-        val dir = request.lastBackupDir?.takeIf { it.isNotBlank() }?.let { Path.of(it) } ?: return BackupStatus(false, null)
-        if (!Files.isDirectory(dir)) return BackupStatus(false, null)
-        val expiresAt = SystemTime.fromInstant(
-            Files.getLastModifiedTime(dir).toInstant().plus(deployConfig.backupRetentionDays, ChronoUnit.DAYS),
-        )
-        return BackupStatus(true, expiresAt)
-    }
+    fun backupStatus(request: DeployRequest): BackupStatus = TreeBackup.status(request.lastBackupDir, deployConfig.backupRetentionDays)
 
     private fun resources(server: GameServer): FileAccess = files.open(server, ServerRoot.RESOURCES)
 

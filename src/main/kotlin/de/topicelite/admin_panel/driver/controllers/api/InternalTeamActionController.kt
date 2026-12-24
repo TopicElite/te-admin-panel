@@ -1,5 +1,8 @@
 package de.topicelite.admin_panel.driver.controllers.api
 
+import de.topicelite.admin_panel.gameserver.GameServer
+import de.topicelite.admin_panel.services.fivem.BridgeRoute
+import de.topicelite.admin_panel.services.fivem.BridgeRouteKind
 import de.topicelite.admin_panel.models.ApiResponse
 import de.topicelite.admin_panel.services.fivem.FiveMApiKeyFilterService
 import de.topicelite.admin_panel.teamlog.TeamActionReport
@@ -19,10 +22,16 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/api/internal/admin")
 class InternalTeamActionController(private val service: TeamActionService) {
 
+    @BridgeRoute(BridgeRouteKind.EVERY_SERVER)
     @PostMapping("/team-action")
     fun record(
         @RequestBody report: TeamActionReport,
-        @RequestAttribute(name = FiveMApiKeyFilterService.SERVER_ATTRIBUTE, required = false) serverKey: String?,
+        @RequestAttribute(name = FiveMApiKeyFilterService.SERVER_ENTITY_ATTRIBUTE, required = false) server: GameServer?,
     ): ResponseEntity<ApiResponse<Map<String, Any>>> =
-        if (service.record(report, serverKey)) FiveMApiResponses.succeeded("Stored") else FiveMApiResponses.alreadyProcessed()
+        when {
+            // Switched off for this server (server page): dropped as delivered, so the bridge does not repeat it
+            server != null && !server.takesTeamActions -> ResponseEntity.noContent().build()
+            service.record(report, server?.key) -> FiveMApiResponses.succeeded("Stored")
+            else -> FiveMApiResponses.alreadyProcessed()
+        }
 }

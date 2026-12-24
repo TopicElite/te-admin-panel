@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<!--
+    Job fleet: table + dialogs (add, edit, move).
+    Used by inventory/fleet.html and the fleet tab in fivem/job-detail.html, one version so both pages
+    stay in sync. Expects in the model: vehicles, dbReachable, garageLabels, jobGarages, garageJobs,
+    nativeTypes, maxPerAdd, filterGarage and fleetBack (return target after saving;
+    GarageController.safeBack allows only /fivem/fleet and /fivem/jobs/...). Scripts:
+    static/js/garage-fleet.js + table-sort.js.
+-->
+<body>
+<th:block th:fragment="table">
+        <!-- Vehicle table -->
+        <div class="panel-card">
+            <!-- Sortable headers (table-sort.js). data-sort is the <td> index: a new column BEFORE an
+                 existing one shifts the indices. -->
+            <table id="fleetTable" class="user-table" style="width:100%;">
+                <thead>
+                    <tr>
+                        <th scope="col" class="sortable" data-sort="0"><span th:text="#{garages.fleet.col.plate}">Kennzeichen</span> <span class="sort-icon">↕</span></th>
+                        <th scope="col" class="sortable" data-sort="1"><span th:text="#{garages.fleet.col.model}">Modell</span> <span class="sort-icon">↕</span></th>
+                        <th scope="col" class="sortable" data-sort="2"><span th:text="#{garages.fleet.col.nickname}">Bezeichnung</span> <span class="sort-icon">↕</span></th>
+                        <th scope="col" class="sortable" data-sort="3"><span th:text="#{garages.fleet.col.job}">Fraktion</span> <span class="sort-icon">↕</span></th>
+                        <th scope="col" class="sortable" data-sort="4"><span th:text="#{garages.fleet.col.garage}">Garage</span> <span class="sort-icon">↕</span></th>
+                        <th scope="col" class="sortable" data-sort="5" data-sort-type="num"><span th:text="#{garages.fleet.col.min-grade}">Mindestrang</span> <span class="sort-icon">↕</span></th>
+                        <th scope="col" class="sortable" data-sort="6"><span th:text="#{garages.fleet.col.status}">Status</span> <span class="sort-icon">↕</span></th>
+                        <th scope="col" style="width:230px;" th:text="#{garages.fleet.col.actions}">Aktionen</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="v : ${vehicles}">
+                        <td style="font-family:monospace;font-weight:600;" th:text="${v.plate}"></td>
+                        <td th:text="${v.modelName != null ? v.modelName : '—'}"></td>
+                        <td th:text="${v.nickname != null ? v.nickname : '—'}"></td>
+                        <td th:text="${v.jobName}"></td>
+                        <td>
+                            <span th:if="${garageLabels.containsKey(v.garageId)}" th:text="${garageLabels.get(v.garageId)}"></span>
+                            <!-- Unknown garage_id points to a garage missing from the config. Shown in red
+                                 instead of empty: the vehicle cannot be found in the game. -->
+                            <span class="t-bad" th:unless="${garageLabels.containsKey(v.garageId)}" style="font-family:monospace;"
+                                  th:text="${v.garageId != null ? #messages.msg('garages.fleet.garage-unknown', v.garageId) : #messages.msg('garages.fleet.garage-none')}"></span>
+                        </td>
+                        <td th:text="${v.minGrade}"></td>
+                        <td>
+                            <span class="status-badge badge--state" th:text="#{${v.statusKey}(${v.stored})}"
+                                  th:style="'--state-color:' + ${v.statusColor}"></span>
+                        </td>
+                        <td>
+                            <!-- A <form> must not sit directly in a <tr> (the HTML parser moves it out),
+                                 so all forms live completely in this one cell. -->
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                <button type="button" class="btn btn-sm"
+                                        th:data-plate="${v.plate}" th:data-grade="${v.minGrade}" th:data-nickname="${v.nickname}"
+                                        data-action="openEditFleet" th:text="#{garages.fleet.edit}">Bearbeiten</button>
+                                <button type="button" class="btn btn-sm" th:if="${v.editable}"
+                                        th:data-plate="${v.plate}" th:data-type="${v.vehicleType}" th:data-job="${v.jobName}"
+                                        data-action="openMoveFleet" th:text="#{garages.fleet.move}">Verlegen</button>
+                                <!-- Confirmation via data attribute, NOT th:onsubmit with string concatenation:
+                                     Thymeleaf allows only numbers and booleans in event handler attributes and
+                                     otherwise aborts rendering the page. -->
+                                <form th:action="@{/fivem/fleet/remove}" method="post" style="display:inline;"
+                                      th:if="${v.editable}"
+                                      th:data-te-confirm-title="#{garages.fleet.delete.title}"
+                                      th:data-te-confirm-label="#{garages.fleet.delete}"
+                                      th:data-te-confirm="#{garages.fleet.delete.text(${v.plate})}">
+                                    <input type="hidden" name="plate" th:value="${v.plate}"/>
+                                    <input type="hidden" name="back" th:value="${fleetBack}"/>
+                                    <button type="submit" class="btn btn-danger btn-sm" th:text="#{garages.fleet.delete}">Löschen</button>
+                                </form>
+                                <span th:unless="${v.editable}" class="text-hint" style="align-self:center;"
+                                      th:title="${v.stored == 2} ? #{garages.fleet.locked.impounded} : #{garages.fleet.locked.out}" th:text="#{garages.fleet.locked}">nur bei eingeparkt</span>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(vehicles)}">
+                        <td colspan="8" class="empty-state" th:text="${dbReachable} ? #{garages.fleet.empty} : #{garages.fleet.empty.db-down}"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+</th:block>
+
+<th:block th:fragment="modals">
+    <!-- Add -->
+    <div id="addModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header"><h2 class="modal-title" th:text="#{garages.fleet.add.title}">Fahrzeuge in die Flotte aufnehmen</h2><button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="addModal">&times;</button></div>
+            <form th:action="@{/fivem/fleet/add}" method="post">
+                <input type="hidden" name="back" th:value="${fleetBack}"/>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="addGarage" th:text="#{garages.fleet.col.garage}">Garage</label>
+                        <select name="garageKey" id="addGarage" class="form-input" required>
+                            <option th:each="g : ${addGarages != null ? addGarages : jobGarages}" th:value="${g.garageKey}"
+                                    th:data-jobs="${#strings.listJoin(garageJobs.get(g.garageKey), ',')}"
+                                    th:selected="${filterGarage == g.garageKey}"
+                                    th:text="${g.label + ' · ' + #messages.msg(g.vehicleType.labelKey) + ' (' + g.garageKey + ')'}"></option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="addJob" th:text="#{garages.fleet.col.job}">Fraktion</label>
+                        <select name="jobName" id="addJob" class="form-input" required th:attr="data-prefer=${fleetPreferJob}"></select>
+                        <p class="text-hint" style="margin:4px 0 0;" th:text="#{garages.fleet.add.job.hint}">Nur Fraktionen, die an der gewählten Garage hängen — sonst stünden die Fahrzeuge in einer Garage, die niemand öffnen darf.</p>
+                    </div>
+                    <div class="form-group">
+                        <label for="model" th:text="#{garages.fleet.add.model}">Spawnname des Modells</label>
+                        <input id="model" type="text" name="model" class="form-input" required pattern="[A-Za-z0-9_\-]+" th:placeholder="#{garages.fleet.add.model.placeholder}"/>
+                        <p class="text-hint" style="margin:4px 0 0;" th:text="#{garages.fleet.add.model.hint}">Kleinbuchstaben, Ziffern, _ und -. Ein Tippfehler fällt erst beim Ausparken im Spiel auf.</p>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                        <div class="form-group">
+                            <label for="fleet-count" th:text="#{garages.fleet.add.count}">Anzahl</label>
+                            <input id="fleet-count" type="number" name="count" class="form-input" value="1" min="1" th:max="${maxPerAdd}" required/>
+                        </div>
+                        <div class="form-group">
+                            <label for="min-grade" th:text="#{garages.fleet.col.min-grade}">Mindestrang</label>
+                            <input id="min-grade" type="number" name="minGrade" class="form-input" value="0" min="0" max="100"/>
+                        </div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                        <div class="form-group">
+                            <label for="plate-prefix" th:text="#{garages.fleet.add.prefix}">Kennzeichen-Präfix (optional)</label>
+                            <input id="plate-prefix" type="text" name="platePrefix" class="form-input" th:placeholder="#{garages.fleet.add.prefix.placeholder}"/>
+                            <p class="text-hint" style="margin:4px 0 0;" th:text="#{garages.fleet.add.prefix.hint}">Mit Präfix laufen die Nummern hoch (LSPD001, LSPD002 …), ohne gibt es 8 Zufallsbuchstaben.</p>
+                        </div>
+                        <div class="form-group">
+                            <label for="nickname" th:text="#{garages.fleet.add.nickname}">Bezeichnung (optional)</label>
+                            <input id="nickname" type="text" name="nickname" class="form-input" th:placeholder="#{garages.fleet.add.nickname.placeholder}"/>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="native-type" th:text="#{garages.fleet.add.native-type}">Fahrzeugklasse (optional)</label>
+                        <select id="native-type" name="nativeType" class="form-input">
+                            <option value="" th:text="#{garages.fleet.add.native-type.auto}">automatisch (aus dem Garagentyp)</option>
+                            <option th:each="t : ${nativeTypes}" th:value="${t}" th:text="${t}"></option>
+                        </select>
+                        <p class="text-hint" style="margin:4px 0 0;" th:text="#{garages.fleet.add.native-type.hint}">Nur nötig, wenn die Klasse vom Garagentyp abweicht — ein Motorrad in einer Autogarage gehört auf bike.</p>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" data-close-modal="addModal" th:text="#{common.cancel}">Abbrechen</button>
+                    <button type="submit" class="btn-submit" th:text="#{garages.fleet.add.submit}">Anlegen (sofort live)</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit -->
+    <div id="editModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header"><h2 class="modal-title" th:text="#{garages.fleet.edit.title}">Fahrzeug bearbeiten</h2><button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="editModal">&times;</button></div>
+            <form th:action="@{/fivem/fleet/update}" method="post">
+                <div class="modal-body">
+                    <input type="hidden" name="plate" id="editPlate"/>
+                    <input type="hidden" name="back" th:value="${fleetBack}"/>
+                    <p style="font-family:monospace;font-weight:600;" id="editPlateLabel"></p>
+                    <div class="form-group"><label for="editGrade" th:text="#{garages.fleet.col.min-grade}">Mindestrang</label><input type="number" name="minGrade" id="editGrade" class="form-input" min="0" max="100"/></div>
+                    <div class="form-group">
+                        <label for="editNickname" th:text="#{garages.fleet.col.nickname}">Bezeichnung</label>
+                        <input type="text" name="nickname" id="editNickname" class="form-input"/>
+                        <p class="text-hint" style="margin:4px 0 0;" th:text="#{garages.fleet.edit.nickname.hint}">Leer lassen entfernt die Bezeichnung wieder.</p>
+                    </div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn-cancel" data-close-modal="editModal" th:text="#{common.cancel}">Abbrechen</button><button type="submit" class="btn-submit" th:text="#{common.save}">Speichern</button></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Move -->
+    <div id="moveModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header"><h2 class="modal-title" th:text="#{garages.fleet.move.title}">Fahrzeug verlegen</h2><button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="moveModal">&times;</button></div>
+            <form th:action="@{/fivem/fleet/move}" method="post">
+                <div class="modal-body">
+                    <input type="hidden" name="plate" id="movePlate"/>
+                    <input type="hidden" name="back" th:value="${fleetBack}"/>
+                    <p style="font-family:monospace;font-weight:600;" id="movePlateLabel"></p>
+                    <div class="form-group">
+                        <label for="moveTarget" th:text="#{garages.fleet.move.target}">Zielgarage</label>
+                        <select name="toGarageKey" id="moveTarget" class="form-input" required>
+                            <option th:each="g : ${jobGarages}" th:value="${g.garageKey}"
+                                    th:data-type="${g.vehicleType.luaValue}"
+                                    th:data-jobs="${#strings.listJoin(garageJobs.get(g.garageKey), ',')}"
+                                    th:text="${g.label + ' · ' + #messages.msg(g.vehicleType.labelKey) + ' (' + g.garageKey + ')'}"></option>
+                        </select>
+                        <p class="text-hint" style="margin:4px 0 0;" th:text="#{garages.fleet.move.hint}">Nur Garagen mit passendem Fahrzeugtyp, die der Fraktion offenstehen. Der Server prüft das noch einmal.</p>
+                    </div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn-cancel" data-close-modal="moveModal" th:text="#{common.cancel}">Abbrechen</button><button type="submit" class="btn-submit" th:text="#{garages.fleet.move}">Verlegen</button></div>
+            </form>
+        </div>
+    </div>
+
+</th:block>
+</body>
+</html>

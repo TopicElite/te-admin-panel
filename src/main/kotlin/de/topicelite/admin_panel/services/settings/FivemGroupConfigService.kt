@@ -1,5 +1,6 @@
 ﻿package de.topicelite.admin_panel.services.settings
 
+import de.topicelite.admin_panel.entities.ServerScope
 import de.topicelite.admin_panel.entities.FivemAceGroup
 import de.topicelite.admin_panel.entities.FivemGroupAce
 import de.topicelite.admin_panel.entities.User
@@ -83,11 +84,16 @@ class FivemGroupConfigService(
         if (isDefault && !group.isDefault) clearDefaultExcept(id)
         if (!isDefault && group.isDefault) throw PermissionGroupRejected(UiMessage("team.fivem-group.error.one-default"))
 
-        val saved = groupRepository.save(
-            group.copy(displayName = displayName.trim(), sortOrder = sortOrder, isDefault = isDefault, parentName = normParent)
-        )
+        val changed = group.copy(displayName = displayName.trim(), sortOrder = sortOrder, isDefault = isDefault, parentName = normParent)
+        // The default group is every player's fallback and applies on every server
+        if (changed.isDefault) changed.changeScope(ServerScope.ALL, emptyList())
+        val saved = groupRepository.save(changed)
         return GroupUpdate(saved, oldEffectiveParent, effectiveParentOf(saved, defaultGroupName()))
     }
+
+    /** Stores the server scope set on [group] (`ServerScoped.changeScope`); nothing else of the group changes. */
+    @Transactional
+    fun saveScope(group: FivemAceGroup): FivemAceGroup = groupRepository.save(group)
 
     private fun clearDefaultExcept(id: Long) {
         groupRepository.findByOrderBySortOrderAscNameAsc()

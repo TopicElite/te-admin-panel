@@ -6,6 +6,7 @@ import de.topicelite.admin_panel.services.deploy.DeployRouteException
 import de.topicelite.admin_panel.services.deploy.DeployRoutes
 import de.topicelite.admin_panel.utils.ChangelogLines
 import de.topicelite.admin_panel.gameserver.files.FileAccessException
+import de.topicelite.admin_panel.i18n.InvalidInputException
 import de.topicelite.admin_panel.i18n.PanelMessages
 import de.topicelite.admin_panel.i18n.UiMessage
 import de.topicelite.admin_panel.inventory.images.ItemImageNames
@@ -112,7 +113,7 @@ class ItemManagementController(
             redirectAttributes.addFlashAttribute("success", messages.get("inventory.items.msg.created", item.name, workshopName()))
             "redirect:/fivem/items?selectedId=${item.id}"
         } catch (e: IllegalArgumentException) {
-            redirectAttributes.addFlashAttribute("error", e.message)
+            redirectAttributes.addFlashAttribute("error", messages.get(InvalidInputException.problemOf(e)))
             "redirect:/fivem/items"
         }
     }
@@ -136,7 +137,7 @@ class ItemManagementController(
             redirectAttributes.addFlashAttribute("savedItemId", id)
             itemPage(id)
         } catch (e: IllegalArgumentException) {
-            redirectAttributes.addFlashAttribute("error", e.message)
+            redirectAttributes.addFlashAttribute("error", messages.get(InvalidInputException.problemOf(e)))
             itemPage(id)
         }
     }
@@ -212,7 +213,7 @@ class ItemManagementController(
         val result = try {
             itemLuaDeployService.regenerateDev(AuditActor.of(webUser))
         } catch (e: IllegalArgumentException) {
-            ItemLuaDeployService.DevWriteResult.aborted(e.message)
+            ItemLuaDeployService.DevWriteResult.aborted(e)
         }
         if (result.written) inventoryWorkflowService.markAllTesting()
         redirectAttributes.addFlashAttribute(if (result.written) "success" else "error", result.text(messages))

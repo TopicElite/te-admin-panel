@@ -5,6 +5,7 @@ import de.topicelite.admin_panel.i18n.UiMessage
 import de.topicelite.admin_panel.services.fivem.BridgeRefusalReason
 import de.topicelite.admin_panel.services.fivem.BridgeRefusals
 import de.topicelite.admin_panel.services.fivem.BridgeSigningInterceptor
+import de.topicelite.admin_panel.services.txadmin.TxAdminException
 import de.topicelite.admin_panel.services.txadmin.TxAdminService
 import org.springframework.http.client.SimpleClientHttpRequestFactory
 import org.springframework.stereotype.Component
@@ -95,11 +96,9 @@ class GameServerConnectionCheck(
     private fun describeWayBack(server: GameServer, answer: Map<*, *>): Check {
         val label = UiMessage("server.check.way-back")
         val status = (answer["status"] as? Number)?.toInt() ?: 0
-        val code = answer["code"]?.toString()
         val refusal = refusals.lastRefusal(server.key)
         return when {
             status in HTTP_OK -> Check(label, true, UiMessage("server.check.way-back.ok", refusals.lastAdmitted(server.key)?.address ?: "?"))
-            code == NOT_MAIN_SERVER -> Check(label, true, UiMessage("server.check.way-back.not-main"))
             status == HTTP_FORBIDDEN && refusal?.reason == BridgeRefusalReason.ORIGIN ->
                 Check(label, false, UiMessage("server.check.way-back.origin", refusal.address))
             status == HTTP_UNAUTHORIZED -> Check(label, false, UiMessage("server.check.way-back.unauthorized"))
@@ -201,6 +200,8 @@ class GameServerConnectionCheck(
         Check(label, false, e.userMessage)
     } catch (e: FileAccessException) {
         Check(label, false, e.userMessage)
+    } catch (e: TxAdminException) {
+        Check(label, false, e.ui)
     } catch (e: Exception) {
         Check(label, false, UiMessage("server.check.error", e.message ?: e.javaClass.simpleName))
     }
@@ -228,7 +229,6 @@ class GameServerConnectionCheck(
         const val HTTP_UNAUTHORIZED = 401
         const val HTTP_FORBIDDEN = 403
         const val HTTP_TOO_MANY = 429
-        const val NOT_MAIN_SERVER = "NOT_MAIN_SERVER"
     }
 }
 

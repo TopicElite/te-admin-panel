@@ -37,8 +37,4 @@ class LuaFileWriteService(
     } catch (e: FileAccessException) {
         null
     }
-
-    companion object {
-        const val NO_TARGET = "Kein Arbeitsserver mit Dateizugriff eingerichtet (Einstellungen → Server)."
-    }
 }

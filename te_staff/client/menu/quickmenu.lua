@@ -260,7 +260,7 @@ function sendQmUpdate()
     local items = getCurrentItems()
     if qmSelectedIdx < 1      then qmSelectedIdx = #items end
     if qmSelectedIdx > #items then qmSelectedIdx = 1      end
-    SendNUIMessage({
+    StaffNui.send({
         action          = 'quickMenuUpdate',
         breadcrumb      = getBreadcrumb(),
         items           = items,
@@ -280,13 +280,12 @@ end
 local function openQmModal(kind, titleKey, placeholderKey, targetId, vars)
     qmModalType     = kind
     qmModalTargetId = targetId
-    SendNUIMessage({
+    StaffNui.open({
         action      = 'openQmModal',
         type        = kind,
         title       = T(titleKey, vars),
         placeholder = placeholderKey and T(placeholderKey) or '',
     })
-    SetNuiFocus(true, true)
 end
 
 --- Rights without opening the menu (after te_staff:autoToken).
@@ -306,11 +305,12 @@ function resetQmAuthData()
     qmPermissions = {}
 end
 
+-- without a design from the panel the operator theme applies (corners nil, accent 'panel')
 local function designOf(perms)
     return {
         theme   = perms['_designTheme']   or 'pure_black',
-        corners = perms['_designCorners'] or 'sharp',
-        accent  = perms['_designAccent']  or 'crimson',
+        corners = perms['_designCorners'],
+        accent  = perms['_designAccent']  or 'panel',
     }
 end
 
@@ -328,8 +328,10 @@ function openQuickMenu(data)
     cachedToken       = data.token
     cachedPermissions = data.permissions or {}
     cachedRank        = data.rank
-    -- the design comes along, otherwise the quick menu stays unstyled when the full menu was not open before
-    SendNUIMessage({ action = 'openQuickMenu', design = designOf(data.permissions or {}), locale = Locale.current() })
+    -- theme and design come along, otherwise the quick menu stays unstyled when the full menu was not open before;
+    -- the quick menu takes no focus, so it waits for the page through send alone
+    SendUiTheme()
+    StaffNui.send({ action = 'openQuickMenu', design = designOf(data.permissions or {}), locale = Locale.current() })
     sendQmUpdate()
 end
 
@@ -342,7 +344,7 @@ end
 local function switchToFullPanel()
     closeQuickMenu()
     panelOpen = true
-    SendNUIMessage({
+    StaffNui.open({
         action      = 'openPanel',
         token       = qmToken,
         rank        = qmRank,
@@ -354,8 +356,7 @@ local function switchToFullPanel()
         teamChats   = cachedTeamChats,
         locale      = Locale.current(),
         design      = designOf(qmPermissions or {}),
-    })
-    SetNuiFocus(true, true)
+    }, { onTimeout = function() panelOpen = false end })
 end
 
 local function serverAction(name, targetId, payload)
@@ -433,8 +434,7 @@ local MAIN_ACTIONS = {
     selfitem = function()
         if isDutyBlocked() then return nuiError('qm.duty_required') end
         -- picker in the NUI; the callback itemPickerClosed gives the focus back
-        SendNUIMessage({ action = 'openItemPicker', mode = 'self' })
-        SetNuiFocus(true, true)
+        StaffNui.open({ action = 'openItemPicker', mode = 'self' })
     end,
     playerids = function()
         if isDutyBlocked() then return nuiError('qm.duty_required_ids') end

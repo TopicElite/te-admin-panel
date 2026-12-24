@@ -26,136 +26,25 @@
 --   Server: setPhoneCall(a, b, on, oldEffect) connects or parts two players in a call (oldEffect = the sound of
 --           an old phone or a phone booth), setPhoneSpeaker(src, on) lets the players around hear the call,
 --           setPhoneMuted(src, muted) mutes a player in his calls.
---   Client: isPlayerTalking(serverId) → true | false | nil (unknown). `plugin` is the state text of the voice
---   script (yaca-voice: "IN_INGAME_CHANNEL" = the player talks in the game channel, "NOT_CONNECTED" …).
--- Every export returns false or nil when no voice script handles the area; nothing happens then.
+--   Client: isPlayerTalking(serverId) → true | false | nil (unknown).
+-- `plugin` uses a fixed vocabulary, whatever the voice script: "IN_INGAME_CHANNEL" (voice works),
+-- "IN_EXCLUDED_CHANNEL" (connected, deliberately not in the game channel), "CONNECTED" (connected, wrong channel),
+-- "NOT_CONNECTED", "OUTDATED_VERSION", "WRONG_TS_SERVER".
+-- What the running voice script can do: getVoiceFeatures() on both sides (see VoiceKit.features below).
+-- Every export returns false or nil when no voice script handles the area or the script lacks the function.
+--
+-- Providers live in integrations/areas/voice/: yaca-voice, saltychat, pma-voice, mumble-voip. Under "auto" the
+-- first one that runs wins in that order.
 
 Integrations.area("voice", {
     side = "shared",
-    required = { "setMuted", "isMuted" },
-    optional = { "setListenTarget", "getListenTarget", "setRadio", "setActiveRadio",
+    -- nothing is required: a voice script without mute (mumble-voip) still serves radio and calls
+    required = {},
+    optional = { "setMuted", "isMuted", "setListenTarget", "getListenTarget", "setRadio", "setActiveRadio",
         "secureRange", "permitRange", "permittedRanges",
         "enableRadio", "setFrequency", "selectChannel", "muteChannel", "isChannelMuted", "setVolume", "getVolume",
         "radioTalking", "state", "phoneCall", "phoneSpeaker", "phoneMute", "isTalking" },
 })
-
-local YACA = "yaca-voice"
-
-Integrations.provide("voice", {
-    id = "yaca-voice",
-    resources = { YACA },
-    -- yaca-voice mutes through its "alive status": false = muted
-    setMuted = function(src, muted) exports[YACA]:setPlayerAliveStatus(src, not muted) end,
-    -- getPlayerAliveStatus returns the forced mute flag (true = muted), unlike its name (yaca-voice 3.3.2)
-    isMuted = function(src) return exports[YACA]:getPlayerAliveStatus(src) == true end,
-    setListenTarget = function(serverId) exports[YACA]:setSpectatingPlayer(serverId) end,
-    getListenTarget = function() return exports[YACA]:getSpectatingPlayer() end,
-    setRadio = function(src, channel, frequency, previous)
-        local yaca = exports[YACA]
-        if frequency then
-            yaca:setSecuredRadioFrequency(true, frequency, frequency)
-            yaca:setPermitRadioFrequency(src, true, frequency, frequency)
-            yaca:setPlayerRadioChannel(src, channel, frequency)
-        else
-            yaca:setPlayerRadioChannel(src, channel, "0")
-            if previous then yaca:setPermitRadioFrequency(src, false, previous, previous) end
-        end
-    end,
-    setActiveRadio = function(channel)
-        local yaca = exports[YACA]
-        if channel then
-            Voice_previousChannel = Voice_previousChannel or yaca:getActiveRadioChannel()
-            yaca:enableRadio(true)
-            yaca:setActiveRadioChannel(channel)
-        else
-            if Voice_previousChannel then yaca:setActiveRadioChannel(Voice_previousChannel) end
-            Voice_previousChannel = nil
-        end
-    end,
-    -- radio device (server)
-    secureRange = function(secured, from, to) exports[YACA]:setSecuredRadioFrequency(secured, from, to) end,
-    permitRange = function(src, permitted, from, to) exports[YACA]:setPermitRadioFrequency(src, permitted, from, to) end,
-    permittedRanges = function(src)
-        local list = {}
-        for _, range in ipairs(exports[YACA]:getPermittedRadioFrequencies(src) or {}) do
-            list[#list + 1] = { from = tostring(range.start), to = tostring(range["end"]) }
-        end
-        return list
-    end,
-    -- radio device (client)
-    enableRadio = function(on) exports[YACA]:enableRadio(on) end,
-    setFrequency = function(channel, frequency) exports[YACA]:changeRadioFrequencyRaw(channel, frequency) end,
-    selectChannel = function(channel) exports[YACA]:setActiveRadioChannel(channel) end,
-    muteChannel = function(channel, muted) exports[YACA]:muteRadioChannelRaw(channel, muted) end,
-    isChannelMuted = function(channel) return exports[YACA]:isRadioChannelMuted(channel) end,
-    setVolume = function(channel, volume) exports[YACA]:changeRadioChannelVolumeRaw(channel, volume) end,
-    getVolume = function(channel) return exports[YACA]:getRadioChannelVolume(channel) end,
-    radioTalking = function(talking, channel) exports[YACA]:radioTalkingStart(talking, channel) end,
-    -- phone calls
-    phoneCall = function(a, b, on, oldEffect)
-        if oldEffect then exports[YACA]:callPlayerOldEffect(a, b, on) else exports[YACA]:callPlayer(a, b, on) end
-    end,
-    phoneSpeaker = function(src, on) exports[YACA]:enablePhoneSpeaker(src, on) end,
-    phoneMute = function(src, muted) exports[YACA]:muteOnPhone(src, muted) end,
-    isTalking = function(serverId) return exports[YACA]:isPlayerTalking(serverId) end,
-    state = function()
-        local yaca = exports[YACA]
-        local ranges = yaca:getVoiceRanges() or {}
-        local meters = yaca:getVoiceRange()
-        local index = 1
-        for i = 1, #ranges do
-            if ranges[i] == meters then index = i break end
-        end
-        local channel = yaca:getActiveRadioChannel() or 1
-        return {
-            plugin = yaca:getPluginState() or "NOT_CONNECTED",
-            meters = meters or 0, range = index, ranges = #ranges > 0 and #ranges or 1,
-            muted = yaca:getMicrophoneMuteState() == true, megaphone = yaca:getCurrentMegaphoneState() == true,
-            radioEnabled = yaca:isRadioEnabled() == true, activeChannel = channel,
-            frequency = tostring(yaca:getRadioFrequency(channel) or "0"),
-        }
-    end,
-})
-
--- yaca-voice events under neutral names (see the head of this file). Only yaca-voice triggers them.
-local function forward(yacaEvent, bridgeEvent, map)
-    AddEventHandler("yaca:external:" .. yacaEvent, function(...)
-        if map then
-            TriggerEvent("te_bridge:voice:" .. bridgeEvent, map(...))
-        else
-            TriggerEvent("te_bridge:voice:" .. bridgeEvent, ...)
-        end
-    end)
-end
-
-local function flag(value) return value == true end
-
-if Integrations.IS_SERVER then
-    -- the server event names the player first
-    forward("changedRadioFrequency", "radioFrequency", function(src, channel, frequency)
-        return src, tonumber(channel), tostring(frequency or "0")
-    end)
-else
-    forward("pluginInitialized", "ready", function() end)
-    forward("pluginStateChanged", "plugin", function(state) return type(state) == "string" and state or "NOT_CONNECTED" end)
-    -- yaca counts the range from 0
-    forward("voiceRangeUpdate", "range", function(meters, index) return tonumber(meters) or 0, (tonumber(index) or 0) + 1 end)
-    forward("isTalking", "talking", flag)
-    -- true = muted
-    forward("microphoneMuteStateChanged", "micMuted", flag)
-    forward("megaphoneState", "megaphone", flag)
-    forward("isRadioEnabled", "radioEnabled", flag)
-    forward("changedActiveRadioChannel", "radioChannel", function(channel) return tonumber(channel) or 1 end)
-    forward("setRadioFrequency", "radioFrequency", function(channel, frequency)
-        return tonumber(channel) or 1, tostring(frequency or "0")
-    end)
-    forward("isRadioTalking", "radioTalking", function(talking, channel) return talking == true, tonumber(channel) end)
-    forward("isRadioReceiving", "radioReceiving", function(receiving, channel, playerId)
-        return receiving == true, tonumber(channel), tonumber(playerId)
-    end)
-    forward("setRadioVolume", "radioVolume", function(channel, volume) return tonumber(channel), tonumber(volume) end)
-    forward("setRadioMuteState", "radioMuted", function(channel, muted) return tonumber(channel), muted == true end)
-end
 
 --- A frequency as the voice script gets it: a string, "0" for none. Global for the tests.
 function Voice_frequency(value)
@@ -164,6 +53,275 @@ function Voice_frequency(value)
     if text == "" or not tonumber(text) then return "0" end
     return text
 end
+
+-- Helpers shared by the providers in integrations/areas/voice/.
+VoiceKit = {}
+
+function VoiceKit.emit(name, ...)
+    TriggerEvent("te_bridge:voice:" .. name, ...)
+end
+
+--- A frequency as a number for the voice scripts that take one, nil for none. Rounded: reading "7791.2" from text can
+--- end up a hair off, the player then reads 7791.199999999255 on his radio.
+function VoiceKit.number(value)
+    value = tonumber(value)
+    if not value or math.type(value) == "integer" then return value end
+    return math.floor(value * 1000 + 0.5) / 1000
+end
+
+--- True when the provider `id` serves the area right now. Event handlers of a provider check it, because the
+--- state bag keys and events they listen to are not unique to one voice script.
+function VoiceKit.active(id)
+    local provider = Integrations.get("voice")
+    return provider ~= nil and provider.id == id
+end
+
+--- The resource the chosen provider runs as (mumble-voip has two common folder names).
+function VoiceKit.resource()
+    local choice = Integrations.choice("voice")
+    return choice and choice.resource or nil
+end
+
+--- The server id in a state bag name ("player:12" → 12).
+function VoiceKit.bagPlayer(bagName)
+    return tonumber(tostring(bagName):match("^player:(%d+)$"))
+end
+
+--- Secured frequency ranges and permits, kept by te_bridge for voice scripts that have none of their own.
+--- allowed(src, frequency) is false only inside a secured range without a matching permit.
+function VoiceKit.ranges()
+    local secured, permits = {}, {}
+    local self = {}
+
+    local function same(range, from, to) return range.from == from and range.to == to end
+    local function inside(range, value)
+        local a, b, v = VoiceKit.number(range.from), VoiceKit.number(range.to), VoiceKit.number(value)
+        return a and b and v and v >= a and v <= b
+    end
+
+    function self.secure(on, from, to)
+        for i = #secured, 1, -1 do
+            if same(secured[i], from, to) then table.remove(secured, i) end
+        end
+        if on then secured[#secured + 1] = { from = from, to = to } end
+    end
+
+    function self.permit(src, on, from, to)
+        local list = permits[src] or {}
+        for i = #list, 1, -1 do
+            if same(list[i], from, to) then table.remove(list, i) end
+        end
+        if on then list[#list + 1] = { from = from, to = to } end
+        permits[src] = #list > 0 and list or nil
+    end
+
+    function self.permitted(src)
+        local list = {}
+        for _, range in ipairs(permits[src] or {}) do list[#list + 1] = { from = range.from, to = range.to } end
+        return list
+    end
+
+    function self.allowed(src, frequency)
+        local locked = false
+        for _, range in ipairs(secured) do
+            if inside(range, frequency) then locked = true break end
+        end
+        if not locked then return true end
+        for _, range in ipairs(permits[src] or {}) do
+            if inside(range, frequency) then return true end
+        end
+        return false
+    end
+
+    function self.drop(src) permits[src] = nil end
+
+    return self
+end
+
+--- Call groups for voice scripts with one call channel per player (pma-voice, SaltyChat, mumble-voip). The facade
+--- links pairs; a conference is several pairs that share one channel. apply(src, id | false, old) puts a player into
+--- channel `id` or out of every call (old = the channel before, or nil); newId() makes a fresh channel id.
+function VoiceKit.calls(newId, apply)
+    local links, of, members = {}, {}, {}
+    local gone = nil   -- a player who left the server gets no call into the voice script any more
+    local self = {}
+
+    local function assign(src, id)
+        if of[src] == id then return end
+        local old = of[src]
+        if old and members[old] then
+            members[old][src] = nil
+            if next(members[old]) == nil then members[old] = nil end
+        end
+        of[src] = id or nil
+        if id then
+            members[id] = members[id] or {}
+            members[id][src] = true
+        end
+        if src ~= gone then apply(src, id or false, old) end
+    end
+
+    function self.link(a, b, on)
+        links[a], links[b] = links[a] or {}, links[b] or {}
+        if on then
+            links[a][b], links[b][a] = true, true
+            local id = of[a] or of[b] or newId()
+            local other = of[b]
+            if other and other ~= id then
+                local moved = {}
+                for src in pairs(members[other] or {}) do moved[#moved + 1] = src end
+                for _, src in ipairs(moved) do assign(src, id) end
+            end
+            assign(a, id)
+            assign(b, id)
+            return
+        end
+        links[a][b], links[b][a] = nil, nil
+        for _, src in ipairs({ a, b }) do
+            if next(links[src]) == nil then
+                links[src] = nil
+                assign(src, false)
+            end
+        end
+    end
+
+    function self.drop(src)
+        gone = src
+        local others = {}
+        for other in pairs(links[src] or {}) do others[#others + 1] = other end
+        for _, other in ipairs(others) do self.link(src, other, false) end
+        links[src] = nil
+        gone = nil
+    end
+
+    function self.channel(src) return of[src] end
+
+    return self
+end
+
+--- Radio slots for voice scripts that connect one channel at a time (pma-voice, mumble-voip). te_bridge keeps
+--- the frequency of every slot; only the active slot (or a team frequency set by the server) is connected.
+--- apply(frequency) connects the voice script to that frequency, "0" = none.
+function VoiceKit.singleRadio(apply)
+    local self = { slots = {}, active = 1, enabled = true, team = nil }
+    local connected = nil
+
+    function self.current()
+        if not self.enabled then return "0" end
+        return self.team or self.slots[self.active] or "0"
+    end
+
+    function self.sync()
+        local wanted = self.current()
+        if wanted == connected then return end
+        connected = wanted
+        apply(wanted)
+    end
+
+    function self.setFrequency(channel, frequency)
+        self.slots[channel] = frequency ~= "0" and frequency or nil
+        self.sync()
+        VoiceKit.emit("radioFrequency", channel, frequency)
+    end
+
+    function self.select(channel)
+        if channel == self.active then return end
+        self.active = channel
+        self.sync()
+        VoiceKit.emit("radioChannel", channel)
+    end
+
+    function self.enable(on)
+        self.enabled = on
+        self.sync()
+        VoiceKit.emit("radioEnabled", on)
+    end
+
+    function self.setTeam(frequency)
+        self.team = frequency or nil
+        self.sync()
+    end
+
+    --- The voice script left the channel on its own (rejected, kicked): the active slot is empty now.
+    function self.lost()
+        connected = "0"
+        if self.team then self.team = nil return end
+        if self.slots[self.active] then
+            self.slots[self.active] = nil
+            VoiceKit.emit("radioFrequency", self.active, "0")
+        end
+    end
+
+    function self.frequency() return self.slots[self.active] or "0" end
+
+    return self
+end
+
+local ALL_EVENTS = { "ready", "plugin", "range", "talking", "micMuted", "megaphone", "radioEnabled", "radioChannel",
+    "radioFrequency", "radioTalking", "radioReceiving", "radioVolume", "radioMuted" }
+
+--- What the running voice script can do. Derived from the functions of the provider; a provider corrects the
+--- flags with a table `features` where a function exists but works only in part.
+---   provider       id of the provider, nil without a voice script (every other flag false)
+---   mute           setVoiceMuted / isVoiceMuted
+---   listen         "target" = hears from the watched player, false = cannot
+---   teamRadio      setRadioFrequency / setActiveRadioChannel
+---   radioDevice    setRadioEnabled / setRadioChannelFrequency / selectRadioChannel
+---   secureRanges   "voice" = the voice script enforces them, "bridge" = te_bridge removes intruders afterwards,
+---                  false = only kept for getRadioPermittedRanges, not enforced
+---   channels       radio channels connected at the same time, nil = no limit
+---   channelMute    mute per radio channel
+---   volume         "channel" = per radio channel, "global" = one volume for the whole radio, false = none
+---   radioTalk      setRadioTalking (talking by script, not only by key)
+---   talking        isPlayerTalking
+---   state          getVoiceState
+---   phone, phoneSpeaker, phoneMute, phoneOldEffect   setPhoneCall, setPhoneSpeaker, setPhoneMuted, oldEffect
+---   events         { [name] = true } for every te_bridge:voice:<name> event the provider fires (client)
+function VoiceKit.features()
+    local provider = Integrations.get("voice")
+    local function has(...)
+        if not provider then return false end
+        for _, fn in ipairs({ ... }) do
+            if type(provider[fn]) ~= "function" then return false end
+        end
+        return true
+    end
+    local features = {
+        provider = provider and provider.id or nil,
+        mute = has("setMuted", "isMuted"),
+        listen = has("setListenTarget", "getListenTarget") and "target" or false,
+        teamRadio = has("setRadio", "setActiveRadio"),
+        radioDevice = has("enableRadio", "setFrequency", "selectChannel"),
+        secureRanges = has("secureRange", "permitRange") and "voice" or false,
+        channels = nil,
+        channelMute = has("muteChannel"),
+        volume = has("setVolume") and "channel" or false,
+        radioTalk = has("radioTalking"),
+        talking = has("isTalking"),
+        state = has("state"),
+        phone = has("phoneCall"),
+        phoneSpeaker = has("phoneSpeaker"),
+        phoneMute = has("phoneMute"),
+        phoneOldEffect = false,
+        -- a client plugin (TeamSpeak) whose connection the player has to fix; the providers that have one say so
+        pluginState = false,
+        events = {},
+    }
+    -- a provider without an event list (yaca-voice, one in custom/) is taken to fire all of them
+    if provider and not (provider.features and provider.features.events) then
+        for _, name in ipairs(ALL_EVENTS) do features.events[name] = true end
+    end
+    for key, value in pairs(provider and provider.features or {}) do
+        if key == "events" then
+            for _, name in ipairs(value) do features.events[name] = true end
+        else
+            features[key] = value
+        end
+    end
+    return features
+end
+
+exports("getVoiceFeatures", VoiceKit.features)
 
 if Integrations.IS_SERVER then
     exports("setVoiceMuted", function(src, muted)

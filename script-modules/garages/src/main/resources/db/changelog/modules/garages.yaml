@@ -1,0 +1,79 @@
+# Liquibase of the script module folder garages (modules garages and fleet; script-modules/garages/, docs/modules.md).
+# Runs after the core changelog (includeAll in db.changelog-master.yaml); foreign keys only point at core tables.
+databaseChangeLog:
+  - changeSet:
+      id: garages-001-table-garage_definitions
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: garage_definitions
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_garage_definitions
+                    nullable: false
+              - column:
+                  name: blip_color
+                  type: INT
+              - column:
+                  name: blip_scale
+                  type: ${type.double}
+              - column:
+                  name: blip_sprite
+                  type: INT
+              - column:
+                  name: created_at
+                  type: ${type.datetime}
+              - column:
+                  name: updated_at
+                  type: ${type.datetime}
+              - column:
+                  name: garage_key
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: hall_key
+                  type: VARCHAR(255)
+              - column:
+                  name: kind
+                  type: VARCHAR(255)
+              - column:
+                  name: label
+                  type: VARCHAR(255)
+              - column:
+                  name: publish_state
+                  type: VARCHAR(255)
+              - column:
+                  name: vehicle_type
+                  type: VARCHAR(255)
+              - column:
+                  name: coords_text
+                  type: ${type.text}
+              - column:
+                  name: gate_text
+                  type: ${type.text}
+              - column:
+                  name: jobs_text
+                  type: ${type.text}
+              - column:
+                  name: preview_text
+                  type: ${type.text}
+              - column:
+                  name: raw_lua
+                  type: ${type.text}
+              - column:
+                  name: spawn_text
+                  type: ${type.text}
+  - changeSet:
+      id: garages-001-unique-UKcq188wj505he02dj0iuy82puh
+      author: te-admin-panel
+      changes:
+        - addUniqueConstraint:
+            tableName: garage_definitions
+            columnNames: garage_key
+            constraintName: UKcq188wj505he02dj0iuy82puh

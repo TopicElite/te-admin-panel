@@ -180,6 +180,7 @@ RegisterNetEvent('te_staff:requestOpen', function()
                 token = token, rank = rank, groupName = groupName,
                 groupColor = groupColor, permissions = permissions, players = players,
                 teamChats = TeamChatsForClient(),
+                adminTools = StaffAdminTools.listFor(src),
             })
         end)
     end)

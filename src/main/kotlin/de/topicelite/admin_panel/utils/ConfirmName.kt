@@ -27,9 +27,9 @@ object ConfirmName {
     private val WHITESPACE = Regex("\\s+")
 
     /**
-     * The message ends up URL-encoded in a redirect URL and is cut to 400 characters there, so it stays
-     * short but still names the expected name, otherwise the user has to guess.
+     * Error text of the API: names the expected name, otherwise the caller has to guess. Pages have their own
+     * texts.
      */
     fun mismatch(expected: String): String =
-        "Bestätigungsname stimmt nicht überein (erwartet: \"$expected\")."
+        "The name for confirmation does not match (expected: \"$expected\")."
 }

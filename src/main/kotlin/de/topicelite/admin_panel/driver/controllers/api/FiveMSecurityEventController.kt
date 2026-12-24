@@ -1,5 +1,7 @@
 package de.topicelite.admin_panel.driver.controllers.api
 
+import de.topicelite.admin_panel.services.fivem.BridgeRoute
+import de.topicelite.admin_panel.services.fivem.BridgeRouteKind
 import de.topicelite.admin_panel.discord.DiscordId
 import de.topicelite.admin_panel.driver.controllers.api.FiveMApiResponses.alreadyProcessed
 import de.topicelite.admin_panel.driver.controllers.api.FiveMApiResponses.failed
@@ -43,6 +45,7 @@ class FiveMSecurityEventController(
 
     private val logger = LoggerFactory.getLogger(FiveMApiController::class.java)
 
+    @BridgeRoute(BridgeRouteKind.MAIN_SERVER)
     @PostMapping("txAdmin/banEvent")
     fun postTxAdminBanEvent(@RequestBody request: TxAdminBanEvent): ResponseEntity<ApiResponse<Map<String, Any>>> {
         val time = fiveMApiEventService.eventTime(request.occurredAt)
@@ -55,6 +58,7 @@ class FiveMSecurityEventController(
         return banRecorded(success)
     }
 
+    @BridgeRoute(BridgeRouteKind.MAIN_SERVER)
     @PostMapping("anticheat/banEvent")
     fun postAntiCheatBanEvent(@RequestBody request: AnticheatBanEvent): ResponseEntity<ApiResponse<Map<String, Any>>> {
         logger.info("Anticheat BanEvent received: banId=${request.banId}, correlationId=${request.correlationId}, discordId=${request.data.discord}, reason=${request.data.reason}")
@@ -73,6 +77,7 @@ class FiveMSecurityEventController(
         else failed("User Not Found", mapOf("logged" to true))
 
     /** Idempotent: a player who already has a security whitelist entry is skipped. */
+    @BridgeRoute(BridgeRouteKind.MAIN_SERVER)
     @PostMapping("/security/whitelist/import")
     fun importSecurityWhitelist(@RequestBody request: SecurityWhitelistImportRequest): ResponseEntity<ApiResponse<Map<String, Any>>> {
         val time = fiveMApiEventService.eventTime(request.occurredAt)
@@ -83,11 +88,11 @@ class FiveMSecurityEventController(
 
     private fun importSecurityWhitelist(request: SecurityWhitelistImportRequest, at: LocalDateTime): ResponseEntity<ApiResponse<Map<String, Any>>> {
         val discordIdLong = request.discordId.replace("discord:", "").toLongOrNull()
-            ?: return failed("Ungültige Discord-ID: ${request.discordId}")
+            ?: return failed("Invalid Discord ID: ${request.discordId}")
         val user = DiscordId.orNull(discordIdLong)?.let { userService.checkUserAndCreateByDiscordIdLong(it) }
-            ?: return failed("User konnte nicht gefunden/erstellt werden für Discord-ID: $discordIdLong")
+            ?: return failed("User could not be found or created for Discord ID: $discordIdLong")
         if (securityWhitelistRepository.existsByUser(user)) {
-            return succeeded("SecurityWhitelist existiert bereits", mapOf("skipped" to true))
+            return succeeded("SecurityWhitelist already exists", mapOf("skipped" to true))
         }
 
         securityWhitelistRepository.save(
@@ -100,13 +105,14 @@ class FiveMSecurityEventController(
                 bypassCheaterStats = true
             )
         )
-        return succeeded("SecurityWhitelist erstellt", mapOf("created" to true, "discordId" to discordIdLong))
+        return succeeded("SecurityWhitelist created", mapOf("created" to true, "discordId" to discordIdLong))
     }
 
     /** `yyyy-MM-dd` as the start of that day; unreadable or missing → `null`. */
     private fun whitelistDate(raw: String?): LocalDateTime? =
         raw?.let { runCatching { SystemTime.startOfDayUtc(LocalDate.parse(it)) }.getOrNull() }
 
+    @BridgeRoute(BridgeRouteKind.MAIN_SERVER)
     @PostMapping("anticheat/media")
     fun postAnticheatMedia(@RequestBody request: AnticheatMediaCallback): ResponseEntity<ApiResponse<Map<String, Any>>> {
         val time = fiveMApiEventService.eventTime(request.occurredAt)
@@ -117,17 +123,17 @@ class FiveMSecurityEventController(
 
     private fun anticheatMedia(request: AnticheatMediaCallback, at: LocalDateTime): ResponseEntity<ApiResponse<Map<String, Any>>> {
         val user = DiscordId.orNull(request.discordId)?.let(userService::getUserByDiscordIdLong)
-            ?: return failed("User nicht gefunden für Discord-ID: ${request.discordId}")
+            ?: return failed("User not found for Discord ID: ${request.discordId}")
         val fiveMUser = user.fiveMUser
-            ?: return failed("FiveMUser nicht gefunden für Discord-ID: ${request.discordId}")
+            ?: return failed("FiveM user not found for Discord ID: ${request.discordId}")
 
         when (request.type) {
             "screenshot" -> fiveMUserService.addScreenshot(fiveMUser, request.url, at)
             "video" -> fiveMUserService.addVideo(fiveMUser, request.url, at)
-            else -> return failed("Ungültiger Typ: ${request.type}")
+            else -> return failed("Invalid type: ${request.type}")
         }
         return succeeded(
-            "Anticheat ${request.type} URL gespeichert",
+            "Anticheat ${request.type} URL saved",
             mapOf("discordId" to request.discordId, "type" to request.type, "url" to request.url)
         )
     }

@@ -69,8 +69,8 @@ class SetupGuideStepsTest {
         assertEquals(StepState.OPEN, step.status().state)
 
         `when`(gateway.status).thenReturn(DiscordGatewayStatus.FAILED)
-        `when`(gateway.failure).thenReturn("Der Bot ist nicht Mitglied des Servers 1")
-        assertEquals(StepStatus.problem(UiMessage("guide.step.discord-bot.status.failed", "Der Bot ist nicht Mitglied des Servers 1")), step.status())
+        `when`(gateway.failure).thenReturn(UiMessage("discord.failure.not-member", "1"))
+        assertEquals(StepStatus.problem(UiMessage("guide.step.discord-bot.status.failed", UiMessage("discord.failure.not-member", "1"))), step.status())
 
         `when`(gateway.status).thenReturn(DiscordGatewayStatus.READY)
         assertEquals(StepState.DONE, step.status().state)

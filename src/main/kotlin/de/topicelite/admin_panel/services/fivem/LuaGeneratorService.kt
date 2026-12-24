@@ -13,6 +13,9 @@ import de.topicelite.admin_panel.enums.ConsumeType
 import de.topicelite.admin_panel.enums.PublishState
 import de.topicelite.admin_panel.enums.SmokeCategory
 import com.fasterxml.jackson.databind.node.ObjectNode
+import de.topicelite.admin_panel.i18n.InvalidInputException
+import de.topicelite.admin_panel.i18n.UiMessage
+import de.topicelite.admin_panel.i18n.requireInput
 import de.topicelite.admin_panel.inventory.ItemOutputOptions
 import de.topicelite.admin_panel.inventory.ItemRawLua
 import de.topicelite.admin_panel.inventory.OxConsume
@@ -68,7 +71,7 @@ class LuaGeneratorService {
             val raw = try {
                 ItemRawLua.split(item.rawLua)
             } catch (e: LuaSyntaxException) {
-                throw IllegalArgumentException("Item '${item.name}': Raw-Lua ist kein gültiges Lua (${e.message})")
+                throw InvalidInputException(inside(UiMessage("inventory.check.where.item", item.name), UiMessage("inventory.check.raw-lua", e.message)))
             }
             val base = StringBuilder()
             if (!item.rawOnly) {
@@ -147,7 +150,7 @@ class LuaGeneratorService {
             val animLines = item.consumeAnimOverride?.takeIf { it.isNotBlank() }
                 ?.let {
                     // Checked here too, not only on save: covers items stored before the check existed.
-                    requireLuaData("Item '${item.name}': Animations-Override (esx_basicneeds)", it)
+                    requireLuaData(UiMessage("inventory.check.field.anim-override"), it, UiMessage("inventory.check.where.item", item.name))
                     indentRaw(it, "\t")
                 }
                 ?: (if (item.consumeType == ConsumeType.DRINK) defaultDrinkAnim else defaultFoodAnim)
@@ -181,7 +184,7 @@ class LuaGeneratorService {
             item.devcoreStress?.let { cparts += "Stress = $it" }
             sb.append("\tConsume = { ").append(cparts.joinToString(", ")).append(" },\n")
             item.devcorePropAnimLua?.takeIf { it.isNotBlank() }?.let { raw ->
-                requireLuaData("Item '${item.name}': Prop/Anim-Lua (devcore_needs)", raw)
+                requireLuaData(UiMessage("inventory.check.field.prop-anim"), raw, UiMessage("inventory.check.where.item", item.name))
                 indentRaw(raw, "\t").forEach { sb.append(it).append("\n") }
             }
             sb.append("}\n")
@@ -217,7 +220,7 @@ class LuaGeneratorService {
                 sb.append("\t[").append(luaStr(item.name)).append("] = {\n")
                 smokeFields(item, cat, preset, known).forEach { sb.append("\t\t").append(it).append("\n") }
                 val lua = item.smokeLua?.takeIf { it.isNotBlank() }
-                    ?.also { requireLuaData("Item '${item.name}': Positionen, Partikel & Animationen (devcore_smoke)", it) }
+                    ?.also { requireLuaData(UiMessage("inventory.check.field.smoke"), it, UiMessage("inventory.check.where.item", item.name)) }
                     ?: preset.lua
                 indentRaw(lua, "\t\t").forEach { sb.append(it).append("\n") }
                 sb.append("\t},\n")
@@ -394,26 +397,33 @@ class LuaGeneratorService {
             "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
         )
 
+        /**
+         * [field] with the entry it belongs to in front ("Shop “ammu”: location 1"). The generator names the entry; a
+         * form shows only one and passes `null`.
+         */
+        fun inside(entry: UiMessage?, field: UiMessage): UiMessage =
+            if (entry == null) field else UiMessage("inventory.check.inside", entry, field)
+
         /** Empty is allowed (the generator then writes `0` or omits the field), otherwise only [LUA_NUMBER]. */
-        fun requireLuaNumber(field: String, value: String?) {
+        fun requireLuaNumber(field: UiMessage, value: String?) {
             val t = value?.trim().orEmpty()
             if (t.isEmpty()) return
-            require(t.matches(LUA_NUMBER)) { "$field: '$t' ist keine Zahl (erwartet z. B. -262.9 oder 315)." }
+            requireInput(t.matches(LUA_NUMBER)) { UiMessage("inventory.check.number", field, t) }
         }
 
         /** Shop: grades of the job groups, locations (X/Y/Z) and target zones (9 numbers), as [generateShops] reads them. */
-        fun requireShopNumbers(wo: String, groupsText: String?, locationsText: String?, targetsText: String?) {
+        fun requireShopNumbers(entry: UiMessage?, groupsText: String?, locationsText: String?, targetsText: String?) {
             LuaText.rows(groupsText).forEach { r ->
                 val p = r.split("|")
-                requireLuaNumber("${wo}Job-Gruppe '${p[0].trim()}' (Grade)", p.getOrNull(1))
+                requireLuaNumber(inside(entry, UiMessage("inventory.check.field.job-group", p[0].trim())), p.getOrNull(1))
             }
-            LuaText.rows(locationsText).forEachIndexed { i, r -> requireColumns("${wo}Standort ${i + 1}", r, COORD_COLUMNS) }
-            LuaText.rows(targetsText).forEachIndexed { i, r -> requireColumns("${wo}Target-Zone ${i + 1}", r, TARGET_ZONE_COLUMNS) }
+            LuaText.rows(locationsText).forEachIndexed { i, r -> requireColumns(inside(entry, UiMessage("inventory.check.field.location", (i + 1).toString())), r, COORD_COLUMNS) }
+            LuaText.rows(targetsText).forEachIndexed { i, r -> requireColumns(inside(entry, UiMessage("inventory.check.field.target-zone", (i + 1).toString())), r, TARGET_ZONE_COLUMNS) }
         }
 
         /** Sell shop and workbench: the generator splits the **whole** text at `|` (not per line). */
-        fun requireCoordNumbers(wo: String, coordsText: String?) {
-            coordsText?.takeIf { it.isNotBlank() }?.let { requireColumns("${wo}Koordinate", it, COORD_COLUMNS) }
+        fun requireCoordNumbers(entry: UiMessage?, coordsText: String?) {
+            coordsText?.takeIf { it.isNotBlank() }?.let { requireColumns(inside(entry, UiMessage("inventory.check.field.coordinate")), it, COORD_COLUMNS) }
         }
 
         /**
@@ -425,16 +435,13 @@ class LuaGeneratorService {
          * check alone would let `os.execute('…')` through. `\r` becomes `\n` first exactly like in [indentRaw], otherwise a
          * `--` comment ended only by `\r` would hide code from the check that `indentRaw` then moves onto its own line.
          */
-        fun requireLuaData(field: String, value: String?) {
+        fun requireLuaData(field: UiMessage, value: String?, entry: UiMessage? = null) {
             val text = value?.takeIf { it.isNotBlank() } ?: return
             val error = LuaData.problem(text) ?: return
-            throw IllegalArgumentException(
-                "$field: $error. Erlaubt sind hier nur Daten — Zahlen, Strings, true/false/nil, " +
-                    "Tabellen und vec3(…); kein Code.",
-            )
+            throw InvalidInputException(UiMessage("inventory.check.lua.data-only", inside(entry, field), error))
         }
 
-        internal fun requireColumns(field: String, row: String, count: Int) {
+        internal fun requireColumns(field: UiMessage, row: String, count: Int) {
             val p = row.split("|")
             for (i in 0 until count) requireLuaNumber(field, p.getOrNull(i))
         }

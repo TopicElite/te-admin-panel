@@ -3,6 +3,7 @@ package de.topicelite.admin_panel.scriptmodules.world
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import de.topicelite.admin_panel.services.fivem.FiveMMySQLService
+import de.topicelite.admin_panel.configchannel.ConfigNotifier
 import org.springframework.stereotype.Service
 
 /**
@@ -34,12 +35,16 @@ data class WorldSettings(
 }
 
 /**
- * Reads and writes `te_world_settings` in the game database. The panel writes the column `panel_value` directly:
- * te_world reads it at the start and every 10 seconds and keeps the file value for anything it refuses. A value
+ * Reads and writes `te_world_settings` in the game database. The panel writes the column `panel_value` directly and
+ * then tells te_bridge ([ConfigNotifier], block `te_world/settings`); te_world reads the column on that notice, keeps
+ * the file value for anything it refuses and compares again every few minutes in case a notice got lost. A value
  * equal to the file value is stored as NULL, so a later change in `config.lua` counts again.
  */
 @Service
-class WorldSettingsService(private val fiveMMySQLService: FiveMMySQLService) {
+class WorldSettingsService(
+    private val fiveMMySQLService: FiveMMySQLService,
+    private val notifier: ConfigNotifier,
+) {
     private val mapper = jacksonObjectMapper()
 
     /** `null` = game database not reachable. */
@@ -63,11 +68,18 @@ class WorldSettingsService(private val fiveMMySQLService: FiveMMySQLService) {
         }
         val node = mapper.valueToTree<JsonNode>(enabled)
         val panelValue = if (file == node) null else mapper.writeValueAsString(node)
-        return fiveMMySQLService.onUpdatePreparedCount(
+        val saved = fiveMMySQLService.onUpdatePreparedCount(
             """INSERT INTO te_world_settings (name, panel_value, updated_by) VALUES (?, ?, ?)
                ON DUPLICATE KEY UPDATE panel_value = VALUES(panel_value), updated_by = VALUES(updated_by)""",
             WorldSettings.POPULATION_ENABLED, panelValue, actor.take(100),
         ) >= 0
+        if (saved) notifier.notifyCurrent(RESOURCE, BLOCK, actor)
+        return saved
+    }
+
+    private companion object {
+        const val RESOURCE = "te_world"
+        const val BLOCK = "settings"
     }
 
     private fun parse(json: String?): JsonNode? =

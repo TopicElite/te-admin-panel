@@ -188,6 +188,22 @@ class GameServerController(
         return detail(key)
     }
 
+    /** Own form, not part of the server form: unchecked boxes must mean "off" without touching other fields. */
+    @PostMapping("/{key}/multi-server")
+    fun updateMultiServer(
+        @PathVariable key: String,
+        @RequestParam(defaultValue = "false") enforceBans: Boolean,
+        @RequestParam(defaultValue = "false") recordTeamActions: Boolean,
+        authentication: Authentication,
+        redirectAttributes: RedirectAttributes,
+    ): String {
+        val webUser = administrator(authentication) ?: return NO_PERMISSION
+        val serverKey = ServerKey.parse(key) ?: return LIST
+        if (!servers.updateMultiServer(serverKey, enforceBans, recordTeamActions, webUser.auditActor)) return LIST
+        redirectAttributes.addFlashAttribute("success", messages.get("server.multi.saved"))
+        return detail(key)
+    }
+
     /** Asks the server for its host keys. Nothing is trusted until a person confirms them. */
     @PostMapping("/{key}/host-key/scan")
     fun scanHostKey(@PathVariable key: String, authentication: Authentication, redirectAttributes: RedirectAttributes): String {

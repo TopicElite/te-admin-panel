@@ -27,8 +27,7 @@ RegisterNetEvent('te_staff:bundleData', function(data)
     end
 
     bundleWindowOpen = true
-    SendNUIMessage({ action = 'bundleData', data = data })
-    SetNuiFocus(true, true)
+    StaffNui.open({ action = 'bundleData', data = data }, { onTimeout = function() bundleWindowOpen = false end })
 end)
 
 -- only passed on: the server checks whether the slot still holds the bundle and whose it is

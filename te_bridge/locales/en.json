@@ -1,0 +1,21 @@
+{
+    "target": {
+        "prompt": "[E] %s",
+        "more": "[E] %s (+%d)",
+        "several": "[E] Interact (+%d)",
+        "menu": "Interact"
+    },
+    "command": {
+        "refused": "You are not allowed to use this command.",
+        "teadmin.help": "Open the admin tools of the server you may use.",
+        "te_bridge.help": "Server console only: show the integrations in use or newer releases.",
+        "te_bridge.param1": "action: integrations or updates"
+    },
+    "panel": {
+        "kick": "You were kicked from the server.\n\nReason: {reason}\nBy: {by}",
+        "noReason": "no reason given",
+        "relogTitle": "Character selection",
+        "relogReason": "The team sent you back to the character selection.",
+        "warning": "Warning from {by}"
+    }
+}

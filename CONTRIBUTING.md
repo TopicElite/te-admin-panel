@@ -91,6 +91,9 @@ Kotlin (paste Java into a `.kt` file), and reviewers help with the idiomatic det
   contract; it does not retell the code or the history of a change (that is what commit messages are for).
   Language files (`messages_de.properties`, `locales/de.lua` …) are the only place for German. The CI checks it
   (`node scripts/ci/check-comment-language.mjs`); German test data goes in `scripts/ci/check-comment-language.allow`.
+  The same script warns (without failing) about comments that read like history: dates (`15.12.`, `2026-12-15`),
+  version numbers (`1.2.3`), "previously", "formerly", "used to", "until <date>", "was a bug", "we fixed",
+  "incident", "run #", "hotfix", "regression of". Rewrite such a comment to the reason that holds now.
 - No new dependency without a reason in the pull request.
 - FiveM resources (Lua): listen, do not poll. State comes from events or state bags into a cache, a timer only
   backs up a missed event, no export call in a loop that runs every frame, and the framework core object is
@@ -98,6 +101,24 @@ Kotlin (paste Java into a `.kt` file), and reviewers help with the idiomatic det
   `src/test/js/framework-object.test.js`).
 - Never commit secrets, real player data or IDs of a real community, not even in tests. Use obvious
   placeholders.
+
+### Logging in the FiveM resources
+
+`warn` and `error` sent to the te_bridge export `log` always reach the server console and, with the built-in
+`discord` provider, the Discord log channel. So a line is `warn` or `error` only when an administrator has to act
+on it:
+
+- `error`: data loss or a state nothing repairs by itself (a part that could not go back into storage, a refund
+  that failed).
+- `warn`: configuration problems, missing dependencies, database failures, the final failure after all retries,
+  and client input that cannot happen in normal play (forged values, budget exceeded, impossible timing).
+- `info`: at most one start line per resource (for example "ready – 3 workshops"), actions of management or
+  admins, money movements worth reading later, one-time migrations.
+- `debug`: everything else. A retry that succeeds, routine work (registered, loaded N rows, cleaned up), what
+  players do, and refusals players run into in normal play (not enough money, out of range, cooldown, lost a
+  minigame).
+
+When the level depends on the reason, decide by the reason rather than logging every refusal as a warning.
 
 ### Commit messages
 
@@ -135,23 +156,28 @@ uses the panel, not for developers. No other headings.
   the panel adds the note of every new version to its changelog (**Changelog** in the panel) with all its
   languages and shows it once to every team member in their own language, falling back to English.
 
-The panel, te_bridge, te_staff, te_jobs and te_world share one version, and the committed version is the
-released one: the workflow never changes a file. Between two releases `master` carries the next version with
-`-SNAPSHOT` (`1.2.0-SNAPSHOT`), so a build from the sources never claims to be a release (it imports no release
-notes). Versions are ordered after Semantic Versioning, `1.2.0-SNAPSHOT` before `1.2.0`: the update notices offer the
-release of its number. Against a `te_bridge_min` a te_bridge `1.2.0-SNAPSHOT` counts as `1.2.0`, so the resources of
-the same state do not warn. Releasing `vX.Y.Z`:
+The panel, te_bridge, te_staff, te_jobs and te_world each have their own version (Semantic Versioning). A resource
+gets a new version only when something in it changed since its last release; the tag `vX.Y.Z` is the version of the
+panel. The committed versions are the released ones: the workflow never changes a file. Between two releases
+`master` carries the next version of each with `-SNAPSHOT` (`1.2.1-SNAPSHOT`), so a build from the sources never
+claims to be a release (it imports no release notes). Versions are ordered after Semantic Versioning,
+`1.2.0-SNAPSHOT` before `1.2.0`: the update notices offer the release of its number. Against a `te_bridge_min` a
+te_bridge `1.2.0-SNAPSHOT` counts as `1.2.0`, so the resources of the same state do not warn. Releasing `vX.Y.Z`:
 
-1. Set `X.Y.Z` (for a pre-release the full `X.Y.Z-rc.1`) as the fallback version in `build.gradle.kts` and in the
-   `version` line of the four `fxmanifest.lua` files, and commit. The release workflow stops when any of them
-   differs from the tag. Leave `te_bridge_min` alone: it names the oldest te_bridge whose exports a resource needs,
-   not the current one; it must not be newer than the version being released.
+1. Set `X.Y.Z` (for a pre-release the full `X.Y.Z-rc.1`) as the fallback version in `build.gradle.kts`. Give every
+   resource that changed since the last release a new version in the `version` line of its `fxmanifest.lua`, and
+   set every unchanged one back to the version it was released with; commit.
+   `scripts/ci/resource-versions.sh panel` lists what changed and what each version says, `--check` fails like the
+   release workflow does: a changed resource without a new version (or still `-SNAPSHOT`) stops the release, a new
+   version without a change is a warning. Leave `te_bridge_min` alone: it names the oldest te_bridge whose exports a
+   resource needs, not the current one; it must not be newer than the te_bridge being released.
 2. Commit the release note, then publish the GitHub release with the tag `vX.Y.Z`.
-3. The release workflow builds and tests that version and attaches the JAR, SBOM, the four ZIPs with checksums
-   and build attestations and `versions.json` (newest version of each resource and its `te_bridge_min`, read by
-   te_bridge for its update notice), and pushes the signed and attested image
+3. The release workflow builds and tests that version and attaches the JAR, SBOM, the ZIPs of the resources with a
+   new version (`<resource>-<its version>.zip`) with checksums and build attestations and `versions.json` (newest
+   version of each resource, the release that carries its ZIP and its `te_bridge_min`, read by te_bridge for its
+   update notice), and pushes the signed and attested image
    ([verifying a release](docs/installation.md#verifying-a-release)).
-4. Set the next version with `-SNAPSHOT` in the same five places and commit.
+4. Set the next version of each with `-SNAPSHOT` (`X.Y.Z` becomes `X.Y.(Z+1)-SNAPSHOT`) and commit.
 
 Every resource that uses te_bridge (a `te_bridge` dependency, a file loaded from `@te_bridge/`, or a call through
 `exports.te_bridge`) carries `te_bridge_min 'X.Y.Z'` in its manifest. `scripts/ci/check-bridge-min.sh` checks it

@@ -26,7 +26,7 @@ function Integrations_lines()
     return lines
 end
 
-TE.command("te_bridge", { restricted = true }, function(source, args)
+TE.command("te_bridge", { restricted = true, text = CommandText }, function(source, args)
     if source ~= 0 then return end   -- server console only
     if args[1] == "integrations" then
         Integrations.invalidate()

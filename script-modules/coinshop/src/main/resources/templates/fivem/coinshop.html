@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-module(#{coinshop.title}, '/css/coinshop.css')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+    <main class="container" id="content" th:attr="data-coin-live=${liveStamp}">
+        <div th:if="${success}" class="success-banner"><span class="icon">&#10003;</span><span th:text="${success}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+        <div th:if="${error}" class="error-banner"><span class="icon">&#9888;</span><span th:text="${error}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+        <div th:if="${param.notFound}" class="error-banner"><span class="icon">&#9888;</span><span th:text="#{coinshop.not-found}">Diesen Eintrag gibt es nicht (mehr).</span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+        <div th:if="${watchAction}" class="info-box coin-watch" th:data-coin-watch="${watchAction}" role="status" aria-live="polite" style="margin-bottom:14px;">
+            <span data-coin-watch-text th:text="#{coinshop.watch.waiting(${watchAction.toString()})}"></span>
+        </div>
+
+        <div class="page-header coin-head">
+            <div class="coin-head-text">
+                <h1><th:block th:text="#{coinshop.heading}">Coin-Shop</th:block> (te_coinshop)
+                    <span th:if="${mode == 'live'}" class="status-badge active" style="vertical-align:middle;" th:text="#{coinshop.mode.live}">Live</span>
+                    <span th:unless="${mode == 'live'}" class="status-badge warning" style="vertical-align:middle;" th:text="#{coinshop.mode.test}">Testbetrieb</span></h1>
+                <p class="page-desc" th:text="#{coinshop.intro}">Fahrzeuge, Kategorien, Drops, Einstellungen, Tebex-Pakete, Gutscheine und Konten des Coin-Shops. Änderungen gehen
+                    direkt in die Datenbank des FiveM-Servers, mit dem dieses Panel verbunden ist. Nach dem Speichern sehen sie alle Spieler
+                    binnen weniger Sekunden, auch in Shops, die gerade offen sind.</p>
+            </div>
+            <div th:if="${canReload and tables.accounts}" class="coin-head-actions">
+                <form th:action="@{/fivem/coinshop/reload}" method="post">
+                    <input type="hidden" name="tab" th:value="${tab}"/>
+                    <button type="submit" class="btn" th:text="#{coinshop.reload}">Im Spiel sofort neu laden</button>
+                </form>
+            </div>
+        </div>
+
+        <div th:unless="${dbReachable}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{coinshop.db-unreachable}">FiveM-Datenbank nicht erreichbar — die Listen sind deshalb leer, das heißt nicht, dass es nichts gibt.</span>
+        </div>
+        <div th:if="${dbReachable and !tables.any}" class="error-banner" style="align-items:flex-start;">
+            <span class="icon">&#9888;</span>
+            <span><b th:text="#{coinshop.not-set-up}">Der Coin-Shop ist auf diesem Server noch nicht eingerichtet.</b> <th:block th:text="#{coinshop.not-set-up.before}">Die Tabellen der Resource</th:block> <code>te_coinshop</code>
+                <th:block th:text="#{coinshop.not-set-up.after}">fehlen — sie legt sie beim ersten Start selbst an. Bis dahin gibt es hier nichts zu verwalten.</th:block></span>
+        </div>
+        <div th:if="${loadFailed}" class="error-banner">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{coinshop.load-failed}">Die Daten ließen sich nicht laden (Datenbankfehler) — die Liste ist deshalb leer.</span>
+        </div>
+
+        <th:block th:if="${dbReachable and tables.any}">
+        <nav class="fivem-tabs eco-tabs coin-tabs" th:aria-label="#{coinshop.tabs}">
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/coinshop(tab='vehicles')}" th:classappend="${tab == 'vehicles'} ? 'active'" th:attr="aria-current=${tab == 'vehicles'} ? 'page' : null" th:text="#{coinshop.tab.vehicles}">Fahrzeuge</a>
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/coinshop(tab='categories')}" th:classappend="${tab == 'categories'} ? 'active'" th:attr="aria-current=${tab == 'categories'} ? 'page' : null" th:text="#{coinshop.tab.categories}">Kategorien</a>
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/coinshop(tab='drops')}" th:classappend="${tab == 'drops'} ? 'active'" th:attr="aria-current=${tab == 'drops'} ? 'page' : null" th:text="#{coinshop.tab.drops}">Drops</a>
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/coinshop(tab='settings')}" th:classappend="${tab == 'settings'} ? 'active'" th:attr="aria-current=${tab == 'settings'} ? 'page' : null" th:text="#{coinshop.tab.settings}">Einstellungen</a>
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/coinshop(tab='packages')}" th:classappend="${tab == 'packages'} ? 'active'" th:attr="aria-current=${tab == 'packages'} ? 'page' : null" th:text="#{coinshop.tab.packages}">Tebex-Pakete</a>
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/coinshop(tab='codes')}" th:classappend="${tab == 'codes'} ? 'active'" th:attr="aria-current=${tab == 'codes'} ? 'page' : null" th:text="#{coinshop.tab.codes}">Gutscheine</a>
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/coinshop(tab='purchases')}" th:classappend="${tab == 'purchases'} ? 'active'" th:attr="aria-current=${tab == 'purchases'} ? 'page' : null" th:text="#{coinshop.tab.purchases}">Käufe</a>
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/coinshop(tab='accounts')}" th:classappend="${tab == 'accounts'} ? 'active'" th:attr="aria-current=${tab == 'accounts'} ? 'page' : null" th:text="#{coinshop.tab.accounts}">Konten</a>
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/coinshop(tab='actions')}" th:classappend="${tab == 'actions'} ? 'active'" th:attr="aria-current=${tab == 'actions'} ? 'page' : null" th:text="#{coinshop.tab.actions}">Aufträge</a>
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/coinshop(tab='log')}" th:classappend="${tab == 'log'} ? 'active'" th:attr="aria-current=${tab == 'log'} ? 'page' : null" th:text="#{coinshop.tab.log}">Protokoll</a>
+        </nav>
+
+        <!-- ═════ Vehicles ═════ -->
+        <th:block th:if="${tab == 'vehicles' and tables.catalog}">
+            <div th:if="${#lists.isEmpty(categories)}" class="info-box" style="margin-bottom:14px;">
+                <strong th:text="#{coinshop.catalog-empty}">Der Katalog ist leer.</strong> <th:block th:text="#{coinshop.catalog-empty.hint}">Unter Kategorien eine Kategorie anlegen, dann hier Fahrzeuge.</th:block>
+            </div>
+            <div class="coin-bar" style="margin-bottom:14px;justify-content:space-between;">
+                <div class="coin-chips" role="list" th:aria-label="#{coinshop.tab.categories}">
+                    <a th:each="c : ${categories}" role="listitem" class="coin-chip" th:classappend="${cat == c.id} ? 'active'"
+                       th:href="@{/fivem/coinshop(tab='vehicles', cat=${c.id})}" th:attr="aria-current=${cat == c.id} ? 'page' : null">
+                        <span th:text="${c.label}"></span> <span class="t-muted te-num" th:text="${c.itemCount}"></span>
+                        <span th:unless="${c.enabled}" class="t-muted" th:text="'· ' + #{coinshop.state.off}">· aus</span>
+                        <span th:if="${c.scheduled}" class="t-muted" th:text="'· ' + #{coinshop.state.scheduled}">· geplant</span>
+                    </a>
+                </div>
+                <div class="coin-bar">
+                    <form method="get" action="/fivem/coinshop" class="coin-bar">
+                        <input type="hidden" name="tab" value="vehicles"/>
+                        <div>
+                            <label for="coin-q" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{coinshop.vehicles.search}">Alle Kategorien durchsuchen</label>
+                            <input id="coin-q" type="search" name="q" class="search-input" th:value="${q}" th:placeholder="#{coinshop.name-or-model}" style="width:220px;">
+                        </div>
+                        <button type="submit" class="btn" th:text="#{coinshop.search}">Suchen</button>
+                    </form>
+                    <button type="button" class="btn btn-primary" th:if="${canManage and !#lists.isEmpty(categories)}" data-coin-item-new th:data-category="${cat}" th:text="#{coinshop.vehicles.add}">+ Fahrzeug</button>
+                </div>
+            </div>
+            <p class="text-hint" th:if="${q != ''}" style="margin:0 0 10px;" th:text="#{coinshop.vehicles.search-result}">Suchergebnis über alle Kategorien. Zum Sortieren eine Kategorie wählen.</p>
+            <p class="text-hint" th:if="${sortable and canManage}" style="margin:0 0 10px;"><th:block th:text="#{coinshop.order.drag.before}">Reihenfolge im Shop: an</th:block> <span aria-hidden="true">⠿</span> <th:block th:text="#{coinshop.order.drag.after}">ziehen, dann speichern.</th:block></p>
+
+            <form th:if="${sortable and canManage}" th:action="@{/fivem/coinshop/items/order}" method="post" data-coin-order-form class="coin-orderbar" hidden>
+                <input type="hidden" name="categoryId" th:value="${cat}"/>
+                <input type="hidden" name="order" value=""/>
+                <span th:text="#{coinshop.order.changed}">Reihenfolge geändert.</span>
+                <button type="submit" class="btn btn-primary btn-sm" th:text="#{coinshop.order.save}">Reihenfolge speichern</button>
+                <a class="btn btn-sm" th:href="@{/fivem/coinshop(tab='vehicles', cat=${cat})}" th:text="#{coinshop.order.discard}">Verwerfen</a>
+            </form>
+
+            <div class="user-table-container" style="position:relative;">
+                <table class="user-table coin-table">
+                    <thead><tr>
+                        <th scope="col" style="width:34px;" th:if="${sortable and canManage}"><span class="sr-only" th:text="#{coinshop.col.drag}">Ziehen</span></th>
+                        <th scope="col" style="width:110px;" th:text="#{coinshop.col.image}">Bild</th>
+                        <th scope="col" th:text="#{coinshop.col.vehicle}">Fahrzeug</th>
+                        <th scope="col" th:if="${!sortable}" th:text="#{coinshop.col.category}">Kategorie</th>
+                        <th scope="col" style="width:150px;" th:text="#{coinshop.col.price}">Preis</th>
+                        <th scope="col" style="width:110px;" th:text="#{coinshop.col.stock}">Bestand</th>
+                        <th scope="col" style="width:100px;" th:text="#{coinshop.col.storage}">Kofferraum</th>
+                        <th scope="col" style="width:100px;" th:text="#{coinshop.col.testdrive}">Probefahrt</th>
+                        <th scope="col" style="width:170px;" th:text="#{coinshop.col.status}">Status</th>
+                        <th scope="col" style="width:200px;" th:if="${canManage}"><span class="sr-only" th:text="#{coinshop.col.actions}">Aktionen</span></th>
+                    </tr></thead>
+                    <tbody th:attr="data-coin-sortable=${sortable and canManage} ? 'items' : null">
+                        <tr th:each="i : ${items}" class="coin-row" th:data-id="${i.id}">
+                            <td th:if="${sortable and canManage}"><span class="job-grade-handle" data-coin-handle th:title="#{coinshop.drag-title}" aria-hidden="true">⠿</span></td>
+                            <td>
+                                <img th:if="${i.embeddable}" th:src="${i.image}" alt="" class="coin-thumb" referrerpolicy="no-referrer" loading="lazy"/>
+                                <span th:unless="${i.embeddable}" class="t-muted">—</span>
+                            </td>
+                            <td><span style="font-weight:500;" th:text="${i.label}"></span><br><span class="mono t-muted" th:text="${i.model}"></span></td>
+                            <td th:if="${!sortable}" th:text="${categoryNames[i.categoryId] ?: '?'}"></td>
+                            <td>
+                                <th:block th:if="${i.discountActive}">
+                                    <s class="t-muted te-num" th:text="${i.price}"></s> <b class="te-num" th:text="${i.finalPrice}"></b>
+                                    <br><span class="status-badge warning" th:text="|-${i.discount} %|"></span>
+                                    <span th:if="${i.discountUntil != null}" class="t-muted" th:text="#{coinshop.until(${#times.format(i.discountUntil, #messages.msg('coinshop.format.short'))})}"></span>
+                                </th:block>
+                                <span th:unless="${i.discountActive}" class="te-num" th:text="${i.price}"></span>
+                                <span th:if="${i.discount > 0 and !i.discountActive}" class="t-muted"><br><th:block th:text="#{coinshop.discount-expired}">Rabatt abgelaufen</th:block></span>
+                            </td>
+                            <td><span th:classappend="${i.stock == 0} ? 'status-badge danger'" th:text="${i.stock < 0} ? #{coinshop.stock.unlimited} : (${i.stock == 0} ? #{coinshop.stock.sold-out} : #{coinshop.stock.left(${i.stock})})"></span></td>
+                            <td class="te-num" th:text="${i.storage}"></td>
+                            <td><span th:if="${i.testdrive}" th:text="#{coinshop.state.on}">an</span><span th:unless="${i.testdrive}" class="t-muted" th:text="#{coinshop.state.off}">aus</span></td>
+                            <td>
+                                <span th:if="${!i.enabled}" class="t-muted" th:text="#{coinshop.status.off}">Aus</span>
+                                <span th:if="${i.enabled and i.scheduled}" class="coin-countdown" th:data-coin-countdown="${i.publishIn}"
+                                      th:title="${#times.format(i.publishAt, #messages.msg('format.date-time'))}" th:text="#{coinshop.status.scheduled}">Geplant</span>
+                                <span th:if="${i.enabled and !i.scheduled}" class="status-badge active" th:text="#{coinshop.status.in-shop}">Im Shop</span>
+                            </td>
+                            <td th:if="${canManage}" style="white-space:nowrap;">
+                                <button type="button" class="btn btn-sm" data-coin-item-edit
+                                        th:data-id="${i.id}" th:data-category="${i.categoryId}" th:data-model="${i.model}" th:data-label="${i.label}"
+                                        th:data-price="${i.price}" th:data-discount="${i.discount}" th:data-discount-until="${i.discountUntilInput}"
+                                        th:data-stock="${i.stock}" th:data-image="${i.image}" th:data-storage="${i.storage}"
+                                        th:data-testdrive="${i.testdrive}" th:data-enabled="${i.enabled}" th:data-publish="${i.publishInput}"
+                                        th:aria-label="#{coinshop.edit-label(${i.label})}" th:text="#{coinshop.edit}">Bearbeiten</button>
+                                <form th:action="@{/fivem/coinshop/items/{id}/delete(id=${i.id})}" method="post" style="display:inline;"
+                                      th:data-te-confirm-title="#{coinshop.vehicle.delete.title}" th:data-te-confirm-label="#{coinshop.delete}"
+                                      th:data-te-confirm="#{coinshop.vehicle.delete.confirm(${i.label})}">
+                                    <input type="hidden" name="cat" th:value="${cat}"/>
+                                    <button type="submit" class="btn btn-danger btn-sm" th:aria-label="#{coinshop.delete-label(${i.label})}" th:text="#{coinshop.delete}">Löschen</button>
+                                </form>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(items)}"><td class="t-muted" colspan="10" style="text-align:center;padding:32px;" th:text="#{coinshop.vehicles.empty}">Keine Fahrzeuge.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </th:block>
+
+        <!-- ═════ Categories ═════ -->
+        <th:block th:if="${tab == 'categories' and tables.catalog}">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+                <p class="text-hint" style="margin:0;max-width:760px;"><th:block th:text="#{coinshop.categories.drag.before}">Reihenfolge der Reiter im Shop: an</th:block> <span aria-hidden="true">⠿</span> <th:block th:text="#{coinshop.categories.drag.after}">ziehen, dann speichern.
+                    „Alle“ steht im Shop immer vorn, deine Kategorien folgen in dieser Reihenfolge. Eine Kategorie mit Veröffentlichungszeit erscheint erst ab dann.</th:block></p>
+                <button type="button" class="btn btn-primary" th:if="${canManage}" data-coin-cat-new th:text="#{coinshop.categories.add}">+ Kategorie</button>
+            </div>
+            <form th:if="${canManage}" th:action="@{/fivem/coinshop/categories/order}" method="post" data-coin-order-form class="coin-orderbar" hidden>
+                <input type="hidden" name="order" value=""/>
+                <span th:text="#{coinshop.order.changed}">Reihenfolge geändert.</span>
+                <button type="submit" class="btn btn-primary btn-sm" th:text="#{coinshop.order.save}">Reihenfolge speichern</button>
+                <a class="btn btn-sm" th:href="@{/fivem/coinshop(tab='categories')}" th:text="#{coinshop.order.discard}">Verwerfen</a>
+            </form>
+            <div class="user-table-container" style="position:relative;">
+                <table class="user-table">
+                    <thead><tr>
+                        <th scope="col" style="width:34px;" th:if="${canManage}"><span class="sr-only" th:text="#{coinshop.col.drag}">Ziehen</span></th>
+                        <th scope="col" th:text="#{coinshop.col.category}">Kategorie</th><th scope="col" style="width:110px;" th:text="#{coinshop.tab.vehicles}">Fahrzeuge</th>
+                        <th scope="col" style="width:220px;" th:text="#{coinshop.col.publication}">Veröffentlichung</th><th scope="col" style="width:110px;" th:text="#{coinshop.col.status}">Status</th>
+                        <th scope="col" style="width:260px;" th:if="${canManage}"><span class="sr-only" th:text="#{coinshop.col.actions}">Aktionen</span></th>
+                    </tr></thead>
+                    <tbody th:attr="data-coin-sortable=${canManage} ? 'categories' : null">
+                        <tr th:each="c : ${categories}" class="coin-row" th:data-id="${c.id}">
+                            <td th:if="${canManage}"><span class="job-grade-handle" data-coin-handle th:title="#{coinshop.drag-title}" aria-hidden="true">⠿</span></td>
+                            <td><a th:href="@{/fivem/coinshop(tab='vehicles', cat=${c.id})}" style="font-weight:500;" th:text="${c.label}"></a></td>
+                            <td class="te-num" th:text="${c.itemCount}"></td>
+                            <td>
+                                <span th:if="${c.publishAt == null}" class="t-muted" th:text="#{coinshop.immediately}">sofort</span>
+                                <span th:if="${c.publishAt != null}" th:text="${#times.format(c.publishAt, #messages.msg('format.date-time'))}"></span>
+                                <span th:if="${c.scheduled}" class="coin-countdown" th:data-coin-countdown="${c.publishIn}" th:text="#{coinshop.state.scheduled}">geplant</span>
+                            </td>
+                            <td><span th:if="${c.visible}" class="status-badge active" th:text="#{coinshop.status.in-shop}">Im Shop</span>
+                                <span th:if="${!c.enabled}" class="t-muted" th:text="#{coinshop.status.off}">Aus</span>
+                                <span th:if="${c.enabled and c.scheduled}" class="t-muted" th:text="#{coinshop.status.waiting}">Wartet</span></td>
+                            <td th:if="${canManage}" style="white-space:nowrap;">
+                                <button type="button" class="btn btn-sm" data-coin-cat-edit th:data-id="${c.id}" th:data-label="${c.label}"
+                                        th:data-enabled="${c.enabled}" th:data-publish="${c.publishInput}" th:aria-label="#{coinshop.edit-label(${c.label})}" th:text="#{coinshop.edit}">Bearbeiten</button>
+                                <form th:if="${c.itemCount == 0}" th:action="@{/fivem/coinshop/categories/{id}/delete(id=${c.id})}" method="post" style="display:inline;"
+                                      th:data-te-confirm-title="#{coinshop.category.delete.title}" th:data-te-confirm-label="#{coinshop.delete}" th:data-te-confirm="#{coinshop.category.delete.confirm(${c.label})}">
+                                    <button type="submit" class="btn btn-danger btn-sm" th:aria-label="#{coinshop.delete-label(${c.label})}" th:text="#{coinshop.delete}">Löschen</button>
+                                </form>
+                                <span th:unless="${c.itemCount == 0}" class="t-muted" style="font-size:12px;" th:text="#{coinshop.category.only-empty}">nur leer löschbar</span>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(categories)}"><td class="t-muted" colspan="6" style="text-align:center;padding:32px;" th:text="#{coinshop.categories.empty}">Noch keine Kategorien.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </th:block>
+
+        <!-- ═════ Drops ═════ -->
+        <th:block th:if="${tab == 'drops' and tables.catalog}">
+            <h2 class="section-title" style="margin:0 0 10px;" th:text="#{coinshop.drops.planned}">Geplante Drops</h2>
+            <div class="user-table-container" style="position:relative;margin-bottom:24px;">
+                <table class="user-table">
+                    <thead><tr>
+                        <th scope="col" th:text="#{coinshop.col.what}">Was</th><th scope="col" style="width:170px;" th:text="#{coinshop.col.appears}">Erscheint am</th><th scope="col" style="width:170px;" th:text="#{coinshop.col.remaining}">Noch</th>
+                        <th scope="col" style="width:90px;" th:text="#{coinshop.col.status}">Status</th>
+                        <th scope="col" style="width:420px;" th:if="${canManage}"><span class="sr-only" th:text="#{coinshop.col.actions}">Aktionen</span></th>
+                    </tr></thead>
+                    <tbody>
+                        <tr th:each="d : ${drops}">
+                            <td><span style="font-weight:500;" th:text="${d.label}"></span><br><span class="t-muted" th:text="${@panelMessages.get(d.context)}"></span></td>
+                            <td th:text="${#times.format(d.publishAt, #messages.msg('format.date-time'))}"></td>
+                            <td><b class="te-num" th:data-coin-countdown="${d.publishIn}" data-coin-countdown-full>—</b></td>
+                            <td><span th:if="${d.enabled}" class="status-badge active" th:text="#{coinshop.status.on}">An</span><span th:unless="${d.enabled}" class="status-badge danger" th:title="#{coinshop.drop.off-title}" th:text="#{coinshop.status.off}">Aus</span></td>
+                            <td th:if="${canManage}">
+                                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                                    <form th:action="@{/fivem/coinshop/drops}" method="post" style="display:flex;gap:6px;align-items:center;">
+                                        <input type="hidden" th:name="${d.kind == 'item'} ? 'itemId' : 'categoryId'" th:value="${d.id}"/>
+                                        <input type="hidden" name="enable" th:value="${d.enabled}"/>
+                                        <label class="sr-only" th:for="|move-${d.kind}-${d.id}|" th:text="#{coinshop.drop.new-time}">Neuer Zeitpunkt</label>
+                                        <input th:id="|move-${d.kind}-${d.id}|" type="datetime-local" name="publishAt" class="form-input" style="width:190px;padding:4px 6px;" required/>
+                                        <button type="submit" class="btn btn-sm" th:text="#{coinshop.drop.move}">Verschieben</button>
+                                    </form>
+                                    <form th:action="@{/fivem/coinshop/drops/{k}/{id}/now(k=${d.kind}, id=${d.id})}" method="post" style="display:inline;"
+                                          th:data-te-confirm-title="#{coinshop.drop.now.title}" th:data-te-confirm-label="#{coinshop.drop.now.label}" th:data-te-confirm="#{coinshop.drop.now.confirm(${d.label})}">
+                                        <button type="submit" class="btn btn-sm" th:text="#{coinshop.drop.now}">Jetzt</button>
+                                    </form>
+                                    <form th:action="@{/fivem/coinshop/drops/{k}/{id}/cancel(k=${d.kind}, id=${d.id})}" method="post" style="display:inline;"
+                                          th:data-te-confirm-title="#{coinshop.drop.cancel.title}" th:data-te-confirm-label="#{coinshop.drop.cancel}" th:data-te-confirm="#{coinshop.drop.cancel.confirm(${d.label})}">
+                                        <button type="submit" class="btn btn-danger btn-sm" th:text="#{coinshop.drop.cancel}">Zurückziehen</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(drops)}"><td class="t-muted" colspan="5" style="text-align:center;padding:32px;" th:text="#{coinshop.drops.empty}">Kein Drop geplant.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <th:block th:if="${canManage}">
+                <h2 class="section-title" style="margin:0 0 6px;" th:text="#{coinshop.drop.plan}">Drop planen</h2>
+                <p class="text-hint" style="margin:0 0 12px;max-width:820px;" th:text="#{coinshop.drop.plan.hint}">Fahrzeuge oder ganze Kategorien auswählen und einen Zeitpunkt setzen. Bis dahin sieht sie
+                    im Shop niemand, ab dann erscheinen sie von selbst und tragen sieben Tage lang „Neu“. Neue Fahrzeuge vorher unter <b>Fahrzeuge</b> anlegen
+                    (am besten gleich mit Veröffentlichungszeit oder ausgeschaltet).</p>
+                <form th:action="@{/fivem/coinshop/drops}" method="post" class="coin-drop-form">
+                    <div class="coin-bar" style="margin-bottom:12px;">
+                        <div class="form-group" style="margin:0;">
+                            <label for="drop-at" th:text="#{coinshop.col.appears}">Erscheint am</label>
+                            <input id="drop-at" type="datetime-local" name="publishAt" class="form-input" style="width:230px;" required/>
+                        </div>
+                        <label class="permission-item coin-check"><input type="checkbox" name="enable" value="true" checked/><span class="permission-label" th:text="#{coinshop.drop.enable}">Ausgeschaltete dabei einschalten</span></label>
+                        <div class="form-group" style="margin:0;">
+                            <label for="drop-filter" th:text="#{coinshop.drop.filter}">Liste filtern</label>
+                            <input id="drop-filter" type="search" class="form-input" th:placeholder="#{coinshop.name-or-model}" data-coin-drop-filter style="width:220px;"/>
+                        </div>
+                        <span class="coin-count" data-coin-drop-count aria-live="polite" th:text="#{js.coinshop.selected(0)}">0 ausgewählt</span>
+                        <button type="submit" class="btn btn-primary" th:text="#{coinshop.drop.plan}">Drop planen</button>
+                    </div>
+                    <fieldset class="coin-drop-group">
+                        <legend th:text="#{coinshop.drop.whole-categories}">Ganze Kategorien</legend>
+                        <label class="permission-item" th:each="c : ${categories}">
+                            <input type="checkbox" name="categoryId" th:value="${c.id}"/>
+                            <span class="permission-label" th:text="|${c.label} (${c.itemCount})|"></span>
+                        </label>
+                    </fieldset>
+                    <fieldset class="coin-drop-group" th:each="c : ${categories}">
+                        <legend th:text="${c.label}"></legend>
+                        <label class="permission-item" th:each="i : ${allItems}" th:if="${i.categoryId == c.id}" th:data-coin-drop-text="${#strings.toLowerCase(i.label + ' ' + i.model)}">
+                            <input type="checkbox" name="itemId" th:value="${i.id}"/>
+                            <span class="permission-label"><span th:text="${i.label}"></span>
+                                <span class="t-muted" th:if="${!i.enabled}" th:text="' · ' + #{coinshop.state.off}"> · aus</span>
+                                <span class="t-muted" th:if="${i.scheduled}" th:text="' · ' + #{coinshop.scheduled-at(${#times.format(i.publishAt, #messages.msg('coinshop.format.short'))})}"></span></span>
+                        </label>
+                    </fieldset>
+                </form>
+            </th:block>
+        </th:block>
+
+        <!-- ═════ Settings ═════ -->
+        <th:block th:if="${tab == 'settings'}">
+            <div th:unless="${tables.settings}" class="error-banner"><span class="icon">&#9888;</span><span><th:block th:text="#{coinshop.table-missing.before}">Die Tabelle</th:block> <code>te_coinshop_settings</code> <th:block th:text="#{coinshop.table-missing.after}">fehlt.</th:block></span></div>
+            <form th:if="${tables.settings and settings != null}" th:action="@{/fivem/coinshop/settings}" method="post" style="max-width:640px;">
+                <fieldset th:disabled="${!canManage}" style="border:0;padding:0;margin:0;">
+                    <label class="permission-item" style="margin-bottom:6px;"><input type="checkbox" name="shopOpen" value="true" th:checked="${settings.shopOpen}"/><span class="permission-label" th:text="#{coinshop.settings.open}">Shop geöffnet</span></label>
+                    <p class="text-hint" style="margin:0 0 16px;"><th:block th:text="#{coinshop.settings.open.before}">Geschlossen kommt nur noch hinein, wer das FiveM-Recht</th:block> <code>te_coinshop.admin</code> <th:block th:text="#{coinshop.settings.open.after}">hat.</th:block></p>
+                    <div class="form-group">
+                        <label for="coin-garage" th:text="#{coinshop.settings.garage}">Liefergarage</label>
+                        <select id="coin-garage" name="garage" class="form-input" th:if="${!#lists.isEmpty(garages)}">
+                            <option th:each="g : ${garages}" th:value="${g.key}" th:text="${g.missing} ? #{coinshop.settings.garage-missing(${g.key})} : |${g.label} (${g.key})|" th:selected="${g.key == settings.garage}"></option>
+                        </select>
+                        <input th:if="${#lists.isEmpty(garages)}" id="coin-garage" name="garage" class="form-input mono" th:value="${settings.garage}" maxlength="40" required/>
+                        <p class="text-hint" style="margin:4px 0 0;" th:text="#{coinshop.settings.garage.hint}">In diese Garage kommen gekaufte Fahrzeuge.</p>
+                    </div>
+                    <div class="form-group">
+                        <label for="coin-store" th:text="#{coinshop.settings.store}">Store-Link</label>
+                        <input id="coin-store" name="storeUrl" type="url" class="form-input mono" th:value="${settings.storeUrl}" maxlength="255" placeholder="https://…tebex.io/"/>
+                        <p class="text-hint" style="margin:4px 0 0;" th:text="#{coinshop.settings.store.hint}">Der Knopf „Coins kaufen“ im Shop öffnet diese Adresse.</p>
+                    </div>
+                    <label class="permission-item" style="margin-bottom:10px;"><input type="checkbox" name="testdriveEnabled" value="true" th:checked="${settings.testdriveEnabled}"/><span class="permission-label" th:text="#{coinshop.settings.testdrive}">Probefahrten erlaubt</span></label>
+                    <div class="form-group">
+                        <label for="coin-td" th:text="#{coinshop.settings.testdrive-seconds}">Dauer einer Probefahrt (Sekunden)</label>
+                        <input id="coin-td" name="testdriveSeconds" type="number" min="15" max="600" step="1" class="form-input te-num" style="width:140px;" th:value="${settings.testdriveSeconds}" required/>
+                        <p class="text-hint" style="margin:4px 0 0;" th:text="#{coinshop.settings.testdrive-seconds.hint}">15 bis 600. Einzelne Fahrzeuge lassen sich zusätzlich unter Fahrzeuge von der Probefahrt ausnehmen.</p>
+                    </div>
+                    <button type="submit" class="btn btn-primary" th:if="${canManage}" th:text="#{common.save}">Speichern</button>
+                </fieldset>
+            </form>
+        </th:block>
+
+        <!-- ═════ Tebex packages ═════ -->
+        <th:block th:if="${tab == 'packages'}">
+            <div th:unless="${tables.packages}" class="error-banner"><span class="icon">&#9888;</span><span><th:block th:text="#{coinshop.table-missing.before}">Die Tabelle</th:block> <code>te_coinshop_packages</code> <th:block th:text="#{coinshop.table-missing.after}">fehlt.</th:block></span></div>
+            <th:block th:if="${tables.packages}">
+                <p class="text-hint" style="margin:0 0 12px;max-width:820px;" th:text="#{coinshop.packages.hint}">Gibt ein Spieler eine Tebex-Transaktion ein, bekommt er je gekauftem Paket die hier eingetragenen Coins (mal Menge).
+                    Die Paket-ID steht in Tebex beim Paket. Ein ausgeschaltetes Paket bringt keine Coins.</p>
+                <div class="user-table-container" style="position:relative;">
+                    <table class="user-table">
+                        <thead><tr><th scope="col" style="width:150px;" th:text="#{coinshop.col.package-id}">Paket-ID</th><th scope="col" th:text="#{coinshop.col.name}">Name</th><th scope="col" style="width:130px;" th:text="#{coinshop.col.coins}">Coins</th>
+                            <th scope="col" style="width:90px;" th:text="#{coinshop.col.active}">Aktiv</th><th scope="col" style="width:200px;" th:if="${canManage}"><span class="sr-only" th:text="#{coinshop.col.actions}">Aktionen</span></th></tr></thead>
+                        <tbody>
+                            <tr th:each="p : ${packages}">
+                                <td class="mono" th:text="${p.id}"></td>
+                                <th:block th:if="${canManage}">
+                                    <td><input  name="label" class="form-input" maxlength="80" th:value="${p.label}" required th:attr="form=|pkg-${p.id}|" th:aria-label="#{coinshop.package.name-of(${p.id.toString()})}"/></td>
+                                    <td><input  name="coins" type="number" min="1" class="form-input te-num" th:value="${p.coins}" required th:attr="form=|pkg-${p.id}|" th:aria-label="#{coinshop.package.coins-of(${p.id.toString()})}"/></td>
+                                    <td><input  name="enabled" type="checkbox" value="true" th:checked="${p.enabled}" th:attr="form=|pkg-${p.id}|" th:aria-label="#{coinshop.package.active-of(${p.id.toString()})}"/></td>
+                                    <td style="white-space:nowrap;">
+                                        <form th:id="|pkg-${p.id}|" th:action="@{/fivem/coinshop/packages}" method="post" style="display:inline;">
+                                            <input type="hidden" name="id" th:value="${p.id}"/>
+                                            <button type="submit" class="btn btn-sm" th:text="#{common.save}">Speichern</button>
+                                        </form>
+                                        <form th:action="@{/fivem/coinshop/packages/{id}/delete(id=${p.id})}" method="post" style="display:inline;"
+                                              th:data-te-confirm-title="#{coinshop.package.delete.title}" th:data-te-confirm-label="#{coinshop.delete}" th:data-te-confirm="#{coinshop.package.delete.confirm(${p.id.toString()})}">
+                                            <button type="submit" class="btn btn-danger btn-sm" th:aria-label="#{coinshop.package.delete-label(${p.id.toString()})}" th:text="#{coinshop.delete}">Löschen</button>
+                                        </form>
+                                    </td>
+                                </th:block>
+                                <th:block th:unless="${canManage}">
+                                    <td th:text="${p.label}"></td><td class="te-num" th:text="${p.coins}"></td>
+                                    <td><span th:if="${p.enabled}" class="status-badge active" th:text="#{coinshop.status.on}">An</span><span th:unless="${p.enabled}" class="t-muted" th:text="#{coinshop.status.off}">Aus</span></td>
+                                </th:block>
+                            </tr>
+                            <tr th:if="${canManage}">
+                                <td><input form="pkg-new" name="id" type="number" min="1" class="form-input te-num" th:placeholder="#{coinshop.col.package-id}" required th:aria-label="#{coinshop.package.new-id}"/></td>
+                                <td><input form="pkg-new" name="label" class="form-input" maxlength="80" th:placeholder="#{coinshop.package.name-placeholder}" required th:aria-label="#{coinshop.package.new-name}"/></td>
+                                <td><input form="pkg-new" name="coins" type="number" min="1" class="form-input te-num" th:placeholder="#{coinshop.col.coins}" required th:aria-label="#{coinshop.package.new-coins}"/></td>
+                                <td><input form="pkg-new" name="enabled" type="checkbox" value="true" checked th:aria-label="#{coinshop.package.new-active}"/></td>
+                                <td><form id="pkg-new" th:action="@{/fivem/coinshop/packages}" method="post"><input type="hidden" name="create" value="true"/>
+                                    <button type="submit" class="btn btn-sm" th:text="#{coinshop.package.create}">+ Paket anlegen</button></form></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </th:block>
+        </th:block>
+
+        <!-- ═════ Vouchers ═════ -->
+        <th:block th:if="${tab == 'codes'}">
+            <div th:unless="${tables.codes}" class="error-banner"><span class="icon">&#9888;</span><span><th:block th:text="#{coinshop.tables-missing.before}">Die Tabellen</th:block> <code>te_coinshop_codes</code>/<code>_redeemed</code> <th:block th:text="#{coinshop.tables-missing.after}">fehlen.</th:block></span></div>
+            <th:block th:if="${tables.codes}">
+                <form th:if="${canCoins}" th:action="@{/fivem/coinshop/codes}" method="post" class="coin-card" style="margin-bottom:20px;">
+                    <h2 class="section-title" style="margin:0 0 10px;" th:text="#{coinshop.code.create}">Gutschein anlegen</h2>
+                    <div class="coin-bar">
+                        <div class="form-group" style="margin:0;"><label for="code-code" th:text="#{coinshop.col.code}">Code</label>
+                            <input id="code-code" name="code" class="form-input mono" maxlength="60" pattern="[A-Za-z0-9_\-]{1,60}" th:placeholder="#{coinshop.code.random}" style="width:220px;"/></div>
+                        <div class="form-group" style="margin:0;"><label for="code-coins" th:text="#{coinshop.col.coins}">Coins</label>
+                            <input id="code-coins" name="coins" type="number" min="1" class="form-input te-num" style="width:110px;" required/></div>
+                        <div class="form-group" style="margin:0;"><label for="code-uses" th:text="#{coinshop.code.uses}">Einlösungen</label>
+                            <input id="code-uses" name="uses" type="number" min="1" value="1" class="form-input te-num" style="width:110px;" required/></div>
+                        <div class="form-group" style="margin:0;"><label for="code-exp" th:text="#{coinshop.code.expires-optional}">Gültig bis (optional)</label>
+                            <input id="code-exp" name="expiresAt" type="datetime-local" class="form-input" style="width:230px;"/></div>
+                        <div class="form-group" style="margin:0;flex:1 1 220px;"><label for="code-note" th:text="#{coinshop.col.note}">Notiz</label>
+                            <input id="code-note" name="note" class="form-input" maxlength="120" th:placeholder="#{coinshop.code.note-placeholder}"/></div>
+                        <button type="submit" class="btn btn-primary" th:text="#{coinshop.create}">Anlegen</button>
+                    </div>
+                    <p class="text-hint" style="margin:8px 0 0;" th:text="#{coinshop.code.hint}">Jede Figur kann einen Code nur einmal einlösen. „Einlösungen“ ist die Zahl der Figuren, die ihn nutzen können.</p>
+                </form>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:10px;flex-wrap:wrap;">
+                    <h2 class="section-title" style="margin:0;" th:text="#{coinshop.tab.codes}">Gutscheine</h2>
+                    <a th:href="@{/fivem/coinshop(tab='codes', all=${!all})}" class="btn btn-sm" th:text="${all} ? #{coinshop.code.only-valid} : #{coinshop.code.show-all}"></a>
+                </div>
+                <div class="user-table-container" style="position:relative;margin-bottom:24px;">
+                    <table class="user-table">
+                        <thead><tr><th scope="col" th:text="#{coinshop.col.code}">Code</th><th scope="col" style="width:90px;" th:text="#{coinshop.col.coins}">Coins</th><th scope="col" style="width:110px;" th:text="#{coinshop.col.left}">Übrig</th>
+                            <th scope="col" style="width:110px;" th:text="#{coinshop.col.redeemed}">Eingelöst</th><th scope="col" style="width:150px;" th:text="#{coinshop.col.expires}">Gültig bis</th><th scope="col" th:text="#{coinshop.col.note}">Notiz</th>
+                            <th scope="col" style="width:150px;" th:text="#{coinshop.col.created}">Angelegt</th><th scope="col" style="width:180px;"><span class="sr-only" th:text="#{coinshop.col.actions}">Aktionen</span></th></tr></thead>
+                        <tbody>
+                            <tr th:each="c : ${codes}">
+                                <td><span class="mono" style="font-weight:500;" th:text="${c.code}"></span>
+                                    <span th:if="${c.expired}" class="status-badge danger" th:text="#{coinshop.code.expired}">abgelaufen</span>
+                                    <span th:if="${!c.expired and c.uses == 0}" class="t-muted" th:text="#{coinshop.code.used-up}">verbraucht</span></td>
+                                <td class="te-num" th:text="${c.coins}"></td>
+                                <td class="te-num" th:text="${c.uses}"></td>
+                                <td class="te-num" th:text="${c.redeemed}"></td>
+                                <td th:text="${c.expiresAt != null} ? ${#times.format(c.expiresAt, #messages.msg('format.date-time'))} : #{coinshop.unlimited}"></td>
+                                <td style="overflow-wrap:anywhere;" th:text="${c.note ?: '—'}"></td>
+                                <td><span th:text="${c.createdAt != null ? #times.format(c.createdAt, #messages.msg('coinshop.format.date')) : '—'}"></span><br><span class="t-muted" th:text="${c.createdBy ?: ''}"></span></td>
+                                <td style="white-space:nowrap;">
+                                    <a class="btn btn-sm" th:href="@{/fivem/coinshop(tab='codes', code=${c.code}, all=${all})}" th:text="#{coinshop.code.redemptions}">Einlösungen</a>
+                                    <form th:if="${canCoins}" th:action="@{/fivem/coinshop/codes/delete}" method="post" style="display:inline;"
+                                          th:data-te-confirm-title="#{coinshop.code.delete.title}" th:data-te-confirm-label="#{coinshop.delete}" th:data-te-confirm="#{coinshop.code.delete.confirm(${c.code})}">
+                                        <input type="hidden" name="code" th:value="${c.code}"/>
+                                        <button type="submit" class="btn btn-danger btn-sm" th:aria-label="#{coinshop.delete-label(${c.code})}" th:text="#{coinshop.delete}">Löschen</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(codes)}"><td class="t-muted" colspan="8" style="text-align:center;padding:32px;" th:text="#{coinshop.codes.empty}">Keine Gutscheine.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:10px;flex-wrap:wrap;">
+                    <h2 class="section-title" style="margin:0;" th:text="${code != ''} ? #{coinshop.redemptions.of(${code})} : #{coinshop.redemptions.all}"></h2>
+                    <a th:if="${code != ''}" th:href="@{/fivem/coinshop(tab='codes', all=${all})}" class="btn btn-sm" th:text="#{coinshop.show-all}">Alle zeigen</a>
+                </div>
+                <div class="user-table-container" style="position:relative;">
+                    <table class="user-table">
+                        <thead><tr><th scope="col" style="width:150px;" th:text="#{coinshop.col.when}">Wann</th><th scope="col" th:text="#{coinshop.col.character}">Charakter</th><th scope="col" th:text="#{coinshop.col.code-transaction}">Code / Transaktion</th>
+                            <th scope="col" style="width:100px;" th:text="#{coinshop.col.source}">Quelle</th><th scope="col" style="width:90px;" th:text="#{coinshop.col.coins}">Coins</th></tr></thead>
+                        <tbody>
+                            <tr th:each="r : ${redemptions}">
+                                <td th:text="${r.createdAt != null ? #times.format(r.createdAt, #messages.msg('format.date-time')) : '—'}"></td>
+                                <td><a th:href="@{/fivem/coinshop/account(identifier=${r.identifier})}" th:text="${r.name ?: r.identifier}"></a></td>
+                                <td class="mono" style="overflow-wrap:anywhere;" th:text="${r.code}"></td>
+                                <td th:text="${r.source == 'tebex'} ? #{coinshop.reason.tebex} : (${r.source == 'code'} ? #{coinshop.reason.code} : ${r.source})"></td>
+                                <td class="te-num" th:text="${r.coins}"></td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(redemptions)}"><td class="t-muted" colspan="5" style="text-align:center;padding:32px;" th:text="#{coinshop.redemptions.empty}">Keine Einlösungen.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </th:block>
+        </th:block>
+
+        <th:block th:if="${tab == 'purchases'}">
+            <div th:unless="${tables.accounts}" class="error-banner"><span class="icon">&#9888;</span><span><th:block th:text="#{coinshop.account-tables-missing.before}">Die Konto-Tabellen von</th:block> <code>te_coinshop</code> <th:block th:text="#{coinshop.tables-missing.after}">fehlen.</th:block></span></div>
+            <th:block th:if="${tables.accounts}">
+                <form method="get" action="/fivem/coinshop" class="coin-bar" style="margin-bottom:14px;">
+                    <input type="hidden" name="tab" value="purchases"/>
+                    <div>
+                        <label for="buy-q" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{coinshop.purchases.search}">Charakter, Fahrzeug oder Kennzeichen</label>
+                        <input id="buy-q" type="search" name="q" class="search-input" th:value="${q}" style="width:320px;">
+                    </div>
+                    <button type="submit" class="btn btn-primary" th:text="#{coinshop.search}">Suchen</button>
+                    <a th:href="@{/fivem/coinshop(tab='purchases')}" class="btn" th:text="#{coinshop.reset}">Zurücksetzen</a>
+                    <span class="coin-count" th:text="${q == ''} ? #{coinshop.purchases.count(${total})} : #{coinshop.hits(${total})}"></span>
+                </form>
+                <div class="user-table-container" style="position:relative;">
+                    <table class="user-table">
+                        <thead><tr><th scope="col" style="width:150px;" th:text="#{coinshop.col.when}">Wann</th><th scope="col" th:text="#{coinshop.col.character}">Charakter</th><th scope="col" th:text="#{coinshop.col.vehicle}">Fahrzeug</th>
+                            <th scope="col" style="width:120px;" th:text="#{coinshop.col.plate}">Kennzeichen</th><th scope="col" style="width:100px;" th:text="#{coinshop.col.coins}">Coins</th><th scope="col" style="width:120px;" th:text="#{coinshop.col.balance-after}">Guthaben danach</th></tr></thead>
+                        <tbody>
+                            <tr th:each="b : ${purchases}">
+                                <td th:text="${b.createdAt != null ? #times.format(b.createdAt, #messages.msg('format.date-time')) : '—'}"></td>
+                                <td><a th:href="@{/fivem/coinshop/account(identifier=${b.identifier})}" th:text="${b.name ?: b.identifier}"></a></td>
+                                <td>
+                                    <span style="font-weight:500;" th:text="${b.label ?: b.model}"></span>
+                                    <span th:if="${b.label != null}" class="mono t-muted" th:text="${b.model}"></span>
+                                </td>
+                                <td class="mono" th:text="${b.plate ?: '—'}"></td>
+                                <td class="te-num" th:text="${b.coins}"></td>
+                                <td class="te-num" th:text="${b.balance}"></td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(purchases)}"><td class="t-muted" colspan="6" style="text-align:center;padding:32px;" th:text="#{coinshop.purchases.empty}">Keine Käufe.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </th:block>
+        </th:block>
+
+        <!-- ═════ Accounts ═════ -->
+        <th:block th:if="${tab == 'accounts'}">
+            <div th:unless="${tables.accounts}" class="error-banner"><span class="icon">&#9888;</span><span><th:block th:text="#{coinshop.account-tables-missing.before}">Die Konto-Tabellen von</th:block> <code>te_coinshop</code> <th:block th:text="#{coinshop.tables-missing.after}">fehlen.</th:block></span></div>
+            <th:block th:if="${tables.accounts}">
+                <form method="get" action="/fivem/coinshop" class="coin-bar" style="margin-bottom:14px;">
+                    <input type="hidden" name="tab" value="accounts"/>
+                    <div>
+                        <label for="acc-q" class="t-meta t-sub" style="display:block;margin-bottom:4px;" th:text="#{coinshop.accounts.search}">Name oder Charakter-Kennung</label>
+                        <input id="acc-q" type="search" name="q" class="search-input" th:value="${q}" style="width:320px;">
+                    </div>
+                    <button type="submit" class="btn btn-primary" th:text="#{coinshop.search}">Suchen</button>
+                    <a th:href="@{/fivem/coinshop(tab='accounts')}" class="btn" th:text="#{coinshop.reset}">Zurücksetzen</a>
+                    <span class="coin-count" th:text="${q == ''} ? #{coinshop.accounts.count(${total})} : #{coinshop.hits(${total})}"></span>
+                </form>
+                <p class="text-hint" th:if="${q == ''}" style="margin:0 0 10px;" th:text="#{coinshop.accounts.hint}">Ohne Suche: alle Konten mit Guthaben, das größte zuerst. Die Suche findet auch Charaktere ohne Konto (0 Coins) und zeigt zuerst die, die zuletzt im Spiel waren. Gleiche Namen am Identifier und an „Zuletzt im Spiel“ unterscheiden.</p>
+                <div class="user-table-container" style="position:relative;">
+                    <table class="user-table">
+                        <thead><tr><th scope="col" th:text="#{coinshop.col.character}">Charakter</th><th scope="col" th:text="#{coinshop.col.identifier}">Identifier</th><th scope="col" style="width:120px;" th:text="#{coinshop.col.coins}">Coins</th>
+                            <th scope="col" style="width:160px;" th:text="#{coinshop.col.last-seen}">Zuletzt im Spiel</th><th scope="col" style="width:160px;" th:text="#{coinshop.col.last-change}">Letzte Änderung</th><th scope="col" style="width:120px;"><span class="sr-only" th:text="#{coinshop.col.actions}">Aktionen</span></th></tr></thead>
+                        <tbody>
+                            <tr th:each="a : ${accounts}">
+                                <td style="font-weight:500;" th:text="${a.name ?: '— ' + #messages.msg('coinshop.unknown')}"></td>
+                                <td class="mono t-muted" style="overflow-wrap:anywhere;" th:text="${a.identifier}"></td>
+                                <td class="te-num" th:text="${a.coins}"></td>
+                                <td th:text="${a.lastSeen != null ? #times.format(a.lastSeen, #messages.msg('format.date-time')) : '—'}"></td>
+                                <td th:text="${a.updatedAt != null ? #times.format(a.updatedAt, #messages.msg('format.date-time')) : '—'}"></td>
+                                <td><a th:href="@{/fivem/coinshop/account(identifier=${a.identifier})}" class="btn btn-sm" th:text="#{coinshop.open}">Öffnen ›</a></td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(accounts)}"><td class="t-muted" colspan="6" style="text-align:center;padding:32px;" th:text="#{coinshop.nothing-found}">Nichts gefunden.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </th:block>
+        </th:block>
+
+        <!-- ═════ Orders ═════ -->
+        <th:block th:if="${tab == 'actions' and tables.accounts}">
+            <p class="text-hint" style="margin:0 0 12px;max-width:820px;" th:text="#{coinshop.actions.hint}">Coins ändert das Panel nie direkt, sondern stellt einen Auftrag. Der FiveM-Server holt ihn alle 3 Sekunden ab,
+                führt ihn aus und schreibt das Ergebnis zurück. So steht jede Änderung im Verlauf des Spielers, und wer online ist, sieht den neuen Stand sofort.
+                Läuft der Server nicht, bleibt der Auftrag „wartet“, bis er wieder läuft.</p>
+            <div class="user-table-container" style="position:relative;">
+                <table class="user-table">
+                    <thead><tr><th scope="col" style="width:70px;" th:text="#{coinshop.col.number}">Nr.</th><th scope="col" style="width:150px;" th:text="#{coinshop.col.queued}">Gestellt</th><th scope="col" style="width:110px;" th:text="#{coinshop.col.action}">Aktion</th>
+                        <th scope="col" th:text="#{coinshop.col.character}">Charakter</th><th scope="col" style="width:90px;" th:text="#{coinshop.col.amount}">Betrag</th><th scope="col" th:text="#{coinshop.col.reason}">Grund</th><th scope="col" style="width:150px;" th:text="#{coinshop.col.by}">Von</th>
+                        <th scope="col" style="width:200px;" th:text="#{coinshop.col.result}">Ergebnis</th></tr></thead>
+                    <tbody>
+                        <tr th:each="a : ${actions}" th:attr="data-coin-pending=${a.pending} ? ${a.id} : null">
+                            <td class="te-num" th:text="${a.id}"></td>
+                            <td th:text="${a.createdAt != null ? #times.format(a.createdAt, #messages.msg('format.date-time-seconds')) : '—'}"></td>
+                            <td th:text="${a.actionKey != null} ? #{${a.actionKey}} : ${a.action}"></td>
+                            <td><a th:if="${a.identifier != null}" th:href="@{/fivem/coinshop/account(identifier=${a.identifier})}" th:text="${a.name ?: a.identifier}"></a>
+                                <span th:if="${a.identifier == null}" class="t-muted">—</span></td>
+                            <td class="te-num" th:text="${a.amount ?: '—'}"></td>
+                            <td style="overflow-wrap:anywhere;" th:text="${a.note ?: '—'}"></td>
+                            <td th:text="${a.actor}"></td>
+                            <td data-coin-result>
+                                <span th:if="${a.status == 'done'}" class="status-badge active" th:text="#{coinshop.status.done}">erledigt</span>
+                                <span th:if="${a.status == 'error'}" class="status-badge danger" th:text="#{coinshop.status.error}">Fehler</span>
+                                <span th:if="${a.pending}" class="status-badge warning" th:text="#{coinshop.status.pending}">wartet</span>
+                                <span th:text="${a.result ?: ''}"></span>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(actions)}"><td class="t-muted" colspan="8" style="text-align:center;padding:32px;" th:text="#{coinshop.actions.empty}">Noch keine Aufträge.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </th:block>
+
+        <!-- ═════ Log ═════ -->
+        <th:block th:if="${tab == 'log'}">
+            <p class="text-hint" style="margin:0 0 14px;" th:text="#{coinshop.log.hint}">Jede Änderung aus diesem Bereich: wer, was, wann.</p>
+            <div class="user-table-container" style="position:relative;">
+                <table class="user-table">
+                    <thead><tr><th scope="col" style="width:150px;" th:text="#{coinshop.col.when}">Wann</th><th scope="col" style="width:170px;" th:text="#{coinshop.col.who}">Wer</th><th scope="col" th:text="#{coinshop.col.what}">Was</th>
+                        <th scope="col" th:text="#{coinshop.col.target}">Betrifft</th><th scope="col" th:text="#{coinshop.col.details}">Einzelheiten</th></tr></thead>
+                    <tbody>
+                        <tr th:each="e : ${log}">
+                            <td th:text="${#times.format(e.createdAt, #messages.msg('format.date-time'))}"></td>
+                            <td th:text="${e.createdBy != null ? e.createdBy.username : '—'}"></td>
+                            <td th:text="${e.actionKey != null} ? #{${e.actionKey}} : ${e.action}"></td>
+                            <td style="overflow-wrap:anywhere;" th:with="target=${@panelMessages.stored(e.target)}" th:text="${target}"></td>
+                            <td style="overflow-wrap:anywhere;" th:with="detail=${@panelMessages.stored(e.detail)}" th:text="${detail ?: '—'}"></td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(log)}"><td class="t-muted" colspan="5" style="text-align:center;padding:32px;" th:text="#{coinshop.log.empty}">Noch keine Einträge.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </th:block>
+
+        <div th:if="${totalPages > 1}" style="display:flex;gap:8px;align-items:center;padding:16px 4px;">
+            <a th:if="${currentPage > 0}" class="btn btn-primary btn-sm" th:href="@{/fivem/coinshop(tab=${tab}, q=${q}, code=${code}, all=${all}, page=${currentPage - 1})}" th:text="#{coinshop.page.back}">&#8592; Zurück</a>
+            <span class="t-body t-sub" th:text="#{coinshop.page(${currentPage + 1}, ${totalPages})}"></span>
+            <a th:if="${currentPage + 1 < totalPages}" class="btn btn-sm" th:href="@{/fivem/coinshop(tab=${tab}, q=${q}, code=${code}, all=${all}, page=${currentPage + 1})}" th:text="#{coinshop.page.next}">Weiter &#8594;</a>
+        </div>
+        </th:block>
+    </main>
+
+    <div id="csItemModal" class="modal-overlay" th:if="${tab == 'vehicles' and canManage and tables.catalog}">
+        <div class="modal" style="max-width:720px;">
+            <div class="modal-header"><h2 class="modal-title" data-coin-item-title th:text="#{coinshop.col.vehicle}">Fahrzeug</h2><button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="csItemModal">&times;</button></div>
+            <form th:action="@{/fivem/coinshop/items}" method="post" data-coin-item-form>
+                <div class="modal-body">
+                    <input type="hidden" name="id" value=""/>
+                    <div class="coin-grid">
+                        <div class="form-group"><label for="ci-model" th:text="#{coinshop.item.model}">Modell (Spawnname)</label>
+                            <input id="ci-model" name="model" class="form-input mono" maxlength="40" pattern="[A-Za-z0-9_]{1,40}" required/></div>
+                        <div class="form-group coin-span2"><label for="ci-label" th:text="#{coinshop.item.label}">Name im Shop</label>
+                            <input id="ci-label" name="label" class="form-input" maxlength="80" required/></div>
+                        <div class="form-group coin-span3"><label for="ci-cat" th:text="#{coinshop.col.category}">Kategorie</label>
+                            <select id="ci-cat" name="categoryId" class="form-input" required>
+                                <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.label}"></option>
+                            </select></div>
+                        <div class="form-group coin-span3"><label for="ci-image" th:text="#{coinshop.item.image}">Bild-URL</label>
+                            <div class="coin-image-row">
+                                <div class="coin-preview" aria-hidden="true"><img alt="" referrerpolicy="no-referrer" data-coin-preview-img hidden/><span data-coin-preview-empty th:text="#{js.coinshop.no-preview}">Keine Vorschau</span></div>
+                                <div style="flex:1 1 auto;min-width:0;">
+                                    <input id="ci-image" name="image" type="url" class="form-input mono" maxlength="255" placeholder="https://r2.fivemanage.com/…/auto.webp"/>
+                                    <p class="text-hint" style="margin:6px 0 0;" data-coin-preview-hint th:text="#{coinshop.item.image.hint}">Nur https-Links, höchstens 255 Zeichen.</p>
+                                </div>
+                            </div></div>
+                        <div class="form-group"><label for="ci-price" th:text="#{coinshop.item.price}">Preis (Coins)</label>
+                            <input id="ci-price" name="price" type="number" min="0" class="form-input te-num" required/></div>
+                        <div class="form-group"><label for="ci-discount" th:text="#{coinshop.item.discount}">Rabatt (%)</label>
+                            <input id="ci-discount" name="discount" type="number" min="0" max="100" value="0" class="form-input te-num"/></div>
+                        <div class="form-group"><span class="form-label" th:text="#{coinshop.item.final-price}">Endpreis</span>
+                            <div class="coin-final te-num" data-coin-final>—</div></div>
+                        <div class="form-group"><label for="ci-disuntil" th:text="#{coinshop.item.discount-until}">Rabatt bis</label>
+                            <input id="ci-disuntil" name="discountUntil" type="datetime-local" class="form-input"/>
+                            <p class="text-hint" style="margin:6px 0 0;" th:text="#{coinshop.item.discount-until.hint}">leer = unbefristet</p></div>
+                        <div class="form-group"><label for="ci-stock" th:text="#{coinshop.item.stock}">Lagerbestand</label>
+                            <input id="ci-stock" name="stock" type="number" min="-1" value="-1" class="form-input te-num" required/>
+                            <p class="text-hint" style="margin:6px 0 0;" th:text="#{coinshop.item.stock.hint}">-1 = unbegrenzt, 0 = ausverkauft</p></div>
+                        <div class="form-group"><label for="ci-storage" th:text="#{coinshop.item.storage}">Kofferraum (Anzeige)</label>
+                            <input id="ci-storage" name="storage" type="number" min="0" value="0" class="form-input te-num"/></div>
+                        <div class="form-group"><label for="ci-publish" th:text="#{coinshop.item.publish}">Veröffentlichen ab</label>
+                            <input id="ci-publish" name="publishAt" type="datetime-local" class="form-input"/>
+                            <p class="text-hint" style="margin:6px 0 0;" th:text="#{coinshop.item.publish.hint}">leer = sofort</p></div>
+                        <div class="coin-span2 coin-checks">
+                            <label class="permission-item"><input type="checkbox" name="testdrive" value="true" checked/><span class="permission-label" th:text="#{coinshop.item.testdrive}">Probefahrt möglich</span></label>
+                            <label class="permission-item"><input type="checkbox" name="enabled" value="true" checked/><span class="permission-label" th:text="#{coinshop.item.active}">Aktiv (im Shop)</span></label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn-cancel" data-close-modal="csItemModal" th:text="#{common.cancel}">Abbrechen</button><button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div id="csCatModal" class="modal-overlay" th:if="${tab == 'categories' and canManage and tables.catalog}">
+        <div class="modal" style="max-width:520px;">
+            <div class="modal-header"><h2 class="modal-title" data-coin-cat-title th:text="#{coinshop.col.category}">Kategorie</h2><button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="csCatModal">&times;</button></div>
+            <form th:action="@{/fivem/coinshop/categories}" method="post" data-coin-cat-form>
+                <div class="modal-body">
+                    <input type="hidden" name="id" value=""/>
+                    <div class="form-group"><label for="cc-label" th:text="#{coinshop.col.name}">Name</label><input id="cc-label" name="label" class="form-input" maxlength="40" required/></div>
+                    <div class="form-group"><label for="cc-publish" th:text="#{coinshop.category.publish}">Veröffentlichen ab (leer = sofort)</label>
+                        <input id="cc-publish" name="publishAt" type="datetime-local" class="form-input"/></div>
+                    <label class="permission-item"><input type="checkbox" name="enabled" value="true" checked/><span class="permission-label" th:text="#{coinshop.item.active}">Aktiv (im Shop)</span></label>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn-cancel" data-close-modal="csCatModal" th:text="#{common.cancel}">Abbrechen</button><button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button></div>
+            </form>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/coinshop.js}"></script>
+</body>
+</html>

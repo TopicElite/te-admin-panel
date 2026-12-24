@@ -95,7 +95,7 @@ local function connectWithoutQueue(ctx)
     while ctx.maintenanceBlocked() do
         if not lastSent or (GetGameTimer() - lastSent) >= SCREEN_HEARTBEAT_MS then
             if not lastSent then
-                consolePrint("[Maintenance] %s waits for the server to open (no queue)", ctx.playerName)
+                debugPrint("[Maintenance] %s waits for the server to open (no queue)", ctx.playerName)
             end
             ctx.deferrals.presentCard(buildMaintenanceCard(maintenanceState))
             lastSent = GetGameTimer()
@@ -147,9 +147,9 @@ local function enterQueue(ctx)
     local queuePos, queueMax = Queue:GetPositionInfo(ctx.license)
     connectInfoPrint(ctx.response, ctx.playerName, ctx.priority, queuePos, queueMax)
     if ctx.maintenanceBlocked() then
-        consolePrint("[Maintenance] %s waits for the server to open (position %d of %d)", ctx.playerName, queuePos, queueMax)
+        debugPrint("[Maintenance] %s waits for the server to open (position %d of %d)", ctx.playerName, queuePos, queueMax)
     elseif maintenanceState.active then
-        consolePrint("[Maintenance] %s is cleared and skips those waiting (position %d of %d)", ctx.playerName, queuePos, queueMax)
+        debugPrint("[Maintenance] %s is cleared and skips those waiting (position %d of %d)", ctx.playerName, queuePos, queueMax)
     end
 end
 
@@ -266,7 +266,7 @@ AddEventHandler("playerDropped", function(reason, resourceName, clientDropReason
 
     removePermissionsForPlayer(playerId)
     clearPlayerCharTracking(playerId)
-    consolePrint("[Disconnect] %s left the server | reason: %s", GetPlayerName(playerId), reason)
+    debugPrint("[Disconnect] %s left the server | reason: %s", GetPlayerName(playerId), reason)
 
     WaveShieldBans.onPlayerDropped(playerId, reason)
 

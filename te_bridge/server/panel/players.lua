@@ -58,7 +58,7 @@ end
 local function sendPlayerList(playerList)
     Citizen.CreateThread(function()
         if not eventQueueDrained() then
-            consolePrint("player list held back: %d event(s) still wait for the panel, next run catches up", EventQueue.pending())
+            debugPrint("player list held back: %d event(s) still wait for the panel, next run catches up", EventQueue.pending())
             return
         end
         Panel.request("POST", "/api/fivem/player/list", playerList, function(status)

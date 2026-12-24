@@ -4,7 +4,7 @@
 
 local function apply(code)
     Locale.set(code)
-    SendNUIMessage({ action = 'setLocale', locale = Locale.current() })
+    StaffNui.send({ action = 'setLocale', locale = Locale.current() })
 end
 
 apply(GlobalState.teStaffLanguage)

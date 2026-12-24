@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service
  * World of `te_world` (map blips, NPCs, elevators), see `docs/jobs-world.md`.
  *
  * As with jobs: **reads straight from the game DB, writes only through the FiveM server**
- * ([FiveMApiService.worldSave]/[FiveMApiService.worldDelete] → `te_staff` → `exports.te_world`).
+ * ([FiveMApiService.worldSave]/[FiveMApiService.worldDelete] → `te_bridge` → `exports.te_world`).
  * `te_world` keeps everything in memory and pushes every change to all clients at once; a
  * DB write past it would stay invisible until the restart. No DB fallback.
  *

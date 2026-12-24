@@ -1,0 +1,99 @@
+# One-click updates of the te resources (730-739):
+# server_file_lock = one writer per server for deploy transfers and resource updates, in the database because two
+# panels may share it; resource_update = every update of a resource on a server with its plan, backup and log;
+# the rights can_update_resources_test/_live (only an admin grants them).
+databaseChangeLog:
+  - changeSet:
+      id: 730-table-server_file_lock
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: server_file_lock
+            columns:
+              - column: { name: server_id, type: BIGINT, constraints: { primaryKey: true, primaryKeyName: pk_server_file_lock, nullable: false } }
+              - column: { name: purpose, type: VARCHAR(32), constraints: { nullable: false } }
+              - column: { name: holder, type: VARCHAR(200), constraints: { nullable: false } }
+              - column: { name: instance_id, type: VARCHAR(36), constraints: { nullable: false } }
+              - column: { name: token, type: VARCHAR(36), constraints: { nullable: false } }
+              - column: { name: acquired_at, type: "${type.datetime}", constraints: { nullable: false } }
+              - column: { name: expires_at, type: "${type.datetime}", constraints: { nullable: false } }
+  - changeSet:
+      id: 730-table-resource_update
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: resource_update
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_resource_update, nullable: false } }
+              - column: { name: server_id, type: BIGINT }
+              - column: { name: server_name, type: VARCHAR(60), constraints: { nullable: false } }
+              - column: { name: resource_name, type: VARCHAR(100), constraints: { nullable: false } }
+              - column: { name: folder, type: VARCHAR(255) }
+              - column: { name: from_version, type: VARCHAR(64) }
+              - column: { name: to_version, type: VARCHAR(64), constraints: { nullable: false } }
+              - column: { name: repo, type: VARCHAR(100), constraints: { nullable: false } }
+              - column: { name: release_tag, type: VARCHAR(100), constraints: { nullable: false } }
+              - column: { name: zip_sha256, type: VARCHAR(64) }
+              - column: { name: status, type: VARCHAR(32), constraints: { nullable: false } }
+              - column: { name: update_plan, type: "${type.text}" }
+              - column: { name: backup_dir, type: VARCHAR(500) }
+              - column: { name: backup_location, type: VARCHAR(500) }
+              - column: { name: update_log, type: "${type.text}" }
+              - column: { name: restart_mode, type: VARCHAR(32) }
+              - column: { name: source_update_id, type: BIGINT }
+              - column: { name: created_by_id, type: BIGINT }
+              - column: { name: created_by_name, type: VARCHAR(128) }
+              - column: { name: created_at, type: "${type.datetime}", constraints: { nullable: false } }
+              - column: { name: finished_at, type: "${type.datetime}" }
+              - column: { name: restarted_at, type: "${type.datetime}" }
+              - column: { name: rolled_back_by_id, type: BIGINT }
+              - column: { name: rolled_back_at, type: "${type.datetime}" }
+              - column: { name: reason, type: VARCHAR(500) }
+        - addForeignKeyConstraint:
+            baseTableName: resource_update
+            baseColumnNames: server_id
+            referencedTableName: game_server
+            referencedColumnNames: id
+            constraintName: fk_resource_update_server
+            onDelete: SET NULL
+        - addForeignKeyConstraint:
+            baseTableName: resource_update
+            baseColumnNames: created_by_id
+            referencedTableName: web_user
+            referencedColumnNames: id
+            constraintName: fk_resource_update_created_by
+            onDelete: SET NULL
+        - addForeignKeyConstraint:
+            baseTableName: resource_update
+            baseColumnNames: rolled_back_by_id
+            referencedTableName: web_user
+            referencedColumnNames: id
+            constraintName: fk_resource_update_rolled_back_by
+            onDelete: SET NULL
+        - addForeignKeyConstraint:
+            baseTableName: resource_update
+            baseColumnNames: source_update_id
+            referencedTableName: resource_update
+            referencedColumnNames: id
+            constraintName: fk_resource_update_source
+            onDelete: SET NULL
+        - createIndex:
+            tableName: resource_update
+            indexName: idx_resource_update_server
+            columns:
+              - column: { name: server_id }
+              - column: { name: created_at }
+  - changeSet:
+      id: 730-rights-can_update_resources
+      author: te-admin-panel
+      changes:
+        - addColumn:
+            tableName: web_user_permissions
+            columns:
+              - column: { name: can_update_resources_test, type: "${type.boolean}", defaultValueBoolean: false, constraints: { nullable: false } }
+              - column: { name: can_update_resources_live, type: "${type.boolean}", defaultValueBoolean: false, constraints: { nullable: false } }
+        - addColumn:
+            tableName: tool_permission_groups
+            columns:
+              - column: { name: can_update_resources_test, type: "${type.boolean}", defaultValueBoolean: false, constraints: { nullable: false } }
+              - column: { name: can_update_resources_live, type: "${type.boolean}", defaultValueBoolean: false, constraints: { nullable: false } }

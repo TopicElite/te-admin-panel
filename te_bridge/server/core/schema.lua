@@ -5,7 +5,7 @@
 
 Schema = { ready = false }
 
-local FILES = { "sql/items.sql" }
+local FILES = { "sql/items.sql", "sql/config.sql" }
 
 --- Columns added after the first version of a table: { table, column, definition }.
 Schema.COLUMNS = {

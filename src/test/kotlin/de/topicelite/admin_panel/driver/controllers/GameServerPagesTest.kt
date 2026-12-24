@@ -1,6 +1,15 @@
 package de.topicelite.admin_panel.driver.controllers
 
+import de.topicelite.admin_panel.configchannel.ConfigBlock
+import de.topicelite.admin_panel.configchannel.ConfigBlockState
+import de.topicelite.admin_panel.configchannel.ConfigBlockView
+import de.topicelite.admin_panel.configchannel.ConfigHistoryEntry
+import de.topicelite.admin_panel.configchannel.ConfigPublication
+import de.topicelite.admin_panel.configchannel.ConfigPublicationKind
+import de.topicelite.admin_panel.configchannel.ConfigRouteKind
+import de.topicelite.admin_panel.configchannel.GenericConfigBlock
 import de.topicelite.admin_panel.i18n.StoredTextDialect
+import de.topicelite.admin_panel.time.utcNow
 import java.util.Locale
 import de.topicelite.admin_panel.i18n.PanelMessageSource
 import de.topicelite.admin_panel.i18n.PanelMessages
@@ -60,6 +69,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** Renders the real templates of the server area and the txAdmin pages, with a stub for the page frame. */
 class GameServerPagesTest {
@@ -112,6 +122,77 @@ class GameServerPagesTest {
             model.addAttribute("statuses", ItemServerStatus.entries)
             model.addAttribute("isAdmin", true)
             return "inventory/items-database"
+        }
+
+        /** Live configuration of one block on a live server, with state, emergency form and history. */
+        @GetMapping("/render/live-config")
+        fun liveConfig(
+            model: Model,
+            @RequestParam(defaultValue = "false") empty: Boolean,
+            @RequestParam(defaultValue = "false") missing: Boolean,
+        ): String {
+            val block = object : ConfigBlock {
+                override val resource = "te_example"
+                override val name = "zones"
+                override val labelKey = "config.title"
+                override fun mayEdit(user: WebUser) = true
+                override fun draft() = "{}"
+            }
+            model.addAttribute("webUser", administrator)
+            model.addAttribute("servers", listOf(live, test))
+            model.addAttribute("blocks", if (empty) emptyList() else listOf(block))
+            model.addAttribute("routeKinds", ConfigRouteKind.entries)
+            model.addAttribute("isAdmin", true)
+            if (missing) {
+                model.addAttribute("selected", live)
+                model.addAttribute("channelMissing", listOf("te_config_active", "te_bridge_actions"))
+            }
+            if (empty) return "fivem/config"
+            model.addAttribute("selected", live)
+            model.addAttribute("selectedBlock", block)
+            model.addAttribute("view", ConfigBlockView(
+                block, ConfigRouteKind.DATABASE,
+                ConfigBlockState(revision = 3, appliedRevision = 2, appliedAt = utcNow(), problem = "zone without a centre", fileUpdatedAt = utcNow()),
+                null,
+                listOf(
+                    ConfigPublication(serverId = 2, blockKey = block.key, revision = 3, kind = ConfigPublicationKind.PROMOTE, sourceServerId = 1, sourceRevision = 2, createdBy = "Admin"),
+                    ConfigPublication(serverId = 2, blockKey = block.key, revision = 2, kind = ConfigPublicationKind.ROLLBACK, rollbackOf = 1, comment = "zurück"),
+                ),
+            ))
+            model.addAttribute("mayPublish", true)
+            model.addAttribute("mayEmergency", true)
+            model.addAttribute("isLive", true)
+            model.addAttribute("sources", listOf(test))
+            model.addAttribute("defaultSource", test)
+            model.addAttribute("serverNames", mapOf(1L to "Testserver", 2L to "Live"))
+            return "fivem/config"
+        }
+
+        /** A block without a module on a test server: JSON editor, a revision saved in game in the history. */
+        @GetMapping("/render/generic-config")
+        fun genericConfig(model: Model): String {
+            val block = GenericConfigBlock("te_presets", "layouts")
+            model.addAttribute("webUser", administrator)
+            model.addAttribute("servers", listOf(live, test))
+            model.addAttribute("blocks", listOf(block))
+            model.addAttribute("routeKinds", ConfigRouteKind.entries)
+            model.addAttribute("isAdmin", true)
+            model.addAttribute("selected", test)
+            model.addAttribute("selectedBlock", block)
+            val panel = ConfigPublication(serverId = 1, blockKey = block.key, revision = 2, kind = ConfigPublicationKind.PUBLISH, createdBy = "Admin")
+            model.addAttribute("view", ConfigBlockView(
+                block, ConfigRouteKind.DATABASE, ConfigBlockState(revision = 2), null, listOf(panel),
+                entries = listOf(ConfigHistoryEntry.of(panel), ConfigHistoryEntry(1, null, utcNow(), "Spieler (3)")),
+                currentRevision = 2,
+                editorData = GenericConfigBlock.pretty("""{"presets":[{"id":"race"}]}"""),
+            ))
+            model.addAttribute("mayPublish", true)
+            model.addAttribute("mayEmergency", false)
+            model.addAttribute("isLive", false)
+            model.addAttribute("sources", listOf(test))
+            model.addAttribute("defaultSource", test)
+            model.addAttribute("serverNames", mapOf(1L to "Testserver", 2L to "Live"))
+            return "fivem/config"
         }
 
         @GetMapping("/render/configs")
@@ -175,6 +256,40 @@ class GameServerPagesTest {
         val page = html(get("/render/items-database"))
         assertContains(page, "Live (Live-Server)")
         assertContains(page, "Testserver (Testserver)")
+    }
+
+    @Test
+    fun `live configuration renders state, emergency, history and the empty page`() {
+        val page = html(get("/render/live-config"))
+        assertContains(page, "Live-Konfiguration")
+        assertContains(page, "te_example/zones")
+        assertContains(page, "zone without a centre")
+        assertContains(page, "von Testserver, Revision 2")
+        assertContains(page, "Rückgriff auf 1")
+        assertContains(page, "/fivem/config/live/emergency")
+        assertContains(page, "/fivem/config/live/rollback")
+        assertContains(html(get("/render/live-config").param("empty", "true")), "Noch kein Skript-Modul nutzt den Config-Kanal")
+        assertContains(page, "Notfall (nur Admins)")
+        assertTrue(page.indexOf("Notfall (nur Admins)") > page.indexOf("/fivem/config/live/publish"), "emergency comes after publishing, under its own heading")
+    }
+
+    @Test
+    fun `missing tables of the channel show a hint instead of the empty page`() {
+        val page = html(get("/render/live-config").param("empty", "true").param("missing", "true"))
+        assertContains(page, "Der Config-Kanal ist auf Live nicht eingerichtet")
+        assertContains(page, "te_config_active, te_bridge_actions")
+        assertFalse(page.contains("Noch kein Skript-Modul nutzt den Config-Kanal"))
+    }
+
+    @Test
+    fun `a block without a module renders its JSON editor and the revision saved in game`() {
+        val page = html(get("/render/generic-config"))
+        assertContains(page, "Ohne Modul (te_presets/layouts)")
+        assertContains(page, "name=\"data\"")
+        assertContains(page, "&quot;race&quot;")
+        assertContains(page, "Im Spiel gespeichert")
+        assertContains(page, "Spieler (3)")
+        assertContains(page, "name=\"base\" value=\"2\"")
     }
 
     @Test

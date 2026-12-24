@@ -163,12 +163,12 @@ class SecurityConfig(
             .exceptionHandling { exceptions ->
                 exceptions
                     .authenticationEntryPoint { _, response, _ ->
-                        ApiErrors.write(response, 401, "UNAUTHORIZED", "Gültiger API-Token erforderlich.")
+                        ApiErrors.write(response, 401, "UNAUTHORIZED", "A valid API token is required.")
                     }
                     .accessDeniedHandler { request, response, _ ->
                         request.setAttribute(ApiTokenAuthenticationFilter.DETAIL_ATTRIBUTE, "MISSING_SCOPE")
                         ApiErrors.write(response, 403, "MISSING_SCOPE",
-                            "Dem Token fehlt die Berechtigung für diesen Endpunkt, oder den Endpunkt gibt es nicht.")
+                            "The token lacks the scope for this endpoint, or the endpoint does not exist.")
                     }
             }
             // Before the ExceptionTranslationFilter: a 403 of the scope rule is then already written when the

@@ -1,6 +1,7 @@
 package de.topicelite.admin_panel.services.txadmin
 
 import com.fasterxml.jackson.databind.JsonNode
+import de.topicelite.admin_panel.i18n.UiMessage
 import org.slf4j.LoggerFactory
 import org.springframework.http.MediaType
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
@@ -109,7 +110,7 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
     /**
      * The same error for the page: `unreachable`, `session-expired`, `shutting-down` or `closed`, plus the
      * technical detail. All browsers share this hub, so each browser builds the text (`txadmin.js`,
-     * `js.txadmin.conn.*`) in its viewer's language; [connectionError] stays the German text for the API.
+     * `js.txadmin.conn.*`) in its viewer's language; [connectionError] is the English text for the API.
      */
     @Volatile private var connectionErrorKey: String? = null
     @Volatile private var connectionErrorDetail: String? = null
@@ -204,7 +205,7 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
         while (!connected && System.currentTimeMillis() < deadline) Thread.sleep(POLL_INTERVAL_MS)
         val s = socket
         if (s == null || !connected) {
-            throw IllegalStateException(connectionError ?: "Keine Live-Verbindung zu txAdmin.")
+            throw connectionError?.let { IllegalStateException(it) } ?: TxAdminException(UiMessage("txadmin.client.no-live"), "No live connection to txAdmin.")
         }
         s.emit(event, arg)
     }
@@ -275,7 +276,7 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
                 s.start()
             } catch (e: Exception) {
                 nextConnectAttempt = Instant.now().plus(LOGIN_FAILURE_DELAY)
-                setError("unreachable", e.message ?: "", "txAdmin nicht erreichbar: ${e.message}")
+                setError("unreachable", e.message ?: "", "txAdmin cannot be reached: ${e.message}")
                 logger.warn("txAdmin {}: live connection failed: {}", client.connection.serverKey, e.message)
                 broadcastConn()
             }
@@ -305,14 +306,14 @@ class TxAdminLiveHub(private val client: TxAdminClient) {
                 "consoleData" -> onConsole(data?.asText() ?: "")
                 "logData" -> onServerLog(data)
                 "logout" -> onLogout()
-                "txAdminShuttingDown" -> setError("shutting-down", null, "txAdmin fährt herunter.")
+                "txAdminShuttingDown" -> setError("shutting-down", null, "txAdmin is shutting down.")
             }
         }
 
         /** Session dropped (password changed, txAdmin restart): reconnect with a fresh login. */
         private fun onLogout() {
             client.invalidate()
-            setError("session-expired", null, "txAdmin-Sitzung abgelaufen — verbinde neu.")
+            setError("session-expired", null, "The txAdmin session expired — reconnecting.")
             nextConnectAttempt = Instant.EPOCH
             socket?.close()
         }

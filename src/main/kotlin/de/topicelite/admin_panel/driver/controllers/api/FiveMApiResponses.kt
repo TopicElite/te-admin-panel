@@ -17,5 +17,5 @@ internal object FiveMApiResponses {
         ResponseEntity.ok(ApiResponse(success = false, message = message, data = data))
 
     /** The `eventId` was processed before; 200 so the queue in te_bridge stops repeating it. */
-    fun alreadyProcessed(): ResponseEntity<ApiResponse<Map<String, Any>>> = succeeded("Ereignis bereits verarbeitet")
+    fun alreadyProcessed(): ResponseEntity<ApiResponse<Map<String, Any>>> = succeeded("Event already processed")
 }

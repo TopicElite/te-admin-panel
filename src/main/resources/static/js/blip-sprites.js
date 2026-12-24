@@ -3,7 +3,7 @@
  * numbers without an image (red placeholders in the docs) are left out. One sprite sheet, 32px per cell,
  * 30 columns. The images are white with a black outline; tinting works as in the game by
  * multiplying (white -> blip colour, black stays), mask = the same image.
- * Same file in src/main/resources/static/js/ (web panel) and te_staff/html/js/ (IC menu).
+ * Same file in src/main/resources/static/js/ (web panel) and te_world/web/ (editor in the game).
  */
 (function (global) {
     'use strict';

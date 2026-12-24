@@ -122,6 +122,23 @@ Die Übersicht aller Vergaben steht unter **Administration → FiveM-Rechte** mi
 | IC-Rechte (IC-Menü-Gruppen) | Im Spiel, IC-Menü | Aktionen im Staff-Menü |
 | ACE-Rechte (FiveM-Gruppen) | FiveM-Server | Befehle, Resources und alles, was FiveM per ACE prüft |
 
+## Mehrere Server { #server-scope data-rights="canChangePermission canManageICMenuRights canManageFivemRights" }
+
+Führt das Panel einen Live- und einen Testserver, hat jede Tool-, IC-Menü- und FiveM-Gruppe eine Karte
+**Gilt auf**: *Allen Servern* (Standard), *Nur Live-Servern*, *Nur Testservern* oder *Ausgewählten Servern*.
+Für die letzte Wahl hakst du die Server an; ein später angelegter Server zählt erst, wenn du ihn anhakst.
+*Ausgewählten Servern* ohne Haken speichert das Panel nicht, sondern zeigt eine Meldung am Formular.
+
+Auf einem Server außerhalb zählt die Gruppe im Spiel nicht:
+
+- **Tool-Gruppe**: Das Mitglied ist dort ein normaler Spieler, ohne Staff-Menü und ohne Bann oder Verwarnung
+  aus dem Spiel. Die Panel-Rechte im Browser bleiben.
+- **IC-Menü-Gruppe**: Dort keine IC-Rechte und keine Duty-Pflicht; IC-Rechte, die das Mitglied oder ein
+  Charakter direkt hat, gelten weiter.
+- **FiveM-Gruppe**: Dort bekommt niemand die Gruppe und ihre ACEs. Die Standardgruppe gilt immer auf jedem Server.
+
+Admins und Owner zählen überall. Jede Änderung steht im Protokoll.
+
 ## ACE-Vorlagen { #ace-templates data-rights="canManageFivemRights" }
 
 Unter **Vorlagen → ACE-Vorlagen** legst du häufig gebrauchte ACEs einmal an: **Name**, **ACE**, **Wert**

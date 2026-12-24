@@ -2,12 +2,12 @@ plugins {
     kotlin("jvm") version "2.4.21"
     kotlin("plugin.spring") version "2.4.21"
     kotlin("plugin.jpa") version "2.4.21"
-    id("org.springframework.boot") version "4.2.0"
+    id("org.springframework.boot") version "4.2.1"
     id("io.spring.dependency-management") version "1.1.7"
 }
 
 group = "de.topicelite"
-version = (findProperty("version") as String?)?.takeIf { it != "unspecified" } ?: "1.1.0"
+version = (findProperty("version") as String?)?.takeIf { it != "unspecified" } ?: "1.2.0-rc.1"
 description = "TE Admin Panel"
 
 java {
@@ -21,7 +21,7 @@ repositories {
 }
 
 dependencies {
-    implementation("net.dv8tion:JDA:6.7.0")
+    implementation("net.dv8tion:JDA:6.8.0")
 
     // Twitch (Helix + ClientHelper polling for live and title events)
     implementation("com.github.twitch4j:twitch4j:1.27.0")
@@ -71,9 +71,12 @@ dependencies {
     implementation("io.github.java-diff-utils:java-diff-utils:4.18")
     // File access on game servers over SFTP (gameserver/ssh/SftpConnector): no shell or GNU tools needed on the server,
     // so the OpenSSH server of Windows works too. Ed25519 keys (the usual host and user keys) need the EdDSA provider.
-    implementation("org.apache.sshd:sshd-sftp:2.20.1")
+    implementation("org.apache.sshd:sshd-sftp:2.21.0")
     implementation("net.i2p.crypto:eddsa:0.3.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core")
+    // Build attestations of release files before a one-click update (services/update/ArtifactVerifier): Sigstore
+    // bundles as GitHub stores them, certificate identity = the release workflow at its tag.
+    implementation("dev.sigstore:sigstore-java:2.4.0")
 
     developmentOnly("org.springframework.boot:spring-boot-devtools")
 

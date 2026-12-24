@@ -1,14 +1,14 @@
--- Points of a job: stashes and cloakrooms. One point = one place. Writing only through the exports below (panel through te_staff, te_staff
--- tab "Jobs"); every export writes database and cache and tells the clients.
+-- Points of a job: stashes and cloakrooms. One point = one place. Writing only through the functions behind the exports below
+-- (panel, admin UI in server/admin/); every export writes database and cache and tells the clients.
 --
 -- Stashes go through te_bridge (area inventory): only an inventory with stashes (ox_inventory,
 -- qb-inventory) has them; without one a stash point is kept but not available.
 -- ⚠️ `data.stashName` is the key of the stash contents in the inventory. It is set once when the point
 -- is created and NEVER changed afterwards, otherwise the stash is empty.
 --
--- A client sees only the points of its current job from the minimum grade on: it asks for them
--- (te_jobs:myPoints) when its character loads, when its job changes (te_bridge:jobChanged) and when a
--- point of its job changes.
+-- A client sees the points of its current job from the minimum grade on and the stashes open to every player: it
+-- asks for them (te_jobs:myPoints) when its character loads, when its job changes (te_bridge:jobChanged) and when
+-- a point of its job or an open stash changes.
 
 local KINDS = { stash = true, cloakroom = true }
 
@@ -97,6 +97,8 @@ local function registerStash(p)
         maxWeight = p.data.maxWeight,
         personal = not p.data.shared,
         groups = not p.data.global and { [p.job] = p.minGrade } or nil,
+        -- opened by te_jobs:openStash below, which also checks the place
+        serverOnly = true,
     })
     if TeJobs.SetCooled then TeJobs.SetCooled(p.data.stashName, p.data.cooled) end
 end
@@ -136,28 +138,104 @@ local function awaitLoaded()
     while not loaded do Wait(50) end
 end
 
---- Tell the clients that the points of a job changed; each one asks again when it is concerned.
-local function changed(job)
-    TriggerClientEvent('te_jobs:client:pointsChanged', -1, job)
+--- A stash every player may use, whatever the job.
+local function isOpenToAll(p)
+    return p.kind == 'stash' and p.data.global == true
+end
+
+--- Tell the clients that the points of a job changed; each one asks again when it is concerned. everyone = an open
+--- stash is among them, which concerns players without the job too.
+local function changed(job, everyone)
+    TriggerClientEvent('te_jobs:client:pointsChanged', -1, not everyone and job or nil)
+end
+
+--- Does a player with `current` ({ name, grade }) work with the point?
+local function worksWith(p, current)
+    return p.job == current.name and (tonumber(current.grade) or 0) >= (p.minGrade or 0)
+end
+
+--- What a player without the job needs to find an open stash: no job, grade or stash name.
+local function publicPoint(p)
+    return { id = p.id, kind = p.kind, label = p.label, x = p.x, y = p.y, z = p.z, radius = p.radius }
 end
 
 lib.callback.register('te_jobs:myPoints', function(src)
     awaitLoaded()
     local ok, current = pcall(function() return exports.te_bridge:getJob(src) end)
-    if not ok or type(current) ~= 'table' or not current.name then return { job = nil, points = {} } end
-    local grade = tonumber(current.grade) or 0
+    if not ok or type(current) ~= 'table' or not current.name then current = nil end
     local list = {}
     for _, p in pairs(Points) do
-        if p.job == current.name and grade >= (p.minGrade or 0) then list[#list + 1] = p end
+        if current and worksWith(p, current) then
+            list[#list + 1] = p
+        elseif isOpenToAll(p) then
+            list[#list + 1] = publicPoint(p)
+        end
     end
-    return { job = current.name, grade = grade, points = list, inventory = hasInventory() }
+    return { job = current and current.name, grade = current and (tonumber(current.grade) or 0), points = list, inventory = hasInventory() }
 end)
+
+-- Opening a stash
+
+-- Metres on top of the reach of the target: the player walks on while the event travels, and the target measures to the
+-- object, not to the point.
+local REACH_LAG = 3.0
+-- From here on it is no lag any more, but an event sent without standing at the point.
+local FAR_AWAY = 50.0
+-- Smallest reach of a point, as in client/points.lua.
+local MIN_REACH = 1.5
+
+local reported = {}   -- [src] = { [point id] = true }
+
+local function distanceTo(src, p)
+    local ped = GetPlayerPed(src)
+    if not ped or ped == 0 then return math.huge end
+    return #(GetEntityCoords(ped) - vector3(p.x, p.y, p.z))
+end
+
+--- Down or cuffed: the inventory only checks that itself when the client opens it.
+local function handsTied(src)
+    if TeJobs.bridge('getDownState', src) ~= nil then return true end
+    local state = Player(src).state
+    return state.isDead == true or state.dead == true or state.isHandcuffed == true or state.isCuffed == true
+end
+
+--- nil = may open, else the text of the refusal
+local function stashRefusal(src, p)
+    local distance = distanceTo(src, p)
+    if distance > math.max(p.radius or 0, MIN_REACH) + REACH_LAG then
+        reported[src] = reported[src] or {}
+        if distance > FAR_AWAY and not reported[src][p.id] then
+            reported[src][p.id] = true
+            print(('^3[te_jobs] player %s asked for the stash of point %d (%s) from far away; refused^0'):format(src, p.id, p.job))
+        end
+        return 'stash_too_far'
+    end
+    if not isOpenToAll(p) then
+        local current = TeJobs.bridge('getJob', src)
+        if type(current) ~= 'table' or not worksWith(p, current) then return 'stash_not_allowed' end
+    end
+    if handsTied(src) then return 'stash_not_now' end
+    return nil
+end
+
+RegisterNetEvent('te_jobs:openStash', function(id)
+    local src = source
+    local p = math.type(id) == 'integer' and Points[id]
+    if not p or p.kind ~= 'stash' or not p.data.stashName then return end
+    local refusal = stashRefusal(src, p)
+    if not refusal and TeJobs.bridge('openStashForPlayer', src, p.data.stashName) ~= true then
+        refusal = 'stash_unavailable'
+    end
+    if refusal then TeJobs.bridge('notify', src, { text = L(refusal), kind = 'error' }) end
+end)
+
+AddEventHandler('playerDropped', function() reported[source] = nil end)
 
 -- The job of a player changed or the character loaded: that client builds its points again.
 AddEventHandler('te_bridge:jobChanged', function(src) TriggerClientEvent('te_jobs:client:pointsChanged', src) end)
 AddEventHandler('te_bridge:characterLoaded', function(src) TriggerClientEvent('te_jobs:client:pointsChanged', src) end)
 
--- Exports (panel through te_staff, te_staff tab "Jobs")
+-- Exports (panel) and the functions the admin UI uses
 
 local function GetPoints(job)
     awaitLoaded()
@@ -211,7 +289,7 @@ local function UpsertPoint(input, actor)
 
     Points[p.id] = p
     registerStash(p)
-    changed(p.job)
+    changed(p.job, isOpenToAll(p) or (previous ~= nil and isOpenToAll(previous)))
     return p
 end
 
@@ -227,7 +305,7 @@ local function DeletePoint(id, actor)
     print(('[te_jobs] point %d (%s/%s) deleted by %s'):format(id, p.job, p.kind, TeJobs.actorId(actor)))
     Points[id] = nil
     if p.kind == 'stash' and TeJobs.SetCooled then TeJobs.SetCooled(p.data.stashName, false) end
-    changed(p.job)
+    changed(p.job, isOpenToAll(p))
     return true
 end
 
@@ -236,6 +314,9 @@ exports('UpsertPoint', TeJobs.exported(UpsertPoint))
 exports('DeletePoint', TeJobs.exported(DeletePoint))
 
 TeJobs.GetPoints = GetPoints
+TeJobs.UpsertPoint = UpsertPoint
+TeJobs.DeletePoint = DeletePoint
+TeJobs.HasStashes = hasInventory
 
 function TeJobs.PointCounts()
     local out = {}
@@ -262,7 +343,7 @@ end
 
 --- All points of a job and the contents of its stashes (the job is deleted).
 function TeJobs.DeletePointsOfJob(job, actor)
-    local stashes, n = {}, 0
+    local stashes, n, everyone = {}, 0, false
     for id, p in pairs(Points) do
         if p.job == job then
             if p.kind == 'stash' and p.data.stashName then
@@ -271,6 +352,7 @@ function TeJobs.DeletePointsOfJob(job, actor)
             end
             Points[id] = nil
             n = n + 1
+            everyone = everyone or isOpenToAll(p)
         end
     end
     MySQL.update.await('DELETE FROM te_jobs_points WHERE job = ?', { job })
@@ -279,7 +361,7 @@ function TeJobs.DeletePointsOfJob(job, actor)
     end
     if n > 0 then
         print(('[te_jobs] %d points of %s deleted (job removed) by %s'):format(n, job, tostring(actor)))
-        changed(job)
+        changed(job, everyone)
     end
     return n
 end

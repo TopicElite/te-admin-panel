@@ -152,7 +152,7 @@ class DiscordGatewayTest {
         gateway.reconnect()
 
         assertEquals(DiscordGatewayStatus.FAILED, gateway.status)
-        assertFalse(gateway.failure!!.contains("secret-token"))
+        assertFalse(gateway.failure!!.args.any { it.toString().contains("secret-token") })
         assertFalse(gateway.isReady())
     }
 

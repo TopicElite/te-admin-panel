@@ -65,6 +65,8 @@ function SetPlayerDuty(discordId, playerId, active)
     setDutyBag(playerId, active)
     debugPrint("[Duty] player %s (discord:%s) is %s", playerId, discordId, active and "ON DUTY" or "OFF DUTY")
     Bridge:notifyStaffDuty(discordId, active)
+    -- tools of other resources may count IC rights, which follow duty: the bar has to follow too
+    if StaffAdminTools then StaffAdminTools.pushToSessions() end
 end
 
 AddEventHandler('playerDropped', function()

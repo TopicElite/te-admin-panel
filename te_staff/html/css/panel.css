@@ -1,363 +1,138 @@
 /* =============================================================
-   Fira — local from `../fonts/`, deliberately without a web font service. A network fetch at panel
-   start means: on a slow connection the panel first renders in the fallback font and then jumps — over
-   a running game scene in CEF exactly that stands out. Hence `font-display: block` (wait briefly)
-   instead of `swap` (jump).
+   TE Staff menu on TE UI 5.
+   Fonts, tokens and components come from te-ui/ (copied from te_bridge/ui by scripts/sync-te-ui.sh) and
+   load before this file. Raw colours belong there; this file only adds what the staff menu needs on top
+   (the --st-* values below) and the three colour schemes a team member picks in the web panel.
 
-   The 600 cuts also cover the range up to 800 (`font-weight: 600 800`). This is no trick but the v4
-   rule "nothing above weight 600": a rule with `font-weight: 700` hits the real 600 cut instead of the
-   browser synthesising a bold cut.
+   The operator theme (accent, font, corners, motion, surfaces, logo) arrives as `te:theme` and is applied
+   by TEUI.theme; the personal design of the team member (scheme, corners, accent) is laid over it in app.js.
    ============================================================= */
-@font-face {
-    font-family: 'Fira Sans';
-    font-style: normal;
-    font-weight: 400;
-    font-display: block;
-    src: url('../fonts/fira-sans-400.woff2') format('woff2');
-}
-@font-face {
-    font-family: 'Fira Sans';
-    font-style: normal;
-    font-weight: 500;
-    font-display: block;
-    src: url('../fonts/fira-sans-500.woff2') format('woff2');
-}
+
+/* The 600 cuts also answer 700 and 800: rules here still ask for 700, and without the range the browser
+   would synthesise a bold cut instead of using the real 600 one. */
 @font-face {
     font-family: 'Fira Sans';
     font-style: normal;
     font-weight: 600 800;
     font-display: block;
-    src: url('../fonts/fira-sans-600.woff2') format('woff2');
-}
-@font-face {
-    font-family: 'Fira Sans Condensed';
-    font-style: normal;
-    font-weight: 500;
-    font-display: block;
-    src: url('../fonts/fira-sans-condensed-500.woff2') format('woff2');
+    src: url('../te-ui/fonts/fira-sans-600.woff2') format('woff2');
 }
 @font-face {
     font-family: 'Fira Sans Condensed';
     font-style: normal;
     font-weight: 600 800;
     font-display: block;
-    src: url('../fonts/fira-sans-condensed-600.woff2') format('woff2');
-}
-@font-face {
-    font-family: 'Fira Mono';
-    font-style: normal;
-    font-weight: 400;
-    font-display: block;
-    src: url('../fonts/fira-mono-400.woff2') format('woff2');
-}
-@font-face {
-    font-family: 'Fira Mono';
-    font-style: normal;
-    font-weight: 500 800;
-    font-display: block;
-    src: url('../fonts/fira-mono-500.woff2') format('woff2');
+    src: url('../te-ui/fonts/fira-sans-condensed-600.woff2') format('woff2');
 }
 
-/* ============================================
-   TE Staff menu — v4 (Dark Mode)
-   ============================================ */
+/* The menu is laid out in px and scaled as a whole with `zoom` (player value times operator scale, set in
+   app.js). A root size that also followed the screen width would scale the te-* parts twice. */
+html { font-size: 16px; }
 
-/* =============================================================
-   UI 4.0 — ramps, roles, motion. Raw values live here and nowhere else. Whoever needs a colour that
-   does not exist adds it here with a reason.
-   ============================================================= */
 :root {
-    /* bark — the darkest ground. Practically neutral because the colourful game world lies behind it;
-       a tinted ground would clash with it. */
-    --te-bark-950: #0c0d0c;
+    /* Admin tool tiles: violet keeps them apart from give/heal (ok) and move (info). */
+    --st-tool:      #b18ae6;
+    --st-tool-ink:  #c3a3ef;
+    --st-tool-wash: rgba(177, 138, 230, 0.12);
+    --st-tool-edge: rgba(177, 138, 230, 0.38);
 
-    /* chalk — text. chalk-400 would be at 3.4:1 and barred from anything that must be read, so it does
-       not appear here at all. */
-    --te-chalk-100: #f0f1ef;
-    --te-chalk-200: #c0c2bc;
-    --te-chalk-300: #93968c;
+    /* Text on a filled -solid surface (accent or signal); the solids are computed for white. */
+    --st-solid-ink: #ffffff;
 
-    /* Signals on their own hues: rust 9, ochre 38 */
-    --te-rust-400:  #da7462;
-    --te-ochre-400: #d4a149;
-    --te-brass-400: #c6a753;
+    /* Neutral overlays on the text colour, for hover and pressed states of the menu's own parts */
+    --st-overlay-1: rgba(240, 241, 239, 0.03);
+    --st-overlay-2: rgba(240, 241, 239, 0.05);
+    --st-overlay-3: rgba(240, 241, 239, 0.08);
+    --st-overlay-4: rgba(240, 241, 239, 0.12);
+    --st-overlay-5: rgba(240, 241, 239, 0.20);
+    --st-line-top:  rgba(240, 241, 239, 0.18);
 
-    /* ---- Roles: components use these, never the ramps ---- */
-    --te-fg:   var(--te-chalk-100);
-    --te-fg-2: var(--te-chalk-200);
-    --te-fg-3: var(--te-chalk-300);
+    /* Opaque surface of the displays that lie over the game outside the menu */
+    --st-hud: rgba(12, 13, 12, 0.97);
+    /* Sanction vignette: the only saturated red, it announces a penalty and is seen rather than read */
+    --st-vignette: rgba(160, 0, 0, 0.65);
 
-    --te-danger:       var(--te-rust-400);
-    --te-danger-ink:   #e89584;                  /* the readable variant, 8.4:1 on bark-950 */
-    --te-danger-wash:  rgba(204, 83, 62, 0.12);
-    --te-danger-edge:  rgba(204, 83, 62, 0.38);
-    --te-warn:         var(--te-ochre-400);
-    --te-warn-wash:    rgba(188, 136, 47, 0.12);
-    --te-warn-edge:    rgba(188, 136, 47, 0.38);
-    /* Extension over v4: the notification band knows four levels, v4 only two signal hues. Blue stands
-       for the info notice AND for movement (action tile tone `--move`). */
-    --te-info:         #7ea6d8;
-    --te-info-ink:     #7ea6d8;                  /* ~7:1 on --card-bg */
-    --te-info-wash:    rgba(126, 166, 216, 0.10);
-    --te-info-edge:    rgba(126, 166, 216, 0.38);
-    /* Action tiles by effect (team request 09/2026). Deliberately takes back the v4 renunciation of
-       green for THESE tiles: green = give/heal, violet = admin tool. The -ink tones are labels,
-       computed on --card-bg: green ~10:1, violet ~8:1. */
-    --te-ok:           #5cc47e;
-    --te-ok-ink:       #7fd69a;
-    --te-ok-wash:      rgba(92, 196, 126, 0.12);
-    --te-ok-edge:      rgba(92, 196, 126, 0.38);
-    --te-tool:         #b18ae6;
-    --te-tool-ink:     #c3a3ef;
-    --te-tool-wash:    rgba(177, 138, 230, 0.12);
-    --te-tool-edge:    rgba(177, 138, 230, 0.38);
-    --te-brass:        var(--te-brass-400);   /* only the favourite star */
+    --st-shadow-row:  0 1px 4px rgba(5, 6, 5, 0.22);
+    --st-shadow-card: 0 2px 8px rgba(5, 6, 5, 0.25);
 
-    /* Health bar: full = green, below that ochre, critical rust (team request 09/2026). The former
-       neutral chalk (#c0c2bc -> #f0f1ef) read as a WHITE bar at full health -- the reported "white"
-       display. Against the track: ~4.8 / ~7.7 (floor for graphics 3:1). */
-    --te-gauge-ok:   linear-gradient(90deg, #3f9a5c, #5cc47e);
-    --te-gauge-warn: linear-gradient(90deg, #a8762a, #d4a149);
-    --te-gauge-crit: linear-gradient(90deg, #b34a37, #da7462);
+    /* Health bars: green while all is well. A neutral light bar read as "white" at full health. */
+    --te-gauge-ok:    linear-gradient(90deg, var(--te-ok-solid), var(--te-ok));
     --te-gauge-track: rgba(240, 241, 239, 0.07);
-
-    /* Lines and neutral overlays, all on chalk-100 instead of pure white */
-    --te-hairline-soft: rgba(240, 241, 239, 0.045);
-    --te-hairline:      rgba(240, 241, 239, 0.075);
-    --te-hairline-hard: rgba(240, 241, 239, 0.15);
-    --te-hairline-top:  rgba(240, 241, 239, 0.18);   /* lighter inner edge at the top */
-    --te-focus-ring:    rgba(240, 241, 239, 0.42);
-    --te-overlay-1:     rgba(240, 241, 239, 0.03);
-    --te-overlay-2:     rgba(240, 241, 239, 0.05);
-    --te-overlay-3:     rgba(240, 241, 239, 0.08);
-    --te-overlay-4:     rgba(240, 241, 239, 0.12);
-    --te-overlay-5:     rgba(240, 241, 239, 0.20);
-    /* sunken surface: list background, identifier block, tab bar */
-    --te-inset:         rgba(0, 0, 0, 0.18);
-
-    /* Opaque HUD surface: lies over the game scene, the theme turns it so text and ground stay
-       together. */
-    --te-hud:      rgba(12, 13, 12, 0.97);
-    /* The sanction vignette: the only saturated red in the system, because it announces a penalty and
-       is seen rather than read. */
-    --te-vignette: rgba(160, 0, 0, 0.65);
-
-    /* Depth: every shadow has an offset. A shadow without offset does not simulate light, it paints a
-       glow. */
-    --te-shadow-row:   0 1px 4px rgba(0, 0, 0, 0.22);
-    --te-shadow-card:  0 2px 8px rgba(0, 0, 0, 0.25);
-    --te-shadow-pop:   0 16px 40px -12px rgba(0, 0, 0, 0.66);
-    --te-shadow-panel: 0 0 0 1px rgba(0, 0, 0, 0.50), 0 26px 60px -26px rgba(0, 0, 0, 0.85);
-
-    /* ---- Type: three roles, one family ----
-       Fira is the only checked superfamily with its own mono cut. If the family is not here, do not
-       write it yourself. */
-    --te-font-ui:      'Fira Sans', system-ui, -apple-system, sans-serif;
-    --te-font-display: 'Fira Sans Condensed', 'Fira Sans', system-ui, sans-serif;
-    --te-font-mono:    'Fira Mono', ui-monospace, SFMono-Regular, monospace;
-
-    /* ---- Motion: duration AND curve, separately ----
-       A bare time in `transition: <time>` sets `transition-property: all` and then also animates box-
-       shadow and border-color — every frame, on every row under the cursor. Hence no time without a
-       curve and no shorthand without a named property. */
-    --te-fast:  110ms;   /* press feedback */
-    --te-base:  160ms;   /* hover, selection, colour change */
-    --te-enter: 200ms;   /* Modal, Popover, Toast */
-    /* ease-in is forbidden: it starts slowly, exactly when the user looks most closely. */
-    --te-ease-out:    cubic-bezier(0.23, 1, 0.32, 1);   /* Enter and exit */
-    --te-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);  /* Movement on screen */
-}
-
-:root {
-    --accent:        #ff2d2d;
-    --accent-dim:    rgba(255, 45, 45, 0.12);
-    --accent-border: rgba(255, 45, 45, 0.28);
-    /* Text on the accent surface. The dark themes carry light accents (yellow reaches only 1.5:1 with
-       white), the light theme dark ones — one token per theme covers all eight palettes. */
-    /* Filled accent surface + white ink. Almost black ink on the full, bright accent passes every
-       contrast check but reads badly, because luminance contrast does not measure the chromatic
-       vibration of a 100 % saturated colour.
-
-       --accent-solid is the darker twin of the accent, computed to a fixed luminance so that WHITE on
-       it lies between 5.02 and 5.16:1 everywhere — theme independent, the same value on black, dark
-       grey and white ground. The values match --te-accent-solid in the web panel on purpose: the panel
-       pushes the accent here, both should show the same surface.
-
-       --accent stays the marker (border, active dot, scale, tint), --accent-solid is the SURFACE,
-       --accent-text the label. */
-    --accent-solid:  #d62626;
-    --accent-ink:    #ffffff;
-    /* The accent as READABLE label — a third tone, and the reason is arithmetic: the accent is chosen
-       so that --accent-ink holds on the filled surface. That is exactly why it sits in the middle of
-       the luminance range and cannot also hold the floor as text on a panel surface. Measured: 14 of
-       120 combinations below 4.5:1, worst 4.09:1 (dark/red on --card-hover) — and it hit .player-id,
-       the identifier in EVERY list row.
-
-       Half accent, half foreground: minimum 6.72:1, the hue stays recognisable, and the direction is
-       right in both themes by itself — in the dark --te-fg mixes towards white, in the light towards
-       black.
-
-       ONLY for text. Surfaces take --accent, filled buttons --accent with --accent-ink. */
-    /* The accent as READABLE label. EXPLICIT per palette, not via color-mix(): FiveM CEF does not
-       support color-mix() reliably — the note further down at the variant block applies here too. An
-       unresolvable value would be especially nasty here, because the rule then drops entirely and the
-       label silently takes the inherited colour instead of being visibly wrong.
-       Computed per value: 50 % accent + 50 % --te-fg. Worst contrast over all surfaces and palettes
-       6.72:1 (dark/red). */
-    --accent-text:   #f88f8e;
-
-    --text-primary:  #f0f0f0;
-    --text-dim:      #c8c8c8;
-    /* #888888 reached only 4.27:1 on --card-hover (#22262f) — exactly where it stands in every hovered
-       list row. #949494 is 4.99:1. */
-    --text-muted:    #949494;
-
-    /* Selection and "on" are neutral: the accent belongs to the primary button and the active tab, not
-       to the marked record (v4 rule 1). */
-    --raised:        #1f1f1f;
-    --raised-border: #6e6e6e;
-
-    /* No longer for the action tiles (they use the tile tones), but still read by another component --
-       do not remove. */
-    --tile-plain:    var(--te-overlay-2);
-    --tile-plain-b:  var(--te-hairline-hard);
-    --tile-red:      var(--te-danger-wash);
-    --tile-red-b:    var(--te-danger-edge);
-
-    --radius:        0;
-    --radius-sm:     0;
-    --radius-xs:     0;
-
-    --panel-bg-a:    #0d0d0d;
-    --panel-bg-b:    #080808;
-
-    --card-bg:       #141414;
-    --card-hover:    #1e1e1e;
-    --border:        #1c1c1c;
-    --border-med:    #2a2a2a;
-
-    --input-bg:      #141414;
 }
 
 /* =============================================================
-   Design variants (mirror the web panel: WebUser.design*). Set as data attributes on <html> by app.js
-   (openPanel/applyMenuDesign). Deliberately WITHOUT color-mix() — FiveM CEF does not support it
-   reliably, hence explicit values per accent/theme.
+   Colour schemes of the team member (web panel, profile → design): pure_black is the TE UI 5 default,
+   dark and light turn the surface, text and signal roles. Without color-mix(): FiveM's CEF lacks it.
    ============================================================= */
-
-/* Corners */
-:root[data-corners="rounded"] {
-    --radius:    10px;
-    --radius-sm: 6px;
-    --radius-xs: 4px;
-}
-
-/* Accent colour (dark themes: full palette colour) */
-:root[data-accent="blue"]   { --accent:#60a5fa; --accent-dim:rgba(96,165,250,0.12);  --accent-border:rgba(96,165,250,0.28); --accent-text:#a8cbf4; --accent-solid:#4170aa; }
-:root[data-accent="green"]  { --accent:#4ade80; --accent-dim:rgba(74,222,128,0.12);  --accent-border:rgba(74,222,128,0.28); --accent-text:#9de8b8; --accent-solid:#297c48; }
-:root[data-accent="purple"] { --accent:#c084fc; --accent-dim:rgba(192,132,252,0.12); --accent-border:rgba(192,132,252,0.28); --accent-text:#d8baf6; --accent-solid:#865cb0; }
-:root[data-accent="orange"] { --accent:#fb923c; --accent-dim:rgba(251,146,60,0.12);  --accent-border:rgba(251,146,60,0.28); --accent-text:#f6c296; --accent-solid:#a15d26; }
-:root[data-accent="teal"]   { --accent:#2dd4bf; --accent-dim:rgba(45,212,191,0.12);  --accent-border:rgba(45,212,191,0.28); --accent-text:#8ee2d7; --accent-solid:#1a7b6f; }
-:root[data-accent="pink"]   { --accent:#f472b6; --accent-dim:rgba(244,114,182,0.12); --accent-border:rgba(244,114,182,0.28); --accent-text:#f2b2d2; --accent-solid:#ab507f; }
-:root[data-accent="yellow"] { --accent:#fbbf24; --accent-dim:rgba(251,191,36,0.12);  --accent-border:rgba(251,191,36,0.28); --accent-text:#f6d88a; --accent-solid:#8a6914; }
-
-/* Theme "Dark" — soft grey instead of pure black */
 :root[data-theme="dark"] {
-    --panel-bg-a: #181b21;
-    --panel-bg-b: #121419;
-    --card-bg:    #1a1d24;
-    --card-hover: #22262f;
-    --border:     #262a33;
-    --border-med: #333845;
-    --input-bg:   #1a1d24;
-
-    --raised:        #1c2028;
-    --raised-border: #7a8496;
+    --te-bg:     #121419;
+    --te-panel:  #181b21;
+    --te-pop:    #1a1d24;
+    --te-raised: #22262f;
+    --te-sunk:   #1a1d24;
 }
 
-/* Light theme: light surfaces, dark text */
 :root[data-theme="light"] {
-    --text-primary: #16181d;
-    --text-dim:     #3d434d;
-    /* #737c89 was at 4.2:1 on white, below the floor of 4.5:1. #646d7a reaches 5.2:1 on white and
-       4.7:1 on the lightest card. */
-    --text-muted:   #646d7a;
-    --panel-bg-a:   #ffffff;
-    --panel-bg-b:   #f4f5f7;
-    --card-bg:      #ffffff;
-    --card-hover:   #f0f2f5;
-    --border:       #e4e7eb;
-    --border-med:   #d4d9df;
-    --input-bg:     #f4f5f7;
+    --te-bg:     #f4f5f7;
+    --te-panel:  #ffffff;
+    --te-pop:    #ffffff;
+    --te-raised: #eceff3;
+    --te-sunk:   #f4f5f7;
+    --te-panel-deep: #f4f5f7;
 
-    --raised:        #eceff3;
-    --raised-border: #7e8794;
-
-    /* Signal colours darkened: the dark variants lie between 2.3:1 and 3.2:1 on white and would be
-       barred as text. */
-    --te-danger:      #b3402a;
-    --te-danger-ink:  #a8391f;
-    --te-danger-wash: rgba(179, 64, 42, 0.10);
-    --te-danger-edge: rgba(179, 64, 42, 0.34);
-    --te-warn:        #8a6410;
-    --te-warn-wash:   rgba(138, 100, 16, 0.10);
-    --te-warn-edge:   rgba(138, 100, 16, 0.34);
-    --te-info:        #2f6ea8;
-    --te-info-ink:    #2f6ea8;                   /* 5.4:1 on white */
-    --te-info-wash:   rgba(47, 110, 168, 0.10);
-    --te-info-edge:   rgba(47, 110, 168, 0.34);
-    /* Tile tones green/violet darkened, otherwise barred as text on white */
-    --te-ok:          #1f7a40;
-    --te-ok-ink:      #1c6e3a;                   /* 6.3:1 on white */
-    --te-ok-wash:     rgba(31, 122, 64, 0.10);
-    --te-ok-edge:     rgba(31, 122, 64, 0.34);
-    --te-tool:        #6b3fa8;
-    --te-tool-ink:    #6b3fa8;                   /* 7.2:1 on white */
-    --te-tool-wash:   rgba(107, 63, 168, 0.10);
-    --te-tool-edge:   rgba(107, 63, 168, 0.34);
-
+    /* #646d7a: 5.2:1 on white, 4.7:1 on the lightest card */
     --te-fg:   #16181d;
     --te-fg-2: #3d434d;
     --te-fg-3: #646d7a;
+    --te-fg-4: #7e8794;
+    --te-fg-5: #b7bdc6;
 
-    --te-hairline-soft: rgba(22, 24, 29, 0.06);
-    --te-hairline:      rgba(22, 24, 29, 0.10);
-    --te-hairline-hard: rgba(22, 24, 29, 0.20);
-    --te-hairline-top:  rgba(22, 24, 29, 0.24);
-    --te-focus-ring:    rgba(22, 24, 29, 0.55);
-    --te-overlay-1:     rgba(22, 24, 29, 0.03);
-    --te-overlay-2:     rgba(22, 24, 29, 0.05);
-    --te-overlay-3:     rgba(22, 24, 29, 0.08);
-    --te-overlay-4:     rgba(22, 24, 29, 0.12);
-    --te-overlay-5:     rgba(22, 24, 29, 0.20);
-    --te-inset:         rgba(22, 24, 29, 0.05);
-    --te-gauge-track:   rgba(22, 24, 29, 0.10);
-    --te-hud:           rgba(255, 255, 255, 0.97);
-    --accent-ink:       #ffffff;
+    --te-line-soft: rgba(22, 24, 29, 0.06);
+    --te-line:      rgba(22, 24, 29, 0.10);
+    --te-line-hard: rgba(22, 24, 29, 0.20);
+    --te-focus:     rgba(22, 24, 29, 0.55);
+    --te-mesh-hard: rgba(22, 24, 29, 0.20);
 
-    /* These five kept their dark values until recently and did not turn with the theme. The status bar
-       was therefore at 1.08:1 against its own track — practically invisible on up to 64 player tiles,
-       and that is the display that tells you someone is dying. The floor here is 3:1 (control/graphic,
-       not text); computed against the track #e8e8e8 that rgba(22,24,29,.10) yields on white. The ramp
-       stays the same as in the dark: green when all is well, ochre for warning, rust when critical.
-       Only the direction turns: dark on light instead of light on dark. */
-    --te-gauge-ok:   linear-gradient(90deg, #1e7a3f, #2a8a4c);   /* 4,39 / 3,54 */
-    --te-gauge-warn: linear-gradient(90deg, #8a6410, #986f17);   /* 4,38 / 3,71 */
-    --te-gauge-crit: linear-gradient(90deg, #a83a22, #b8492f);   /* 5,20 / 4,25 */
+    /* Signals darkened: the dark variants sit between 2.3:1 and 3.2:1 on white */
+    --te-bad:       #b3402a;
+    --te-bad-text:  #a8391f;
+    --te-bad-wash:  rgba(179, 64, 42, 0.10);
+    --te-bad-edge:  rgba(179, 64, 42, 0.34);
+    --te-warn:      #8a6410;
+    --te-warn-text: #8a6410;
+    --te-warn-wash: rgba(138, 100, 16, 0.10);
+    --te-warn-edge: rgba(138, 100, 16, 0.34);
+    --te-info:      #2f6ea8;
+    --te-info-text: #2f6ea8;
+    --te-info-wash: rgba(47, 110, 168, 0.10);
+    --te-info-edge: rgba(47, 110, 168, 0.34);
+    --te-ok:        #1f7a40;
+    --te-ok-solid:  #1e7a3f;
+    --te-ok-text:   #1c6e3a;
+    --te-ok-wash:   rgba(31, 122, 64, 0.10);
+    --te-ok-edge:   rgba(31, 122, 64, 0.34);
+    /* Brass as 13 px text (.vsp-cat-fav): #c6a753 is 2.3:1 on white */
+    --te-brass:     #7d5f1a;
 
-    /* Brass as 13 px TEXT (.vsp-cat-fav) — #c6a753 was at 2.32:1 on white and 2.01:1 on --raised.
-       #7d5f1a: 5.96 / 5.17 / 5.31. */
-    --te-brass:      #7d5f1a;
+    --st-tool:      #6b3fa8;
+    --st-tool-ink:  #6b3fa8;
+    --st-tool-wash: rgba(107, 63, 168, 0.10);
+    --st-tool-edge: rgba(107, 63, 168, 0.34);
+
+    --st-overlay-1: rgba(22, 24, 29, 0.03);
+    --st-overlay-2: rgba(22, 24, 29, 0.05);
+    --st-overlay-3: rgba(22, 24, 29, 0.08);
+    --st-overlay-4: rgba(22, 24, 29, 0.12);
+    --st-overlay-5: rgba(22, 24, 29, 0.20);
+    --st-line-top:  rgba(22, 24, 29, 0.24);
+    --st-hud:       rgba(255, 255, 255, 0.97);
+
+    /* Gauges against the light track: 3:1 floor for graphics, dark on light instead of light on dark */
+    --te-gauge-ok:    linear-gradient(90deg, #1e7a3f, #2a8a4c);
+    --te-gauge-warn:  linear-gradient(90deg, #8a6410, #986f17);
+    --te-gauge-crit:  linear-gradient(90deg, #a83a22, #b8492f);
+    --te-gauge-track: rgba(22, 24, 29, 0.10);
 }
-/* Accent darkened in the light theme (neon colours are unreadable on white otherwise) */
-:root[data-theme="light"]                   { --accent:#dc2626; --accent-dim:rgba(220,38,38,0.10);  --accent-border:rgba(220,38,38,0.32); --accent-text:#791f22; --accent-solid:#d62626; }
-:root[data-theme="light"][data-accent="blue"]   { --accent:#1d4ed8; --accent-dim:rgba(29,78,216,0.10);  --accent-border:rgba(29,78,216,0.32); --accent-text:#1a337a; --accent-solid:#4170aa; }
-:root[data-theme="light"][data-accent="green"]  { --accent:#15803d; --accent-dim:rgba(21,128,61,0.10);  --accent-border:rgba(21,128,61,0.32); --accent-text:#164c2d; --accent-solid:#297c48; }
-:root[data-theme="light"][data-accent="purple"] { --accent:#7e22ce; --accent-dim:rgba(126,34,206,0.10); --accent-border:rgba(126,34,206,0.32); --accent-text:#4a1d76; --accent-solid:#865cb0; }
-:root[data-theme="light"][data-accent="orange"] { --accent:#c2410c; --accent-dim:rgba(194,65,12,0.10);  --accent-border:rgba(194,65,12,0.32); --accent-text:#6c2c14; --accent-solid:#a15d26; }
-:root[data-theme="light"][data-accent="teal"]   { --accent:#0f766e; --accent-dim:rgba(15,118,110,0.10); --accent-border:rgba(15,118,110,0.32); --accent-text:#124746; --accent-solid:#1a7b6f; }
-:root[data-theme="light"][data-accent="pink"]   { --accent:#be185d; --accent-dim:rgba(190,24,93,0.10);  --accent-border:rgba(190,24,93,0.32); --accent-text:#6a183d; --accent-solid:#ab507f; }
-:root[data-theme="light"][data-accent="yellow"] { --accent:#a16207; --accent-dim:rgba(161,98,7,0.10);   --accent-border:rgba(161,98,7,0.32); --accent-text:#5c3d12; --accent-solid:#8a6914; }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -377,22 +152,22 @@
    word mark and focus ring. A scrollbar is none of those. */
 * {
     scrollbar-width: thin;
-    scrollbar-color: var(--te-overlay-4) transparent;
+    scrollbar-color: var(--st-overlay-4) transparent;
 }
 *::-webkit-scrollbar { width: 4px; height: 4px; }
 *::-webkit-scrollbar-track { background: transparent; }
 *::-webkit-scrollbar-thumb {
-    background: var(--te-overlay-4);
-    border-radius: var(--radius-sm);
+    background: var(--st-overlay-4);
+    border-radius: var(--te-r-ctrl);
 }
-*::-webkit-scrollbar-thumb:hover { background: var(--te-overlay-5); }
+*::-webkit-scrollbar-thumb:hover { background: var(--st-overlay-5); }
 *::-webkit-scrollbar-corner { background: transparent; }
 
 body {
     background: transparent;
     overflow: hidden;
-    font-family: var(--te-font-ui);
-    color: var(--text-primary);
+    font-family: var(--te-font);
+    color: var(--te-fg);
     -webkit-font-smoothing: antialiased;
 }
 
@@ -434,10 +209,10 @@ body {
 
    Nobody else writes `outline`, and `:root :focus-visible` with (0,2,0) sits above every one-class
    rule regardless of order. So the next new component cannot remove the ring again — not even by
-   accident. To colour the focus ring differently, change `--te-focus-ring`.
+   accident. To colour the focus ring differently, change `--te-focus`.
    ============================================ */
 :root :focus-visible {
-    outline: 2px solid var(--te-focus-ring);
+    outline: 2px solid var(--te-focus);
     outline-offset: 2px;
 }
 /* In scrolling lists the ring draws inwards: 2 px outwards would be clipped by the container's
@@ -483,7 +258,8 @@ body {
 .item-pick-card,
 .jp-row,
 .ig-seg-btn,
-.ig-icon-btn {
+.ig-icon-btn,
+.nav-more-item {
     appearance: none;
     -webkit-appearance: none;
     font: inherit;
@@ -495,13 +271,12 @@ body {
     /* Older Chromium versions give the anonymous flex box of a <button> `align-items: flex-start`;
        from about Chrome 150 the rule is gone and `normal` applies. FiveM's CEF is below that. For a
        component built as a <div> on the default `stretch`, `flex-start` means every child shrinks to
-       its CONTENT WIDTH — a child without content to zero. That is exactly how the player tile's
-       health bar vanished when the tile became a <button> (reproducible, see the comment at .player-
-       tile-health-bar-fill).
+       its CONTENT WIDTH — a child without content to zero (see the comment at .player-tile-health-
+       bar-fill).
 
-       This line restores the default for ALL children. It no longer carries the health bar — that has
-       its own `width` since and does not need it. It stays because otherwise the next borderless child
-       in .player-tile or .devtool-card would silently shrink to zero again; the other seven flex
+       This line restores the default for ALL children. The health bar has its own `width` and does
+       not need it, but otherwise the next borderless child in .player-tile or .devtool-card would
+       silently shrink to zero; the other seven flex
        buttons set `align-items` themselves and come later in the sheet. */
     align-items: stretch;
 }
@@ -523,6 +298,8 @@ body {
     animation: fadeIn 120ms ease;
     /* no background — renders over the transparent game background, rgba would appear black */
 }
+/* A tool's page stepped aside (walking to a spot): hidden, but kept, so its frame and its unsaved form live on. */
+#admin-panel.is-tool-hidden { visibility: hidden; pointer-events: none; }
 
 @keyframes fadeIn {
     from { opacity: 0; }
@@ -539,98 +316,59 @@ body {
     height: clamp(820px, 90vh, 1080px);
     max-width: 98vw;
     max-height: 96vh;
-    background: var(--panel-bg-a);
-    border: 1px solid var(--te-hairline-hard);
-    border-top: 1px solid var(--te-hairline-top);
-    border-radius: var(--radius-sm);
+    background: var(--te-panel);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-panel);
     display: flex;
     flex-direction: column;
     overflow: hidden;
     position: relative;
-    box-shadow: var(--te-shadow-panel);
+    box-shadow: var(--te-shadow-panel), var(--te-bevel);
 }
 
 /* ============================================
-   Top Bar
+   Top Bar: .te-masthead carries the scale, the padding and the bottom line
    ============================================ */
 
-.panel-topbar {
-    position: relative;   /* carries the measuring scale at the top edge */
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 14px 24px;
-    background: var(--te-overlay-1);
-    border-bottom: 1px solid var(--te-hairline);
-    flex-shrink: 0;
-}
-
-/* The measuring scale: v4's signature at the top edge of every header zone. The first sixth carries
-   the accent colour — the one accent point of the window — the rest runs on as a hairline. We
-   deliberately do not take over leaf green: the accent is switchable here (data-accent). */
-.topbar-scale {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    height: 2px;
-    background: linear-gradient(90deg, var(--accent) 0 16%, var(--border-med) 16% 100%);
-}
-
-.topbar-brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
+.panel-topbar { padding-left: 24px; padding-right: 24px; }
 
 .topbar-logo-title {
     font-family: var(--te-font-display);
-    font-size: 13px;
-    font-weight: 800;
-    letter-spacing: 2.5px;
-    color: var(--accent);
+    letter-spacing: var(--te-ls-caps);
     text-transform: uppercase;
 }
 
+/* The group colour of the rank overrides colour and border inline */
 .topbar-logo-rank {
-    font-size: 10px;
-    color: var(--accent);
+    font-size: var(--te-t-caps);
+    color: var(--te-accent-text);
     text-transform: uppercase;
-    letter-spacing: 1.2px;
-    font-weight: 700;
-    background: var(--accent-dim);
-    border: 1px solid var(--accent-border);
-    border-radius: var(--radius-sm);
-    padding: 2px 10px;
-}
-
-.topbar-right {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    letter-spacing: var(--te-ls-caps);
+    font-weight: var(--te-w-caps);
+    background: var(--te-accent-wash);
+    border: 1px solid var(--te-accent-edge);
+    border-radius: var(--te-r-chip);
+    padding: 1px 8px;
 }
 
 /* Duty Toggle */
 /* The duty switch is the panel's most important state display: it decides what the admin may do and
-   what gets logged. Before, on and off differed only by a slightly lighter surface, slightly lighter
-   text and ● instead of ○ — too little to see in passing whether you are on duty.
-
-   Now an inversion: off duty calm and outlined, on duty the full accent surface with --accent-ink.
-   That is one step above the active tab, which is only tinted — and it stays rationed because it is
-   exactly one element and the accent only appears when there is something to say. Green would be wrong
-   here: success deliberately speaks in the neutral register. */
+   what gets logged. Off duty calm and outlined, on duty the filled accent surface. That is one step
+   above the active tab, which is only tinted, and it stays rationed because it is exactly one element.
+   Green would be wrong here: success deliberately speaks in the neutral register. */
 .duty-toggle {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    padding: 6px 14px;
-    border-radius: var(--radius-sm);
+    height: var(--te-h-btn-sm);
+    padding: 0 14px;
+    border-radius: var(--te-r-btn-sm);
     background: transparent;
-    border: 1px solid var(--te-hairline-hard);
-    color: var(--text-muted);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
+    border: 1px solid var(--te-line-hard);
+    color: var(--te-fg-3);
+    font-size: var(--te-t-caps);
+    font-weight: var(--te-w-caps);
+    letter-spacing: var(--te-ls-caps);
     text-transform: uppercase;
     cursor: pointer;
     transition: background-color var(--te-base) ease,
@@ -640,53 +378,29 @@ body {
 }
 
 .duty-toggle:hover {
-    background: var(--te-overlay-4);
-    color: var(--text-dim);
+    background: var(--st-overlay-4);
+    color: var(--te-fg-2);
 }
 
 .duty-toggle .icon { width: 9px; height: 9px; }
 
 .duty-toggle.duty-on {
-    background: var(--accent-solid);
-    border-color: var(--accent-solid);
-    color: var(--accent-ink);
+    background: var(--te-accent-solid);
+    border-color: var(--te-accent-solid);
+    color: var(--st-solid-ink);
 }
 
-/* Filled dot on duty. The fill is set here and not as an attribute on the SVG — .icon sets fill: none
-   for all icons, and this one exception belongs to the component that needs it. */
+/* Filled dot on duty. .icon sets fill: none for all icons; this one exception belongs here. */
 .duty-toggle.duty-on .icon { fill: currentColor; }
 
-/* Darken rather than lighten: a lighter red would lower the contrast of --accent-ink on it, which at
-   4.83:1 is already the tightest of the eight palettes for the red default. `brightness` instead of
-   color-mix() because CEF cannot do the latter reliably — and because one filter does the same step
-   for every palette without eight more values. */
+/* Darken rather than lighten: a lighter surface would lower the contrast of the white label.
+   `brightness` instead of color-mix(), which CEF lacks. */
 @media (hover: hover) and (pointer: fine) {
     .duty-toggle.duty-on:hover { filter: brightness(.88); }
 }
 
-.btn-close {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 7px 14px;
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-    font-size: 12px;
-    color: var(--text-muted);
-    background: var(--te-overlay-2);
-    border: 1px solid var(--te-hairline);
-    transition: background-color var(--te-base) ease,
-                border-color var(--te-base) ease,
-                color var(--te-base) ease;
-    font-family: inherit;
-    font-weight: 500;
-}
-
-.btn-close:hover {
-    background: var(--te-danger-wash);
-    border-color: var(--te-danger-edge);
-    color: var(--te-danger-ink);
-}
+/* Closing is not destructive, but the hover hints at leaving */
+.btn-close:hover { color: var(--te-bad-text); }
 
 /* ============================================
    Bottom Navigation
@@ -698,18 +412,18 @@ body {
     align-items: center;
     padding: 10px 0 13px;
     flex-shrink: 0;
-    background: var(--te-overlay-1);
-    border-top: 1px solid var(--te-hairline);
+    background: var(--st-overlay-1);
+    border-top: 1px solid var(--te-line);
 }
 
 .bottom-nav {
     display: inline-flex;
     gap: 3px;
-    background: var(--te-overlay-2);
-    border: 1px solid var(--te-hairline);
-    border-radius: var(--radius-sm);
+    background: var(--st-overlay-2);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
     padding: 5px;
-    box-shadow: var(--te-shadow-card);
+    box-shadow: var(--st-shadow-card);
 }
 
 .nav-tab {
@@ -718,7 +432,7 @@ body {
     align-items: center;
     gap: 4px;
     padding: 9px 28px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--te-r-ctrl);
     cursor: pointer;
     transition: background-color var(--te-base) ease,
                 border-color var(--te-base) ease;
@@ -728,13 +442,13 @@ body {
 }
 
 .nav-tab:hover {
-    background: var(--te-overlay-3);
-    border-color: var(--te-hairline);
+    background: var(--st-overlay-3);
+    border-color: var(--te-line);
 }
 
 .nav-tab.active {
-    background: var(--accent-dim);
-    border-color: var(--accent-border);
+    background: var(--te-accent-wash);
+    border-color: var(--te-accent-edge);
 }
 
 .nav-tab-icon {
@@ -746,18 +460,103 @@ body {
 .nav-tab-label {
     font-size: 10px;
     font-weight: 600;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     letter-spacing: 0.3px;
     white-space: nowrap;
 }
 
 .nav-tab.active .nav-tab-label {
-    color: var(--accent);
+    color: var(--te-accent-text);
 }
+
+/* Icons of the TE UI set (tools of other resources, "More"): the set brings its own SVG; only size and colour here */
+.nav-tab-icon--set,
+.nav-more-icon {
+    display: block;
+    color: var(--te-fg-2);
+}
+.nav-tab-icon--set svg,
+.nav-more-icon svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+.nav-tab.active .nav-tab-icon--set { color: var(--te-accent-text); }
+
+.nav-more { position: relative; display: flex; }
+
+.nav-tab--more.open {
+    background: var(--st-overlay-3);
+    border-color: var(--te-line);
+}
+
+/* Opens upwards out of the bar; the content area above has room, the bottom of the screen has none */
+.nav-more-menu {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 8px);
+    min-width: 220px;
+    max-height: 60vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 5px;
+    background: var(--te-panel-2);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
+    box-shadow: var(--st-shadow-card);
+    z-index: 5;
+}
+
+.nav-more-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: var(--te-r-ctrl);
+    color: var(--te-fg-2);
+    font-size: 12px;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.nav-more-item:hover { background: var(--st-overlay-3); border-color: var(--te-line); }
+.nav-more-item.active { background: var(--te-accent-wash); border-color: var(--te-accent-edge); color: var(--te-accent-text); }
+.nav-more-icon { width: 18px; height: 18px; flex-shrink: 0; }
 
 /* ============================================
    Content Area
    ============================================ */
+
+/* Page of another resource inside the menu. The frame fills the content area and stays invisible until the page
+   reported ready, so a loading or missing page never shows as an empty white box. */
+.admin-tool-page {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+}
+.admin-tool-page > .no-selection,
+.admin-tool-page > .state-error {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+}
+.admin-tool-frame {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    border: 0;
+    background: transparent;
+    visibility: hidden;
+}
+.admin-tool-frame.ready { visibility: visible; }
 
 .content {
     flex: 1;
@@ -768,30 +567,30 @@ body {
 
 .content-header {
     padding: 18px 26px;
-    border-bottom: 1px solid var(--te-hairline);
+    border-bottom: 1px solid var(--te-line);
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-shrink: 0;
-    background: var(--te-overlay-1);
+    background: var(--st-overlay-1);
 }
 
 .content-header h2 {
     font-family: var(--te-font-display);
     font-size: 16px;
     font-weight: 700;
-    color: var(--text-primary);
+    color: var(--te-fg);
     letter-spacing: 0.3px;
 }
 
 .player-count {
     font-size: 11px;
     font-weight: 600;
-    color: var(--text-muted);
-    background: var(--te-overlay-2);
+    color: var(--te-fg-3);
+    background: var(--st-overlay-2);
     padding: 4px 13px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
+    border-radius: var(--te-r-ctrl);
+    border: 1px solid var(--te-line);
 }
 
 /* ============================================
@@ -801,13 +600,13 @@ body {
 .player-list {
     width: clamp(300px, 22vw, 440px);
     flex-shrink: 0;
-    border-right: 1px solid var(--te-hairline);
+    border-right: 1px solid var(--te-line);
     overflow-y: auto;
     padding: 10px;
     display: flex;
     flex-direction: column;
     gap: 5px;
-    background: var(--te-inset);
+    background: var(--te-sunk);
 }
 
 .player-search-wrap {
@@ -825,17 +624,17 @@ body {
     transform: translateY(-50%);
     width: 14px;
     height: 14px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     pointer-events: none;
 }
 
 .player-search {
     width: 100%;
     padding: 8px 32px 8px 30px;
-    background: var(--te-overlay-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    color: var(--text-primary);
+    background: var(--st-overlay-2);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
+    color: var(--te-fg);
     font-size: 12px;
     font-family: inherit;
     outline: none;
@@ -843,28 +642,28 @@ body {
 }
 
 .player-search:focus {
-    border-color: var(--accent-border);
-    background: var(--accent-dim);
+    border-color: var(--te-accent-edge);
+    background: var(--te-accent-wash);
 }
 
-.player-search::placeholder { color: var(--text-muted); }
+.player-search::placeholder { color: var(--te-fg-3); }
 
 .player-search-clear {
     position: absolute;
     right: 7px;
     background: transparent;
     border: none;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     font-size: 10px;
     cursor: pointer;
     padding: 2px 4px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--te-r-ctrl);
     line-height: 1;
     transition: color var(--te-base) ease;
     font-family: inherit;
 }
 
-.player-search-clear:hover { color: var(--text-primary); }
+.player-search-clear:hover { color: var(--te-fg); }
 
 .player-job-filter-badge {
     display: flex;
@@ -872,15 +671,15 @@ body {
     gap: 6px;
     padding: 5px 10px;
     margin-bottom: 6px;
-    background: var(--accent-dim);
-    border: 1px solid var(--accent-border);
-    border-radius: var(--radius-sm);
+    background: var(--te-accent-wash);
+    border: 1px solid var(--te-accent-edge);
+    border-radius: var(--te-r-ctrl);
     font-size: 11px;
-    color: var(--accent);
+    color: var(--te-accent);
     cursor: pointer;
     transition: background-color var(--te-base) ease;
 }
-.player-job-filter-badge:hover { background: var(--accent-border); }
+.player-job-filter-badge:hover { background: var(--te-accent-edge); }
 /* The X steps back behind the job name, but not out of sight: 0.6 gave 2.3:1 to 2.5:1 depending on the
    accent, below the floor of 3:1 for controls. 0.85 keeps at least 3.4:1 over all eight accents and
    three themes. */
@@ -890,7 +689,7 @@ body {
     padding: 16px 8px;
     text-align: center;
     font-size: 12px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
 }
 
 /* Player list settings */
@@ -899,34 +698,34 @@ body {
     gap: 6px;
     flex-wrap: wrap;
     padding: 6px 10px;
-    border-bottom: 1px solid var(--te-hairline);
+    border-bottom: 1px solid var(--te-line);
 }
 .pls-toggle {
     display: flex;
     align-items: center;
     gap: 4px;
     font-size: 11px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     cursor: pointer;
     user-select: none;
 }
-.pls-toggle input { cursor: pointer; accent-color: var(--accent); }
-.pls-toggle:hover span { color: var(--text-primary); }
+.pls-toggle input { cursor: pointer; accent-color: var(--te-accent); }
+.pls-toggle:hover span { color: var(--te-fg); }
 .player-list-settings--ids {
-    border-top: 1px solid var(--te-hairline);
-    background: var(--te-overlay-1);
+    border-top: 1px solid var(--te-line);
+    background: var(--st-overlay-1);
 }
 .pls-section-label {
     font-size: 11px;
     font-weight: 600;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     background: transparent;
     user-select: none;
     align-self: center;
     white-space: nowrap;
     padding-right: 6px;
     margin-right: 2px;
-    border-right: 1px solid var(--te-hairline-hard);
+    border-right: 1px solid var(--te-line-hard);
     letter-spacing: 0.2px;
 }
 
@@ -938,20 +737,20 @@ body {
     position: relative;
     overflow: hidden;
     padding: 11px 13px;
-    border-radius: var(--radius-sm);
-    background: var(--card-bg);
+    border-radius: var(--te-r-ctrl);
+    background: var(--te-pop);
     border: 1px solid transparent;
     cursor: pointer;
     transition: background-color var(--te-base) ease,
                 border-color var(--te-base) ease,
                 transform var(--te-fast) var(--te-ease-out);
     gap: 10px;
-    box-shadow: var(--te-shadow-row);
+    box-shadow: var(--st-shadow-row);
 }
 
 .player-row:hover {
-    background: var(--card-hover);
-    border-color: var(--border);
+    background: var(--te-raised);
+    border-color: var(--te-line);
     transform: translateY(-1px);
 }
 
@@ -959,8 +758,8 @@ body {
    carried the selection, state and marking would merge with a green accent — exactly what the old
    !important special cases were for. */
 .player-row.selected {
-    background: var(--raised);
-    border-color: var(--raised-border);
+    background: var(--te-raised);
+    border-color: var(--te-fg-4);
 }
 
 /* Watched players orange */
@@ -975,10 +774,10 @@ body {
 .player-id {
     font-size: 10px;
     font-weight: 700;
-    color: var(--accent-text);
-    background: var(--accent-dim);
-    border: 1px solid var(--accent-border);
-    border-radius: var(--radius-sm);
+    color: var(--te-accent-text);
+    background: var(--te-accent-wash);
+    border: 1px solid var(--te-accent-edge);
+    border-radius: var(--te-r-ctrl);
     padding: 1px 6px;
     flex-shrink: 0;
     font-variant-numeric: tabular-nums;
@@ -997,7 +796,7 @@ body {
 .player-name {
     font-size: 14px;
     font-weight: 500;
-    color: var(--text-primary);
+    color: var(--te-fg);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1005,7 +804,7 @@ body {
 
 .player-fivem-name {
     font-size: 10px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1017,7 +816,7 @@ body {
 .player-job {
     font-size: 10px;
     font-weight: 500;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1036,10 +835,10 @@ body {
     white-space: nowrap;
 }
 /* Three levels, no green: normal neutral, transition warn, critical alert. */
-.player-stat.health         { color: var(--text-dim); }
-.player-stat.armor          { color: var(--text-dim); }
+.player-stat.health         { color: var(--te-fg-2); }
+.player-stat.armor          { color: var(--te-fg-2); }
 .player-stat.unconscious-1  { color: var(--te-warn); font-weight: 600; }
-.player-stat.unconscious-2  { color: var(--te-danger-ink); font-weight: 600; }
+.player-stat.unconscious-2  { color: var(--te-bad-text); font-weight: 600; }
 
 /* Distance to the player. A measurement, not text: mono with tabular figures so the numbers in the
    tile column and the list column line up and can be compared at a glance — "48 m" next to "7 m"
@@ -1054,10 +853,10 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    font-family: var(--te-font-mono);
+    font-family: var(--te-mono);
     font-variant-numeric: tabular-nums;
     font-size: 10px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     white-space: nowrap;
 }
 
@@ -1069,7 +868,7 @@ body {
 
 .player-ping {
     font-size: 11px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     flex-shrink: 0;
     font-variant-numeric: tabular-nums;
 }
@@ -1101,9 +900,9 @@ body {
 }
 
 .player-tile {
-    background: var(--card-bg);
-    border: 1px solid var(--te-hairline-soft);
-    border-radius: var(--radius-sm);
+    background: var(--te-pop);
+    border: 1px solid var(--te-line-soft);
+    border-radius: var(--te-r-ctrl);
     padding: 9px 11px 0 11px;
     cursor: pointer;
     transition: background-color var(--te-base) ease,
@@ -1113,19 +912,19 @@ body {
     flex-direction: column;
     gap: 3px;
     overflow: hidden;
-    box-shadow: var(--te-shadow-row);
+    box-shadow: var(--st-shadow-row);
     min-width: 0;
 }
 
 .player-tile:hover {
-    background: var(--card-hover);
-    border-color: var(--border-med);
+    background: var(--te-raised);
+    border-color: var(--te-line-hard);
     transform: translateY(-1px);
 }
 
 .player-tile.selected {
-    background: var(--raised);
-    border-color: var(--raised-border);
+    background: var(--te-raised);
+    border-color: var(--te-fg-4);
 }
 
 .player-tile.observed .player-tile-name { color: var(--te-warn); }
@@ -1145,7 +944,7 @@ body {
 .player-tile-id {
     font-size: 10px;
     font-weight: 700;
-    color: var(--accent-text);
+    color: var(--te-accent-text);
     flex-shrink: 0;
     font-variant-numeric: tabular-nums;
 }
@@ -1153,7 +952,7 @@ body {
 .player-tile-name {
     font-size: 12px;
     font-weight: 600;
-    color: var(--text-primary);
+    color: var(--te-fg);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1162,16 +961,15 @@ body {
 
 .player-tile-sub {
     font-size: 10px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-/* The job is the line you skim a player list by — who is police, who hangs out in which faction. It
-   used to share the FiveM name's class: same size, same colour, same line below. With the display
-   options on, that meant two indistinguishable grey lines on top of each other, and the job was the
-   less visible one.
+/* The job is the line you skim a player list by — who is police, who hangs out in which faction. With
+   the FiveM name's class (same size, same colour) and the display options on, there would be two
+   indistinguishable grey lines on top of each other.
 
    --text-dim instead of --text-muted: 9.05 to 11.01:1 against the tile surfaces of all three themes
    (--text-muted is at 4.67 to 6.07). The step is clear enough to tell the lines apart without reading.
@@ -1179,7 +977,7 @@ body {
 .player-tile-job {
     font-size: 10px;
     font-weight: 500;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1190,7 +988,7 @@ body {
     align-items: center;
     gap: 5px;
     font-size: 10px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     padding-bottom: 7px;
     min-width: 0;
 }
@@ -1216,12 +1014,10 @@ body {
    The markup sets the fill as `scaleX()`, never as `width`: animating `width` would mean layout every
    frame, on up to 64 tiles, every 4 seconds. This way the movement runs on the compositor.
 
-   The width comes from the parent's explicit `width`, NOT from the tile's `align-items`. That is the
-   difference at which the bar once vanished: it has no content child that could stretch it and
-   depended on an inherited UA default — `flex-start` on older Chromium versions, and then zero pixels
-   wide. Reproducible: with a forced `align-items: flex-start` and the version before the fix the bar
-   is 0 px wide, with this version 165 px under both conditions. Whoever cleans up here: the `width` on
-   the parent is load-bearing. */
+   The width comes from the parent's explicit `width`, NOT from the tile's `align-items`: the bar has
+   no content child that could stretch it, and with the inherited UA default of older Chromium
+   versions (`flex-start`) it would be zero pixels wide. Whoever cleans up here: the `width` on the
+   parent is load-bearing. */
 .player-tile-health-bar-fill,
 .player-row-health-bar-fill {
     height: 100%;
@@ -1277,21 +1073,21 @@ body {
 
 .selected-player-header {
     padding-bottom: 12px;
-    border-bottom: 1px solid var(--te-hairline);
+    border-bottom: 1px solid var(--te-line);
     flex-shrink: 0;
 }
 
 .selected-char-name {
     font-size: 22px;
     font-weight: 700;
-    color: var(--text-primary);
+    color: var(--te-fg);
     margin-bottom: 3px;
     line-height: 1.2;
 }
 
 .selected-fivem-name {
     font-size: 13px;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     font-weight: 400;
 }
 
@@ -1302,12 +1098,12 @@ body {
 .identifier-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    background: var(--te-inset);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
+    background: var(--te-sunk);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
     overflow: hidden;
     flex-shrink: 0;
-    box-shadow: var(--te-shadow-row);
+    box-shadow: var(--st-shadow-row);
 }
 
 .identifier-row {
@@ -1315,11 +1111,11 @@ body {
     align-items: center;
     gap: 8px;
     padding: 6px 12px;
-    border-bottom: 1px solid var(--te-hairline-soft);
+    border-bottom: 1px solid var(--te-line-soft);
 }
 
 .identifier-row:nth-child(even) {
-    border-left: 1px solid var(--te-hairline-soft);
+    border-left: 1px solid var(--te-line-soft);
 }
 
 .identifier-row:nth-last-child(-n+2) { border-bottom: none; }
@@ -1328,7 +1124,7 @@ body {
     font-size: 10px;
     text-transform: uppercase;
     letter-spacing: 1px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     min-width: 62px;
     flex-shrink: 0;
     font-weight: 600;
@@ -1338,22 +1134,22 @@ body {
     flex: 1;
     font-size: 12px;
     font-weight: 500;
-    color: var(--text-primary);
+    color: var(--te-fg);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     font-variant-numeric: tabular-nums;
-    font-family: var(--te-font-mono);
+    font-family: var(--te-mono);
 }
 
 .id-copy-btn {
     background: transparent;
     border: none;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     cursor: pointer;
     font-size: 11px;
     padding: 2px 6px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--te-r-ctrl);
     transition: background-color var(--te-base) ease,
                 color var(--te-base) ease;
     flex-shrink: 0;
@@ -1363,8 +1159,8 @@ body {
 /* The opacity of 0.45 pushed the button down to 2.0:1; without it it is at 5.6:1 and needs no reset on
    hover either. */
 .id-copy-btn:hover {
-    color: var(--accent);
-    background: var(--accent-dim);
+    color: var(--te-accent);
+    background: var(--te-accent-wash);
 }
 
 /* ============================================
@@ -1375,10 +1171,10 @@ body {
     display: flex;
     gap: 5px;
     flex-shrink: 0;
-    background: var(--te-inset);
+    background: var(--te-sunk);
     padding: 4px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
+    border-radius: var(--te-r-ctrl);
+    border: 1px solid var(--te-line);
 }
 
 .ptab {
@@ -1386,8 +1182,8 @@ body {
     padding: 7px 10px;
     background: transparent;
     border: 1px solid transparent;
-    border-radius: var(--radius-xs);
-    color: var(--text-muted);
+    border-radius: var(--te-r-chip);
+    color: var(--te-fg-3);
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
@@ -1399,14 +1195,14 @@ body {
 }
 
 .ptab:hover {
-    background: var(--te-overlay-3);
-    color: var(--text-dim);
+    background: var(--st-overlay-3);
+    color: var(--te-fg-2);
 }
 
 .ptab.active {
-    background: var(--accent-dim);
-    border-color: var(--accent-border);
-    color: var(--accent);
+    background: var(--te-accent-wash);
+    border-color: var(--te-accent-edge);
+    color: var(--te-accent);
     font-weight: 600;
 }
 
@@ -1428,7 +1224,7 @@ body {
     align-items: center;
     justify-content: center;
     font-size: 13px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     text-align: center;
     line-height: 1.9;
 }
@@ -1449,10 +1245,10 @@ body {
     font-size: 10px;
     text-transform: uppercase;
     letter-spacing: 1.5px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     margin-top: 8px;
     padding-top: 8px;
-    border-top: 1px solid var(--te-hairline);
+    border-top: 1px solid var(--te-line);
     font-weight: 700;
 }
 
@@ -1470,9 +1266,9 @@ body {
     justify-content: center;
     gap: 6px;
     padding: 12px 8px 11px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: var(--card-bg);
+    border-radius: var(--te-r-ctrl);
+    border: 1px solid var(--te-line);
+    background: var(--te-pop);
     cursor: pointer;
     transition: background-color var(--te-base) ease,
                 border-color var(--te-base) ease,
@@ -1481,12 +1277,12 @@ body {
     text-align: center;
     min-height: 68px;
     font-family: inherit;
-    box-shadow: var(--te-shadow-card);
+    box-shadow: var(--st-shadow-card);
 }
 
 .action-tile:hover {
-    background: var(--card-hover);
-    border-color: var(--border-med);
+    background: var(--te-raised);
+    border-color: var(--te-line-hard);
     transform: translateY(-2px);
 }
 
@@ -1501,7 +1297,7 @@ body {
 /* ---- Colour by effect: the ONE mapping tone -> colour ----
    The markup carries only the tone (`action-tile--give` …); which colour that is lives only here. A
    tile WITHOUT a tone is neutral (viewing, communication) -- deliberately not the accent: that belongs
-   to the primary button and active tab, and with `data-accent="green"` "view" would otherwise look
+   to the primary button and active tab, and with a green accent "view" would otherwise look
    like "give". Every tone sets four roles; the rules below read only those. The icon follows via
    `color` (stroke: currentColor).
      give    green   give, heal, revive, repair
@@ -1509,11 +1305,11 @@ body {
      tool    violet  admin tool on the player (clothes, ped, job)
      control ochre   restrict/steer (freeze, clear area)
      danger  rust    sanction and destruction (kick, warn, ban, kill, remove items) */
-.action-tile--give    { --tone: var(--te-ok);     --tone-ink: var(--te-ok-ink);     --tone-wash: var(--te-ok-wash);     --tone-edge: var(--te-ok-edge); }
-.action-tile--move    { --tone: var(--te-info);   --tone-ink: var(--te-info-ink);   --tone-wash: var(--te-info-wash);   --tone-edge: var(--te-info-edge); }
-.action-tile--tool    { --tone: var(--te-tool);   --tone-ink: var(--te-tool-ink);   --tone-wash: var(--te-tool-wash);   --tone-edge: var(--te-tool-edge); }
+.action-tile--give    { --tone: var(--te-ok);     --tone-ink: var(--te-ok-text);     --tone-wash: var(--te-ok-wash);     --tone-edge: var(--te-ok-edge); }
+.action-tile--move    { --tone: var(--te-info);   --tone-ink: var(--te-info-text);   --tone-wash: var(--te-info-wash);   --tone-edge: var(--te-info-edge); }
+.action-tile--tool    { --tone: var(--st-tool);   --tone-ink: var(--st-tool-ink);   --tone-wash: var(--st-tool-wash);   --tone-edge: var(--st-tool-edge); }
 .action-tile--control { --tone: var(--te-warn);   --tone-ink: var(--te-warn);       --tone-wash: var(--te-warn-wash);   --tone-edge: var(--te-warn-edge); }
-.action-tile--danger  { --tone: var(--te-danger); --tone-ink: var(--te-danger-ink); --tone-wash: var(--te-danger-wash); --tone-edge: var(--te-danger-edge); }
+.action-tile--danger  { --tone: var(--te-bad); --tone-ink: var(--te-bad-text); --tone-wash: var(--te-bad-wash); --tone-edge: var(--te-bad-edge); }
 
 .action-tile--give,
 .action-tile--move,
@@ -1546,7 +1342,7 @@ body {
 .tile-label {
     font-size: 12px;
     font-weight: 600;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     letter-spacing: 0.1px;
     line-height: 1.2;
     max-width: 100%;
@@ -1556,7 +1352,7 @@ body {
     display: block;
 }
 
-.action-tile:hover            .tile-label { color: var(--text-primary); }
+.action-tile:hover            .tile-label { color: var(--te-fg); }
 /* Tinted tiles keep their label colour on hover too (same specificity as the line above, hence after
    it) */
 .action-tile--give .tile-label,    .action-tile--give:hover .tile-label,
@@ -1573,20 +1369,20 @@ body {
     display: flex;
     gap: 8px;
     padding-bottom: 10px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--te-line);
     margin-bottom: 10px;
 }
 
 .veh-action-btn {
     padding: 7px 16px;
-    border-radius: var(--radius-xs);
-    border: 1px solid var(--border-med);
-    background: var(--card-bg);
+    border-radius: var(--te-r-chip);
+    border: 1px solid var(--te-line-hard);
+    background: var(--te-pop);
     cursor: pointer;
     font-size: 12px;
     font-weight: 600;
     font-family: inherit;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     transition: background-color var(--te-base) ease,
                 border-color var(--te-base) ease,
                 color var(--te-base) ease,
@@ -1595,21 +1391,21 @@ body {
 }
 
 .veh-action-btn:hover {
-    background: var(--card-hover);
-    color: var(--text-primary);
+    background: var(--te-raised);
+    color: var(--te-fg);
     transform: translateY(-1px);
 }
 
 .veh-action-btn.repair {
-    background: var(--card-bg);
-    border-color: var(--border-med);
-    color: var(--text-dim);
+    background: var(--te-pop);
+    border-color: var(--te-line-hard);
+    color: var(--te-fg-2);
 }
 
 .veh-action-btn.repair:hover {
-    background: var(--card-hover);
-    border-color: var(--border-med);
-    color: var(--text-primary);
+    background: var(--te-raised);
+    border-color: var(--te-line-hard);
+    color: var(--te-fg);
 }
 
 .vehicle-list {
@@ -1621,10 +1417,10 @@ body {
 .vehicle-search {
     width: 100%;
     box-sizing: border-box;
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    color: var(--text-primary);
+    background: var(--te-pop);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
+    color: var(--te-fg);
     font-size: 12px;
     font-family: inherit;
     padding: 6px 10px;
@@ -1632,8 +1428,8 @@ body {
     outline: none;
     transition: border-color var(--te-base) ease;
 }
-.vehicle-search:focus { border-color: var(--accent); }
-.vehicle-search::placeholder { color: var(--text-muted); }
+.vehicle-search:focus { border-color: var(--te-accent); }
+.vehicle-search::placeholder { color: var(--te-fg-3); }
 
 .vehicle-row {
     display: grid;
@@ -1641,17 +1437,17 @@ body {
     align-items: center;
     gap: 12px;
     padding: 8px 14px;
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    box-shadow: var(--te-shadow-row);
+    background: var(--te-pop);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
+    box-shadow: var(--st-shadow-row);
     transition: background-color var(--te-base) ease,
                 border-color var(--te-base) ease;
 }
 
 .vehicle-row:hover {
-    background: var(--card-hover);
-    border-color: var(--border-med);
+    background: var(--te-raised);
+    border-color: var(--te-line-hard);
 }
 
 .veh-actions {
@@ -1663,7 +1459,7 @@ body {
 .veh-model {
     font-size: 13px;
     font-weight: 600;
-    color: var(--text-primary);
+    color: var(--te-fg);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1672,10 +1468,10 @@ body {
 .veh-plate {
     font-size: 11px;
     font-weight: 600;
-    color: var(--accent-text);
-    background: var(--accent-dim);
-    border: 1px solid var(--accent-border);
-    border-radius: var(--radius-sm);
+    color: var(--te-accent-text);
+    background: var(--te-accent-wash);
+    border: 1px solid var(--te-accent-edge);
+    border-radius: var(--te-r-ctrl);
     padding: 1px 7px;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.5px;
@@ -1686,7 +1482,7 @@ body {
     font-size: 11px;
     font-weight: 500;
     padding: 3px 8px;
-    border-radius: var(--radius-xs);
+    border-radius: var(--te-r-chip);
     justify-self: start;
     max-width: 100%;
     overflow: hidden;
@@ -1695,13 +1491,13 @@ body {
 }
 
 .veh-loc-stored {
-    background: var(--te-overlay-2);
-    color: var(--text-dim);
+    background: var(--st-overlay-2);
+    color: var(--te-fg-2);
 }
 
 .veh-loc-out {
-    background: var(--accent-dim);
-    color: var(--accent-text);
+    background: var(--te-accent-wash);
+    color: var(--te-accent-text);
 }
 
 /* ============================================
@@ -1716,11 +1512,11 @@ body {
     bottom: 0;
     width: 100%;
     height: 100%;
-    background: var(--panel-bg-a);
+    background: var(--te-panel);
     z-index: 40;
     display: flex;
     flex-direction: column;
-    border-radius: var(--radius-sm);
+    border-radius: var(--te-r-ctrl);
     overflow: hidden;
     animation: fadeIn var(--te-enter) ease;
 }
@@ -1730,8 +1526,8 @@ body {
     align-items: center;
     gap: 12px;
     padding: 14px 20px;
-    border-bottom: 1px solid var(--te-hairline);
-    background: var(--te-overlay-1);
+    border-bottom: 1px solid var(--te-line);
+    background: var(--st-overlay-1);
     flex-shrink: 0;
 }
 
@@ -1739,31 +1535,31 @@ body {
     font-family: var(--te-font-display);
     font-size: 14px;
     font-weight: 700;
-    color: var(--text-primary);
+    color: var(--te-fg);
     white-space: nowrap;
 }
 
 .ped-picker-search {
     flex: 1;
     padding: 8px 14px;
-    background: var(--te-overlay-3);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    color: var(--text-primary);
+    background: var(--st-overlay-3);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
+    color: var(--te-fg);
     font-size: 13px;
     font-family: inherit;
     outline: none;
     transition: border-color var(--te-base) ease;
 }
-.ped-picker-search:focus { border-color: var(--accent-border); background: var(--accent-dim); }
-.ped-picker-search::placeholder { color: var(--text-muted); }
+.ped-picker-search:focus { border-color: var(--te-accent-edge); background: var(--te-accent-wash); }
+.ped-picker-search::placeholder { color: var(--te-fg-3); }
 
 .ped-picker-close {
     padding: 7px 14px;
-    border-radius: var(--radius-sm);
-    background: var(--te-overlay-2);
-    border: 1px solid var(--te-hairline);
-    color: var(--text-muted);
+    border-radius: var(--te-r-ctrl);
+    background: var(--st-overlay-2);
+    border: 1px solid var(--te-line);
+    color: var(--te-fg-3);
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
@@ -1774,9 +1570,9 @@ body {
     white-space: nowrap;
 }
 .ped-picker-close:hover {
-    background: var(--te-danger-wash);
-    border-color: var(--te-danger-edge);
-    color: var(--te-danger-ink);
+    background: var(--te-bad-wash);
+    border-color: var(--te-bad-edge);
+    color: var(--te-bad-text);
 }
 
 .ped-picker-grid {
@@ -1792,7 +1588,7 @@ body {
 .ped-picker-empty {
     padding: 28px 16px;
     text-align: center;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     font-size: 12px;
     grid-column: 1 / -1;
 }
@@ -1801,21 +1597,21 @@ body {
     display: flex;
     flex-direction: column;
     align-items: center;
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
+    background: var(--te-pop);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
     cursor: pointer;
     overflow: hidden;
     transition: background-color var(--te-base) ease,
                 border-color var(--te-base) ease,
                 transform var(--te-fast) var(--te-ease-out);
-    box-shadow: var(--te-shadow-row);
+    box-shadow: var(--st-shadow-row);
     height: 140px;
 }
 
 .ped-card:hover {
-    background: var(--card-hover);
-    border-color: var(--accent-border);
+    background: var(--te-raised);
+    border-color: var(--te-accent-edge);
     transform: translateY(-2px);
 }
 
@@ -1824,14 +1620,14 @@ body {
     flex: 1;
     min-height: 0;
     object-fit: contain;
-    background: var(--te-inset);
+    background: var(--te-sunk);
     padding: 6px;
     display: block;
 }
 
 .ped-card-label {
     font-size: 10px;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     font-weight: 500;
     padding: 5px 6px;
     text-align: center;
@@ -1839,7 +1635,7 @@ body {
     overflow: hidden;
     text-overflow: ellipsis;
     width: 100%;
-    border-top: 1px solid var(--te-hairline-soft);
+    border-top: 1px solid var(--te-line-soft);
     flex-shrink: 0;
     height: 26px;
     line-height: 16px;
@@ -1859,9 +1655,9 @@ body {
 }
 
 .devtool-card {
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    background: var(--te-pop);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-panel);
     padding: 18px 16px;
     cursor: pointer;
     transition: background-color var(--te-base) ease,
@@ -1870,23 +1666,23 @@ body {
     display: flex;
     flex-direction: column;
     gap: 7px;
-    box-shadow: var(--te-shadow-card);
+    box-shadow: var(--st-shadow-card);
 }
 
 .devtool-card:hover {
-    background: var(--card-hover);
-    border-color: var(--border-med);
+    background: var(--te-raised);
+    border-color: var(--te-line-hard);
     transform: translateY(-2px);
 }
 
 .devtool-card.active {
-    background: var(--raised);
-    border-color: var(--raised-border);
+    background: var(--te-raised);
+    border-color: var(--te-fg-4);
 }
 
 .devtool-icon { width: 28px; height: 28px; display: block; }
-.devtool-name { font-size: 13px; font-weight: 600; color: var(--text-primary); }
-.devtool-desc { font-size: 11px; color: var(--text-muted); line-height: 1.5; }
+.devtool-name { font-size: 13px; font-weight: 600; color: var(--te-fg); }
+.devtool-desc { font-size: 11px; color: var(--te-fg-3); line-height: 1.5; }
 
 /* ============================================
    Staff Center
@@ -1906,19 +1702,19 @@ body {
 }
 
 .sc-stat {
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    background: var(--te-pop);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-panel);
     padding: 20px 12px;
     text-align: center;
-    box-shadow: var(--te-shadow-card);
+    box-shadow: var(--st-shadow-card);
 }
 
 .sc-stat-value {
     font-family: var(--te-font-display);
     font-size: 32px;
     font-weight: 800;
-    color: var(--accent-text);
+    color: var(--te-accent-text);
     line-height: 1;
     margin-bottom: 6px;
 }
@@ -1926,7 +1722,7 @@ body {
 .sc-stat-label {
     font-size: 11px;
     font-weight: 600;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     text-transform: uppercase;
     letter-spacing: 1px;
 }
@@ -1936,22 +1732,22 @@ body {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 1.5px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     margin-bottom: 10px;
 }
 
-.sc-admins { margin-bottom: 4px; padding-top: 4px; border-top: 1px solid var(--te-hairline); }
+.sc-admins { margin-bottom: 4px; padding-top: 4px; border-top: 1px solid var(--te-line); }
 
 .sc-admin-row {
     display: flex;
     align-items: center;
     gap: 12px;
     padding: 10px 14px;
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
+    background: var(--te-pop);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
     margin-bottom: 5px;
-    box-shadow: var(--te-shadow-row);
+    box-shadow: var(--st-shadow-row);
     min-width: 0;
 }
 
@@ -1963,10 +1759,10 @@ body {
 }
 .sc-admins-grid .sc-admin-row { margin-bottom: 0; padding: 8px 12px; gap: 10px; }
 
-.sc-admin-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sc-admin-rank { font-size: 11px; color: var(--text-muted); }
-.duty-badge-on  { font-size: 10px; font-weight: 700; color: var(--text-primary); letter-spacing: 1px; }
-.duty-badge-off { font-size: 10px; font-weight: 700; color: var(--text-muted); letter-spacing: 1px; }
+.sc-admin-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; color: var(--te-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-admin-rank { font-size: 11px; color: var(--te-fg-3); }
+.duty-badge-on  { font-size: 10px; font-weight: 700; color: var(--te-fg); letter-spacing: 1px; }
+.duty-badge-off { font-size: 10px; font-weight: 700; color: var(--te-fg-3); letter-spacing: 1px; }
 
 /* Server actions in the Staff Center (above the admin list) */
 .sc-server-actions {
@@ -1984,10 +1780,10 @@ body {
 
 .action-btn-small {
     padding: 6px 13px;
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    color: var(--text-dim);
+    background: var(--te-pop);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
+    color: var(--te-fg-2);
     font-size: 11px;
     font-weight: 500;
     font-family: inherit;
@@ -1996,17 +1792,17 @@ body {
                 border-color var(--te-base) ease,
                 color var(--te-base) ease;
     white-space: nowrap;
-    box-shadow: var(--te-shadow-row);
+    box-shadow: var(--st-shadow-row);
 }
 .action-btn-small:hover {
-    background: var(--card-hover);
-    border-color: var(--border-med);
-    color: var(--text-primary);
+    background: var(--te-raised);
+    border-color: var(--te-line-hard);
+    color: var(--te-fg);
 }
-.action-btn-small.success { color: var(--text-primary); }
-.action-btn-small.success:hover { background: var(--te-overlay-3); }
-.action-btn-small.danger { color: var(--te-danger-ink); }
-.action-btn-small.danger:hover { background: var(--te-danger-wash); }
+.action-btn-small.success { color: var(--te-fg); }
+.action-btn-small.success:hover { background: var(--st-overlay-3); }
+.action-btn-small.danger { color: var(--te-bad-text); }
+.action-btn-small.danger:hover { background: var(--te-bad-wash); }
 
 /* ============================================
    Lade-Hinweis
@@ -2015,7 +1811,7 @@ body {
 .loading-hint {
     padding: 20px;
     text-align: center;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     font-size: 12px;
 }
 
@@ -2047,31 +1843,31 @@ body {
 .state-error--inline {
     flex: unset;
     padding: 12px;
-    background: var(--te-danger-wash);
-    border: 1px solid var(--te-danger-edge);
-    border-radius: var(--radius-sm);
+    background: var(--te-bad-wash);
+    border: 1px solid var(--te-bad-edge);
+    border-radius: var(--te-r-ctrl);
 }
 
 .state-error-icon {
     width: 26px;
     height: 26px;
     display: block;
-    color: var(--te-danger-ink);
+    color: var(--te-bad-text);
 }
 
 .state-error-text {
     font-size: 12px;
     line-height: 1.6;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     max-width: 44ch;
 }
 
 .state-retry {
     padding: 7px 16px;
-    border-radius: var(--radius-sm);
-    background: var(--te-danger-wash);
-    border: 1px solid var(--te-danger-edge);
-    color: var(--te-danger-ink);
+    border-radius: var(--te-r-ctrl);
+    background: var(--te-bad-wash);
+    border: 1px solid var(--te-bad-edge);
+    color: var(--te-bad-text);
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
@@ -2080,8 +1876,8 @@ body {
 }
 
 .state-retry:hover {
-    background: var(--te-danger-edge);
-    border-color: var(--te-danger);
+    background: var(--te-bad-edge);
+    border-color: var(--te-bad);
 }
 
 .state-retry:active { transform: translateY(1px); }
@@ -2103,7 +1899,7 @@ body {
 
 .toast {
     padding: 12px 18px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--te-r-ctrl);
     font-size: 13px;
     font-weight: 500;
     animation: toastIn var(--te-enter) var(--te-ease-out);
@@ -2117,14 +1913,14 @@ body {
 }
 
 .toast.success {
-    background: var(--te-hud);
-    border: 1px solid var(--te-hairline-hard);
+    background: var(--st-hud);
+    border: 1px solid var(--te-line-hard);
     color: var(--te-fg);
 }
 .toast.error {
-    background: var(--te-hud);
-    border: 1px solid var(--te-danger-edge);
-    color: var(--te-danger-ink);
+    background: var(--st-hud);
+    border: 1px solid var(--te-bad-edge);
+    color: var(--te-bad-text);
 }
 
 /* ============================================
@@ -2137,17 +1933,17 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: var(--radius-sm);
+    border-radius: var(--te-r-ctrl);
     z-index: 500;
     animation: fadeIn var(--te-enter) ease;
     /* no background/backdrop-filter — CEF renders rgba as black over the game background */
 }
 
 .prompt-box {
-    background: var(--panel-bg-a);
-    border: 1px solid var(--te-hairline-hard);
-    border-top: 1px solid var(--te-hairline-top);
-    border-radius: var(--radius-sm);
+    background: var(--te-panel);
+    border: 1px solid var(--te-line-hard);
+    border-top: 1px solid var(--st-line-top);
+    border-radius: var(--te-r-ctrl);
     padding: 26px 26px 22px;
     width: 360px;
     display: flex;
@@ -2166,16 +1962,16 @@ body {
     font-family: var(--te-font-display);
     font-size: 15px;
     font-weight: 700;
-    color: var(--text-primary);
+    color: var(--te-fg);
 }
 
 .prompt-input {
     width: 100%;
     padding: 10px 14px;
-    background: var(--te-overlay-2);
-    border: 1.5px solid var(--te-hairline-hard);
-    border-radius: var(--radius-sm);
-    color: var(--text-primary);
+    background: var(--st-overlay-2);
+    border: 1.5px solid var(--te-line-hard);
+    border-radius: var(--te-r-ctrl);
+    color: var(--te-fg);
     font-size: 13px;
     font-family: inherit;
     outline: none;
@@ -2183,13 +1979,13 @@ body {
 }
 
 .prompt-input:focus {
-    border-color: var(--accent-border);
-    background: var(--accent-dim);
+    border-color: var(--te-accent-edge);
+    background: var(--te-accent-wash);
 }
 
-.prompt-input::placeholder { color: var(--text-muted); }
+.prompt-input::placeholder { color: var(--te-fg-3); }
 select.prompt-input { appearance: none; cursor: pointer; }
-select.prompt-input option { background: var(--card-bg); color: var(--text-primary); }
+select.prompt-input option { background: var(--te-pop); color: var(--te-fg); }
 
 .prompt-actions {
     display: flex;
@@ -2199,7 +1995,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 
 .prompt-btn {
     padding: 9px 20px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--te-r-ctrl);
     font-size: 13px;
     font-weight: 600;
     font-family: inherit;
@@ -2211,16 +2007,16 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 }
 
 .prompt-btn.cancel {
-    background: var(--te-overlay-2);
-    border-color: var(--te-hairline);
-    color: var(--text-muted);
+    background: var(--st-overlay-2);
+    border-color: var(--te-line);
+    color: var(--te-fg-3);
 }
-.prompt-btn.cancel:hover { background: var(--te-overlay-3); color: var(--text-dim); }
+.prompt-btn.cancel:hover { background: var(--st-overlay-3); color: var(--te-fg-2); }
 
 .prompt-btn.confirm {
-    background: var(--accent-solid);
-    border-color: var(--accent-solid);
-    color: var(--accent-ink);
+    background: var(--te-accent-solid);
+    border-color: var(--te-accent-solid);
+    color: var(--st-solid-ink);
 }
 .prompt-btn.confirm:hover { opacity: 0.85; }
 .prompt-btn.confirm:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -2240,19 +2036,19 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     gap: 8px;
     cursor: pointer;
     font-size: 13px;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     user-select: none;
 }
 
 .sanction-toggle input[type="checkbox"] {
     width: 15px;
     height: 15px;
-    accent-color: var(--accent);
+    accent-color: var(--te-accent);
     cursor: pointer;
     flex-shrink: 0;
 }
 
-.sanction-toggle:hover { color: var(--text-primary); }
+.sanction-toggle:hover { color: var(--te-fg); }
 
 /* ---- Announce Modal ---- */
 .announce-modal { min-width: 420px; }
@@ -2267,7 +2063,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.1em;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     margin-top: 14px;
     margin-bottom: 8px;
 }
@@ -2280,10 +2076,10 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     flex: 1;
     min-width: 44px;
     padding: 6px 10px;
-    background: var(--te-overlay-2);
-    border: 1px solid var(--te-hairline-hard);
-    border-radius: var(--radius-sm);
-    color: var(--text-dim);
+    background: var(--st-overlay-2);
+    border: 1px solid var(--te-line-hard);
+    border-radius: var(--te-r-ctrl);
+    color: var(--te-fg-2);
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
@@ -2292,11 +2088,11 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
                 color            var(--te-base) ease;
     text-align: center;
 }
-.duration-btn:hover { background: var(--te-overlay-4); color: var(--text-primary); }
+.duration-btn:hover { background: var(--st-overlay-4); color: var(--te-fg); }
 .duration-btn.active {
-    background: var(--raised);
-    border-color: var(--raised-border);
-    color: var(--text-primary);
+    background: var(--te-raised);
+    border-color: var(--te-fg-4);
+    color: var(--te-fg);
 }
 
 /* ============================================
@@ -2308,13 +2104,9 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     position: fixed;
     left: 32px;
     top: 50%;
-    width: 280px;
-    background: var(--panel-bg-a);
-    border: 1px solid var(--border);
-    border-top: 1px solid var(--border-med);
-    border-radius: var(--radius-sm);
-    /* No large box-shadow — CEF renders it against transparency as a black rectangle */
-    overflow: hidden;
+    width: 300px;
+    /* No large drop shadow: CEF draws it against the transparent page as a black rectangle */
+    box-shadow: var(--te-bevel);
     animation: qmFadeIn var(--te-enter) var(--te-ease-out);
     z-index: 200;
     user-select: none;
@@ -2325,86 +2117,49 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     to   { opacity: 1; transform: translateX(0); }
 }
 
-.qm-header {
-    padding: 16px 18px 12px;
-    border-bottom: 1px solid var(--border);
-    cursor: grab;
-}
-.qm-header:active {
-    cursor: grabbing;
-}
+.qm-header { cursor: grab; }
+.qm-header:active { cursor: grabbing; }
 
 .qm-logo {
     font-family: var(--te-font-display);
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 2.5px;
-    color: var(--accent);
+    letter-spacing: var(--te-ls-caps);
     text-transform: uppercase;
-    margin-bottom: 4px;
 }
 
 .qm-breadcrumb {
-    font-size: 12px;
-    color: var(--text-muted);
-    letter-spacing: 0.3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The selected player is the target of every action below: signal red, not the accent. */
+.qm-selected-player {
+    display: flex;
+    align-items: center;
+    gap: var(--te-s2);
+    padding: 10px var(--te-pad-panel) 2px;
+}
+.qm-selected-name {
+    font-size: var(--te-t-ui);
+    font-weight: var(--te-w-ui);
+    color: var(--te-bad-text);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
 .qm-list {
-    padding: 6px 8px;
+    padding: 5px;
     max-height: 340px;
     overflow-y: auto;
     scrollbar-width: none;
 }
 .qm-list::-webkit-scrollbar { display: none; }
 
-.qm-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 9px 10px;
-    border-radius: var(--radius-sm);
-    border: 1px solid transparent;
-    cursor: default;
-    transition: background-color var(--te-fast) ease,
-                border-color     var(--te-fast) ease;
-    gap: 8px;
-}
-
-.qm-item--selected {
-    background: var(--raised);
-    border-color: var(--raised-border);
-}
-
-.qm-item--disabled { opacity: 0.4; }
-
-.qm-item-left {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-}
-
-.qm-item-arrow {
-    width: 12px;
-    font-size: 10px;
-    color: var(--accent);
-    flex-shrink: 0;
-    opacity: 0;
-}
-.qm-item--selected .qm-item-arrow { opacity: 1; }
-
-.qm-item-label {
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-primary);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
+/* Selection follows the arrow keys, not the mouse: no hover tint, the row is not a pointer target. */
+.qm-item { padding: 8px 10px; cursor: default; }
+.qm-item:hover { background: none; }
+.qm-item.is-selected:hover { background: var(--te-raised); }
 
 .qm-item-right {
     display: flex;
@@ -2413,64 +2168,49 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 }
 
 .qm-item-sub {
-    font-size: 11px;
-    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: var(--te-t-meta);
+    color: var(--te-fg-3);
     white-space: nowrap;
 }
 
-.qm-badge {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    padding: 2px 7px;
-    border-radius: var(--radius-sm);
-    text-transform: uppercase;
-}
-.qm-badge--on { background: var(--raised); color: var(--text-primary); border: 1px solid var(--raised-border); }
-.qm-badge--off { background: var(--input-bg); color: var(--text-muted); border: 1px solid var(--border); }
-
 .qm-hints {
     display: flex;
-    gap: 10px;
-    padding: 10px 18px;
-    border-top: 1px solid var(--border);
+    gap: var(--te-s2) var(--te-s3);
+    padding: var(--te-s2) var(--te-s3) 10px;
+    border-top: 1px solid var(--te-line-soft);
     flex-wrap: wrap;
 }
-.qm-hints span { font-size: 10px; color: var(--text-muted); letter-spacing: 0.3px; }
+.qm-hints > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: var(--te-t-caps);
+    color: var(--te-fg-3);
+}
 
 .qm-position-overlay {
-    padding: 12px 18px;
-    border-top: 1px solid var(--border);
+    padding: var(--te-s3) var(--te-pad-panel);
+    border-top: 1px solid var(--te-line-soft);
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--te-s2);
 }
 .qm-position-hint {
-    font-size: 11px;
-    color: var(--text-muted);
+    font-size: var(--te-t-meta);
+    color: var(--te-fg-3);
     text-align: center;
 }
-.qm-position-done {
-    width: 100%;
-    background: var(--accent-solid);
-    color: var(--accent-ink);
-    border: none;
-    border-radius: var(--radius-xs);
-    padding: 8px 0;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-}
-.qm-position-done:hover { opacity: 0.85; }
 
 .qm-opt-arrow { font-size: 11px; color: transparent; padding: 0 2px; transition: color var(--te-fast) ease; }
-.qm-opt-arrow--visible { color: var(--accent); }
-/* Three greys instead of colour: resting, selected, active. That way "active" needs neither green nor
-   !important nor a special case for the green accent — selection and state can no longer merge. */
-.qm-opt-label { font-size: 12px; font-weight: 600; color: var(--text-muted); min-width: 70px; text-align: center; }
-.qm-item--selected .qm-opt-label { color: var(--text-dim); }
+.qm-opt-arrow--visible { color: var(--te-accent); }
+/* Three greys instead of colour: resting, selected, active, so selection and state cannot merge. */
+.qm-opt-label { font-size: 12px; font-weight: 600; color: var(--te-fg-3); min-width: 70px; text-align: center; }
+.qm-item.is-selected .qm-opt-label { color: var(--te-fg-2); }
 .qm-opt-label--active,
-.qm-item--selected .qm-opt-label--active { color: var(--text-primary); }
+.qm-item.is-selected .qm-opt-label--active { color: var(--te-fg); }
 
 /* ============================================
    Quick Menu Modal
@@ -2489,10 +2229,10 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 
 .qm-modal {
     width: 420px;
-    background: var(--panel-bg-a);
-    border: 1px solid var(--border);
-    border-top: 1px solid var(--border-med);
-    border-radius: var(--radius-sm);
+    background: var(--te-panel);
+    border: 1px solid var(--te-line);
+    border-top: 1px solid var(--te-line-hard);
+    border-radius: var(--te-r-ctrl);
     padding: 28px 28px 24px;
     /* no box-shadow over a transparent background */
 }
@@ -2501,25 +2241,25 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     font-family: var(--te-font-display);
     font-size: 15px;
     font-weight: 700;
-    color: var(--text-primary);
+    color: var(--te-fg);
     margin-bottom: 16px;
 }
 
 .qm-modal-input {
     width: 100%;
-    background: var(--input-bg);
-    border: 1.5px solid var(--border);
-    border-radius: var(--radius-sm);
+    background: var(--te-sunk);
+    border: 1.5px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
     padding: 10px 14px;
-    color: var(--text-primary);
+    color: var(--te-fg);
     font-size: 13px;
     font-family: inherit;
     outline: none;
     margin-bottom: 18px;
     transition: border-color var(--te-base) ease;
 }
-.qm-modal-input:focus { border-color: var(--accent-border); background: var(--accent-dim); }
-.qm-modal-input::placeholder { color: var(--text-muted); }
+.qm-modal-input:focus { border-color: var(--te-accent-edge); background: var(--te-accent-wash); }
+.qm-modal-input::placeholder { color: var(--te-fg-3); }
 
 .qm-modal-buttons {
     display: flex;
@@ -2529,7 +2269,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 
 .qm-modal-btn {
     padding: 9px 22px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--te-r-ctrl);
     border: 1.5px solid transparent;
     font-size: 13px;
     font-weight: 600;
@@ -2539,9 +2279,9 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
                 border-color var(--te-base) ease,
                 color var(--te-base) ease;
 }
-.qm-modal-btn.cancel { background: var(--input-bg); border-color: var(--te-hairline); color: var(--text-muted); }
-.qm-modal-btn.cancel:hover { background: var(--te-overlay-3); color: var(--text-dim); }
-.qm-modal-btn.confirm { background: var(--accent-solid); border-color: var(--accent-solid); color: var(--accent-ink); }
+.qm-modal-btn.cancel { background: var(--te-sunk); border-color: var(--te-line); color: var(--te-fg-3); }
+.qm-modal-btn.cancel:hover { background: var(--st-overlay-3); color: var(--te-fg-2); }
+.qm-modal-btn.confirm { background: var(--te-accent-solid); border-color: var(--te-accent-solid); color: var(--st-solid-ink); }
 .qm-modal-btn.confirm:hover { opacity: 0.85; }
 
 /* ============================================
@@ -2557,9 +2297,9 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     flex-direction: column;
     gap: 5px;
     padding: 12px 16px;
-    background: var(--panel-bg-a);
-    border: 1px solid var(--te-hairline);
-    border-radius: var(--radius);
+    background: var(--te-panel);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-panel);
     pointer-events: none;
     /* no box-shadow/backdrop-filter over the transparent game background */
 }
@@ -2569,19 +2309,19 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     align-items: center;
     gap: 10px;
     font-size: 12px;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
 }
 
 .noclip-key-row kbd {
     display: inline-block;
     min-width: 52px;
     padding: 2px 7px;
-    background: var(--te-overlay-3);
-    border: 1px solid var(--te-hairline-hard);
-    border-radius: var(--radius-sm);
+    background: var(--st-overlay-3);
+    border: 1px solid var(--te-line-hard);
+    border-radius: var(--te-r-ctrl);
     font-size: 11px;
     font-family: inherit;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     text-align: center;
 }
 
@@ -2601,10 +2341,10 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     flex-direction: column;
     gap: 10px;
     padding: 16px 14px;
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    box-shadow: var(--te-shadow-card);
+    background: var(--te-pop);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
+    box-shadow: var(--st-shadow-card);
 }
 
 .money-card-header {
@@ -2622,7 +2362,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 .money-card-title {
     font-size: 13px;
     font-weight: 700;
-    color: var(--text-primary);
+    color: var(--te-fg);
     text-transform: uppercase;
     letter-spacing: 0.04em;
 }
@@ -2631,23 +2371,23 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     font-family: var(--te-font-display);
     font-size: 20px;
     font-weight: 700;
-    color: var(--text-primary);
+    color: var(--te-fg);
     padding: 6px 0 2px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--te-line);
 }
 
 .money-balance-unknown {
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     font-weight: 400;
 }
 
 .money-input {
     width: 100%;
     padding: 8px 10px;
-    border-radius: var(--radius-xs);
-    border: 1px solid var(--border-med);
-    background: var(--input-bg);
-    color: var(--text-primary);
+    border-radius: var(--te-r-chip);
+    border: 1px solid var(--te-line-hard);
+    background: var(--te-sunk);
+    color: var(--te-fg);
     font-size: 13px;
     font-family: inherit;
     box-sizing: border-box;
@@ -2656,11 +2396,11 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 }
 
 .money-input:focus {
-    border-color: var(--accent-border);
-    background: var(--accent-dim);
+    border-color: var(--te-accent-edge);
+    background: var(--te-accent-wash);
 }
 
-.money-input::placeholder { color: var(--text-muted); }
+.money-input::placeholder { color: var(--te-fg-3); }
 
 /* Troll tab: tile with duration below, active effects above */
 .troll-item {
@@ -2677,14 +2417,14 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     align-items: center;
     gap: 6px;
     font-size: 11px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
 }
 
 .troll-duration .money-input {
     width: 64px;
     padding: 4px 6px;
     font-size: 12px;
-    font-family: var(--te-font-mono);
+    font-family: var(--te-mono);
 }
 
 .troll-active {
@@ -2708,14 +2448,14 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     flex: 1;
     min-width: 0;
     font-size: 12px;
-    color: var(--text-primary);
+    color: var(--te-fg);
 }
 
 .troll-active-time {
-    font-family: var(--te-font-mono);
+    font-family: var(--te-mono);
     font-size: 11px;
     font-variant-numeric: tabular-nums;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
 }
 
 .money-input::-webkit-inner-spin-button,
@@ -2732,14 +2472,14 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 .money-btn {
     width: 100%;
     padding: 7px 10px;
-    border-radius: var(--radius-xs);
-    border: 1px solid var(--border-med);
-    background: var(--card-bg);
+    border-radius: var(--te-r-chip);
+    border: 1px solid var(--te-line-hard);
+    background: var(--te-pop);
     cursor: pointer;
     font-size: 12px;
     font-weight: 600;
     font-family: inherit;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     transition: background-color var(--te-base) ease,
                 border-color var(--te-base) ease,
                 color var(--te-base) ease,
@@ -2753,36 +2493,36 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 }
 
 .money-btn.add {
-    background: var(--tile-plain);
-    border-color: var(--tile-plain-b);
-    color: var(--text-primary);
+    background: var(--st-overlay-2);
+    border-color: var(--te-line-hard);
+    color: var(--te-fg);
 }
 
 .money-btn.add:hover {
-    background: var(--te-overlay-3);
-    border-color: var(--te-overlay-5);
+    background: var(--st-overlay-3);
+    border-color: var(--st-overlay-5);
 }
 
 .money-btn.remove {
-    background: var(--tile-red);
-    border-color: var(--tile-red-b);
-    color: var(--te-danger-ink);
+    background: var(--te-bad-wash);
+    border-color: var(--te-bad-edge);
+    color: var(--te-bad-text);
 }
 
 .money-btn.remove:hover {
-    background: var(--te-danger-wash);
-    border-color: var(--te-danger);
+    background: var(--te-bad-wash);
+    border-color: var(--te-bad);
 }
 
 .money-btn.set {
-    background: var(--card-bg);
-    border-color: var(--border-med);
-    color: var(--text-dim);
+    background: var(--te-pop);
+    border-color: var(--te-line-hard);
+    color: var(--te-fg-2);
 }
 
 .money-btn.set:hover {
-    background: var(--card-hover);
-    color: var(--text-primary);
+    background: var(--te-raised);
+    color: var(--te-fg);
 }
 
 /* ============================================
@@ -2819,10 +2559,10 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 
 .vsp-cat-btn {
     padding: 5px 12px;
-    border-radius: var(--radius-xs);
-    border: 1px solid var(--border);
-    background: var(--card-bg);
-    color: var(--text-dim);
+    border-radius: var(--te-r-chip);
+    border: 1px solid var(--te-line);
+    background: var(--te-pop);
+    color: var(--te-fg-2);
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
@@ -2832,10 +2572,10 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     white-space: nowrap;
     flex-shrink: 0;
 }
-.vsp-cat-btn:hover  { background: var(--card-hover); color: var(--text-primary); border-color: var(--border-med); }
-.vsp-cat-btn.active { background: var(--accent-dim); border-color: var(--accent-border); color: var(--accent); }
+.vsp-cat-btn:hover  { background: var(--te-raised); color: var(--te-fg); border-color: var(--te-line-hard); }
+.vsp-cat-btn.active { background: var(--te-accent-wash); border-color: var(--te-accent-edge); color: var(--te-accent); }
 .vsp-cat-fav        { color: var(--te-brass); font-size: 13px; padding: 5px 10px; }
-.vsp-cat-fav.active { background: var(--raised); border-color: var(--raised-border); color: var(--te-brass); }
+.vsp-cat-fav.active { background: var(--te-raised); border-color: var(--te-fg-4); color: var(--te-brass); }
 
 .vsp-list {
     flex: 1;
@@ -2850,28 +2590,28 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     display: flex;
     align-items: center;
     padding: 7px 10px;
-    border-radius: var(--radius-xs);
-    background: var(--card-bg);
+    border-radius: var(--te-r-chip);
+    background: var(--te-pop);
     border: 1px solid transparent;
     cursor: pointer;
     transition: background-color var(--te-base) ease,
                 border-color var(--te-base) ease;
     gap: 8px;
 }
-.vsp-row:hover               { background: var(--card-hover); border-color: var(--border); }
-.vsp-row--selected           { background: var(--raised); border-color: var(--raised-border); }
+.vsp-row:hover               { background: var(--te-raised); border-color: var(--te-line); }
+.vsp-row--selected           { background: var(--te-raised); border-color: var(--te-fg-4); }
 
 /* The selectable part of the row — a <button>, because the favourite star next to it is a button of
    its own and a button inside a button is not allowed. */
 .vsp-row-info { flex: 1; min-width: 0; display: block; padding: 0; cursor: pointer; }
-.vsp-row-label { display: block; font-size: 13px; font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vsp-row-model { display: block; font-size: 10px; color: var(--text-muted); }
+.vsp-row-label { display: block; font-size: 13px; font-weight: 500; color: var(--te-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vsp-row-model { display: block; font-size: 10px; color: var(--te-fg-3); }
 
 .vsp-fav-btn {
     flex-shrink: 0;
     background: none;
     border: none;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     font-size: 15px;
     cursor: pointer;
     padding: 2px 4px;
@@ -2887,10 +2627,10 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 .vsp-spawn-btn {
     width: 100%;
     padding: 10px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--te-r-ctrl);
     border: none;
-    background: var(--accent-solid);
-    color: var(--accent-ink);
+    background: var(--te-accent-solid);
+    color: var(--st-solid-ink);
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
@@ -2925,9 +2665,9 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     justify-content: center;
     gap: 6px;
     padding: 16px 12px;
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
+    background: var(--te-pop);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
     cursor: pointer;
     transition: background-color var(--te-base) ease,
                 border-color var(--te-base) ease,
@@ -2935,10 +2675,18 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     text-align: center;
     height: 100px;
 }
-.vsp-action-card:hover { background: var(--card-hover); border-color: var(--border-med); transform: translateY(-1px); }
+.vsp-action-card:hover { background: var(--te-raised); border-color: var(--te-line-hard); transform: translateY(-1px); }
 .vsp-card-icon  { width: 32px; height: 32px; display: block; }
-.vsp-card-label { font-size: 13px; font-weight: 600; color: var(--text-primary); }
-.vsp-card-sub   { font-size: 10px; color: var(--text-muted); }
+.vsp-card-label { font-size: 13px; font-weight: 600; color: var(--te-fg); }
+.vsp-card-sub   { font-size: 10px; color: var(--te-fg-3); }
+
+/* Tools of other resources at the place vehicles.tuning stand right of Full tune: that pair moves to the top. Only
+   with such a tool; without one the grid keeps its order. An odd number of cards widens Fuel, so no hole remains. */
+.vsp-action-grid--tuning .vsp-action-card           { order: 3; }
+.vsp-action-grid--tuning .vsp-action-card--fulltune { order: 1; }
+.vsp-action-grid--tuning .vsp-action-card--placed   { order: 2; }
+.vsp-action-grid--tuning .vsp-action-card--danger   { order: 4; }
+.vsp-action-card--wide { grid-column: 1 / -1; }
 
 /* Delete tile: full width, flat, red */
 .vsp-action-card--danger {
@@ -2946,42 +2694,42 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     flex-direction: row;
     height: 48px;
     gap: 10px;
-    background: var(--te-danger-wash);
-    border-color: var(--te-danger-edge);
+    background: var(--te-bad-wash);
+    border-color: var(--te-bad-edge);
 }
-.vsp-action-card--danger:hover { background: var(--te-danger-wash); border-color: var(--te-danger); transform: none; }
+.vsp-action-card--danger:hover { background: var(--te-bad-wash); border-color: var(--te-bad); transform: none; }
 .vsp-action-card--danger .vsp-card-icon  { width: 20px; height: 20px; }
-.vsp-action-card--danger .vsp-card-label { color: var(--te-danger-ink); font-size: 13px; }
+.vsp-action-card--danger .vsp-card-label { color: var(--te-bad-text); font-size: 13px; }
 .vsp-action-card--danger .vsp-card-sub   { display: none; }
 
 /* ---- Colour picker ---- */
 .vsp-color-picker {
-    background: var(--panel-bg-b);
-    border: 1px solid var(--border-med);
-    border-radius: var(--radius-sm);
+    background: var(--te-bg);
+    border: 1px solid var(--te-line-hard);
+    border-radius: var(--te-r-ctrl);
     padding: 14px;
     display: flex;
     flex-direction: column;
     gap: 10px;
 }
 
-.vsp-color-title { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+.vsp-color-title { font-size: 13px; font-weight: 700; color: var(--te-fg); }
 
 .vsp-color-slots { display: flex; gap: 12px; }
 .vsp-color-slot  { flex: 1; display: flex; flex-direction: column; gap: 4px; }
-.vsp-color-slot label { font-size: 10px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+.vsp-color-slot label { font-size: 10px; color: var(--te-fg-3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
 
 .vsp-color-input-row { display: flex; align-items: center; gap: 8px; }
 .vsp-color-input {
     width: 44px;
     height: 34px;
-    border-radius: var(--radius-xs);
-    border: 1px solid var(--border-med);
+    border-radius: var(--te-r-chip);
+    border: 1px solid var(--te-line-hard);
     padding: 2px;
-    background: var(--card-bg);
+    background: var(--te-pop);
     cursor: pointer;
 }
-.vsp-color-hex { font-size: 11px; color: var(--text-dim); font-family: var(--te-font-mono); }
+.vsp-color-hex { font-size: 11px; color: var(--te-fg-2); font-family: var(--te-mono); }
 
 .vsp-presets {
     display: flex;
@@ -2991,7 +2739,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 .vsp-preset {
     width: 20px;
     height: 20px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--te-r-ctrl);
     cursor: pointer;
     border: 2px solid transparent;
     transition: border-color var(--te-base) ease, transform var(--te-base) ease;
@@ -3004,44 +2752,17 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 .vsp-btn-cancel, .vsp-btn-apply {
     flex: 1;
     padding: 8px;
-    border-radius: var(--radius-xs);
+    border-radius: var(--te-r-chip);
     border: none;
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
     transition: opacity var(--te-base) ease;
 }
-.vsp-btn-cancel { background: var(--card-bg); color: var(--text-dim); border: 1px solid var(--border); }
-.vsp-btn-apply  { background: var(--accent-solid); color: var(--accent-ink); }
-.vsp-btn-cancel:hover { background: var(--card-hover); }
+.vsp-btn-cancel { background: var(--te-pop); color: var(--te-fg-2); border: 1px solid var(--te-line); }
+.vsp-btn-apply  { background: var(--te-accent-solid); color: var(--st-solid-ink); }
+.vsp-btn-cancel:hover { background: var(--te-raised); }
 .vsp-btn-apply:hover  { opacity: 0.85; }
-
-/* ============================================
-   Quick Menu — selected player (red)
-   ============================================ */
-
-.qm-selected-player {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 6px;
-    padding: 5px 8px;
-    background: var(--te-danger-wash);
-    border: 1px solid var(--te-danger-edge);
-    border-radius: var(--radius-sm);
-}
-.qm-selected-id   { font-size: 11px; font-weight: 700; color: var(--te-danger-ink); }
-.qm-selected-name { font-size: 12px; font-weight: 600; color: var(--te-danger-ink); }
-
-/* ============================================
-   Quick Menu — Panel Farbanpassung
-   ============================================ */
-
-#quick-menu {
-    background: var(--panel-bg-a);
-    border: 1px solid var(--border);
-    border-top: 1px solid var(--border-med);
-}
 
 /* ============================================
    Dev Laser Panel
@@ -3053,10 +2774,10 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     top: 50%;
     transform: translateY(-50%);
     width: 400px;
-    background: var(--panel-bg-a);
-    border: 1px solid var(--accent-border);
-    border-top: 2px solid var(--accent);
-    border-radius: var(--radius-sm);
+    background: var(--te-panel);
+    border: 1px solid var(--te-accent-edge);
+    border-top: 2px solid var(--te-accent);
+    border-radius: var(--te-r-ctrl);
     padding: 16px 20px 14px;
     z-index: 180;
     pointer-events: none;
@@ -3066,11 +2787,11 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     font-size: 11px;
     font-weight: 800;
     letter-spacing: 2.5px;
-    color: var(--accent);
+    color: var(--te-accent);
     text-transform: uppercase;
     margin-bottom: 12px;
     padding-bottom: 9px;
-    border-bottom: 1px solid var(--te-hairline);
+    border-bottom: 1px solid var(--te-line);
 }
 .dl-row {
     display: flex;
@@ -3081,26 +2802,26 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 }
 .dl-key {
     font-size: 12px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     white-space: nowrap;
     flex-shrink: 0;
     min-width: 110px;
 }
 .dl-val {
     font-size: 12px;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     text-align: right;
     word-break: break-all;
 }
-.dl-val--mono   { font-family: var(--te-font-mono); font-size: 11.5px; }
-.dl-val--name   { color: var(--accent); font-weight: 600; font-size: 13px; }
-.dl-val--accent { color: var(--accent); }
+.dl-val--mono   { font-family: var(--te-mono); font-size: 11.5px; }
+.dl-val--name   { color: var(--te-accent); font-weight: 600; font-size: 13px; }
+.dl-val--accent { color: var(--te-accent); }
 .dl-actions {
     display: flex;
     gap: 8px;
     margin-top: 12px;
     padding-top: 10px;
-    border-top: 1px solid var(--te-hairline);
+    border-top: 1px solid var(--te-line);
 }
 .dl-hint {
     flex: 1;
@@ -3109,15 +2830,15 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     justify-content: center;
     gap: 7px;
     padding: 7px 6px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--te-hairline-hard);
-    background: var(--te-overlay-2);
-    color: var(--text-dim);
+    border-radius: var(--te-r-ctrl);
+    border: 1px solid var(--te-line-hard);
+    background: var(--st-overlay-2);
+    color: var(--te-fg-2);
     font-size: 12px;
     font-weight: 600;
 }
-.dl-hint--danger { border-color: var(--te-danger-edge); color: var(--te-danger-ink); }
-.dl-hint--log    { border-color: var(--te-info); color: var(--accent); }
+.dl-hint--danger { border-color: var(--te-bad-edge); color: var(--te-bad-text); }
+.dl-hint--log    { border-color: var(--te-info); color: var(--te-accent); }
 .dl-key-hint {
     display: inline-flex;
     align-items: center;
@@ -3125,13 +2846,13 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     min-width: 22px;
     height: 22px;
     padding: 0 5px;
-    background: var(--te-overlay-4);
-    border: 1px solid var(--te-hairline-hard);
-    border-radius: var(--radius-sm);
-    font-family: var(--te-font-mono);
+    background: var(--st-overlay-4);
+    border: 1px solid var(--te-line-hard);
+    border-radius: var(--te-r-ctrl);
+    font-family: var(--te-mono);
     font-size: 11px;
     font-weight: 700;
-    color: var(--text-primary);
+    color: var(--te-fg);
 }
 
 /* ============================================
@@ -3151,10 +2872,10 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 .ro-inv-panel {
     width: 680px;
     max-height: 70vh;
-    background: var(--panel-bg-a);
-    border: 1px solid var(--accent-border);
-    border-top: 1px solid var(--accent-border);
-    border-radius: var(--radius-sm);
+    background: var(--te-panel);
+    border: 1px solid var(--te-accent-edge);
+    border-top: 1px solid var(--te-accent-edge);
+    border-radius: var(--te-r-ctrl);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -3165,24 +2886,24 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     align-items: center;
     justify-content: space-between;
     padding: 16px 20px;
-    border-bottom: 1px solid var(--te-hairline);
+    border-bottom: 1px solid var(--te-line);
     font-size: 14px;
     font-weight: 700;
-    color: var(--text-primary);
+    color: var(--te-fg);
 }
 .ro-inv-close {
     background: none;
     border: none;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     font-size: 16px;
     cursor: pointer;
     padding: 2px 6px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--te-r-ctrl);
     transition: color var(--te-fast) ease;
 }
-.ro-inv-close:hover { color: var(--te-danger-ink); }
-.ro-inv-loading { padding: 40px; text-align: center; color: var(--text-muted); font-size: 13px; }
-.ro-inv-empty   { padding: 40px; text-align: center; color: var(--text-muted); font-size: 13px; }
+.ro-inv-close:hover { color: var(--te-bad-text); }
+.ro-inv-loading { padding: 40px; text-align: center; color: var(--te-fg-3); font-size: 13px; }
+.ro-inv-empty   { padding: 40px; text-align: center; color: var(--te-fg-3); font-size: 13px; }
 .ro-inv-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
@@ -3195,16 +2916,16 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     flex-direction: column;
     align-items: center;
     gap: 4px;
-    background: var(--te-overlay-2);
-    border: 1px solid var(--te-hairline);
-    border-radius: var(--radius-sm);
+    background: var(--st-overlay-2);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
     padding: 8px 6px;
     text-align: center;
     position: relative;
 }
 .ro-inv-img  { width: 56px; height: 56px; object-fit: contain; }
-.ro-inv-name { font-size: 10px; color: var(--text-dim); word-break: break-word; }
-.ro-inv-count{ font-size: 11px; font-weight: 700; color: var(--accent-text); }
+.ro-inv-name { font-size: 10px; color: var(--te-fg-2); word-break: break-word; }
+.ro-inv-count{ font-size: 11px; font-weight: 700; color: var(--te-accent-text); }
 
 /* Deletable read-only inventory items */
 .ro-inv-item--deletable {
@@ -3214,21 +2935,21 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     position: relative;
 }
 .ro-inv-item--deletable:hover {
-    border-color: var(--te-danger);
-    background: var(--te-danger-wash);
+    border-color: var(--te-bad);
+    background: var(--te-bad-wash);
 }
 .ro-inv-del-hint {
     font-size: 12px;
     opacity: 0;
     transition: opacity var(--te-fast) ease;
-    color: var(--te-danger-ink);
+    color: var(--te-bad-text);
     position: absolute;
     top: 4px;
     right: 5px;
 }
 .ro-inv-item--deletable:hover .ro-inv-del-hint { opacity: 1; }
 /* Placeholder when the item image source has no image -- otherwise there would be a gap */
-.ro-inv-placeholder { padding: 12px; color: var(--text-muted); }
+.ro-inv-placeholder { padding: 12px; color: var(--te-fg-3); }
 
 /* ============================================
    Item picker (giveitem / deleteitem / giveitemself)
@@ -3265,17 +2986,17 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     gap: 3px;
     position: relative;
     padding: 8px 6px;
-    background: var(--te-overlay-2);
-    border: 1px solid var(--te-hairline);
-    border-radius: var(--radius-sm);
+    background: var(--st-overlay-2);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
     text-align: center;
     cursor: pointer;
     transition: background-color var(--te-fast) ease,
                 border-color var(--te-fast) ease;
 }
-.item-pick-card:hover { background: var(--card-hover); border-color: var(--border-med); }
+.item-pick-card:hover { background: var(--te-raised); border-color: var(--te-line-hard); }
 .item-pick-card--selected,
-.item-pick-card--selected:hover { background: var(--raised); border-color: var(--raised-border); }
+.item-pick-card--selected:hover { background: var(--te-raised); border-color: var(--te-fg-4); }
 .item-pick-img-wrap {
     width: 48px;
     height: 48px;
@@ -3285,18 +3006,18 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     flex-shrink: 0;
 }
 .item-pick-img         { width: 48px; height: 48px; object-fit: contain; }
-.item-pick-placeholder { width: 28px; height: 28px; color: var(--text-muted); }
+.item-pick-placeholder { width: 28px; height: 28px; color: var(--te-fg-3); }
 .item-pick-label {
     font-size: 11px;
     font-weight: 600;
-    color: var(--text-primary);
+    color: var(--te-fg);
     word-break: break-word;
     line-height: 1.3;
 }
 .item-pick-name {
-    font-family: var(--te-font-mono);
+    font-family: var(--te-mono);
     font-size: 11px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     word-break: break-all;
     line-height: 1.3;
 }
@@ -3304,17 +3025,17 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     position: absolute;
     top: 4px;
     right: 6px;
-    font-family: var(--te-font-mono);
+    font-family: var(--te-mono);
     font-variant-numeric: tabular-nums;
     font-size: 11px;
     font-weight: 600;
-    color: var(--text-primary);
+    color: var(--te-fg);
 }
 .item-pick-empty,
 .item-pick-more {
     padding: 18px 8px;
     text-align: center;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     font-size: 12px;
 }
 .item-pick-foot {
@@ -3322,14 +3043,14 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     align-items: center;
     flex-wrap: wrap;
     gap: 10px;
-    border-top: 1px solid var(--te-hairline);
+    border-top: 1px solid var(--te-line);
     padding-top: 12px;
 }
 .item-pick-choice {
     flex: 1;
     min-width: 0;
     font-size: 12px;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3356,7 +3077,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 .jp-col-title {
     font-size: 12px;
     font-weight: 600;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     padding: 8px 2px;
     white-space: nowrap;
     overflow: hidden;
@@ -3376,16 +3097,16 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     gap: 10px;
     flex-shrink: 0;
     padding: 7px 10px;
-    background: var(--te-overlay-2);
-    border: 1px solid var(--te-hairline);
-    border-radius: var(--radius-sm);
+    background: var(--st-overlay-2);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
     cursor: pointer;
     transition: background-color var(--te-fast) ease,
                 border-color var(--te-fast) ease;
 }
-.jp-row:hover { background: var(--card-hover); border-color: var(--border-med); }
+.jp-row:hover { background: var(--te-raised); border-color: var(--te-line-hard); }
 .jp-row--selected,
-.jp-row--selected:hover { background: var(--raised); border-color: var(--raised-border); }
+.jp-row--selected:hover { background: var(--te-raised); border-color: var(--te-fg-4); }
 .jp-row-text {
     display: flex;
     flex-direction: column;
@@ -3395,25 +3116,25 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 .jp-row-label {
     font-size: 12px;
     font-weight: 600;
-    color: var(--text-primary);
+    color: var(--te-fg);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 .jp-row-name {
-    font-family: var(--te-font-mono);
+    font-family: var(--te-mono);
     font-size: 11px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 .jp-grade-nr,
 .jp-salary {
-    font-family: var(--te-font-mono);
+    font-family: var(--te-mono);
     font-variant-numeric: tabular-nums;
     font-size: 11px;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
 }
 .jp-grade-nr { min-width: 18px; text-align: right; }
 
@@ -3449,7 +3170,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     right: 5px;
     width: 16px;
     height: 16px;
-    color: var(--text-primary);
+    color: var(--te-fg);
 }
 .ig-pager {
     display: flex;
@@ -3459,16 +3180,16 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 }
 .ig-pager-info {
     font-size: 12px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     font-variant-numeric: tabular-nums;
 }
 .action-btn-small:disabled,
 .action-btn-small:disabled:hover {
     opacity: 0.4;
     cursor: not-allowed;
-    background: var(--card-bg);
-    border-color: var(--border);
-    color: var(--text-dim);
+    background: var(--te-pop);
+    border-color: var(--te-line);
+    color: var(--te-fg-2);
 }
 .ig-side {
     display: flex;
@@ -3483,7 +3204,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     flex-direction: column;
     gap: 8px;
     padding-top: 12px;
-    border-top: 1px solid var(--te-hairline);
+    border-top: 1px solid var(--te-line);
 }
 .ig-block:first-child { padding-top: 0; border-top: none; }
 .ig-block .sc-section-title { margin-bottom: 0; }
@@ -3497,7 +3218,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 .ig-hint {
     font-size: 12px;
     line-height: 1.6;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
 }
 .ig-hint--pad { padding: 10px; }
 .ig-sel-list,
@@ -3512,9 +3233,9 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     align-items: center;
     gap: 10px;
     padding: 6px 8px;
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
+    background: var(--te-pop);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
 }
 .ig-sel-img {
     width: 32px;
@@ -3525,7 +3246,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     justify-content: center;
 }
 .ig-sel-img img   { width: 32px; height: 32px; object-fit: contain; }
-.ig-sel-img .icon { width: 22px; height: 22px; color: var(--text-muted); }
+.ig-sel-img .icon { width: 22px; height: 22px; color: var(--te-fg-3); }
 .ig-sel-text {
     flex: 1;
     min-width: 0;
@@ -3535,15 +3256,15 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 .ig-sel-label {
     font-size: 12px;
     font-weight: 600;
-    color: var(--text-primary);
+    color: var(--te-fg);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 .ig-sel-name {
-    font-family: var(--te-font-mono);
+    font-family: var(--te-mono);
     font-size: 11px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3561,13 +3282,13 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: var(--radius-sm);
-    color: var(--text-muted);
+    border-radius: var(--te-r-ctrl);
+    color: var(--te-fg-3);
     cursor: pointer;
     transition: background-color var(--te-base) ease,
                 color var(--te-base) ease;
 }
-.ig-icon-btn:hover { background: var(--te-overlay-3); color: var(--text-primary); }
+.ig-icon-btn:hover { background: var(--st-overlay-3); color: var(--te-fg); }
 .ig-seg {
     display: flex;
     flex-wrap: wrap;
@@ -3577,22 +3298,22 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     padding: 7px 12px;
     font-size: 12px;
     font-weight: 500;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     text-align: center;
-    background: var(--te-overlay-2);
-    border: 1px solid var(--te-hairline);
-    border-radius: var(--radius-sm);
+    background: var(--st-overlay-2);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
     cursor: pointer;
     transition: background-color var(--te-base) ease,
                 border-color var(--te-base) ease,
                 color var(--te-base) ease;
 }
-.ig-seg-btn:hover { background: var(--card-hover); border-color: var(--border-med); color: var(--text-primary); }
+.ig-seg-btn:hover { background: var(--te-raised); border-color: var(--te-line-hard); color: var(--te-fg); }
 .ig-seg-btn--active,
 .ig-seg-btn--active:hover {
-    background: var(--raised);
-    border-color: var(--raised-border);
-    color: var(--text-primary);
+    background: var(--te-raised);
+    border-color: var(--te-fg-4);
+    color: var(--te-fg);
 }
 .ig-target-tools {
     display: flex;
@@ -3607,32 +3328,32 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     max-height: 220px;
     overflow-y: auto;
     padding: 4px;
-    background: var(--te-inset);
-    border: 1px solid var(--te-hairline);
-    border-radius: var(--radius-sm);
+    background: var(--te-sunk);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
 }
 .ig-target-row {
     display: flex;
     align-items: center;
     gap: 8px;
     padding: 5px 8px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--te-r-ctrl);
     font-size: 12px;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     cursor: pointer;
 }
-.ig-target-row:hover { background: var(--te-overlay-2); }
+.ig-target-row:hover { background: var(--st-overlay-2); }
 .ig-target-row input[type="checkbox"] {
     width: 15px;
     height: 15px;
     flex-shrink: 0;
-    accent-color: var(--accent);
+    accent-color: var(--te-accent);
     cursor: pointer;
 }
 .ig-target-name {
     flex: 1;
     min-width: 0;
-    color: var(--text-primary);
+    color: var(--te-fg);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3640,7 +3361,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 .ig-target-sub {
     max-width: 40%;
     font-size: 11px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3653,7 +3374,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 .ig-target-count {
     flex: 1;
     font-size: 12px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     font-variant-numeric: tabular-nums;
 }
 .ig-radius {
@@ -3662,7 +3383,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     justify-content: space-between;
     gap: 10px;
     font-size: 12px;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
 }
 .prompt-btn.ig-submit {
     width: 100%;
@@ -3670,7 +3391,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 }
 .ig-summary {
     font-size: 12px;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     font-variant-numeric: tabular-nums;
 }
 .ig-progress-list {
@@ -3686,22 +3407,22 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     gap: 4px 8px;
     padding: 6px 8px;
     font-size: 12px;
-    border-bottom: 1px solid var(--te-hairline-soft);
+    border-bottom: 1px solid var(--te-line-soft);
 }
 .ig-progress-detail {
     flex-basis: 100%;
     font-size: 11px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
 }
 .ig-status {
     padding: 2px 8px;
     font-size: 11px;
     font-weight: 600;
     white-space: nowrap;
-    color: var(--text-dim);
-    background: var(--te-overlay-2);
-    border: 1px solid var(--te-hairline);
-    border-radius: var(--radius-xs);
+    color: var(--te-fg-2);
+    background: var(--st-overlay-2);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-chip);
 }
 .ig-status--warn {
     color: var(--te-warn);
@@ -3709,9 +3430,9 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     border-color: var(--te-warn-edge);
 }
 .ig-status--danger {
-    color: var(--te-danger-ink);
-    background: var(--te-danger-wash);
-    border-color: var(--te-danger-edge);
+    color: var(--te-bad-text);
+    background: var(--te-bad-wash);
+    border-color: var(--te-bad-edge);
 }
 @media (max-width: 1100px) {
     .ig-layout { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
@@ -3730,7 +3451,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 }
 .bundle-meta {
     font-size: 12px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
 }
 .bundle-list {
     flex: 1;
@@ -3739,24 +3460,24 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 }
 .bundle-count {
     flex-shrink: 0;
-    font-family: var(--te-font-mono);
+    font-family: var(--te-mono);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
 }
 .bundle-notice {
     padding: 8px 10px;
     font-size: 12px;
     line-height: 1.5;
-    color: var(--text-dim);
-    background: var(--te-overlay-2);
-    border: 1px solid var(--te-hairline);
-    border-radius: var(--radius-sm);
+    color: var(--te-fg-2);
+    background: var(--st-overlay-2);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
 }
 .bundle-notice--error {
-    color: var(--te-danger-ink);
-    background: var(--te-danger-wash);
-    border-color: var(--te-danger-edge);
+    color: var(--te-bad-text);
+    background: var(--te-bad-wash);
+    border-color: var(--te-bad-edge);
 }
 .bundle-notice--warning {
     color: var(--te-warn);
@@ -3769,27 +3490,27 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     justify-content: space-between;
     gap: 10px;
     padding-top: 12px;
-    border-top: 1px solid var(--te-hairline);
+    border-top: 1px solid var(--te-line);
 }
 .bundle-confirm {
     display: flex;
     flex-direction: column;
     gap: 10px;
     padding: 12px;
-    background: var(--te-danger-wash);
-    border: 1px solid var(--te-danger-edge);
-    border-radius: var(--radius-sm);
+    background: var(--te-bad-wash);
+    border: 1px solid var(--te-bad-edge);
+    border-radius: var(--te-r-ctrl);
 }
 .bundle-confirm-text {
     font-size: 13px;
-    color: var(--text-primary);
+    color: var(--te-fg);
 }
 .prompt-btn.bundle-destroy-confirm {
-    background: var(--te-danger-wash);
-    border-color: var(--te-danger-edge);
-    color: var(--te-danger-ink);
+    background: var(--te-bad-wash);
+    border-color: var(--te-bad-edge);
+    color: var(--te-bad-text);
 }
-.prompt-btn.bundle-destroy-confirm:hover { background: var(--te-danger-edge); }
+.prompt-btn.bundle-destroy-confirm:hover { background: var(--te-bad-edge); }
 .prompt-btn.bundle-destroy-confirm:disabled { opacity: 0.4; cursor: not-allowed; }
 
 /* ============================================
@@ -3797,30 +3518,30 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
    ============================================ */
 
 .veh-loc-impound {
-    background: var(--te-danger-wash);
-    border-color: var(--te-danger-edge);
-    color: var(--te-danger-ink);
+    background: var(--te-bad-wash);
+    border-color: var(--te-bad-edge);
+    color: var(--te-bad-text);
 }
 .veh-delete-btn, .veh-store-btn, .veh-wp-btn, .veh-tp-btn {
-    background: var(--te-overlay-2);
-    border: 1px solid var(--te-hairline-hard);
-    color: var(--text-primary);
+    background: var(--st-overlay-2);
+    border: 1px solid var(--te-line-hard);
+    color: var(--te-fg);
     font-size: 11px;
     font-family: inherit;
     font-weight: 500;
     cursor: pointer;
     padding: 3px 9px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--te-r-ctrl);
     transition: background-color var(--te-fast) ease,
                 border-color     var(--te-fast) ease,
                 color            var(--te-fast) ease;
     flex-shrink: 0;
     white-space: nowrap;
 }
-.veh-delete-btn:hover { background: var(--te-danger-wash); border-color: var(--te-danger); color: var(--te-danger-ink); }
-.veh-store-btn:hover  { background: var(--te-overlay-3); border-color: var(--te-overlay-5); color: var(--text-primary); }
+.veh-delete-btn:hover { background: var(--te-bad-wash); border-color: var(--te-bad); color: var(--te-bad-text); }
+.veh-store-btn:hover  { background: var(--st-overlay-3); border-color: var(--st-overlay-5); color: var(--te-fg); }
 .veh-wp-btn:hover     { background: var(--te-warn-wash);  border-color: var(--te-warn-edge);  color: var(--te-warn); }
-.veh-tp-btn:hover     { background: var(--te-info-wash); border-color: var(--te-info); color: var(--accent); }
+.veh-tp-btn:hover     { background: var(--te-info-wash); border-color: var(--te-info); color: var(--te-accent); }
 
 /* ============================================
    Staff Center — job count
@@ -3829,7 +3550,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
 /* Groups state / companies / crime from te_jobs; the card is one row (name left, count right) so even
    20+ companies fit into a few rows. */
 .sc-jobs { margin: 0 0 18px 0; }
-.sc-jobs-error { font-size: 12px; color: var(--te-danger-ink); margin-bottom: 8px; }
+.sc-jobs-error { font-size: 12px; color: var(--te-bad-text); margin-bottom: 8px; }
 .sc-job-group + .sc-job-group { margin-top: 12px; }
 .sc-job-group-head {
     display: flex;
@@ -3838,13 +3559,13 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     margin: 0 0 6px 0;
     font-size: 12px;
     font-weight: 600;
-    color: var(--text-primary);
+    color: var(--te-fg);
 }
 .sc-job-group-total {
     margin-left: auto;
     font-size: 11px;
     font-weight: 500;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     font-variant-numeric: tabular-nums;
 }
 .sc-jobs-grid {
@@ -3856,20 +3577,20 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     display: flex;
     align-items: center;
     gap: 8px;
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
+    background: var(--te-pop);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-ctrl);
     padding: 7px 10px;
     min-width: 0;
     cursor: pointer;
     text-align: left;
 }
-.sc-job-card:hover { background: var(--raised); border-color: var(--raised-border); }
+.sc-job-card:hover { background: var(--te-raised); border-color: var(--te-fg-4); }
 .sc-job-label {
     flex: 1;
     min-width: 0;
     font-size: 12px;
-    color: var(--text-primary);
+    color: var(--te-fg);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3878,12 +3599,12 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     font-family: var(--te-font-display);
     font-size: 16px;
     font-weight: 600;
-    color: var(--accent-text);
+    color: var(--te-accent-text);
     line-height: 1;
     font-variant-numeric: tabular-nums;
 }
 .sc-job-card.is-empty .sc-job-label,
-.sc-job-card.is-empty .sc-job-count { color: var(--text-muted); }
+.sc-job-card.is-empty .sc-job-count { color: var(--te-fg-3); }
 
 /* ============================================
    Einstellungen-Seite
@@ -3933,10 +3654,10 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     font-weight: 700;
     letter-spacing: .09em;
     text-transform: uppercase;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     padding-bottom: 7px;
     margin-bottom: 7px;
-    border-bottom: 1px solid var(--te-hairline);
+    border-bottom: 1px solid var(--te-line);
 }
 
 /* Fixed height of two lines. The descriptions differ in length and wrap to one or two lines — and then
@@ -3946,7 +3667,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     font-size: 11px;
     line-height: 1.45;
     min-height: 2.9em;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     margin-bottom: 10px;
 }
 
@@ -3962,7 +3683,7 @@ select.prompt-input option { background: var(--card-bg); color: var(--text-prima
     min-height: 32px;
     padding: 2px 6px;
     margin: 0 -6px;
-    border-radius: var(--radius-xs);
+    border-radius: var(--te-r-chip);
 }
 
 label.set-row {
@@ -3970,13 +3691,13 @@ label.set-row {
 }
 
 @media (hover: hover) and (pointer: fine) {
-    label.set-row:hover { background: var(--te-overlay-1); }
-    label.set-row:hover .set-row__label { color: var(--text-primary); }
+    label.set-row:hover { background: var(--st-overlay-1); }
+    label.set-row:hover .set-row__label { color: var(--te-fg); }
 }
 
 .set-row__label {
     font-size: 12px;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     user-select: none;
     min-width: 0;
     transition: color var(--te-base) var(--te-ease-out);
@@ -3997,8 +3718,8 @@ label.set-row {
     height: 17px;
     flex-shrink: 0;
     border-radius: 999px;
-    border: 1px solid var(--te-hairline-hard);
-    background: var(--te-overlay-2);
+    border: 1px solid var(--te-line-hard);
+    background: var(--st-overlay-2);
     cursor: pointer;
     transition: background-color var(--te-base) var(--te-ease-out),
                 border-color var(--te-base) var(--te-ease-out);
@@ -4012,7 +3733,7 @@ label.set-row {
     width: 11px;
     height: 11px;
     border-radius: 50%;
-    background: var(--text-muted);
+    background: var(--te-fg-3);
     transition: transform var(--te-base) var(--te-ease-out),
                 background-color var(--te-base) var(--te-ease-out);
 }
@@ -4026,8 +3747,8 @@ label.set-row {
    The state stays recognisable by the knob position — the unambiguous signal — and additionally by the
    brightness of track and knob. */
 .set-switch:checked {
-    background: var(--text-muted);
-    border-color: var(--text-muted);
+    background: var(--te-fg-3);
+    border-color: var(--te-fg-3);
 }
 
 /* Light track, dark knob — the inversion is the signal. A only slightly lighter track with a light
@@ -4036,15 +3757,15 @@ label.set-row {
    Without a gram of accent. */
 .set-switch:checked::after {
     transform: translateX(13px);
-    background: var(--card-bg);
+    background: var(--te-pop);
 }
 
 /* ---- Toggle with two fields (list / tiles) ---- */
 .set-seg {
     display: inline-flex;
     flex-shrink: 0;
-    border: 1px solid var(--te-hairline-hard);
-    border-radius: var(--radius-xs);
+    border: 1px solid var(--te-line-hard);
+    border-radius: var(--te-r-chip);
     overflow: hidden;
 }
 
@@ -4055,7 +3776,7 @@ label.set-row {
     padding: 5px 11px;
     font-size: 11px;
     font-weight: 500;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     background: transparent;
     border: none;
     cursor: pointer;
@@ -4064,16 +3785,16 @@ label.set-row {
 }
 
 .set-seg__btn + .set-seg__btn {
-    border-left: 1px solid var(--te-hairline-hard);
+    border-left: 1px solid var(--te-line-hard);
 }
 
 @media (hover: hover) and (pointer: fine) {
-    .set-seg__btn:hover { color: var(--text-dim); background: var(--te-overlay-1); }
+    .set-seg__btn:hover { color: var(--te-fg-2); background: var(--st-overlay-1); }
 }
 
 .set-seg__btn.active {
-    color: var(--accent-ink);
-    background: var(--accent-solid);
+    color: var(--st-solid-ink);
+    background: var(--te-accent-solid);
 }
 
 .set-seg__btn .icon { width: 13px; height: 13px; }
@@ -4092,11 +3813,11 @@ label.set-row {
    accent stays with the active field of the toggle and the two slider thumbs — three places, not
    fifteen. */
 .set-slider-value {
-    font-family: var(--te-font-mono);
+    font-family: var(--te-mono);
     font-variant-numeric: tabular-nums;
     font-size: 11px;
     font-weight: 600;
-    color: var(--text-primary);
+    color: var(--te-fg);
     min-width: 42px;
     text-align: right;
     flex-shrink: 0;
@@ -4116,7 +3837,7 @@ label.set-row {
 .set-slider::-webkit-slider-runnable-track {
     height: 3px;
     border-radius: 999px;
-    background: var(--te-overlay-3);
+    background: var(--st-overlay-3);
 }
 
 .set-slider::-webkit-slider-thumb {
@@ -4126,7 +3847,7 @@ label.set-row {
     height: 12px;
     margin-top: -4.5px;
     border-radius: 50%;
-    background: var(--accent);
+    background: var(--te-accent);
     border: none;
     transition: transform var(--te-fast) var(--te-ease-out);
 }
@@ -4134,14 +3855,14 @@ label.set-row {
 .set-slider::-moz-range-track {
     height: 3px;
     border-radius: 999px;
-    background: var(--te-overlay-3);
+    background: var(--st-overlay-3);
 }
 
 .set-slider::-moz-range-thumb {
     width: 12px;
     height: 12px;
     border-radius: 50%;
-    background: var(--accent);
+    background: var(--te-accent);
     border: none;
 }
 
@@ -4149,10 +3870,10 @@ label.set-row {
 
 .set-reset {
     font-size: 11px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     background: transparent;
-    border: 1px solid var(--te-hairline-hard);
-    border-radius: var(--radius-xs);
+    border: 1px solid var(--te-line-hard);
+    border-radius: var(--te-r-chip);
     padding: 3px 8px;
     cursor: pointer;
     flex-shrink: 0;
@@ -4161,7 +3882,7 @@ label.set-row {
 }
 
 @media (hover: hover) and (pointer: fine) {
-    .set-reset:hover { color: var(--text-primary); border-color: var(--border-med); }
+    .set-reset:hover { color: var(--te-fg); border-color: var(--te-line-hard); }
 }
 
 /* ============================================
@@ -4171,8 +3892,8 @@ label.set-row {
 .tc-type-tabs {
     display: flex;
     gap: 1px;
-    background: var(--border);
-    border-bottom: 1px solid var(--border);
+    background: var(--te-line);
+    border-bottom: 1px solid var(--te-line);
     flex-shrink: 0;
 }
 .tc-type-tab {
@@ -4181,22 +3902,22 @@ label.set-row {
     font-size: 11px;
     font-weight: 600;
     text-align: center;
-    color: var(--text-muted);
-    background: var(--panel-bg-a);
+    color: var(--te-fg-3);
+    background: var(--te-panel);
     cursor: pointer;
     transition: color var(--te-base) ease, background-color var(--te-base) ease;
     letter-spacing: 0.03em;
     text-transform: uppercase;
 }
-.tc-type-tab:hover { color: var(--text-dim); background: var(--card-bg); }
-.tc-type-tab.active { color: var(--accent); background: var(--card-bg); border-bottom: 2px solid var(--accent); }
+.tc-type-tab:hover { color: var(--te-fg-2); background: var(--te-pop); }
+.tc-type-tab.active { color: var(--te-accent); background: var(--te-pop); border-bottom: 2px solid var(--te-accent); }
 
 .tc-retention-info {
     padding: 5px 12px;
     font-size: 10px;
-    color: var(--text-muted);
-    background: var(--panel-bg-a);
-    border-bottom: 1px solid var(--border);
+    color: var(--te-fg-3);
+    background: var(--te-panel);
+    border-bottom: 1px solid var(--te-line);
     flex-shrink: 0;
     letter-spacing: 0.02em;
 }
@@ -4212,8 +3933,8 @@ label.set-row {
 }
 
 .tc-message {
-    background: var(--card-bg);
-    border: 1px solid var(--border);
+    background: var(--te-pop);
+    border: 1px solid var(--te-line);
     padding: 7px 10px;
 }
 
@@ -4222,18 +3943,18 @@ label.set-row {
     gap: 6px;
     padding: 4px 8px;
     margin-bottom: 5px;
-    border-left: 2px solid var(--accent);
-    background: var(--accent-dim);
+    border-left: 2px solid var(--te-accent);
+    background: var(--te-accent-wash);
     font-size: 11px;
     overflow: hidden;
 }
 .tc-rq-sender {
-    color: var(--accent-text);
+    color: var(--te-accent-text);
     font-weight: 700;
     flex-shrink: 0;
 }
 .tc-rq-text {
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -4255,16 +3976,16 @@ label.set-row {
 .tc-msg-sender {
     font-size: 12px;
     font-weight: 700;
-    color: var(--text-primary);
+    color: var(--te-fg);
 }
 .tc-msg-time {
     font-size: 10px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     flex-shrink: 0;
 }
 .tc-msg-body {
     font-size: 12px;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     word-break: break-word;
     white-space: pre-wrap;
     line-height: 1.45;
@@ -4272,14 +3993,14 @@ label.set-row {
 .tc-reply-btn {
     background: none;
     border: none;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     font-size: 13px;
     cursor: pointer;
     padding: 0 2px;
     flex-shrink: 0;
     transition: color var(--te-base) ease;
 }
-.tc-reply-btn:hover { color: var(--accent); }
+.tc-reply-btn:hover { color: var(--te-accent); }
 
 .tc-empty {
     flex: 1;
@@ -4287,7 +4008,7 @@ label.set-row {
     align-items: center;
     justify-content: center;
     font-size: 12px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
 }
 
 /* Sending failed: shown as a band right above the input that still holds the text — not as a toast
@@ -4298,8 +4019,8 @@ label.set-row {
     gap: 8px;
     flex-shrink: 0;
     padding: 7px 12px;
-    background: var(--te-danger-wash);
-    border-top: 1px solid var(--te-danger-edge);
+    background: var(--te-bad-wash);
+    border-top: 1px solid var(--te-bad-edge);
 }
 .tc-send-error .state-error-icon { width: 16px; height: 16px; }
 .tc-send-error .state-error-text { flex: 1; text-align: left; max-width: none; }
@@ -4310,8 +4031,8 @@ label.set-row {
     align-items: center;
     gap: 8px;
     padding: 6px 12px;
-    background: var(--accent-dim);
-    border-top: 1px solid var(--accent-border);
+    background: var(--te-accent-wash);
+    border-top: 1px solid var(--te-accent-edge);
     flex-shrink: 0;
 }
 .tc-reply-bar-info {
@@ -4323,10 +4044,10 @@ label.set-row {
     font-size: 11px;
     overflow: hidden;
 }
-.tc-reply-bar-label { color: var(--text-muted); flex-shrink: 0; }
-.tc-reply-bar-name  { color: var(--accent-text); font-weight: 700; flex-shrink: 0; }
+.tc-reply-bar-label { color: var(--te-fg-3); flex-shrink: 0; }
+.tc-reply-bar-name  { color: var(--te-accent-text); font-weight: 700; flex-shrink: 0; }
 .tc-reply-bar-preview {
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -4334,40 +4055,40 @@ label.set-row {
 .tc-reply-bar-close {
     background: none;
     border: none;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     font-size: 13px;
     cursor: pointer;
     flex-shrink: 0;
     transition: color var(--te-base) ease;
 }
-.tc-reply-bar-close:hover { color: var(--text-primary); }
+.tc-reply-bar-close:hover { color: var(--te-fg); }
 
 .tc-input-row {
     display: flex;
     gap: 6px;
     padding: 8px 12px;
-    border-top: 1px solid var(--border);
-    background: var(--panel-bg-a);
+    border-top: 1px solid var(--te-line);
+    background: var(--te-panel);
     flex-shrink: 0;
     position: relative;
 }
 .tc-input {
     flex: 1;
-    background: var(--input-bg);
-    border: 1px solid var(--border-med);
-    color: var(--text-primary);
+    background: var(--te-sunk);
+    border: 1px solid var(--te-line-hard);
+    color: var(--te-fg);
     font-family: inherit;
     font-size: 12px;
     padding: 6px 10px;
     outline: none;
     transition: border-color var(--te-base) ease;
 }
-.tc-input:focus { border-color: var(--accent-border); }
-.tc-input::placeholder { color: var(--text-muted); }
+.tc-input:focus { border-color: var(--te-accent-edge); }
+.tc-input::placeholder { color: var(--te-fg-3); }
 .tc-send-btn {
-    background: var(--accent-solid);
+    background: var(--te-accent-solid);
     border: none;
-    color: var(--accent-ink);
+    color: var(--st-solid-ink);
     font-size: 11px;
     font-weight: 700;
     padding: 6px 14px;
@@ -4383,8 +4104,8 @@ label.set-row {
     bottom: 100%;
     left: 0;
     right: 0;
-    background: var(--card-bg);
-    border: 1px solid var(--border-med);
+    background: var(--te-pop);
+    border: 1px solid var(--te-line-hard);
     border-bottom: none;
     max-height: 210px;
     overflow-y: auto;
@@ -4400,30 +4121,30 @@ label.set-row {
     transition: background-color var(--te-base) ease;
 }
 .tc-mention-item:hover,
-.tc-mention-item.active { background: var(--card-hover); }
+.tc-mention-item.active { background: var(--te-raised); }
 .tc-mention-id {
-    color: var(--accent-text);
+    color: var(--te-accent-text);
     font-weight: 700;
-    font-family: var(--te-font-mono);
+    font-family: var(--te-mono);
     font-size: 11px;
     flex-shrink: 0;
     min-width: 36px;
 }
-.tc-mention-name { color: var(--text-primary); font-weight: 600; }
-.tc-mention-char { color: var(--text-muted); font-size: 11px; }
+.tc-mention-name { color: var(--te-fg); font-weight: 600; }
+.tc-mention-char { color: var(--te-fg-3); font-size: 11px; }
 
 /* Inline mention chip */
 .tc-mention {
-    color: var(--accent-text);
+    color: var(--te-accent-text);
     font-weight: 600;
     cursor: pointer;
     padding: 1px 5px;
-    background: var(--accent-dim);
-    border-radius: var(--radius-xs);
+    background: var(--te-accent-wash);
+    border-radius: var(--te-r-chip);
     transition: background-color var(--te-base) ease;
     display: inline;
 }
-.tc-mention:hover { background: var(--accent-border); }
+.tc-mention:hover { background: var(--te-accent-edge); }
 .tc-mention--inline { font-size: inherit; }
 
 /* ============================================
@@ -4436,7 +4157,7 @@ label.set-row {
     inset: 0;
     pointer-events: none;
     z-index: 99998;
-    background: radial-gradient(ellipse at center, transparent 35%, var(--te-vignette) 100%);
+    background: radial-gradient(ellipse at center, transparent 35%, var(--st-vignette) 100%);
     animation: sp-vignette-fade 1.2s var(--te-ease-out) forwards;
 }
 @keyframes sp-vignette-fade {
@@ -4444,8 +4165,7 @@ label.set-row {
     55%  { opacity: 0.38; }
     100% { opacity: 0; }
 }
-/* No sp-glow any more: the loop animated box-shadow with 90 px blur for 20 s, i.e. paint every frame
-   next to the running game — and a shadow without offset is no light anyway but decoration. Colour,
+/* No glow: a looping box-shadow with 90 px blur means paint every frame next to the running game — and a shadow without offset is no light anyway but decoration. Colour,
    stripe and countdown carry the message. */
 .sanction-presenter {
     position: fixed;
@@ -4453,14 +4173,14 @@ label.set-row {
     top: 22%;
     transform: translateX(-50%);
     width: 500px;
-    background: var(--te-hud);
-    border: 1px solid var(--te-danger-edge);
+    background: var(--st-hud);
+    border: 1px solid var(--te-bad-edge);
     box-shadow: var(--te-shadow-pop);
     animation: sp-enter var(--te-enter) var(--te-ease-out);
     z-index: 99999;
     pointer-events: none;
-    font-family: var(--te-font-ui);
-    border-radius: var(--radius-sm);
+    font-family: var(--te-font);
+    border-radius: var(--te-r-ctrl);
     overflow: hidden;
 }
 /* Never from scale(0): the start value is .96, otherwise the window appears out of nowhere. */
@@ -4481,7 +4201,7 @@ label.set-row {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, transparent 0%, var(--te-overlay-5) 50%, transparent 100%);
+    background: linear-gradient(90deg, transparent 0%, var(--st-overlay-5) 50%, transparent 100%);
     animation: sp-stripe-shimmer 2s linear infinite;
 }
 @keyframes sp-stripe-shimmer {
@@ -4505,12 +4225,12 @@ label.set-row {
     width: 28px;
     height: 28px;
     flex-shrink: 0;
-    color: var(--te-danger-ink);
+    color: var(--te-bad-text);
 }
 .sp-title {
     font-size: 14px;
     font-weight: 800;
-    color: var(--te-danger-ink);
+    color: var(--te-bad-text);
     letter-spacing: 0.1em;
     text-transform: uppercase;
     flex: 1;
@@ -4518,27 +4238,27 @@ label.set-row {
 .sp-countdown {
     font-size: 26px;
     font-weight: 700;
-    color: var(--te-danger-ink);
-    font-family: var(--te-font-mono);
+    color: var(--te-bad-text);
+    font-family: var(--te-mono);
     flex-shrink: 0;
     min-width: 48px;
     text-align: right;
 }
 .sp-divider {
     height: 1px;
-    background: var(--te-danger-wash);
+    background: var(--te-bad-wash);
     margin: -2px 0;
 }
 .sp-reason-box {
-    background: var(--te-danger-wash);
-    border: 1px solid var(--te-danger-edge);
-    border-radius: var(--radius-xs);
+    background: var(--te-bad-wash);
+    border: 1px solid var(--te-bad-edge);
+    border-radius: var(--te-r-chip);
     padding: 10px 14px;
 }
 .sp-reason-label {
     font-size: 9px;
     font-weight: 700;
-    color: var(--te-danger);
+    color: var(--te-bad);
     text-transform: uppercase;
     letter-spacing: 0.12em;
     margin-bottom: 5px;
@@ -4553,24 +4273,24 @@ label.set-row {
 }
 .sp-meta {
     font-size: 11px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
 }
 .sp-admin {
-    color: var(--te-danger-ink);
+    color: var(--te-bad-text);
     font-weight: 600;
 }
 .sp-bar-wrap {
     height: 3px;
-    background: var(--te-danger-wash);
-    border-radius: var(--radius-xs);
+    background: var(--te-bad-wash);
+    border-radius: var(--te-r-chip);
     overflow: hidden;
 }
-/* Same preparation as for the health bar, and no zero-offset glow any more: the countdown belongs on
+/* Same preparation as for the health bar, and no zero-offset glow: the countdown belongs on
    transform, the fill still comes as `width` from the markup. */
 .sp-bar {
     height: 100%;
     background: var(--te-gauge-crit);
-    border-radius: var(--radius-xs);
+    border-radius: var(--te-r-chip);
     transform-origin: left center;
     transition: transform 1s linear;
 }
@@ -4586,10 +4306,10 @@ label.set-row {
     top: 50%;
     transform: translateY(-50%);
     width: 420px;
-    background: var(--panel-bg-a);
-    border: 1px solid var(--accent-border);
-    border-top: 2px solid var(--accent);
-    border-radius: var(--radius-sm);
+    background: var(--te-panel);
+    border: 1px solid var(--te-accent-edge);
+    border-top: 2px solid var(--te-accent);
+    border-radius: var(--te-r-ctrl);
     padding: 14px 18px 12px;
     z-index: 180;
     /* In nudge mode the focus is in the game: clicks must not be captured */
@@ -4606,34 +4326,33 @@ label.set-row {
     gap: 10px;
     margin-bottom: 11px;
     padding-bottom: 8px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--te-line);
 }
 .pe-title {
     font-family: var(--te-font-display);
     font-size: 11px;
     font-weight: 800;
     letter-spacing: 2.5px;
-    color: var(--accent);
+    color: var(--te-accent);
     text-transform: uppercase;
 }
 .pe-badge {
     padding: 2px 8px;
-    border-radius: var(--radius-xs);
+    border-radius: var(--te-r-chip);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 1.2px;
 }
 .pe-badge--nudge {
-    background: var(--accent-dim);
-    border: 1px solid var(--accent-border);
-    color: var(--accent);
+    background: var(--te-accent-wash);
+    border: 1px solid var(--te-accent-edge);
+    color: var(--te-accent);
 }
-/* NUDGE carries the accent, INPUT the neutral register. Since INPUT is no longer green, the special
-   case for the green accent is gone. */
+/* NUDGE carries the accent, INPUT the neutral register. */
 .pe-badge--input {
-    background: var(--raised);
-    border: 1px solid var(--raised-border);
-    color: var(--text-primary);
+    background: var(--te-raised);
+    border: 1px solid var(--te-fg-4);
+    color: var(--te-fg);
 }
 
 .pe-row {
@@ -4645,7 +4364,7 @@ label.set-row {
 .pe-key {
     min-width: 46px;
     font-size: 11px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
     text-transform: uppercase;
     letter-spacing: 0.8px;
 }
@@ -4654,10 +4373,10 @@ label.set-row {
     flex: 1;
     min-width: 0;
     padding: 4px 7px;
-    background: var(--panel-bg-b);
-    border: 1px solid var(--border-med);
-    border-radius: var(--radius-xs);
-    color: var(--text-primary);
+    background: var(--te-bg);
+    border: 1px solid var(--te-line-hard);
+    border-radius: var(--te-r-chip);
+    color: var(--te-fg);
     font-family: inherit;
     font-size: 12px;
 }
@@ -4672,18 +4391,18 @@ label.set-row {
 
 .pe-mode {
     padding: 4px 10px;
-    background: var(--panel-bg-b);
-    border: 1px solid var(--border-med);
-    border-radius: var(--radius-xs);
-    color: var(--text-dim);
+    background: var(--te-bg);
+    border: 1px solid var(--te-line-hard);
+    border-radius: var(--te-r-chip);
+    color: var(--te-fg-2);
     font-family: inherit;
     font-size: 11px;
     cursor: pointer;
 }
 .pe-mode.active {
-    background: var(--raised);
-    border-color: var(--raised-border);
-    color: var(--text-primary);
+    background: var(--te-raised);
+    border-color: var(--te-fg-4);
+    color: var(--te-fg);
 }
 
 .pe-grid {
@@ -4701,16 +4420,16 @@ label.set-row {
     min-width: 22px;
     font-size: 11px;
     font-weight: 700;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
 }
 .pe-field input {
     flex: 1;
     min-width: 0;
     padding: 4px 6px;
-    background: var(--panel-bg-b);
-    border: 1px solid var(--border-med);
-    border-radius: var(--radius-xs);
-    color: var(--text-primary);
+    background: var(--te-bg);
+    border: 1px solid var(--te-line-hard);
+    border-radius: var(--te-r-chip);
+    color: var(--te-fg);
     font-family: inherit;
     font-size: 12px;
 }
@@ -4718,13 +4437,13 @@ label.set-row {
 .pe-snippet {
     margin-bottom: 10px;
     padding: 7px 9px;
-    background: var(--panel-bg-b);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-xs);
-    font-family: var(--te-font-mono);
+    background: var(--te-bg);
+    border: 1px solid var(--te-line);
+    border-radius: var(--te-r-chip);
+    font-family: var(--te-mono);
     font-size: 10.5px;
     line-height: 1.45;
-    color: var(--accent);
+    color: var(--te-accent);
     word-break: break-all;
 }
 
@@ -4737,17 +4456,17 @@ label.set-row {
     flex: 1;
     min-width: 74px;
     padding: 5px 8px;
-    background: var(--panel-bg-b);
-    border: 1px solid var(--border-med);
-    border-radius: var(--radius-xs);
-    color: var(--text-dim);
+    background: var(--te-bg);
+    border: 1px solid var(--te-line-hard);
+    border-radius: var(--te-r-chip);
+    color: var(--te-fg-2);
     font-family: inherit;
     font-size: 11px;
     cursor: pointer;
 }
 .pe-btn:hover:not(:disabled) {
-    border-color: var(--accent-border);
-    color: var(--accent);
+    border-color: var(--te-accent-edge);
+    color: var(--te-accent);
 }
 .pe-btn:disabled {
     opacity: 0.45;
@@ -4758,13 +4477,13 @@ label.set-row {
     min-width: 0;
 }
 .pe-btn--stop {
-    border-color: var(--accent-border);
-    color: var(--accent);
+    border-color: var(--te-accent-edge);
+    color: var(--te-accent);
 }
 .pe-btn--ok {
-    background: var(--raised);
-    border-color: var(--raised-border);
-    color: var(--text-primary);
+    background: var(--te-raised);
+    border-color: var(--te-fg-4);
+    color: var(--te-fg);
 }
 
 .pe-keys {
@@ -4773,25 +4492,25 @@ label.set-row {
     gap: 3px 10px;
     margin-top: 11px;
     padding-top: 9px;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--te-line);
 }
 .pe-key-row {
     display: flex;
     align-items: center;
     gap: 7px;
     font-size: 11px;
-    color: var(--text-muted);
+    color: var(--te-fg-3);
 }
 .pe-key-row kbd {
     display: inline-block;
     min-width: 58px;
     padding: 1px 5px;
-    background: var(--panel-bg-b);
-    border: 1px solid var(--border-med);
-    border-radius: var(--radius-xs);
+    background: var(--te-bg);
+    border: 1px solid var(--te-line-hard);
+    border-radius: var(--te-r-chip);
     font-family: inherit;
     font-size: 10px;
-    color: var(--text-dim);
+    color: var(--te-fg-2);
     text-align: center;
 }
 
@@ -4827,158 +4546,15 @@ label.set-row {
 }
 
 
-/* ── Tab "Jobs" (te_jobs) — builds on the ig-* components of the items page ─────────── */
-.jb-head-actions { display: flex; gap: 8px; }
-.jb-layout { grid-template-columns: 300px minmax(0, 1fr); }
-.jb-list { display: flex; flex-direction: column; gap: 4px; }
-.jb-row {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    width: 100%;
-    padding: 8px 10px;
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    color: var(--text-primary);
-    cursor: pointer;
-    text-align: left;
-}
-.jb-row:hover { background: var(--te-overlay-3); }
-/* Selection neutral, not accent (green is rationed). */
-.jb-row--active { background: var(--raised); border-color: var(--raised-border); }
-.jb-row-label { font-size: 13px; font-weight: 600; }
-.jb-row-sub, .jb-muted { font-size: 12px; color: var(--text-muted); font-family: var(--te-font-mono); }
-.jb-point {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 8px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-}
-.jb-point-kind { min-width: 84px; font-size: 12px; font-weight: 600; }
-/* Elevator floor: point row with extra fields (description, job lock, arrival only) below */
-.jb-floor { display: flex; flex-direction: column; gap: 6px; }
-.jb-floor + .jb-floor { margin-top: 4px; }
-.jb-floor-extra { padding: 0 8px; align-items: end; }
-.jb-point-coords { flex: 1; min-width: 0; font-size: 12px; color: var(--text-muted); font-family: var(--te-font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.jb-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-muted); }
-.jb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-
-.jb-create { padding-bottom: 8px; }
-
-/* Header of the selected job: title, internal name, whether te_jobs manages it (neutral, green is
-   rationed) */
-.jb-head { display: flex; flex-direction: column; gap: 4px; }
-.jb-head-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.jb-title { margin: 0; font-size: 18px; font-weight: 700; color: var(--text-primary); }
+/* ── Job picker (changejob modal): badges and the full-employment warning ── */
 .jb-badge {
-    align-self: center; padding: 2px 8px; font-size: 11px; font-weight: 600; color: var(--text-muted);
-    border: 1px solid var(--border); border-radius: var(--radius-xs, 4px);
+    align-self: center; padding: 2px 8px; font-size: 11px; font-weight: 600; color: var(--te-fg-3);
+    border: 1px solid var(--te-line); border-radius: var(--te-r-chip, 4px);
 }
-.jb-badge--ok { color: var(--text-primary); background: var(--raised); border-color: var(--raised-border); }
-/* Legacy: job name with capitals (te_jobs validName = false). Status uses --te-warn, not the accent. */
-.jb-badge--warn { align-self: flex-start; color: var(--te-warn); border-color: var(--te-warn-edge); background: var(--te-warn-wash); }
+.jb-badge--ok { color: var(--te-fg); background: var(--te-raised); border-color: var(--te-fg-4); }
 .jb-name-warn {
-    padding: 8px 10px; font-size: 12px; line-height: 1.45; color: var(--text-primary);
+    padding: 8px 10px; font-size: 12px; line-height: 1.45; color: var(--te-fg);
     border: 1px solid var(--te-warn-edge); border-left: 3px solid var(--te-warn); background: var(--te-warn-wash);
-    border-radius: var(--radius-xs, 4px);
+    border-radius: var(--te-r-chip, 4px);
 }
-/* Preview below the name field "New job": what the name becomes */
-.jb-name-preview { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; font-size: 12px; }
-.jb-name-preview dt { color: var(--text-muted); }
-.jb-name-preview dd { margin: 0; font-family: var(--te-font-mono); color: var(--text-primary); overflow-wrap: anywhere; }
 
-/* Cards like on the job page in the web panel: two columns, equal height per row. One column below
-   1300px. */
-.jb-cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: stretch; }
-@media (max-width: 1300px) { .jb-cards { grid-template-columns: minmax(0, 1fr); } }
-.jb-card {
-    display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px;
-    background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
-}
-.jb-card-title { margin: 0; font-size: 14px; font-weight: 700; color: var(--text-primary); display: flex; align-items: baseline; gap: 8px; }
-.jb-card-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
-.jb-card-foot--start { justify-content: flex-start; }
-.jb-save-bar { display: flex; justify-content: flex-end; padding-bottom: 4px; }
-
-/* Figures in the overview (read only) */
-.jb-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px 16px; margin: 0; }
-.jb-stats dt { font-size: 12px; color: var(--text-muted); }
-.jb-stats dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; color: var(--text-primary); font-family: var(--te-font-mono); font-variant-numeric: tabular-nums; }
-.jb-stats dd.jb-stat-text { font-family: inherit; font-size: 15px; }
-
-/* Switch with text to its right, in normal text size (set-row is built for the settings page) */
-.jb-check { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-primary); cursor: pointer; }
-.jb-num { font-family: var(--te-font-mono); font-variant-numeric: tabular-nums; }
-
-/* Grade table: handle | no. | name | display name | salary | members | boss | actions */
-.jb-gtable { display: flex; flex-direction: column; gap: 6px; }
-.jb-grow {
-    display: grid; align-items: center; gap: 8px;
-    grid-template-columns: 16px 22px minmax(90px, 1fr) minmax(120px, 1.6fr) 96px 78px 44px 116px;
-}
-.jb-grow--head span { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
-.jb-grow.is-dragging { opacity: .5; }
-.jb-members { text-align: right; padding-right: 8px; font-size: 13px; }
-.jb-boss { display: flex; justify-content: center; }
-.jb-grade-actions { display: flex; gap: 4px; }
-.jb-grade-handle { cursor: grab; color: var(--text-muted); user-select: none; text-align: center; }
-.jb-grade-nr { font-size: 12px; color: var(--text-muted); font-family: var(--te-font-mono); }
-
-/* Edit: highlight row and form neutrally (selection is neutral, never the accent). */
-.jb-point--editing { background: var(--raised); border-color: var(--raised-border); }
-.jb-card.jb-form--editing { background: var(--raised); border-color: var(--raised-border); }
-
-/* Three-column field row (world dialogs) */
-.jb-grid--3 { grid-template-columns: 1fr 1fr 1fr; }
-
-/* Colours: blip palette */
-.jb-color-btn {
-    display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; cursor: pointer; text-align: left;
-    color: var(--text-primary); background: var(--te-overlay-2); border: 1.5px solid var(--te-hairline-hard); border-radius: var(--radius-sm);
-    font: inherit; font-size: 13px;
-}
-.jb-swatch { width: 14px; height: 14px; flex-shrink: 0; border-radius: 50%; border: 1px solid var(--te-hairline-hard); }
-.jb-palette { display: grid; grid-template-columns: repeat(auto-fill, 22px); gap: 5px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
-.jb-palette-swatch { width: 22px; height: 22px; padding: 0; cursor: pointer; border-radius: 50%; border: 1px solid var(--te-hairline-hard); }
-.jb-palette-swatch[aria-pressed="true"] { outline: 2px solid var(--text-primary); outline-offset: 1px; }
-
-/* Blip icon (Jobs tab): sprite sheet img/blip-sprites.png, 30 × 27 cells, cell via --c/--r from
-   js/blip-sprites.js. Tinted like in game by multiplying (white → blip colour, black outline stays),
-   the same image as mask. Same technique as in the web panel (users.css .blip-icon). */
-.blip-icon {
-    --s: 22px;
-    display: inline-block; flex-shrink: 0; width: var(--s); height: var(--s);
-    background-color: var(--blip-color, #fff);
-    background-image: url('../img/blip-sprites.png');
-    background-repeat: no-repeat;
-    background-size: calc(30 * var(--s)) calc(27 * var(--s));
-    background-position: calc(var(--c) * var(--s) * -1) calc(var(--r) * var(--s) * -1);
-    background-blend-mode: multiply;
-    -webkit-mask-image: url('../img/blip-sprites.png');
-    -webkit-mask-repeat: no-repeat;
-    -webkit-mask-size: calc(30 * var(--s)) calc(27 * var(--s));
-    -webkit-mask-position: calc(var(--c) * var(--s) * -1) calc(var(--r) * var(--s) * -1);
-}
-.blip-icon.is-unknown { background: none; -webkit-mask: none; border: 1px dashed var(--te-hairline-hard); border-radius: 4px; }
-.jb-sprite-btn {
-    display: flex; align-items: center; gap: 6px; width: 100%; padding: 5px 8px; cursor: pointer;
-    color: var(--text-primary); font: inherit; font-size: 13px; font-family: var(--te-font-mono);
-    background: var(--te-overlay-2); border: 1.5px solid var(--te-hairline-hard); border-radius: var(--radius-sm);
-}
-.jb-sprite-picker { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
-.jb-sprite-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 4px; max-height: 260px; overflow-y: auto; }
-.jb-sprite-opt {
-    display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px 4px; cursor: pointer;
-    font: inherit; font-size: 11px; font-family: var(--te-font-mono); color: var(--text-muted);
-    background: var(--te-overlay-2); border: 1px solid transparent; border-radius: var(--radius-sm);
-}
-.jb-sprite-opt .blip-icon { --s: 26px; }
-.jb-sprite-opt:hover { border-color: var(--te-hairline-hard); color: var(--text-primary); }
-.jb-sprite-opt[aria-pressed="true"] { border-color: var(--text-primary); color: var(--text-primary); }
-
-/* Tab "World": icon before the blip title in the list */
-.jb-row-label .blip-icon { --s: 18px; vertical-align: -4px; margin-right: 6px; }

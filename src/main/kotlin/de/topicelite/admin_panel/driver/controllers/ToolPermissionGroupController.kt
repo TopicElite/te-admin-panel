@@ -1,5 +1,7 @@
 ﻿package de.topicelite.admin_panel.driver.controllers
 
+import de.topicelite.admin_panel.entities.ServerScope
+import de.topicelite.admin_panel.gameserver.GameServerService
 import de.topicelite.admin_panel.i18n.PanelMessages
 import de.topicelite.admin_panel.modules.ModuleRegistry
 import de.topicelite.admin_panel.modules.ModuleService
@@ -24,6 +26,7 @@ class ToolPermissionGroupController(
     private val toolPermissionGroupService: ToolPermissionGroupService,
     private val moduleService: ModuleService,
     private val messages: PanelMessages,
+    private val gameServers: GameServerService,
     private val rightsAudit: RightsAuditTrail,
 ) {
 
@@ -46,6 +49,8 @@ class ToolPermissionGroupController(
         model.addAttribute("selectedGroup", selected)
         model.addAttribute("selectedGroupMembers", selected?.id?.let(toolPermissionGroupService::countMembers) ?: 0L)
         model.addAttribute("permissionSections", PanelPermissions.sections(moduleService.visiblePermissions()))
+        model.addAttribute("scopeServers", gameServers.all())
+        model.addAttribute("serverScopes", ServerScope.entries)
 
         return "admin/tool-groups"
     }

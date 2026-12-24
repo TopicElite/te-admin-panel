@@ -48,7 +48,7 @@ object ApiV1DeployRequestJson {
     /** Strict: unknown fields are rejected, so nobody believes they could set e.g. `status`. */
     fun parseCreate(body: Map<String, Any?>): CreateInput {
         ApiV1.rejectUnknown(body, CREATE_FIELDS)
-        val paths = checkedPaths(filePaths(body) ?: throw ApiV1.invalid("filePaths", "Pflichtfeld"))
+        val paths = checkedPaths(filePaths(body) ?: throw ApiV1.invalid("filePaths", "required"))
         val changelog = ApiV1.changelogText(body, "changelogMessage", required = true)!!
         val devNote = ApiV1.checkDevNote(ApiV1.text(body, "devNote", required = false))
         val category = ApiV1.enumValue<DeployCategory>(body, "category", required = true)!!
@@ -67,7 +67,7 @@ object ApiV1DeployRequestJson {
     /** Like [parseCreate], but everything is optional: missing fields keep the value of [existing]. */
     fun parseEdit(body: Map<String, Any?>, existing: DeployRequest): EditInput {
         ApiV1.rejectUnknown(body, CREATE_FIELDS)
-        if (body.isEmpty()) throw ApiRequestException(400, "EMPTY_BODY", "Nichts zu ändern. Erlaubt: ${CREATE_FIELDS.sorted().joinToString(", ")}")
+        if (body.isEmpty()) throw ApiRequestException(400, "EMPTY_BODY", "Nothing to change. Allowed: ${CREATE_FIELDS.sorted().joinToString(", ")}")
 
         val currentPaths = pathsOf(existing.filePaths)
         val paths = filePaths(body)?.let(::checkedPaths) ?: currentPaths
@@ -92,7 +92,7 @@ object ApiV1DeployRequestJson {
         val requested = ApiV1.enumValue<DeployTransferMode>(body, "transferMode", required = false) ?: return existing.transferMode
         requireApiTransferMode(requested)
         if (existing.transferMode == DeployTransferMode.DELETE_ONLY) {
-            throw ApiRequestException(409, "DELETE_ONLY_IN_BROWSER", "Den Modus einer Lösch-Anfrage bitte im Panel ändern.")
+            throw ApiRequestException(409, "DELETE_ONLY_IN_BROWSER", "Change the mode of a deletion request in the panel.")
         }
         return requested
     }
@@ -100,16 +100,16 @@ object ApiV1DeployRequestJson {
     private fun requireApiTransferMode(mode: DeployTransferMode) {
         if (mode !in API_TRANSFER_MODES) {
             throw ApiRequestException(400, "TRANSFER_MODE_NOT_ALLOWED",
-                "Über die API nur ${API_TRANSFER_MODES.joinToString(" oder ") { it.name }}. Löschen auf dem Live-Server bitte im Panel anlegen.")
+                "Only ${API_TRANSFER_MODES.joinToString(" or ") { it.name }} over the API. Create deletions on the live server in the panel.")
         }
     }
 
-    private fun filePaths(body: Map<String, Any?>): List<String>? = ApiV1.list(body, "filePaths", "Liste von Texten", '\n')
+    private fun filePaths(body: Map<String, Any?>): List<String>? = ApiV1.list(body, "filePaths", "must be a list of texts", '\n')
 
     private fun checkedPaths(paths: List<String>): List<String> {
-        if (paths.isEmpty()) throw ApiV1.invalid("filePaths", "mindestens ein Pfad")
-        if (paths.size > MAX_PATHS) throw ApiV1.invalid("filePaths", "höchstens $MAX_PATHS Pfade")
-        if (paths.size != paths.distinct().size) throw ApiV1.invalid("filePaths", "Pfade doppelt")
+        if (paths.isEmpty()) throw ApiV1.invalid("filePaths", "at least one path")
+        if (paths.size > MAX_PATHS) throw ApiV1.invalid("filePaths", "at most $MAX_PATHS paths")
+        if (paths.size != paths.distinct().size) throw ApiV1.invalid("filePaths", "contains a path twice")
         return paths
     }
 

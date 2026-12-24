@@ -201,6 +201,42 @@ Under **FiveM config → Crafting** you maintain the crafting system on two tabs
 Recipes whose category no longer exists are listed separately with a note: create the category or correct the
 recipe's category.
 
+## Live configuration { #live-config }
+
+Some scripts take whole blocks of settings (HUD layouts, merchants, bank …) straight from the game database instead of a file:
+**FiveM config → Live configuration** (`/fivem/config`). The page appears as soon as a script module uses it and you may
+edit one of its blocks; owners and admins see every block.
+
+- **Route per server.** Each block has a route per server: *File* (as before: generate, deploy request, restart)
+  or *Game database (live)*. Only admins switch it. Publishing works only on the database route.
+- **Test server:** *Publish* writes the panel's working state as a new revision. te_bridge tells the script right
+  away; it checks every value and takes the revision without a restart.
+- **Live server:** *Publish* takes exactly the revision last published to the chosen test server — what was tested
+  goes live, not what someone changed since.
+- **Rights:** the right of the block (e.g. managing garages) plus the right to transfer deploy requests to that kind
+  of server (test or live). Owners and admins may always.
+- **Emergency:** owners and admins may put the working state straight onto a live server. It has its own section
+  *Emergency (admins only)* below *Publish*, needs a reason and is marked as *Emergency* in the history and the audit
+  log.
+- **State:** *Counts* is the revision in force, *Taken by the resource* what the script really loaded. If it refused
+  a revision (an invalid value), the page shows why; the script keeps the previous one. Some scripts (te_hud,
+  te_crafting) take a revision without its invalid entries instead: the page then lists what was left out.
+- **History and rollback:** every publication stays with time, author and comment. *Roll back* publishes an older
+  revision again as a new one (not the one that applies already); *Back to the file* hands control back to the
+  script's own config file.
+- **Channel not set up:** if the game database of the chosen server lacks the tables of te_bridge, the page names them
+  instead of showing an empty list. Start te_bridge 1.2.0 or newer once on that server; it creates them.
+- **Scripts without a module** (e.g. the te_hud presets): their blocks appear as *Without module* as soon as the script
+  wrote one into the game database of the chosen server. You edit the content as JSON — the script checks every value
+  and keeps its previous revision if it refuses one. Revisions saved in game show as *Saved in game* with the admin who
+  saved them, and you can roll back to them. The right is the right to transfer deploy requests (test or live).
+- **JSON field:** it colours the content, numbers the lines and names the line and column of the first mistake while you
+  type; a click on the message goes there. *Format* indents the whole text without changing a value and can be undone.
+  **Tab** indents, **Shift**+**Tab** takes it back; press **Esc**, then **Tab**, to
+  leave the field with the keyboard. Content with a mistake is not sent.
+- **Changed meanwhile:** if someone published or saved in game after you loaded the page, the panel writes nothing
+  and asks you to reload; your change is not lost silently over a newer one.
+
 ## Raw Lua { #raw-lua data-rights="canEditItemRawLua admin" }
 
 Items, shops, buyback shops and garages have a field **Raw Lua (for special cases, mostly empty)**. It goes

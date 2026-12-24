@@ -35,20 +35,20 @@ class ApiV1ExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun handleUnreadable(e: HttpMessageNotReadableException, request: HttpServletRequest): ResponseEntity<Map<String, Any?>> {
         detail(request, "INVALID_JSON")
-        return ResponseEntity.status(400).body(ApiErrors.body("INVALID_JSON", "Der Rumpf ist kein gültiges JSON-Objekt."))
+        return ResponseEntity.status(400).body(ApiErrors.body("INVALID_JSON", "The body is not a valid JSON object."))
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException::class)
     fun handleTypeMismatch(e: MethodArgumentTypeMismatchException, request: HttpServletRequest): ResponseEntity<Map<String, Any?>> {
         detail(request, "INVALID_PARAMETER")
-        return ResponseEntity.status(400).body(ApiErrors.body("INVALID_PARAMETER", "Parameter „${e.name}“ hat den falschen Typ."))
+        return ResponseEntity.status(400).body(ApiErrors.body("INVALID_PARAMETER", "Parameter “${e.name}” has the wrong type."))
     }
 
     @ExceptionHandler(Exception::class)
     fun handleUnexpected(e: Exception, request: HttpServletRequest): ResponseEntity<Map<String, Any?>> {
         log.error("API v1: unexpected error: {}", e.message, e)
         detail(request, "INTERNAL_ERROR")
-        return ResponseEntity.status(422).body(ApiErrors.body("INTERNAL_ERROR", "Interner Fehler. Bitte dem Team melden."))
+        return ResponseEntity.status(422).body(ApiErrors.body("INTERNAL_ERROR", "Internal error. Please report it to the team."))
     }
 
     private fun detail(request: HttpServletRequest, code: String) =

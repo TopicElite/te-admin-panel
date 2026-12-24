@@ -20,6 +20,8 @@ import de.topicelite.admin_panel.discord.services.TicketService
 import de.topicelite.admin_panel.discord.services.TicketSystemConfigService
 import de.topicelite.admin_panel.discord.templates.DiscordTemplateService
 import de.topicelite.admin_panel.discord.templates.GameTextKind
+import de.topicelite.admin_panel.discord.texts.BotTexts
+import de.topicelite.admin_panel.i18n.StoredText
 import de.topicelite.admin_panel.entities.IngameReport
 import de.topicelite.admin_panel.entities.IngameReportPlayer
 import de.topicelite.admin_panel.entities.IngameReportShot
@@ -62,15 +64,16 @@ class IngameReportService(
     private val primaryServer: PrimaryServer,
     private val dataDir: PanelDataDir,
     private val templates: DiscordTemplateService,
+    private val bot: BotTexts,
 ) {
     /** Throws `DiscordUnavailableException` while the bot is not connected. */
     private val guild: Guild get() = discordGateway.requireGuild()
 
     private val logger = logger()
 
-    private val snapshotPost = IngameReportSnapshotPost(templates, mainConfig, userService, logger)
+    private val snapshotPost = IngameReportSnapshotPost(templates, mainConfig, userService, bot, logger)
 
-    private val imagePoster = IngameReportImagePoster(reportRepository, playerRepository, discordGateway, logger)
+    private val imagePoster = IngameReportImagePoster(reportRepository, playerRepository, discordGateway, bot, logger)
 
     @PreDestroy
     fun shutdown() { imagePoster.shutdown() }
@@ -90,7 +93,10 @@ class IngameReportService(
         )
     }
 
-    /** Reason for the log and message to the reporter. */
+    /**
+     * [reason] = stored token (`rejectReason`, shown in the reader's language), [message] = text for the
+     * reporter in the game, in the system language.
+     */
     private data class Refusal(val reason: String, val message: String)
 
     /** Like `TicketCommandService.createTicket`, in one transaction (lazy fields of `User` in `openTicket`). */
@@ -111,29 +117,29 @@ class IngameReportService(
         val cfg = ticketSystemConfigService.getConfig()
         val categoryId = cfg?.reportCategoryId
         if (cfg == null || categoryId == null)
-            return IngameReportCreateResult(false, "Reports sind gerade ausgeschaltet. Melde dich bitte über ein Discord-Ticket.")
-        IngameReportTexts.validateTopic(topic)?.let { return IngameReportCreateResult(false, it) }
+            return IngameReportCreateResult(false, bot.get("bot.reports.game.disabled"))
+        IngameReportTexts.validateTopic(topic, bot)?.let { return IngameReportCreateResult(false, it) }
         val reporter = reporterId
-            ?: return refuse(Refusal("ohne Discord-ID", "Ich finde dein Discord-Konto nicht. Starte FiveM mit geöffnetem Discord und versuch es erneut."))
+            ?: return refuse(Refusal(StoredText.of("activity.reports.reject.no-discord-id"), bot.get("bot.reports.game.no-discord-id")))
         reporterRefusal(reporter, cfg, now)?.let { return refuse(it) }
 
         val user = userService.getUserByDiscordIdLong(reporter)
-            ?: return refuse(Refusal("unbekannt im Panel", "Dein Discord-Konto ist dem Panel nicht bekannt. Melde dich bitte über ein Discord-Ticket."))
+            ?: return refuse(Refusal(StoredText.of("activity.reports.reject.unknown-in-panel"), bot.get("bot.reports.game.unknown-in-panel")))
         val member = if (discordGateway.canSend()) guild.getMemberById(reporter.value) else null
         if (discordGateway.canSend() && member == null)
-            return refuse(Refusal("nicht im Discord", "Ich finde dich nicht auf dem Discord-Server. Tritt ihm bei und versuch es erneut."))
+            return refuse(Refusal(StoredText.of("activity.reports.reject.not-in-discord"), bot.get("bot.reports.game.not-in-discord")))
 
         val report = snapshot(req, reporter, topic, now)
         if (report.players.none { it.reporter }) {
             // te_staff always includes the reporter; if missing, the snapshot is broken
-            return refuse(Refusal("Melder fehlt im Schnappschuss", "Der Report ließ sich nicht erstellen. Versuch es bitte erneut."))
+            return refuse(Refusal(StoredText.of("activity.reports.reject.reporter-missing"), bot.get("bot.reports.game.reporter-missing")))
         }
         reportRepository.save(report)
 
         if (!discordGateway.canSend()) {
             imagePoster.scheduleFlushes(report.id!!)
             return IngameReportCreateResult(true,
-                "Report #${report.id} wurde gespeichert. Ein Discord-Ticket öffnet dieser Server nicht.",
+                bot.get("bot.reports.game.saved", report.id.toString()),
                 reportId = report.id)
         }
         return openTicket(report, categoryId, reporter, member?.user?.name ?: user.username, user)
@@ -142,18 +148,18 @@ class IngameReportService(
     /** Checks by Discord ID, in fixed order: report ban, cooldown, hourly limit. */
     private fun reporterRefusal(reporter: DiscordId, cfg: TicketSystemConfig, now: LocalDateTime): Refusal? {
         if (blockRepository.findByDiscordId(reporter.value) != null)
-            return Refusal("Report-Verbot", "Du kannst aktuell keine Reports erstellen. Melde dich bitte über ein Discord-Ticket.")
+            return Refusal(StoredText.of("activity.reports.reject.banned"), bot.get("bot.reports.game.banned"))
 
         val cooldown = Duration.ofMinutes(cfg.reportCooldownMinutes.toLong())
         reportRepository.findFirstByReporterDiscordIdAndStatusInOrderByCreatedAtDesc(reporter.value, ACCEPTED)?.let { last ->
             val until = last.createdAt.plus(cooldown)
             if (until.isAfter(now)) {
                 val minutes = Duration.between(now, until).toMinutes() + 1
-                return Refusal("Abklingzeit", "Du kannst erst in $minutes ${if (minutes == 1L) "Minute" else "Minuten"} wieder einen Report erstellen.")
+                return Refusal(StoredText.of("activity.reports.reject.cooldown"), bot.get("bot.reports.game.cooldown", minutes))
             }
         }
         if (reportRepository.countByStatusInAndCreatedAtAfter(ACCEPTED, now.minusHours(1)) >= cfg.reportHourlyLimit)
-            return Refusal("Stundengrenze", "Gerade gehen sehr viele Reports ein. Versuch es in ein paar Minuten erneut oder öffne ein Discord-Ticket.")
+            return Refusal(StoredText.of("activity.reports.reject.hourly-limit"), bot.get("bot.reports.game.hourly-limit"))
         return null
     }
 
@@ -180,13 +186,13 @@ class IngameReportService(
 
     private fun openTicket(report: IngameReport, categoryId: Long, reporter: DiscordId, openerName: String, user: User): IngameReportCreateResult {
         val category = runCatching { ticketCategoryService.getById(categoryId) }.getOrNull()
-            ?: return failTicket(report, "Kategorie $categoryId fehlt")
+            ?: return failTicket(report, StoredText.of("activity.reports.reject.category-missing", categoryId.toString()))
         var ticketError: String? = null
         val opened = ticketCommandService.openTicket(
             TicketOpener.of(reporter, openerName),
             category, user, openingAnswers(report, category),
         ) { ticketError = it }
-            ?: return failTicket(report, ticketError ?: "Ticket nicht angelegt")
+            ?: return failTicket(report, ticketError ?: StoredText.of("activity.reports.reject.ticket-not-created"))
 
         report.status = IngameReportStatus.TICKET
         report.ticketId = opened.ticket.id
@@ -202,19 +208,20 @@ class IngameReportService(
 
         val number = opened.ticket.number.toString().padStart(TICKET_NUMBER_DIGITS, '0')
         return IngameReportCreateResult(true,
-            "Ticket #$number wurde eröffnet. Alle Spieler in der Nähe wurden mit an den Support gemeldet.",
+            bot.get("bot.reports.game.ticket-opened", number),
             reportId = report.id, ticketNumber = opened.ticket.number)
     }
 
+    /** [reason] = token or the plain error of the ticket opening; stored as is, shown to the player in the system language. */
     private fun failTicket(report: IngameReport, reason: String): IngameReportCreateResult {
         report.status = IngameReportStatus.TICKET_FAILED
         report.rejectReason = IngameReportTexts.plain(reason).take(REJECT_REASON_MAX)
         reportRepository.save(report)
         imagePoster.scheduleFlushes(report.id!!)
         logger.warn("Report #{}: ticket not opened: {}", report.id, reason)
+        val shown = IngameReportTexts.plain(StoredText.resolve(reason) { bot.get(it) }.orEmpty())
         return IngameReportCreateResult(true,
-            "Dein Report #${report.id} ist gespeichert, aber das Ticket ließ sich gerade nicht eröffnen. " +
-                "Das Team sieht ihn trotzdem. ${IngameReportTexts.plain(reason)}".trim(),
+            bot.get("bot.reports.game.ticket-failed", report.id.toString(), shown).trim(),
             reportId = report.id)
     }
 
@@ -241,9 +248,9 @@ class IngameReportService(
     private fun openingAnswers(report: IngameReport, category: TicketCategory): List<TicketFormAnswer> {
         fun field(label: String, order: Int) = TicketModalField(category = category, label = label, style = ModalFieldStyle.PARAGRAPH, sortOrder = order)
         return listOf(
-            TicketFormAnswer(field("Thema", 0), report.topic),
-            TicketFormAnswer(field("Zeitpunkt", 1), "${SystemTime.format(report.createdAt, IngameReportTexts.TIME_PATTERN)} · ${IngameReportTexts.serverLabel(report.server)}"),
-            TicketFormAnswer(field("Spieler in der Nähe", 2), "Alle Spieler in der Nähe wurden mit an den Support gemeldet."),
+            TicketFormAnswer(field(bot.get("bot.reports.answer.topic"), 0), report.topic),
+            TicketFormAnswer(field(bot.get("bot.reports.answer.time"), 1), "${SystemTime.format(report.createdAt, IngameReportTexts.TIME_PATTERN)} · ${IngameReportTexts.serverLabel(report.server, bot)}"),
+            TicketFormAnswer(field(bot.get("bot.reports.answer.nearby"), 2), bot.get("bot.reports.answer.nearby.value")),
         )
     }
 
@@ -251,11 +258,11 @@ class IngameReportService(
     data class ShotResult(val status: Int, val message: String)
 
     fun receiveScreenshot(reportId: Long, req: IngameReportScreenshotRequest): ShotResult {
-        val report = reportRepository.findById(reportId).orElse(null) ?: return ShotResult(404, "Report unbekannt")
-        if (report.status == IngameReportStatus.REJECTED) return ShotResult(409, "Report abgelehnt")
-        if (report.imagesFinalAt != null) return ShotResult(410, "zu spät, Bilder sind abgeschlossen")
-        val player = playerRepository.findByReportIdAndServerId(reportId, req.serverId) ?: return ShotResult(404, "Spieler nicht im Report")
-        if (player.screenshotStatus != IngameReportShot.PENDING) return ShotResult(409, "Bild schon erhalten")
+        val report = reportRepository.findById(reportId).orElse(null) ?: return ShotResult(404, "unknown report")
+        if (report.status == IngameReportStatus.REJECTED) return ShotResult(409, "report rejected")
+        if (report.imagesFinalAt != null) return ShotResult(410, "too late, images are closed")
+        val player = playerRepository.findByReportIdAndServerId(reportId, req.serverId) ?: return ShotResult(404, "player not in the report")
+        if (player.screenshotStatus != IngameReportShot.PENDING) return ShotResult(409, "image already received")
 
         val image = req.image
         val result = if (image.isNullOrBlank()) recordFailure(player, req.error) else store(reportId, player, image)
@@ -266,17 +273,17 @@ class IngameReportService(
     private fun recordFailure(player: IngameReportPlayer, error: String?): ShotResult {
         player.screenshotStatus = if (error == "timeout") IngameReportShot.TIMEOUT else IngameReportShot.FAILED
         playerRepository.save(player)
-        return ShotResult(HTTP_OK, "Fehlschlag vermerkt")
+        return ShotResult(HTTP_OK, "failure recorded")
     }
 
     private fun store(reportId: Long, player: IngameReportPlayer, image: String): ShotResult {
         val bytes = try {
             Base64.getMimeDecoder().decode(image.substringAfter("base64,"))
         } catch (e: IllegalArgumentException) {
-            return ShotResult(400, "kein gültiges Base64")
+            return ShotResult(400, "not valid Base64")
         }
-        if (bytes.size > MAX_IMAGE_BYTES) return ShotResult(413, "Bild zu groß (${bytes.size} Bytes)")
-        val ext = IngameReportImageFormat.extensionOf(bytes) ?: return ShotResult(415, "kein JPEG/PNG/WebP")
+        if (bytes.size > MAX_IMAGE_BYTES) return ShotResult(413, "image too large (${bytes.size} bytes)")
+        val ext = IngameReportImageFormat.extensionOf(bytes) ?: return ShotResult(415, "not a JPEG/PNG/WebP")
         val file = imageRoot.resolve(reportId.toString()).resolve("${player.serverId}.$ext")
         Files.createDirectories(file.parent)
         Files.write(file, bytes)
@@ -284,7 +291,7 @@ class IngameReportService(
         player.screenshotPath = file.toString()
         player.screenshotBytes = bytes.size
         playerRepository.save(player)
-        return ShotResult(HTTP_OK, "Bild gespeichert")
+        return ShotResult(HTTP_OK, "image stored")
     }
 
     companion object {

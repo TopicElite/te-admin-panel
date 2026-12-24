@@ -24,22 +24,29 @@ local function principalOf(discordId)
     return "identifier.discord:" .. discordId
 end
 
+-- Every change of a principal or an ACE: the chat suggestions of te_bridge depend on them and FXServer reports none.
+-- te_bridge answers a burst once; an older one has no such export.
+local function setRight(command)
+    ExecuteCommand(command)
+    pcall(function() Bridge:refreshCommandHelp() end)
+end
+
 local Ace = {}
 
 function Ace.addGroup(discordId, group)
-    ExecuteCommand("add_principal " .. principalOf(discordId) .. " group." .. group)
+    setRight("add_principal " .. principalOf(discordId) .. " group." .. group)
 end
 
 function Ace.removeGroup(discordId, group)
-    ExecuteCommand("remove_principal " .. principalOf(discordId) .. " group." .. group)
+    setRight("remove_principal " .. principalOf(discordId) .. " group." .. group)
 end
 
 function Ace.add(discordId, ace, value)
-    ExecuteCommand("add_ace " .. principalOf(discordId) .. " " .. ace .. " " .. value)
+    setRight("add_ace " .. principalOf(discordId) .. " " .. ace .. " " .. value)
 end
 
 function Ace.remove(discordId, ace, value)
-    ExecuteCommand("remove_ace " .. principalOf(discordId) .. " " .. ace .. " " .. value)
+    setRight("remove_ace " .. principalOf(discordId) .. " " .. ace .. " " .. value)
 end
 
 -- Only valid entries are kept: what is dropped here is neither set nor remembered in assignedPerms (and so never
@@ -135,7 +142,7 @@ function applyPermissionsForPlayer(playerId)
         local newGroups = data.groups or {}
         local newAces   = data.aces   or {}
         applyPermDiff(discordId, playerId, newGroups, newAces)
-        consolePrint("[Perms] updated discord:%s | groups: %s | single ACEs: %d", discordId, joinedOrNone(newGroups), #newAces)
+        debugPrint("[Perms] updated discord:%s | groups: %s | single ACEs: %d", discordId, joinedOrNone(newGroups), #newAces)
     end)
 end
 
@@ -145,7 +152,7 @@ end
 function resolveGroupForPlayer(playerId, charIdentifier, callback)
     local discordId = getDiscordId(playerId)
     if not discordId then
-        errorPrint("[Perms] resolveGroup: no Discord ID for player %s", tostring(playerId))
+        debugPrint("[Perms] resolveGroup: no Discord ID for player %s", tostring(playerId))
         callback(nil)
         return
     end
@@ -158,7 +165,7 @@ function resolveGroupForPlayer(playerId, charIdentifier, callback)
             return
         end
         applyPermDiff(discordId, playerId, data.groups, data.aces)
-        consolePrint("[Perms] group resolved for discord:%s | primary: %s | groups: %s | ACEs: %d",
+        debugPrint("[Perms] group resolved for discord:%s | primary: %s | groups: %s | ACEs: %d",
             discordId, data.group, joinedOrNone(data.groups or {}), #(data.aces or {}))
         callback(data.group)
     end)
@@ -223,7 +230,7 @@ function removePermissionsForPlayer(playerId)
     local existing = assignedPerms[discordId]
     if existing then
         removeAll(discordId, existing.groups, existing.aces, 'disconnect')
-        consolePrint("[Perms] every right removed on disconnect for discord:%s | groups: %d | ACEs: %d",
+        debugPrint("[Perms] every right removed on disconnect for discord:%s | groups: %d | ACEs: %d",
             discordId, #(existing.groups or {}), #(existing.aces or {}))
     else
         debugPrint("[Perms] no stored rights for discord:%s on disconnect", discordId)
@@ -302,7 +309,7 @@ function applyDiffForPlayer(discordId, body)
 
     local playerId = (assignedPerms[discordId] or {}).playerId
     assignedPerms[discordId] = { groups = existing.groups, aces = existing.aces, playerId = playerId }
-    consolePrint("[Perms] diff applied for discord:%s | groups: %s | ACEs: %d",
+    debugPrint("[Perms] diff applied for discord:%s | groups: %s | ACEs: %d",
         discordId, joinedOrNone(existing.groups), #existing.aces)
 end
 
@@ -315,7 +322,7 @@ local function applyCharPermsToDiscord(discordId, charIdentifier, data)
     -- the same filter removeCharPermissionsForPlayer applies on logout
     for _, g in ipairs(filterGroups(data.groups, charIdentifier)) do Ace.addGroup(discordId, g) end
     for _, a in ipairs(filterAces(data.aces, charIdentifier)) do Ace.add(discordId, a.ace, a.value) end
-    consolePrint("[CharPerms] character rights set for %s (discord:%s) | groups: %d | ACEs: %d",
+    debugPrint("[CharPerms] character rights set for %s (discord:%s) | groups: %d | ACEs: %d",
         charIdentifier, discordId, #(data.groups or {}), #(data.aces or {}))
 end
 
@@ -352,7 +359,7 @@ function removeCharPermissionsForPlayer(playerId)
     local data = discordId and charPermCache[charIdentifier]
     if data then
         removeAll(discordId, data.groups, data.aces, 'character logout')
-        consolePrint("[CharPerms] character rights removed for %s (discord:%s)", charIdentifier, discordId)
+        debugPrint("[CharPerms] character rights removed for %s (discord:%s)", charIdentifier, discordId)
     end
     activePlayerChar[playerId] = nil
 end
@@ -438,11 +445,11 @@ local function applyGroup(group)
     -- the default group itself has no inheritsFrom, otherwise add_principal group.user group.user
     local parent = group.inheritsFrom
     if parent ~= groupName and validGroup(parent) then
-        ExecuteCommand("add_principal group." .. groupName .. " group." .. parent)
+        setRight("add_principal group." .. groupName .. " group." .. parent)
         debugPrint("[Startup]   + group.%s inherits from group.%s", groupName, parent)
     end
     for _, a in ipairs(filterAces(group.aces, 'group.' .. groupName)) do
-        ExecuteCommand("add_ace group." .. groupName .. " " .. a.ace .. " " .. a.value)
+        setRight("add_ace group." .. groupName .. " " .. a.ace .. " " .. a.value)
     end
     return true
 end
@@ -451,7 +458,7 @@ local function applyGroupSync(tryCount)
     Bridge:fetchGroupSync(function(groups)
         if not groups then
             if tryCount < STARTUP_MAX_TRIES then
-                errorPrint("[Startup] group sync failed (try %d/%d), next try in %ds",
+                debugPrint("[Startup] group sync failed (try %d/%d), next try in %ds",
                     tryCount, STARTUP_MAX_TRIES, STARTUP_RETRY_MS / 1000)
                 Citizen.SetTimeout(STARTUP_RETRY_MS, function() applyGroupSync(tryCount + 1) end)
             else
@@ -470,7 +477,7 @@ local function applyGroupSync(tryCount)
 
         local players = GetPlayers()
         if #players > 0 then
-            consolePrint("[Startup] reloading the rights of %d players online", #players)
+            debugPrint("[Startup] reloading the rights of %d players online", #players)
             for _, pid in ipairs(players) do applyPermissionsForPlayer(tonumber(pid)) end
         end
     end)

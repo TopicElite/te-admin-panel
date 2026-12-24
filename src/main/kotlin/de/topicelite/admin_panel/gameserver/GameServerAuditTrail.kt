@@ -94,6 +94,8 @@ class GameServerAuditTrail(private val repository: PanelAuditEntryRepository) {
             "gameDbTimeZone" to { it.gameDbTimeZone },
             "bridgeUrl" to { it.bridgeUrl },
             "bridgeAllowedSources" to { it.bridgeAllowedSources },
+            "enforceBans" to { it.enforceBans.toString() },
+            "recordTeamActions" to { it.recordTeamActions.toString() },
         )
     }
 }

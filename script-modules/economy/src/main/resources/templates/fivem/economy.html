@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{economy.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+    <main class="container" id="content">
+        <div th:if="${success}" class="success-banner"><span class="icon">&#10003;</span><span th:text="${success}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+        <div th:if="${error}" class="error-banner"><span class="icon">&#9888;</span><span th:text="${error}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+
+        <div class="page-header">
+            <h1><th:block th:text="#{economy.title}">Preiskatalog</th:block> (te_economy)</h1>
+            <p class="page-desc" th:text="#{economy.intro}">Preise und Kategorie-Multiplikatoren von te_economy.</p>
+        </div>
+
+        <!-- One catalogue per game database: the panel picks the server, it keeps no copy of its own. -->
+        <form method="get" th:action="@{/fivem/economy}" class="panel-card" th:if="${!#lists.isEmpty(servers)}">
+            <div class="panel-card__body filter-bar filter-bar--flush">
+                <div class="form-group">
+                    <label for="eco-server" class="form-label" th:text="#{economy.server}">Server</label>
+                    <select id="eco-server" name="server" class="form-input">
+                        <option th:each="s : ${servers}" th:value="${s.key}" th:text="${s.name}" th:selected="${selected != null and s.key == selected.key}"></option>
+                    </select>
+                </div>
+                <input type="hidden" name="tab" th:value="${tab}"/>
+                <button type="submit" class="btn" th:text="#{economy.server.show}">Anzeigen</button>
+            </div>
+        </form>
+        <div th:if="${#lists.isEmpty(servers)}" class="error-banner"><span class="icon">&#9888;</span><span th:text="#{economy.error.no-database}">Kein Server mit Game-DB.</span></div>
+
+        <!-- Resource detection (ScriptResources): te_economy not running on the main server. -->
+        <div class="panel-card" th:if="${resourceState != 'RUNNING'}" role="status">
+            <div class="panel-card__head panel-card__head--block"><h2 class="t-h3" th:text="#{economy.resource.title}">te_economy läuft auf dem Hauptserver nicht</h2></div>
+            <div class="panel-card__body">
+                <p th:if="${resourceState == 'NOT_RUNNING'}" style="margin:0 0 8px;" th:text="#{economy.resource.not-running}">te_bridge meldet te_economy als nicht gestartet.</p>
+                <p th:if="${resourceState == 'UNKNOWN'}" style="margin:0 0 8px;"><th:block th:text="#{economy.resource.unknown}">te_bridge hat den Zustand von te_economy noch nicht gemeldet.</th:block>
+                    <!-- Only for those who can open the settings: the others cannot follow the hint. -->
+                    <th:block th:if="${mayOpenSettings}" th:text="#{economy.resource.unknown.settings}">„Verbindung testen“ unter Einstellungen → Server holt die Meldung.</th:block></p>
+                <p class="text-hint" style="margin:0;"><th:block th:text="#{economy.resource.setup.before}">Einrichten:</th:block> <code>ensure te_economy</code> <th:block th:text="#{economy.resource.setup.after}">nach te_bridge in der server.cfg.</th:block></p>
+            </div>
+        </div>
+
+        <div th:if="${view != null and view.problem != null}" class="panel-card" role="status">
+            <div class="panel-card__head panel-card__head--block"><h2 class="t-h3" th:text="#{economy.not-set-up}">Kein Preiskatalog auf diesem Server</h2></div>
+            <div class="panel-card__body">
+                <p style="margin:0 0 8px;" th:text="${@panelMessages.get(view.problem)}"></p>
+                <p class="text-hint" style="margin:0;" th:text="#{economy.not-set-up.hint}">te_economy legt seine Tabellen beim ersten Start selbst an.</p>
+            </div>
+        </div>
+
+        <th:block th:if="${view != null and view.catalog != null}" th:with="catalog=${view.catalog}">
+        <p class="text-hint">
+            <th:block th:text="#{economy.revision.current(${catalog.revision.revision})}">Revision 0</th:block>
+            <th:block th:if="${catalog.revision.at != null}" th:text="'· ' + ${#times.format(catalog.revision.at, #messages.msg('format.date-time'))}"></th:block>
+            <th:block th:if="${catalog.revision.author != null}" th:text="'· ' + ${catalog.revision.author}"></th:block>
+            <th:block th:if="${!#strings.isEmpty(catalog.revision.comment)}" th:text="'· ' + #{economy.revision.comment(${catalog.revision.comment})}"></th:block>
+        </p>
+
+        <nav class="fivem-tabs" th:aria-label="#{economy.tabs}">
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/economy(server=${selected.key}, tab='entries')}" th:classappend="${tab == 'entries'} ? 'active'" th:attr="aria-current=${tab == 'entries'} ? 'page' : null" th:text="#{economy.tab.entries}">Preise</a>
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/economy(server=${selected.key}, tab='categories')}" th:classappend="${tab == 'categories'} ? 'active'" th:attr="aria-current=${tab == 'categories'} ? 'page' : null" th:text="#{economy.tab.categories}">Kategorien</a>
+            <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/economy(server=${selected.key}, tab='revisions')}" th:classappend="${tab == 'revisions'} ? 'active'" th:attr="aria-current=${tab == 'revisions'} ? 'page' : null" th:text="#{economy.tab.revisions}">Revisionen</a>
+        </nav>
+
+        <!-- ═════ Entries ═════ -->
+        <th:block th:if="${tab == 'entries'}">
+            <form method="get" th:action="@{/fivem/economy}" class="panel-card">
+                <div class="panel-card__body filter-bar filter-bar--flush">
+                    <input type="hidden" name="server" th:value="${selected.key}"/>
+                    <input type="hidden" name="tab" value="entries"/>
+                    <div class="form-group">
+                        <label for="eco-category" class="form-label" th:text="#{economy.col.category}">Kategorie</label>
+                        <select id="eco-category" name="category" class="form-input">
+                            <option value="" th:text="#{economy.filter.all}">Alle</option>
+                            <option th:each="c : ${categoryKeys}" th:value="${c}" th:text="${c}" th:selected="${c == filter.category}"></option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="eco-resource" class="form-label" th:text="#{economy.col.resource}">Resource</label>
+                        <select id="eco-resource" name="resource" class="form-input">
+                            <option value="" th:text="#{economy.filter.all}">Alle</option>
+                            <option th:each="r : ${resources}" th:value="${r}" th:text="${r}" th:selected="${r == filter.resource}"></option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="eco-show" class="form-label" th:text="#{economy.filter.show}">Zeigen</label>
+                        <select id="eco-show" name="show" class="form-input">
+                            <option value="all" th:selected="${filter.show == 'all'}" th:text="#{economy.filter.show.all}">Alle</option>
+                            <option value="own" th:selected="${filter.show == 'own'}" th:text="#{economy.filter.show.own}">Mit eigenem Preis</option>
+                            <option value="seed" th:selected="${filter.show == 'seed'}" th:text="#{economy.filter.show.seed}">Nur Startwert</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="eco-q" class="form-label" th:text="#{economy.filter.key}">Schlüssel oder Name</label>
+                        <input id="eco-q" type="search" name="q" class="form-input" th:value="${filter.query}" style="width:240px;"/>
+                    </div>
+                    <div class="filter-bar__actions">
+                    <button type="submit" class="btn" th:text="#{economy.filter.apply}">Filtern</button>
+                    <a th:if="${filter.active}" class="btn" th:href="@{/fivem/economy(server=${selected.key}, tab='entries')}" th:text="#{economy.filter.reset}">Zurücksetzen</a>
+                    </div>
+                </div>
+            </form>
+            <p class="text-hint" th:text="#{economy.entries.count(${entries.size()}, ${entryCount})}">0 von 0 Einträgen</p>
+            <div th:if="${entryCount == 0}" class="info-box" th:text="#{economy.entries.empty}">Noch keine Einträge.</div>
+            <div class="panel-card" th:if="${!#lists.isEmpty(entries)}" style="overflow-x:auto;">
+                <table class="user-table" style="width:100%;">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{economy.col.key}">Schlüssel</th>
+                            <th scope="col" th:text="#{economy.col.label}">Name</th>
+                            <th scope="col" th:text="#{economy.col.category}">Kategorie</th>
+                            <th scope="col" th:text="#{economy.col.resource}">Resource</th>
+                            <th scope="col" class="te-num--right" th:text="#{economy.col.seed}">Startwert</th>
+                            <th scope="col" class="te-num--right" th:text="#{economy.col.own}">Eigener Preis</th>
+                            <th scope="col" class="te-num--right" th:text="#{economy.col.effective}">Im Spiel</th>
+                            <th scope="col" th:text="#{economy.col.range}">Bereich</th>
+                            <th scope="col"><span class="sr-only" th:text="#{economy.col.actions}">Aktionen</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="e : ${entries}">
+                            <td style="font-family:monospace;" th:text="${e.key}"></td>
+                            <td th:text="${e.label}"></td>
+                            <td th:text="${e.categoryKey}"></td>
+                            <td th:text="${e.resource}"></td>
+                            <td class="te-num te-num--right">
+                                <th:block th:if="${e.seed != null}" th:text="${@economyFormat.amount(e.seed.value, e.unit)}"></th:block>
+                                <span th:if="${e.seed == null}" class="status-badge warning" th:title="#{economy.no-seed.hint}" th:text="#{economy.no-seed}">ohne Startwert</span>
+                            </td>
+                            <td class="te-num te-num--right" th:text="${@economyFormat.amount(e.price?.value, e.unit)}"></td>
+                            <td class="te-num te-num--right"><b th:text="${@economyFormat.amount(e.effective, e.unit)}"></b>
+                                <span class="t-muted" th:text="${units[e.unit] != null} ? #{${units[e.unit].labelKey}} : ${e.unit}"></span></td>
+                            <td class="t-muted" th:text="${@economyFormat.range(e.min, e.max, e.unit)}"></td>
+                            <td><a class="btn btn-sm" th:href="@{/fivem/economy/entry(server=${selected.key}, key=${e.key})}" th:text="${canEdit} ? #{economy.edit} : #{economy.details}">Bearbeiten</a></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </th:block>
+
+        <!-- ═════ Categories ═════ -->
+        <th:block th:if="${tab == 'categories'}">
+            <p class="text-hint" th:text="#{economy.categories.hint}">Der Multiplikator gilt für alle Geldpreise der Kategorie.</p>
+            <div th:if="${#lists.isEmpty(catalog.categories)}" class="info-box" th:text="#{economy.categories.empty}">Noch keine Kategorien.</div>
+            <div class="panel-card" th:if="${!#lists.isEmpty(catalog.categories)}" style="overflow-x:auto;">
+                <table class="user-table" style="width:100%;">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{economy.col.category}">Kategorie</th>
+                            <th scope="col" th:text="#{economy.col.label}">Name</th>
+                            <th scope="col" class="te-num--right" th:text="#{economy.col.entries}">Einträge</th>
+                            <th scope="col" th:text="#{economy.col.range}">Bereich</th>
+                            <th scope="col" th:text="#{economy.col.multiplier}">Multiplikator</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="c : ${catalog.categories}">
+                            <td style="font-family:monospace;" th:text="${c.key}"></td>
+                            <td th:text="${c.label}"></td>
+                            <td class="te-num te-num--right" th:text="${entriesPerCategory[c.key] ?: 0}"></td>
+                            <td class="t-muted" th:text="${@economyFormat.range(c.minMultiplier, c.maxMultiplier, null)}"></td>
+                            <td>
+                                <span th:unless="${canEdit}" class="te-num" th:text="'× ' + ${@economyFormat.number(c.multiplier)}"></span>
+                                <form th:if="${canEdit}" th:action="@{/fivem/economy/category}" method="post" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"
+                                      th:with="again=${typed != null and typed.matches('category', c.key)}">
+                                    <input type="hidden" name="base" th:value="${again and typed.base != null} ? ${typed.base} : ${catalog.revision.revision}"/>
+                                    <input type="hidden" name="server" th:value="${selected.key}"/>
+                                    <input type="hidden" name="category" th:value="${c.key}"/>
+                                    <input type="text" inputmode="decimal" name="multiplier" class="form-input" style="width:90px;" required
+                                           th:value="${again} ? ${typed.value} : ${@economyFormat.num(c.multiplier)}"
+                                           th:aria-label="#{economy.multiplier.label(${c.key})}"/>
+                                    <input type="text" name="comment" th:value="${again} ? ${typed.comment}" class="form-input" style="width:220px;" required minlength="3" maxlength="255"
+                                           th:placeholder="#{economy.comment.placeholder}" th:aria-label="#{economy.comment}"/>
+                                    <button type="submit" class="btn btn-sm btn-primary" th:text="#{economy.save}">Speichern</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </th:block>
+
+        <!-- ═════ Revisions ═════ -->
+        <th:block th:if="${tab == 'revisions'}">
+            <p class="text-hint" th:text="#{economy.revisions.hint}">Jede Änderung ist eine Revision, egal ob im Spiel, in der Konsole oder hier.</p>
+            <div th:if="${#lists.isEmpty(view.revisions)}" class="info-box" th:text="#{economy.revisions.empty}">Noch keine Revisionen.</div>
+            <div class="panel-card" th:if="${!#lists.isEmpty(view.revisions)}" style="overflow-x:auto;">
+                <table class="user-table" style="width:100%;">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{economy.col.revision}">Revision</th>
+                            <th scope="col" th:text="#{economy.col.time}">Zeit</th>
+                            <th scope="col" th:text="#{economy.col.author}">Von</th>
+                            <th scope="col" th:text="#{economy.col.comment}">Kommentar</th>
+                            <th scope="col" th:text="#{economy.col.changes}">Änderungen</th>
+                            <th scope="col" th:if="${canEdit}"><span class="sr-only" th:text="#{economy.col.actions}">Aktionen</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="r : ${view.revisions}" th:with="changes=${view.changes[r.revision]}">
+                            <td class="te-num"><b th:text="${r.revision}"></b>
+                                <span th:if="${r.rollbackOf != null}" class="status-badge" th:text="#{economy.revision.rollback-of(${r.rollbackOf})}">Rollback auf 3</span></td>
+                            <td th:text="${r.at != null} ? ${#times.format(r.at, #messages.msg('format.date-time'))} : '–'"></td>
+                            <td th:text="${r.author}"></td>
+                            <td th:text="${r.comment}"></td>
+                            <td>
+                                <details th:if="${changes != null}">
+                                    <summary th:text="#{economy.revision.changes(${changes.size()})}">1 Wert</summary>
+                                    <ul style="margin:6px 0 0;padding-left:18px;">
+                                        <li th:each="c : ${changes}" style="font-family:monospace;">
+                                            <th:block th:text="${c.kind.code == 'multiplier'} ? #{economy.change.multiplier(${c.key})} : ${c.key}"></th:block>:
+                                            <th:block th:text="${c.oldValue != null} ? ${c.kind.code == 'multiplier' ? @economyFormat.number(c.oldValue) : @economyFormat.amount(c.oldValue, unitOf[c.key])} : #{economy.change.seed}"></th:block>
+                                            →
+                                            <th:block th:text="${c.newValue != null} ? ${c.kind.code == 'multiplier' ? @economyFormat.number(c.newValue) : @economyFormat.amount(c.newValue, unitOf[c.key])} : #{economy.change.seed}"></th:block>
+                                        </li>
+                                    </ul>
+                                </details>
+                            </td>
+                            <td th:if="${canEdit}">
+                                <form th:if="${r.revision < catalog.revision.revision}" th:action="@{/fivem/economy/rollback}" method="post" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"
+                                      th:with="again=${typed != null and typed.matches('rollback', r.revision)}"
+                                      th:data-te-confirm-title="#{economy.rollback.title}" th:data-te-confirm-label="#{economy.rollback}"
+                                      th:data-te-confirm="#{economy.rollback.confirm(${r.revision})}">
+                                    <input type="hidden" name="server" th:value="${selected.key}"/>
+                                    <input type="hidden" name="revision" th:value="${r.revision}"/>
+                                    <input type="hidden" name="base" th:value="${again and typed.base != null} ? ${typed.base} : ${catalog.revision.revision}"/>
+                                    <input type="text" name="comment" class="form-input" style="width:200px;" required minlength="3" maxlength="255"
+                                           th:value="${again} ? ${typed.comment} : #{economy.rollback.comment(${r.revision})}" th:aria-label="#{economy.comment}"/>
+                                    <button type="submit" class="btn btn-sm" th:text="#{economy.rollback}">Zurückrollen</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </th:block>
+        </th:block>
+    </main>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

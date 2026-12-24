@@ -1,0 +1,709 @@
+<!doctype html>
+<!-- ============================================================================
+     TE UI 5 - PREVIEW PAGE (preview.html)
+     Source of TE UI 5 lives in te_bridge/ui. This page is NOT copied into
+     resources by scripts/sync-te-ui.sh; it shows the source.
+
+     Open by double click (file://). No network, no build. Every switch in the
+     bar goes through TEUI.theme(), exactly like a NUI page in the game.
+     URL parameters set the switches, e.g.
+       preview.html?accent=green&corners=rounded&motion=reduced&lang=de
+       accent=slate|green|<6 hex digits>  font=fira|dm-sans  corners=sharp|rounded
+       motion=normal|reduced|off  glow=off|on  surface=opaque|translucent
+       scale=0.75…1.5  logo=none|sample  currency=USD|EUR|…  numberLocale=de-DE|…
+       scene=night|day  lang=en|de
+     Preview-only files live in preview/.
+     ============================================================================ -->
+<html lang="en" data-scene="night">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TE UI 5 – Preview</title>
+<link rel="stylesheet" href="te-fonts.css">
+<link rel="stylesheet" href="te-tokens.css">
+<link rel="stylesheet" href="te-ui.css">
+<link rel="stylesheet" href="preview/preview.css">
+</head>
+<body class="te te-page">
+<a class="pv-skip" href="#main" data-de="Zum Inhalt springen">Skip to content</a>
+<div class="pv-scene" aria-hidden="true"></div>
+
+<!-- ================================================================ CONTROL BAR -->
+<header class="pv-bar" id="pv-bar">
+  <div class="pv-bar__brand">
+    <img class="te-logo" data-te-logo alt="Logo" hidden>
+    <span class="te-mark te-mark--accent" data-icon="node" aria-hidden="true"></span>
+    <div>
+      <h1 class="te-h3">TE UI 5 · <span data-de="Vorschau">Preview</span></h1>
+      <p class="te-meta" style="margin:0" data-de="Alle Schalter laufen über TEUI.theme() · Bezug 1920×1080">All switches go through TEUI.theme() · reference 1920×1080</p>
+    </div>
+  </div>
+
+  <div class="pv-ctl" role="group" aria-labelledby="l-accent">
+    <span class="pv-ctl__label" id="l-accent" data-de="Akzent">Accent</span>
+    <div class="pv-row">
+      <div class="te-segment">
+        <button type="button" data-set="accentPreset" data-val="slate" data-de="Schiefer">Slate</button>
+        <button type="button" data-set="accentPreset" data-val="green" data-de="Grün">Green</button>
+        <button type="button" data-set="accentPreset" data-val="free" data-de="Frei">Custom</button>
+      </div>
+      <input type="color" class="pv-color" id="pv-accent-free" value="#d4844a" aria-label="Custom accent colour" data-de-attr="aria-label:Freie Akzentfarbe">
+    </div>
+    <span class="pv-out" id="pv-contrast" aria-live="polite"></span>
+  </div>
+
+  <div class="pv-ctl" role="group" aria-labelledby="l-font">
+    <span class="pv-ctl__label" id="l-font" data-de="Schrift">Font</span>
+    <div class="te-segment">
+      <button type="button" data-set="font" data-val="fira">Fira</button>
+      <button type="button" data-set="font" data-val="dm-sans">DM Sans</button>
+    </div>
+  </div>
+
+  <div class="pv-ctl" role="group" aria-labelledby="l-corners">
+    <span class="pv-ctl__label" id="l-corners" data-de="Ecken">Corners</span>
+    <div class="te-segment">
+      <button type="button" data-set="corners" data-val="sharp" data-de="scharf">sharp</button>
+      <button type="button" data-set="corners" data-val="rounded" data-de="rund">rounded</button>
+    </div>
+  </div>
+
+  <div class="pv-ctl" role="group" aria-labelledby="l-motion">
+    <span class="pv-ctl__label" id="l-motion" data-de="Bewegung">Motion</span>
+    <div class="te-segment">
+      <button type="button" data-set="motion" data-val="normal">normal</button>
+      <button type="button" data-set="motion" data-val="reduced" data-de="reduziert">reduced</button>
+      <button type="button" data-set="motion" data-val="off" data-de="aus">off</button>
+    </div>
+  </div>
+
+  <div class="pv-ctl" role="group" aria-labelledby="l-glow">
+    <span class="pv-ctl__label" id="l-glow">Glow</span>
+    <div class="te-segment">
+      <button type="button" data-set="glow" data-val="off" data-de="aus">off</button>
+      <button type="button" data-set="glow" data-val="on" data-de="an">on</button>
+    </div>
+  </div>
+
+  <div class="pv-ctl" role="group" aria-labelledby="l-surface">
+    <span class="pv-ctl__label" id="l-surface" data-de="Flächen">Surfaces</span>
+    <div class="te-segment">
+      <button type="button" data-set="surface" data-val="opaque" data-de="deckend">opaque</button>
+      <button type="button" data-set="surface" data-val="translucent" data-de="durchscheinend">translucent</button>
+    </div>
+  </div>
+
+  <div class="pv-ctl">
+    <label class="pv-ctl__label" for="pv-scale" data-de="Skalierung">Scale</label>
+    <select class="pv-select" id="pv-scale">
+      <option value="0.75">75 %</option><option value="0.9">90 %</option><option value="1">100 %</option>
+      <option value="1.1">110 %</option><option value="1.25">125 %</option><option value="1.5">150 %</option>
+    </select>
+  </div>
+
+  <div class="pv-ctl" role="group" aria-labelledby="l-logo">
+    <span class="pv-ctl__label" id="l-logo">Logo</span>
+    <div class="te-segment">
+      <button type="button" data-set="logoPreset" data-val="none" data-de="keins">none</button>
+      <button type="button" data-set="logoPreset" data-val="sample" data-de="Beispiel">sample</button>
+    </div>
+  </div>
+
+  <div class="pv-ctl">
+    <span class="pv-ctl__label" data-de="Währung · Zahlenformat">Currency · number format</span>
+    <div class="pv-row">
+      <select class="pv-select" id="pv-currency" aria-label="Currency" data-de-attr="aria-label:Währung">
+        <option>USD</option><option>EUR</option><option>GBP</option><option>CHF</option><option>JPY</option>
+      </select>
+      <select class="pv-select" id="pv-locale" aria-label="Number locale" data-de-attr="aria-label:Zahlenformat">
+        <option value="" data-de="wie Sprache">follow language</option>
+        <option>en-US</option><option>en-GB</option><option>de-DE</option><option>fr-FR</option><option>ja-JP</option>
+      </select>
+    </div>
+    <span class="pv-out" id="pv-fmt" aria-live="polite"></span>
+  </div>
+
+  <div class="pv-ctl" role="group" aria-labelledby="l-scene">
+    <span class="pv-ctl__label" id="l-scene" data-de="Spielszene">Game scene</span>
+    <div class="te-segment">
+      <button type="button" data-set="scene" data-val="night" data-de="Nacht">night</button>
+      <button type="button" data-set="scene" data-val="day" data-de="Tag">day</button>
+    </div>
+  </div>
+
+  <div class="pv-ctl" role="group" aria-labelledby="l-lang">
+    <span class="pv-ctl__label" id="l-lang" data-de="Sprache">Language</span>
+    <div class="te-segment">
+      <button type="button" data-set="lang" data-val="en">EN</button>
+      <button type="button" data-set="lang" data-val="de">DE</button>
+    </div>
+  </div>
+</header>
+
+<nav class="pv-nav" aria-label="Sections" data-de-attr="aria-label:Abschnitte">
+  <a href="#colours" data-de="Farben">Colours</a>
+  <a href="#type" data-de="Schrift">Type</a>
+  <a href="#components" data-de="Komponenten">Components</a>
+  <a href="#states" data-de="Zustände">States</a>
+  <a href="#icons">Icons</a>
+  <a href="#screens" data-de="Beispiel-Bildschirme">Sample screens</a>
+  <a href="#frames" data-de="Auflösungen">Resolutions</a>
+</nav>
+
+<main id="main">
+
+<!-- ================================================================ COLOURS -->
+<section class="pv-section" id="colours" aria-labelledby="h-colours">
+  <div class="pv-section__head">
+    <h2 class="te-h1" id="h-colours" data-de="Farben">Colours</h2>
+    <p class="te-meta" data-de="Akzent vom Betreiber (in JS berechnet), Signale fest und unabhängig vom Akzent.">Accent from the operator (computed in JS), signals fixed and independent of the accent.</p>
+  </div>
+  <div class="pv-grid">
+    <article class="te-panel">
+      <div class="pv-card__head"><h3 class="te-h3" data-de="Akzent">Accent</h3><span class="te-meta">--te-accent-*</span></div>
+      <div class="pv-card__body"><div class="pv-swatches" id="pv-accent-swatches"></div></div>
+    </article>
+    <article class="te-panel">
+      <div class="pv-card__head"><h3 class="te-h3" data-de="Signale">Signals</h3><span class="te-meta">ok · warn · bad · info</span></div>
+      <div class="pv-card__body"><div class="pv-swatches" id="pv-signal-swatches"></div></div>
+    </article>
+    <article class="te-panel">
+      <div class="pv-card__head"><h3 class="te-h3" data-de="Flächen und Text">Surfaces and text</h3><span class="te-meta">--te-panel · --te-fg</span></div>
+      <div class="pv-card__body"><div class="pv-swatches" id="pv-surface-swatches"></div></div>
+    </article>
+  </div>
+</section>
+
+<!-- ================================================================ TYPE -->
+<section class="pv-section" id="type" aria-labelledby="h-type">
+  <div class="pv-section__head">
+    <h2 class="te-h1" id="h-type" data-de="Schrift">Type</h2>
+    <p class="te-meta" data-de="Stufen te-t-*; Beträge, Kennzeichen und Zeiten immer .te-num.">Steps te-t-*; amounts, plates and times always .te-num.</p>
+  </div>
+  <article class="te-panel">
+    <div class="pv-card__body">
+      <div class="te-hero">Hero 36</div>
+      <div class="te-figure__amount"><span class="te-num" data-money="48250"></span></div>
+      <div class="te-h1">Heading 1 · 24</div>
+      <div class="te-h1-caps" data-de="Dokumentkopf">Document head</div>
+      <div class="te-h2">Heading 2 · 18</div>
+      <div class="te-h3">Heading 3 · 15</div>
+      <div class="te-row-title" data-de="Listentitel · 14">List title · 14</div>
+      <p class="te-text" style="margin:0" data-de="Fließtext · 13. Ein kurzer Absatz, der zeigt, wie Text in einem Fenster über dem Spielbild läuft.">Body text · 13. A short paragraph that shows how text runs in a window above the game picture.</p>
+      <div class="te-meta" data-de="Nebenzeile · 12">Subline · 12</div>
+      <div class="te-label te-label--caps" data-de="Tabellenkopf · 11">Table head · 11</div>
+      <div class="te-num">TE 1042 · 00:07:12 · DE89 3704 0044 0532 0130 00</div>
+    </div>
+  </article>
+</section>
+
+<!-- ================================================================ COMPONENTS -->
+<section class="pv-section" id="components" aria-labelledby="h-components">
+  <div class="pv-section__head">
+    <h2 class="te-h1" id="h-components" data-de="Komponenten">Components</h2>
+    <p class="te-meta" data-de="Der verbindliche Satz. Hover und Fokus: Maus und Tab-Taste, erzwungen im Abschnitt Zustände.">The binding set. Hover and focus: mouse and Tab key, forced in the section States.</p>
+  </div>
+
+  <div class="pv-grid">
+
+    <article class="te-panel">
+      <div class="pv-card__head"><h3 class="te-h3" data-de="Knöpfe">Buttons</h3><span class="te-meta">te-btn</span></div>
+      <div class="pv-card__body">
+        <div class="pv-wrap">
+          <button type="button" class="te-btn te-btn--primary"><span data-icon="check"></span><span data-de="Speichern">Save</span></button>
+          <button type="button" class="te-btn te-btn--secondary" data-de="Abbrechen">Cancel</button>
+          <button type="button" class="te-btn te-btn--ghost">Details</button>
+          <button type="button" class="te-btn te-btn--danger"><span data-icon="close"></span><span data-de="Löschen">Delete</span></button>
+        </div>
+        <div class="pv-wrap">
+          <button type="button" class="te-btn te-btn--secondary te-btn--sm"><span data-icon="plus"></span><span data-de="Hinzufügen">Add</span></button>
+          <button type="button" class="te-btn te-btn--ghost te-btn--sm" data-de="Mehr">More</button>
+          <button type="button" class="te-btn te-btn--secondary te-btn--icon te-btn--sm" aria-label="Edit" data-de-attr="aria-label:Bearbeiten"><span data-icon="edit"></span></button>
+          <button type="button" class="te-btn te-btn--primary te-btn--lg" data-de="Bestätigen">Confirm</button>
+        </div>
+        <!-- Icon-only: every variant and size, with an empty text element, and an icon on a plate of its own -->
+        <div class="pv-wrap" id="pv-icon-buttons">
+          <button type="button" class="te-btn te-btn--primary te-btn--sm te-btn--icon" aria-label="Add" data-de-attr="aria-label:Hinzufügen"><span data-icon="plus"></span></button>
+          <button type="button" class="te-btn te-btn--secondary te-btn--sm te-btn--icon" aria-label="Add" data-de-attr="aria-label:Hinzufügen"><span data-icon="plus"></span><span></span></button>
+          <button type="button" class="te-btn te-btn--ghost te-btn--sm te-btn--icon" aria-label="Add" data-de-attr="aria-label:Hinzufügen"><span data-icon="plus"></span></button>
+          <button type="button" class="te-btn te-btn--danger te-btn--sm te-btn--icon" aria-label="Add" data-de-attr="aria-label:Hinzufügen"><span data-icon="plus"></span></button>
+          <button type="button" class="te-btn te-btn--primary te-btn--icon" aria-label="Add" data-de-attr="aria-label:Hinzufügen"><span data-icon="plus"></span></button>
+          <button type="button" class="te-btn te-btn--secondary te-btn--icon" aria-label="Add" data-de-attr="aria-label:Hinzufügen"><span data-icon="plus"></span><span></span></button>
+          <button type="button" class="te-btn te-btn--ghost te-btn--icon" aria-label="Add" data-de-attr="aria-label:Hinzufügen"><span data-icon="plus"></span></button>
+          <button type="button" class="te-btn te-btn--danger te-btn--icon" aria-label="Add" data-de-attr="aria-label:Hinzufügen"><span data-icon="plus"></span></button>
+          <button type="button" class="te-btn te-btn--primary te-btn--lg te-btn--icon" aria-label="Add" data-de-attr="aria-label:Hinzufügen"><span data-icon="plus"></span></button>
+          <button type="button" class="te-btn te-btn--secondary te-btn--lg te-btn--icon" aria-label="Add" data-de-attr="aria-label:Hinzufügen"><span data-icon="plus"></span><span></span></button>
+          <button type="button" class="te-btn te-btn--ghost te-btn--lg te-btn--icon" aria-label="Add" data-de-attr="aria-label:Hinzufügen"><span data-icon="plus"></span></button>
+          <button type="button" class="te-btn te-btn--danger te-btn--lg te-btn--icon" aria-label="Add" data-de-attr="aria-label:Hinzufügen"><span data-icon="plus"></span></button>
+          <button type="button" class="te-btn te-btn--secondary te-btn--lg" style="padding-right:4px"><span class="te-num">55</span><span data-icon="plus" aria-hidden="true" style="width:30px;height:30px;color:var(--te-accent-ink);background:var(--te-accent)"></span></button>
+        </div>
+        <div class="pv-wrap">
+          <button type="button" class="te-btn te-btn--primary" disabled data-de="Gesperrt">Disabled</button>
+          <button type="button" class="te-btn te-btn--secondary" disabled data-de="Gesperrt">Disabled</button>
+          <button type="button" class="te-btn te-btn--ghost" disabled data-de="Gesperrt">Disabled</button>
+          <button type="button" class="te-btn te-btn--danger" disabled data-de="Gesperrt">Disabled</button>
+        </div>
+      </div>
+    </article>
+
+    <article class="te-panel">
+      <div class="pv-card__head"><h3 class="te-h3" data-de="Eingaben">Inputs</h3><span class="te-meta">te-field · te-dropdown</span></div>
+      <div class="pv-card__body">
+        <label class="te-label" for="in-search" data-de="Suche">Search</label>
+        <div class="te-field"><span data-icon="search"></span><input id="in-search" type="text" placeholder="Name or plate" data-de-attr="placeholder:Name oder Kennzeichen"></div>
+        <label class="te-label" for="in-amount" data-de="Betrag">Amount</label>
+        <div class="te-field te-field--num"><span data-icon="cash"></span><input id="in-amount" type="text" inputmode="numeric" value="2500"></div>
+        <label class="te-label" for="in-plate" data-de="Kennzeichen">Plate</label>
+        <div class="te-field te-field--invalid"><input id="in-plate" type="text" value="TE 10" aria-invalid="true" aria-describedby="in-plate-err"></div>
+        <span class="te-field-error" id="in-plate-err" data-de="Mindestens 6 Zeichen.">At least 6 characters.</span>
+        <label class="te-label" for="in-off" data-de="Gesperrt">Disabled</label>
+        <div class="te-field is-disabled"><input id="in-off" type="text" value="—" disabled></div>
+        <span class="te-label" id="dd-label">Garage</span>
+        <div class="te-dropdown" data-dropdown>
+          <button type="button" class="te-field te-field--select" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="dd-label dd-value">
+            <span class="te-field__value" id="dd-value" data-de="Hafen">Harbour</span><span data-icon="chevron"></span>
+          </button>
+          <div class="te-dropdown__menu" role="listbox" aria-labelledby="dd-label" hidden>
+            <div class="te-dropdown__item is-selected" role="option" tabindex="-1" aria-selected="true"><span data-icon="check"></span><span data-de="Hafen">Harbour</span></div>
+            <div class="te-dropdown__item" role="option" tabindex="-1" aria-selected="false"><span data-icon="check"></span><span data-de="Innenstadt">Downtown</span></div>
+            <div class="te-dropdown__item" role="option" tabindex="-1" aria-selected="false"><span data-icon="check"></span><span data-de="Flughafen">Airport</span></div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="te-panel">
+      <div class="pv-card__head"><h3 class="te-h3" data-de="Auswahl">Choice</h3><span class="te-meta">te-check · te-switch · te-segment</span></div>
+      <div class="pv-card__body">
+        <label class="te-check"><input type="checkbox" checked><span class="te-check__box"><span data-icon="check"></span></span><span data-de="Benachrichtigungen">Notifications</span></label>
+        <label class="te-check"><input type="checkbox"><span class="te-check__box"><span data-icon="check"></span></span><span data-de="Mit Team teilen">Share with team</span></label>
+        <label class="te-check te-check--invalid"><input type="checkbox" aria-invalid="true"><span class="te-check__box"><span data-icon="check"></span></span><span data-de="Regeln akzeptieren (Pflicht)">Accept rules (required)</span></label>
+        <label class="te-check is-disabled"><input type="checkbox" disabled><span class="te-check__box"><span data-icon="check"></span></span><span data-de="Gesperrt">Disabled</span></label>
+        <div class="te-divider"></div>
+        <label class="te-switch"><input type="checkbox" role="switch" checked><span class="te-switch__track"></span><span data-de="Im Dienst">On duty</span></label>
+        <label class="te-switch"><input type="checkbox" role="switch"><span class="te-switch__track"></span><span data-de="Fahrzeug abschließen">Lock vehicle</span></label>
+        <label class="te-switch is-disabled"><input type="checkbox" role="switch" disabled checked><span class="te-switch__track"></span><span data-de="Gesperrt">Disabled</span></label>
+        <div class="te-segment" role="group" aria-label="Filter">
+          <button type="button" class="is-active" data-seg aria-pressed="true" data-de="Alle">All</button>
+          <button type="button" data-seg aria-pressed="false" data-de="Autos">Cars</button>
+          <button type="button" data-seg aria-pressed="false" data-de="Boote">Boats</button>
+        </div>
+      </div>
+    </article>
+
+    <article class="te-panel">
+      <div class="pv-card__head"><h3 class="te-h3" data-de="Regler">Slider and stepper</h3><span class="te-meta">te-slider · te-stepper</span></div>
+      <div class="pv-card__body">
+        <div class="te-slider">
+          <div class="te-slider__head"><label class="te-label" for="sl-vol" data-de="Lautstärke">Volume</label><span class="te-num te-meta" id="sl-vol-out">60 %</span></div>
+          <input type="range" id="sl-vol" min="0" max="100" value="60">
+        </div>
+        <div class="te-slider">
+          <div class="te-slider__head"><label class="te-label" for="sl-off" data-de="Gesperrt">Disabled</label><span class="te-num te-meta">30 %</span></div>
+          <input type="range" id="sl-off" min="0" max="100" value="30" disabled>
+        </div>
+        <div class="te-row">
+          <span class="te-label" id="st-label" data-de="Menge">Quantity</span>
+          <div class="te-stepper" role="group" aria-labelledby="st-label">
+            <button type="button" data-step="-1" aria-label="Less" data-de-attr="aria-label:Weniger"><span data-icon="minus"></span></button>
+            <span class="te-stepper__value" id="st-val" aria-live="polite">2</span>
+            <button type="button" data-step="1" aria-label="More" data-de-attr="aria-label:Mehr"><span data-icon="plus"></span></button>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="te-panel">
+      <div class="pv-card__head"><h3 class="te-h3" data-de="Reiter">Tabs</h3><span class="te-meta">te-tabs</span></div>
+      <div class="te-tabs" role="tablist" data-tabs>
+        <button type="button" class="te-tab" role="tab" id="tab-a" aria-controls="tp-a" aria-selected="true"><span data-de="Fahrzeuge">Vehicles</span><span class="te-tab__count">6</span></button>
+        <button type="button" class="te-tab" role="tab" id="tab-b" aria-controls="tp-b" aria-selected="false" tabindex="-1"><span data-de="Schlüssel">Keys</span><span class="te-tab__count">2</span></button>
+        <button type="button" class="te-tab" role="tab" id="tab-c" aria-controls="tp-c" aria-selected="false" tabindex="-1" data-de="Verlauf">History</button>
+      </div>
+      <div class="pv-card__body">
+        <div role="tabpanel" id="tp-a" aria-labelledby="tab-a"><p class="te-text" style="margin:0" data-de="Sechs Fahrzeuge in dieser Garage.">Six vehicles in this garage.</p></div>
+        <div role="tabpanel" id="tp-b" aria-labelledby="tab-b" hidden><p class="te-text" style="margin:0" data-de="Zwei geteilte Schlüssel.">Two shared keys.</p></div>
+        <div role="tabpanel" id="tp-c" aria-labelledby="tab-c" hidden><p class="te-text" style="margin:0" data-de="Noch kein Verlauf.">No history yet.</p></div>
+      </div>
+    </article>
+
+    <article class="te-panel">
+      <div class="pv-card__head"><h3 class="te-h3" data-de="Liste">List</h3><span class="te-meta">te-item</span></div>
+      <div class="te-list" role="listbox" aria-label="List" data-select-list>
+        <div class="te-item is-selected" role="option" aria-selected="true" tabindex="0">
+          <span class="te-item__icon" data-icon="car"></span>
+          <div class="te-item__main"><div class="te-item__title">Sultan RS</div><div class="te-item__sub"><span class="te-plate">TE 1042</span><span data-de="Eingeparkt">Parked</span></div></div>
+          <span class="te-item__figure" data-money="18400"></span>
+        </div>
+        <div class="te-item" role="option" aria-selected="false" tabindex="-1">
+          <span class="te-item__icon" data-icon="car"></span>
+          <div class="te-item__main"><div class="te-item__title">Comet S2</div><div class="te-item__sub"><span class="te-plate">TE 2207</span></div></div>
+          <span class="te-status te-status--warn"><span class="te-status__dot"></span><span data-de="Abgeschleppt">Towed</span></span>
+        </div>
+        <div class="te-item" role="option" aria-selected="false" tabindex="-1">
+          <span class="te-item__icon" data-icon="boat"></span>
+          <div class="te-item__main"><div class="te-item__title">Dinghy</div><div class="te-item__sub"><span class="te-plate">TE 0815</span></div></div>
+          <span class="te-status te-status--alert"><span class="te-status__dot"></span><span data-de="Beschädigt">Damaged</span></span>
+        </div>
+        <div class="te-item is-disabled" role="option" aria-selected="false" aria-disabled="true" tabindex="-1">
+          <span class="te-item__icon" data-icon="lock"></span>
+          <div class="te-item__main"><div class="te-item__title">Buzzard</div><div class="te-item__sub" data-de="Gesperrt: falsche Garage">Locked: wrong garage</div></div>
+          <button type="button" class="te-star is-active" aria-label="Favourite"><span data-icon="star"></span></button>
+        </div>
+      </div>
+    </article>
+
+    <article class="te-panel">
+      <div class="pv-card__head"><h3 class="te-h3" data-de="Tabelle">Table</h3><span class="te-meta">te-table</span></div>
+      <div class="te-table-wrap">
+        <table class="te-table">
+          <thead><tr><th data-de="Gegenstand">Item</th><th data-de="Menge">Qty</th><th style="text-align:right" data-de="Preis">Price</th></tr></thead>
+          <tbody>
+            <tr><td><div class="te-table__primary" data-de="Reparaturkit">Repair kit</div><div class="te-table__secondary" data-de="Werkzeug">Tools</div></td><td class="te-num">4</td><td class="te-num" style="text-align:right" data-money="120"></td></tr>
+            <tr><td><div class="te-table__primary" data-de="Funkgerät">Radio</div><div class="te-table__secondary" data-de="Elektronik">Electronics</div></td><td class="te-num">1</td><td class="te-num" style="text-align:right" data-money="850"></td></tr>
+            <tr><td><div class="te-table__primary" data-de="Wasser">Water</div><div class="te-table__secondary" data-de="Essen">Food</div></td><td class="te-num">12</td><td class="te-num" style="text-align:right" data-money="3.5"></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    <article class="te-panel">
+      <div class="pv-card__head"><h3 class="te-h3" data-de="Kennzahl und Netz">Key figure and mesh</h3><span class="te-meta">te-figure · data-te-mesh</span></div>
+      <div class="te-figure" data-te-mesh data-mesh-density="0.8">
+        <span class="te-label" data-de="Kontostand">Balance</span>
+        <div class="te-figure__amount"><span data-money="48250.75"></span></div>
+      </div>
+      <div class="te-stats">
+        <div class="te-stat"><div class="te-stat__key"><span data-icon="trend"></span><span class="te-label" data-de="Eingang">In</span></div><div class="te-stat__value te-num" data-money="3120"></div></div>
+        <div class="te-stat"><div class="te-stat__key"><span data-icon="receipt"></span><span class="te-label" data-de="Ausgang">Out</span></div><div class="te-stat__value te-num te-amount--neg" data-money="-940"></div></div>
+      </div>
+    </article>
+
+    <article class="te-panel">
+      <div class="pv-card__head"><h3 class="te-h3" data-de="Fortschritt">Progress</h3><span class="te-meta">te-progress · te-gauge</span></div>
+      <div class="pv-card__body">
+        <div class="te-progress te-progress--running" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="64" aria-label="Repair">
+          <div class="te-progress__head"><span class="te-row-title" data-de="Reparatur läuft">Repairing</span><span class="te-progress__time">00:07</span></div>
+          <div class="te-progress__track"><div class="te-progress__fill" style="width:64%"></div></div>
+        </div>
+        <div>
+          <div class="te-gauge"><span class="te-gauge__label te-meta" data-de="Motor">Engine</span><div class="te-gauge__track"><div class="te-gauge__fill te-gauge__fill--ok" style="width:92%"></div></div><span class="te-gauge__value">92 %</span></div>
+          <div class="te-gauge"><span class="te-gauge__label te-meta" data-de="Karosserie">Body</span><div class="te-gauge__track"><div class="te-gauge__fill te-gauge__fill--warn" style="width:48%"></div></div><span class="te-gauge__value">48 %</span></div>
+          <div class="te-gauge"><span class="te-gauge__label te-meta" data-de="Tank">Fuel</span><div class="te-gauge__track"><div class="te-gauge__fill te-gauge__fill--crit" style="width:12%"></div></div><span class="te-gauge__value">12 %</span></div>
+        </div>
+      </div>
+    </article>
+
+    <article class="te-panel">
+      <div class="pv-card__head"><h3 class="te-h3" data-de="Status und Badges">Status and badges</h3><span class="te-meta">te-status · te-badge · te-tip</span></div>
+      <div class="pv-card__body">
+        <div class="pv-wrap">
+          <span class="te-status"><span class="te-status__dot"></span><span data-de="Außer Dienst">Off duty</span></span>
+          <span class="te-status te-status--ok"><span class="te-status__dot"></span><span data-de="Im Dienst">On duty</span></span>
+          <span class="te-status te-status--info"><span class="te-status__dot"></span><span data-de="Unterwegs">En route</span></span>
+          <span class="te-status te-status--warn"><span class="te-status__dot"></span><span data-de="Abgeschleppt">Towed</span></span>
+          <span class="te-status te-status--alert"><span class="te-status__dot"></span><span data-de="Gesucht">Wanted</span></span>
+          <span class="te-dot te-dot--alert" aria-label="Alert"></span>
+        </div>
+        <div class="pv-wrap">
+          <span class="te-badge te-badge--accent" data-de="Neu">New</span>
+          <span class="te-badge te-badge--info">Beta</span>
+          <span class="te-badge te-badge--ok" data-de="Bezahlt">Paid</span>
+          <span class="te-badge te-badge--warn" data-de="Fällig">Due</span>
+          <span class="te-badge te-badge--bad" data-de="Gesperrt">Blocked</span>
+          <span class="te-badge te-badge--count">3</span>
+          <span class="te-badge">VIP</span>
+        </div>
+        <div class="pv-wrap">
+          <span class="te-tip-host"><button type="button" class="te-btn te-btn--secondary te-btn--icon" aria-describedby="tip-1" aria-label="Favourite"><span data-icon="star"></span></button><span class="te-tip" role="tooltip" id="tip-1" data-de="Als Favorit merken">Mark as favourite</span></span>
+          <span class="te-tip-host"><button type="button" class="te-btn te-btn--ghost te-btn--sm" aria-describedby="tip-2" data-de="Hover oder Fokus">Hover or focus</button><span class="te-tip" role="tooltip" id="tip-2" data-de="Tooltips zeigen sich auch bei Tastaturfokus">Tooltips also show on keyboard focus</span></span>
+        </div>
+      </div>
+    </article>
+
+    <article class="te-panel">
+      <div class="pv-card__head"><h3 class="te-h3" data-de="Meldungen">Toasts</h3><span class="te-meta">te-toast</span></div>
+      <div class="pv-card__body">
+        <div class="te-toast te-toast--info"><span class="te-toast__icon" data-icon="info"></span><div><div class="te-toast__title" data-de="Hinweis">Notice</div><div class="te-toast__text" data-de="Die Garage schließt um Mitternacht.">The garage closes at midnight.</div></div></div>
+        <div class="te-toast te-toast--ok"><span class="te-toast__icon" data-icon="success"></span><div><div class="te-toast__title" data-de="Gespeichert">Saved</div><div class="te-toast__text" data-de="Die Änderung ist übernommen.">The change has been applied.</div></div></div>
+        <div class="te-toast te-toast--warn"><span class="te-toast__icon" data-icon="alert"></span><div><div class="te-toast__title" data-de="Wenig Treibstoff">Low fuel</div><div class="te-toast__text" data-de="Noch etwa 4 km.">About 4 km left.</div></div></div>
+        <div class="te-toast te-toast--error"><span class="te-toast__icon" data-icon="close"></span><div><div class="te-toast__title" data-de="Fehlgeschlagen">Failed</div><div class="te-toast__text" data-de="Nicht genug Geld.">Not enough money.</div></div></div>
+        <div class="pv-wrap"><button type="button" class="te-btn te-btn--secondary te-btn--sm" id="fire-toast" data-de="Meldung auslösen">Fire a toast</button></div>
+      </div>
+    </article>
+
+    <article class="te-panel">
+      <div class="pv-card__head"><h3 class="te-h3" data-de="Dialog und Kontextmenü">Modal and context menu</h3><span class="te-meta">te-modal · te-popover</span></div>
+      <div class="pv-card__body">
+        <div class="pv-wrap"><button type="button" class="te-btn te-btn--secondary" id="open-modal" data-de="Dialog öffnen (Esc schließt)">Open modal (Esc closes)</button></div>
+        <div class="te-popover" role="menu" aria-label="Vehicle">
+          <div class="te-popover__head"><div class="te-row-title" data-de="Fahrzeug">Vehicle</div><div class="te-meta"><span class="te-plate">TE 1042</span></div></div>
+          <div class="te-popover__list">
+            <div class="te-popover__item" role="menuitem" tabindex="0"><span data-icon="lock"></span><span data-de="Abschließen">Lock</span><span class="te-popover__key">L</span></div>
+            <div class="te-popover__item" role="menuitem" tabindex="-1"><span data-icon="box"></span><span data-de="Kofferraum">Trunk</span></div>
+            <div class="te-popover__item" role="menuitem" tabindex="-1"><span data-icon="transfer"></span><span data-de="Übergeben">Hand over</span></div>
+            <div class="te-popover__item is-disabled" role="menuitem" aria-disabled="true" tabindex="-1"><span data-icon="wrench"></span><span data-de="Reparieren">Repair</span></div>
+            <div class="te-popover__item" role="menuitem" tabindex="-1" data-danger><span data-icon="skull"></span><span data-de="Verschrotten">Scrap</span></div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="te-panel">
+      <div class="pv-card__head"><h3 class="te-h3" data-de="Hinweise">Hints</h3><span class="te-meta">te-hint · te-guide</span></div>
+      <div class="pv-card__body">
+        <div><span class="te-hint"><span class="te-key">E</span><span data-de="Garage öffnen">Open garage</span></span></div>
+        <div class="te-guide pv-guide">
+          <span class="te-guide__edge"></span>
+          <div class="te-guide__head"><span class="te-guide__tag" data-de="Schritt 2 von 3">Step 2 of 3</span></div>
+          <div class="te-guide__task" data-de="Fahrzeug zur Werkstatt bringen">Bring the vehicle to the workshop</div>
+          <div class="te-guide__text" data-de="Der Punkt ist auf der Karte markiert.">The spot is marked on the map.</div>
+          <div class="te-guide__keys"><span class="te-key">X</span><span data-de="Abbrechen">Cancel</span></div>
+        </div>
+      </div>
+    </article>
+
+    <article class="te-panel">
+      <div class="pv-card__head"><h3 class="te-h3" data-de="Leer und Laden">Empty and loading</h3><span class="te-meta">te-empty · te-skeleton</span></div>
+      <div class="te-empty"><span data-icon="box"></span><div class="te-empty__title" data-de="Nichts hier">Nothing here</div><div class="te-empty__text" data-de="Sobald etwas eingelagert ist, steht es hier.">Once something is stored, it shows up here.</div></div>
+      <div class="te-divider"></div>
+      <div class="pv-card__body" aria-busy="true">
+        <div class="te-row"><div class="te-skeleton" style="width:32px;height:32px"></div><div class="te-col" style="gap:6px;flex:1"><div class="te-skeleton" style="height:12px;width:60%"></div><div class="te-skeleton" style="height:10px;width:35%"></div></div></div>
+        <div class="te-row"><div class="te-skeleton" style="width:32px;height:32px"></div><div class="te-col" style="gap:6px;flex:1"><div class="te-skeleton" style="height:12px;width:48%"></div><div class="te-skeleton" style="height:10px;width:28%"></div></div></div>
+      </div>
+    </article>
+
+    <article class="te-panel">
+      <div class="pv-card__head"><h3 class="te-h3" data-de="Akte">Record</h3><span class="te-meta">te-kv · te-portrait · te-req</span></div>
+      <div class="pv-card__body">
+        <div class="te-row" style="align-items:flex-start;gap:16px">
+          <div class="te-portrait"><span data-icon="person"></span></div>
+          <dl class="te-kv" style="margin:0">
+            <dt>Name</dt><dd>Alex Rivera</dd>
+            <dt data-de="Geboren">Born</dt><dd class="te-num" data-date="1994-03-12"></dd>
+            <dt data-de="Lizenz">Licence</dt><dd>B, A2</dd>
+          </dl>
+        </div>
+        <div>
+          <div class="te-req"><span class="te-req__icon" data-icon="check"></span><span data-de="Stahl">Steel</span><span class="te-req__count">4 / 4</span></div>
+          <div class="te-req te-req--missing"><span class="te-req__icon" data-icon="close"></span><span data-de="Schrauben">Screws</span><span class="te-req__count">2 / 6</span></div>
+        </div>
+      </div>
+    </article>
+
+  </div>
+</section>
+
+<!-- ================================================================ STATES -->
+<section class="pv-section" id="states" aria-labelledby="h-states">
+  <div class="pv-section__head">
+    <h2 class="te-h1" id="h-states" data-de="Zustände">States</h2>
+    <p class="te-meta" data-de="Ruhe, Hover, Fokus, gesperrt, ungültig nebeneinander (Hover und Fokus erzwungen, nur in der Vorschau).">Rest, hover, focus, disabled, invalid side by side (hover and focus forced, preview only).</p>
+  </div>
+  <article class="te-panel">
+    <div class="pv-card__body" id="pv-states"></div>
+  </article>
+</section>
+
+<!-- ================================================================ ICONS -->
+<section class="pv-section" id="icons" aria-labelledby="h-icons">
+  <div class="pv-section__head">
+    <h2 class="te-h1" id="h-icons">Icons</h2>
+    <p class="te-meta" data-de="Der eine Satz aus te-icons.js mit seinen Namen (data-icon).">The one set from te-icons.js with its names (data-icon).</p>
+  </div>
+  <div class="pv-icons" id="pv-icons"></div>
+</section>
+
+<!-- ================================================================ SCREENS -->
+<section class="pv-section" id="screens" aria-labelledby="h-screens">
+  <div class="pv-section__head">
+    <h2 class="te-h1" id="h-screens" data-de="Beispiel-Bildschirme">Sample screens</h2>
+    <p class="te-meta" data-de="Allgemeine Beispiele aus den Komponenten oben, ohne eigenes CSS.">Generic examples built from the components above, without own CSS.</p>
+  </div>
+
+  <div class="pv-grid pv-grid--wide">
+
+    <div class="pv-screen" id="scr-vehicles" style="grid-column:1/-1">
+      <span class="pv-screen__label" data-de="Fahrzeugliste">Vehicle list</span>
+      <div class="te-panel pv-vehicles">
+        <div class="te-masthead">
+          <span class="te-masthead__scale"></span>
+          <span class="te-mark" data-icon="car"></span>
+          <div class="te-masthead__titles"><div class="te-h2">Garage</div><div class="te-masthead__sub" data-de="Hafen · 6 Fahrzeuge">Harbour · 6 vehicles</div></div>
+          <div class="te-masthead__right">
+            <div class="te-masthead__ctx"><span class="te-label" data-de="Plätze">Slots</span><span class="te-masthead__ctx-val te-num">6 / 10</span></div>
+            <img class="te-logo" data-te-logo alt="" hidden>
+            <button type="button" class="te-btn te-btn--ghost te-btn--icon" aria-label="Close" data-de-attr="aria-label:Schließen"><span data-icon="close"></span></button>
+          </div>
+        </div>
+        <div class="te-panel__body">
+          <aside class="te-sidebar">
+            <div class="te-field" style="margin-bottom:10px"><span data-icon="search"></span><input type="text" placeholder="Name or plate" aria-label="Search" data-de-attr="placeholder:Name oder Kennzeichen;aria-label:Suche"></div>
+            <div class="te-list" style="padding:0" role="listbox" aria-label="Vehicles" data-select-list>
+              <div class="te-item is-selected" role="option" aria-selected="true" tabindex="0"><span class="te-item__icon" data-icon="car"></span><div class="te-item__main"><div class="te-item__title">Sultan RS</div><div class="te-item__sub"><span class="te-plate">TE 1042</span></div></div><span class="te-item__chevron" data-icon="chevron"></span></div>
+              <div class="te-item" role="option" aria-selected="false" tabindex="-1"><span class="te-item__icon" data-icon="car"></span><div class="te-item__main"><div class="te-item__title">Comet S2</div><div class="te-item__sub"><span class="te-plate">TE 2207</span></div></div><span class="te-status te-status--warn"><span class="te-status__dot"></span><span data-de="Abgeschleppt">Towed</span></span></div>
+              <div class="te-item" role="option" aria-selected="false" tabindex="-1"><span class="te-item__icon" data-icon="heli"></span><div class="te-item__main"><div class="te-item__title">Frogger</div><div class="te-item__sub"><span class="te-plate">TE 3001</span></div></div></div>
+              <div class="te-item" role="option" aria-selected="false" tabindex="-1"><span class="te-item__icon" data-icon="boat"></span><div class="te-item__main"><div class="te-item__title">Dinghy</div><div class="te-item__sub"><span class="te-plate">TE 0815</span></div></div></div>
+            </div>
+          </aside>
+          <div class="pv-detail">
+            <div class="te-figure" data-te-mesh data-mesh-density="0.7">
+              <span class="te-label" data-de="Sportwagen">Sports car</span>
+              <div class="te-h1">Sultan RS</div>
+              <div class="te-figure__row"><div><span class="te-meta" data-de="Kilometer">Mileage</span><span class="te-num"><span data-num="12480"></span> km</span></div><div><span class="te-meta" data-de="Wert">Value</span><span class="te-num" data-money="18400"></span></div></div>
+            </div>
+            <div class="te-pad">
+              <div class="te-gauge"><span class="te-gauge__label te-meta" data-de="Motor">Engine</span><div class="te-gauge__track"><div class="te-gauge__fill te-gauge__fill--ok" style="width:92%"></div></div><span class="te-gauge__value">92 %</span></div>
+              <div class="te-gauge"><span class="te-gauge__label te-meta" data-de="Karosserie">Body</span><div class="te-gauge__track"><div class="te-gauge__fill te-gauge__fill--warn" style="width:48%"></div></div><span class="te-gauge__value">48 %</span></div>
+              <div class="te-gauge"><span class="te-gauge__label te-meta" data-de="Tank">Fuel</span><div class="te-gauge__track"><div class="te-gauge__fill te-gauge__fill--ok" style="width:71%"></div></div><span class="te-gauge__value">71 %</span></div>
+            </div>
+            <div class="te-spacer"></div>
+            <div class="pv-bottom"><span class="te-meta" data-de="Gebühr">Fee</span><span class="te-num" data-money="50"></span><span class="te-spacer"></span><button type="button" class="te-btn te-btn--secondary"><span data-icon="transfer"></span><span data-de="Übergeben">Hand over</span></button><button type="button" class="te-btn te-btn--primary" data-de="Ausparken">Take out</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pv-screen" id="scr-coinshop" style="grid-column:1/-1">
+      <span class="pv-screen__label" data-de="Coin-Shop: Fahrzeug-Detail mit großem Bild (Maße wie im Spiel, 1360 × 820)">Coin shop: vehicle detail with a large picture (sizes as in the game, 1360 × 820)</span>
+      <div class="te-panel pv-coinshop">
+        <div class="te-masthead">
+          <span class="te-masthead__scale"></span>
+          <span class="te-mark" data-icon="coin"></span>
+          <div class="te-masthead__titles"><div class="te-h2">Coin Shop</div><div class="te-masthead__sub" data-de="Fahrzeuge für Coins">Vehicles for coins</div></div>
+          <div class="te-tabs pv-coinshop__cats" role="tablist" data-tabs>
+            <button type="button" class="te-tab" role="tab" aria-selected="true" data-de="Neu">Latest drop</button>
+            <button type="button" class="te-tab" role="tab" aria-selected="false" tabindex="-1" data-de="Alle">All</button>
+            <button type="button" class="te-tab" role="tab" aria-selected="false" tabindex="-1">SUVs</button>
+            <button type="button" class="te-tab" role="tab" aria-selected="false" tabindex="-1" data-de="Sportwagen">Sports cars</button>
+          </div>
+          <div class="te-masthead__right">
+            <button type="button" class="te-btn te-btn--secondary pv-coinshop__wallet"><span class="pv-coin" data-icon="coin"></span><span class="te-num" data-num="1250"></span></button>
+            <button type="button" class="te-btn te-btn--ghost te-btn--icon" aria-label="Close" data-de-attr="aria-label:Schließen"><span data-icon="close"></span></button>
+          </div>
+        </div>
+        <div class="pv-coinshop__stage">
+          <div class="pv-coinshop__show">
+            <div class="pv-coinshop__badges"><span class="te-badge te-badge--accent" data-de="Neu">New</span><span class="te-badge te-badge--ok">−20 %</span><span class="te-badge" data-de="Limitiert">Limited</span><span class="te-badge te-badge--warn" data-de="Nur noch 3">Only 3 left</span></div>
+            <div class="pv-coinshop__car"><img src="preview/sample-vehicle.svg" alt="" data-de-attr="alt:Platzhalter-Fahrzeug" data-en-alt="Placeholder vehicle"></div>
+            <div class="pv-coinshop__title"><span class="te-label" data-de="Sportwagen">Sports</span><div class="te-hero" data-de="Beispielwagen GT">Sample car GT</div></div>
+          </div>
+          <aside class="pv-coinshop__side">
+            <div class="pv-coinshop__stats">
+              <div><div class="pv-coinshop__stat"><span data-de="Höchstgeschwindigkeit">Top speed</span><b class="te-num">244 km/h</b></div><div class="te-gauge__track"><div class="te-gauge__fill te-gauge__fill--ok" style="width:74%"></div></div></div>
+              <div><div class="pv-coinshop__stat"><span data-de="Beschleunigung">Acceleration</span><b class="te-num">68</b></div><div class="te-gauge__track"><div class="te-gauge__fill te-gauge__fill--ok" style="width:68%"></div></div></div>
+              <div><div class="pv-coinshop__stat"><span data-de="Bremsen">Brakes</span><b class="te-num">55</b></div><div class="te-gauge__track"><div class="te-gauge__fill te-gauge__fill--ok" style="width:55%"></div></div></div>
+              <div><div class="pv-coinshop__stat"><span data-de="Traktion">Traction</span><b class="te-num">81</b></div><div class="te-gauge__track"><div class="te-gauge__fill te-gauge__fill--ok" style="width:81%"></div></div></div>
+            </div>
+            <div class="pv-coinshop__facts">
+              <div class="pv-coinshop__fact"><span data-icon="seat"></span><span><small data-de="Sitze">Seats</small><b class="te-num">2</b></span></div>
+              <div class="pv-coinshop__fact"><span data-icon="box"></span><span><small data-de="Kofferraum">Trunk</small><b class="te-num" data-num="400"></b></span></div>
+              <div class="pv-coinshop__fact"><span data-icon="tag"></span><span><small data-de="Modell">Model</small><b class="te-num">samplegt</b></span></div>
+              <div class="pv-coinshop__fact"><span data-icon="car"></span><span><small data-de="Lieferung">Delivery</small><b data-de="Hauptgarage">Main garage</b></span></div>
+            </div>
+            <div class="te-spacer"></div>
+            <div class="pv-coinshop__price"><span class="pv-coin pv-coin--lg" data-icon="coin"></span><b class="te-num" data-num="360"></b><span class="te-num pv-coinshop__old" data-num="450"></span></div>
+            <span class="te-meta" data-de="Nach dem Kauf: 890 Coins">After buying: 890 coins</span>
+            <button type="button" class="te-btn te-btn--secondary te-btn--lg te-btn--block"><span data-icon="steering"></span><span data-de="Probefahrt · 60 s">Test drive · 60 s</span></button>
+            <button type="button" class="te-btn te-btn--primary te-btn--lg te-btn--block" data-de="Kaufen">Buy</button>
+          </aside>
+        </div>
+        <div class="pv-coinshop__strip" data-select-tiles>
+          <div class="pv-coinshop__card is-selected" tabindex="0" role="button" aria-pressed="true"><img src="preview/sample-vehicle.svg" alt=""><span class="te-truncate" data-de="Beispielwagen GT">Sample car GT</span><span class="te-num"><span class="pv-coin" data-icon="coin"></span>360</span></div>
+          <div class="pv-coinshop__card" tabindex="0" role="button" aria-pressed="false"><img src="preview/sample-vehicle.svg" alt=""><span class="te-truncate" data-de="Beispiel-SUV">Sample SUV</span><span class="te-num"><span class="pv-coin" data-icon="coin"></span>240</span></div>
+          <div class="pv-coinshop__card" tabindex="0" role="button" aria-pressed="false"><img src="preview/sample-vehicle.svg" alt=""><span class="te-truncate" data-de="Beispiel-Coupé">Sample coupé</span><span class="te-num"><span class="pv-coin" data-icon="coin"></span>300</span></div>
+          <div class="pv-coinshop__card" tabindex="0" role="button" aria-pressed="false"><img src="preview/sample-vehicle.svg" alt=""><span class="te-truncate" data-de="Beispiel-Kombi">Sample estate</span><span class="te-num"><span class="pv-coin" data-icon="coin"></span>180</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pv-screen">
+      <span class="pv-screen__label" data-de="Laden">Shop</span>
+      <div class="te-panel pv-shop">
+        <div class="te-masthead"><span class="te-masthead__scale"></span><span class="te-mark" data-icon="wrench"></span>
+          <div class="te-masthead__titles"><div class="te-h2" data-de="Werkstatt">Workshop</div><div class="te-masthead__sub"><span>Sultan RS</span><span class="te-plate">TE 1042</span></div></div></div>
+        <div class="te-tabs" role="tablist" data-tabs>
+          <button type="button" class="te-tab" role="tab" aria-selected="true" data-de="Leistung">Performance</button>
+          <button type="button" class="te-tab" role="tab" aria-selected="false" tabindex="-1" data-de="Optik">Looks</button>
+          <button type="button" class="te-tab" role="tab" aria-selected="false" tabindex="-1" data-de="Räder">Wheels</button>
+        </div>
+        <div class="te-tiles" data-select-tiles>
+          <div class="te-tile is-selected" tabindex="0" role="button" aria-pressed="true"><div class="te-tile__art"><span data-icon="engine"></span><span class="te-tile__price" data-money="4200"></span></div><div class="te-tile__body"><div class="te-tile__name" data-de="Motor Stufe 3">Engine level 3</div><div class="te-tile__note">+12 %</div></div></div>
+          <div class="te-tile" tabindex="0" role="button" aria-pressed="false"><div class="te-tile__art"><span data-icon="brake"></span><span class="te-tile__price" data-money="2600"></span></div><div class="te-tile__body"><div class="te-tile__name" data-de="Bremsen">Brakes</div><div class="te-tile__note" data-de="Sport">Sport</div></div></div>
+          <div class="te-tile" tabindex="0" role="button" aria-pressed="false"><div class="te-tile__art"><span data-icon="nitro"></span><span class="te-tile__price" data-money="9800"></span></div><div class="te-tile__body"><div class="te-tile__name">Turbo</div><div class="te-tile__note" data-de="Einbau 2 min">Fitting 2 min</div></div></div>
+          <div class="te-tile is-locked" aria-disabled="true"><div class="te-tile__art"><span data-icon="lock"></span></div><div class="te-tile__body"><div class="te-tile__name" data-de="Panzerung">Armour</div><div class="te-tile__note" data-de="Nur mit Job">Job required</div></div></div>
+        </div>
+        <div class="pv-bottom"><span class="te-meta" data-de="Summe">Total</span><span class="te-num te-lead" data-money="4200"></span><span class="te-spacer"></span><button type="button" class="te-btn te-btn--primary" data-de="Einbauen">Install</button></div>
+      </div>
+    </div>
+
+    <div class="pv-screen">
+      <span class="pv-screen__label" data-de="Chefmenü">Boss menu</span>
+      <div class="te-panel">
+        <div class="te-masthead"><span class="te-masthead__scale"></span><span class="te-mark te-mark--accent" data-icon="case"></span>
+          <div class="te-masthead__titles"><div class="te-h2" data-de="Firma">Company</div><div class="te-masthead__sub" data-de="14 Mitglieder · 6 Ränge">14 members · 6 ranks</div></div></div>
+        <div class="te-figure" data-te-mesh data-mesh-density="0.7">
+          <span class="te-label" data-de="Firmenkonto">Company account</span>
+          <div class="te-figure__amount"><span data-money="84200"></span></div>
+        </div>
+        <div class="te-table-wrap">
+          <table class="te-table">
+            <thead><tr><th>Name</th><th data-de="Rang">Rank</th><th>Status</th><th style="text-align:right" data-de="Lohn">Pay</th></tr></thead>
+            <tbody>
+              <tr><td class="te-table__primary">Alex Rivera</td><td data-de="Leitung">Lead</td><td><span class="te-status te-status--ok"><span class="te-status__dot"></span><span data-de="Im Dienst">On duty</span></span></td><td class="te-num" style="text-align:right" data-money="900"></td></tr>
+              <tr><td class="te-table__primary">Sam Okafor</td><td data-de="Mitarbeiter">Staff</td><td><span class="te-status"><span class="te-status__dot"></span><span data-de="Außer Dienst">Off duty</span></span></td><td class="te-num" style="text-align:right" data-money="450"></td></tr>
+              <tr><td class="te-table__primary">Jo Lindqvist</td><td data-de="Azubi">Trainee</td><td><span class="te-status te-status--warn"><span class="te-status__dot"></span><span data-de="Gesperrt">Blocked</span></span></td><td class="te-num" style="text-align:right" data-money="200"></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="pv-screen" style="grid-column:1/-1">
+      <span class="pv-screen__label">HUD</span>
+      <div class="pv-hud">
+        <div class="te-col" style="gap:8px">
+          <div class="pv-hud__box"><span data-icon="heart"></span><span data-icon="shield"></span><span data-icon="food"></span><span data-icon="drop"></span><div class="pv-voice" aria-label="Voice"><i class="on" style="height:6px"></i><i class="on" style="height:10px"></i><i style="height:14px"></i></div></div>
+          <div class="pv-hud__box"><span data-icon="pin"></span><span class="te-meta" style="color:var(--te-fg-2)">Vinewood Blvd · 7041</span></div>
+        </div>
+        <div class="pv-hud__box pv-hud__speed"><b class="te-num">87</b><span class="te-meta">km/h</span><span data-icon="fuel"></span><span data-icon="belt"></span></div>
+        <div class="te-col" style="gap:6px;align-items:flex-end">
+          <div class="pv-hud__box"><span data-icon="cash"></span><span class="te-num" data-money="2340"></span></div>
+          <div class="pv-hud__box"><span data-icon="bank"></span><span class="te-num" data-money="48250.75"></span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ================================================================ FRAMES -->
+<section class="pv-section" id="frames" aria-labelledby="h-frames">
+  <div class="pv-section__head">
+    <h2 class="te-h1" id="h-frames" data-de="Auflösungen">Resolutions</h2>
+    <p class="te-meta" data-de="Derselbe Bildschirm in echter Breite, verkleinert. Die rem-Stufe folgt der Breite (15/16/18/21 px × Skalierung).">The same screen at its real width, scaled down. The rem step follows the width (15/16/18/21 px × scale).</p>
+  </div>
+  <div class="pv-frames" id="pv-frames"></div>
+</section>
+
+</main>
+
+<!-- Modal -->
+<div class="te-scrim pv-scrim" id="pv-scrim" hidden>
+  <div class="te-modal" role="dialog" aria-modal="true" aria-labelledby="m-title" aria-describedby="m-desc">
+    <div class="te-modal__head"><div class="te-h3" id="m-title" data-de="Fahrzeug verschrotten?">Scrap the vehicle?</div><div class="te-modal__desc" id="m-desc" data-de="Das lässt sich nicht rückgängig machen.">This cannot be undone.</div></div>
+    <div class="te-modal__body"><label class="te-check"><input type="checkbox"><span class="te-check__box"><span data-icon="check"></span></span><span data-de="Ich bin sicher">I am sure</span></label></div>
+    <div class="te-modal__foot">
+      <button type="button" class="te-btn te-btn--secondary" data-close data-de="Abbrechen">Cancel</button>
+      <button type="button" class="te-btn te-btn--danger" data-close data-de="Verschrotten">Scrap</button>
+    </div>
+  </div>
+</div>
+<div class="te-toasts pv-toasts" id="pv-toasts" aria-live="polite"></div>
+
+<script src="te-icons.js"></script>
+<script src="te-mesh.js"></script>
+<script src="te-ui.js"></script>
+<script src="preview/preview.js"></script>
+</body>
+</html>

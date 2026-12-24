@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{updates.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <h1 th:text="#{updates.run.title(${run.resource}, ${run.serverName})}">Update</h1>
+            <p class="page-desc"><a th:href="${server != null} ? @{/fivem/updates(server=${server.key})} : @{/fivem/updates}" th:text="#{updates.run.back}">Zurück</a></p>
+        </div>
+
+        <div th:if="${server == null}" class="error-banner"><span class="icon">&#9888;</span>
+            <span th:text="#{updates.run.server-gone}"></span></div>
+
+        <div class="panel-card panel-card--padded" style="margin-bottom: 20px;" id="update-run"
+             th:data-status-url="@{/fivem/updates/runs/{id}/status(id=${run.id})}" th:data-working="${working}">
+            <p class="t-body" style="margin:0 0 4px;"><b id="update-status" th:text="#{${'updates.status.' + #strings.toLowerCase(run.status.name())}}"></b></p>
+            <p class="t-meta t-muted" style="margin:0;" th:text="#{updates.run.versions(${run.fromVersion ?: '?'}, ${run.toVersion})}"></p>
+            <p class="t-meta t-muted" style="margin:0;" th:if="${run.zipSha256 != null}" th:text="#{updates.run.release(${run.releaseTag}, ${run.zipSha256})}"></p>
+            <p class="t-meta t-muted" style="margin:0;" th:if="${run.folder != null}" th:text="#{updates.run.folder(${run.folder})}"></p>
+            <p class="t-meta t-muted" style="margin:0;" th:if="${run.sourceUpdateId != null}">
+                <a th:href="@{/fivem/updates/runs/{id}(id=${run.sourceUpdateId})}" th:text="#{updates.run.tested-in(${run.sourceUpdateId})}">Getestet</a></p>
+            <p class="t-meta t-warn" style="margin:0;" th:if="${run.reason != null}" th:text="#{updates.run.untested(${run.reason})}"></p>
+            <form th:if="${mayRollBack}" th:action="@{/fivem/updates/runs/{id}/rollback(id=${run.id})}" method="post" style="margin:12px 0 0;">
+                <button type="submit" class="btn btn-sm" th:data-te-confirm="#{updates.run.rollback.confirm(${run.resource})}"
+                        th:data-te-confirm-label="#{updates.run.rollback}" data-te-confirm-level="destructive"
+                        th:text="#{updates.run.rollback}">Zurücknehmen</button>
+            </form>
+        </div>
+
+        <form th:if="${plan != null}" th:action="@{/fivem/updates/runs/{id}/install(id=${run.id})}" method="post"
+              class="panel-card panel-card--padded" style="margin-bottom: 20px;display:block;">
+            <h2 class="t-body t-muted" style="margin:0 0 8px;text-transform:uppercase;" th:text="#{updates.run.plan}">Plan</h2>
+            <p class="t-body" style="margin:0 0 8px;"
+               th:text="#{updates.run.summary(${plan.writes.size()}, ${plan.deletes.size()}, ${plan.conflicts.size()}, ${plan.kept.size()}, ${plan.operatorFiles})}"></p>
+            <p th:if="${plan.withoutOld}" class="t-meta" style="margin:0 0 8px;" th:text="#{updates.run.without-old}"></p>
+            <p th:if="${mayInstall and not #lists.isEmpty(plan.conflicts)}" class="t-meta t-muted" style="margin:0 0 8px;" th:text="#{updates.run.conflicts-hint}"></p>
+            <table class="data-table">
+                <thead><tr>
+                    <th scope="col" th:text="#{updates.run.col.file}">Datei</th>
+                    <th scope="col" th:text="#{updates.run.col.action}">Was passiert</th>
+                </tr></thead>
+                <tbody>
+                    <tr th:each="f : ${plan.files}" th:unless="${f.action.name() == 'UNCHANGED'}">
+                        <td><code th:text="${f.path}"></code></td>
+                        <td>
+                            <span th:text="#{${'updates.action.' + #strings.toLowerCase(f.action.name())}(${f.rule})}"></span>
+                            <label th:if="${mayInstall and f.action.name() == 'CONFLICT'}" style="margin-left:8px;">
+                                <input type="checkbox" name="takeNew" th:value="${f.path}" th:checked="${f.takeNew}"/>
+                                <span th:text="#{updates.run.take-new}">neue Datei nehmen</span></label>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <th:block th:if="${mayInstall}">
+                <fieldset style="border:0;padding:0;margin:16px 0 0;">
+                    <legend class="form-label" th:text="#{updates.run.mode}">Neue Dateien laden</legend>
+                    <label th:each="m : ${restartModes}" style="display:block;">
+                        <input type="radio" name="mode" th:value="${m.name()}" th:checked="${m.name() == 'NEXT_RESTART'}"
+                               th:disabled="${m.name() == 'NOW' and not mayRestartNow}"/>
+                        <span th:text="#{${'updates.mode.' + #strings.toLowerCase(m.name())}}"></span></label>
+                    <p th:if="${not mayRestartNow and server != null and server.kind.name() == 'LIVE'}" class="t-meta t-muted" style="margin:4px 0 0;" th:text="#{updates.run.live-next-restart}"></p>
+                    <p th:if="${not mayRestartNow and (server == null or server.kind.name() != 'LIVE')}" class="t-meta t-muted" style="margin:4px 0 0;" th:text="#{updates.run.no-restart-right}"></p>
+                </fieldset>
+                <button type="submit" class="btn" style="margin-top:12px;"
+                        th:data-te-confirm="#{updates.run.install.confirm(${run.resource}, ${run.toVersion}, ${run.serverName})}"
+                        th:data-te-confirm-label="#{updates.run.install}" th:text="#{updates.run.install}">Update einspielen</button>
+            </th:block>
+        </form>
+
+        <div class="panel-card panel-card--padded">
+            <h2 class="t-body t-muted" style="margin:0 0 8px;text-transform:uppercase;" th:text="#{updates.run.log}">Protokoll</h2>
+            <pre id="update-log" class="t-meta" style="background: var(--surface-2); border-radius: var(--radius-md); padding: 8px; max-height: 400px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0;"
+                 th:text="${log}"></pre>
+        </div>
+    </main>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/resource-updates.js}"></script>
+</body>
+</html>

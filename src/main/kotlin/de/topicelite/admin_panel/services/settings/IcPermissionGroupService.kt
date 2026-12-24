@@ -1,5 +1,7 @@
 ﻿package de.topicelite.admin_panel.services.settings
 
+import de.topicelite.admin_panel.entities.on
+import de.topicelite.admin_panel.gameserver.GameServer
 import de.topicelite.admin_panel.discord.DiscordId
 import de.topicelite.admin_panel.discord.discordId
 import de.topicelite.admin_panel.i18n.UiMessage
@@ -72,21 +74,21 @@ class IcPermissionGroupService(
         return affectedUsers.size
     }
 
-    /** Group as the base, individual rights OR-ed on top. */
-    fun computeEffectivePermissions(webUser: WebUser): IcPermissions {
+    /** Group as the base (when it applies on [server]), individual rights OR-ed on top. */
+    fun computeEffectivePermissions(webUser: WebUser, server: GameServer? = null): IcPermissions {
         val effective = IcPermissions()
-        webUser.icPermissionGroup?.applyTo(effective)
+        webUser.icPermissionGroup.on(server)?.applyTo(effective)
         webUser.icPermissions?.let { IcPermissionFlags.orInto(effective, it, IcPermissionFlags.ALL) }
         return effective
     }
 
-    fun isDutyRequired(webUser: WebUser): Boolean {
+    fun isDutyRequired(webUser: WebUser, server: GameServer? = null): Boolean {
         if (webUser.icPermissions?.dutyExempt == true) return false
-        return webUser.icPermissionGroup?.dutyRequired ?: false
+        return webUser.icPermissionGroup.on(server)?.dutyRequired ?: false
     }
 
-    fun hasAnyIcPermission(webUser: WebUser): Boolean =
-        IcPermissionFlags.hasAnyRight(computeEffectivePermissions(webUser))
+    fun hasAnyIcPermission(webUser: WebUser, server: GameServer? = null): Boolean =
+        IcPermissionFlags.hasAnyRight(computeEffectivePermissions(webUser, server))
 
     fun refreshOnlinePlayer(discordId: DiscordId) {
         try {

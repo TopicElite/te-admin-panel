@@ -25,14 +25,14 @@ the family lies in the same folder as the font files (`OFL-<family>.txt`).
 
 | Family | Copyright | Where |
 |---|---|---|
-| Fira Sans, Fira Sans Condensed | © The Mozilla Foundation and Telefonica S.A. | `te_staff/html/fonts/` |
-| Fira Mono | © The Mozilla Foundation and Telefonica S.A. | `te_staff/html/fonts/` |
+| Fira Sans, Fira Sans Condensed, Fira Mono | © The Mozilla Foundation and Telefonica S.A. | `te_bridge/ui/fonts/` (shared in-game UI, `OFL-FiraSans.txt`, `OFL-FiraMono.txt`), copies in `te_staff/html/te-ui/fonts/`, `te_world/web/te-ui/fonts/`, `te_jobs/web/te-ui/fonts/` and `te_bridge/hub/te-ui/fonts/` (admin hub) |
+| [DM Sans](https://github.com/googlefonts/dm-fonts), [DM Mono](https://github.com/googlefonts/dm-mono) (latin subset) | © The DM Sans Project Authors, © The DM Mono Project Authors | `te_bridge/ui/fonts/` (shared in-game UI, `OFL-DM-Sans.txt`, `OFL-DM-Mono.txt`), copies in `te_staff/html/te-ui/fonts/`, `te_world/web/te-ui/fonts/`, `te_jobs/web/te-ui/fonts/` and `te_bridge/hub/te-ui/fonts/` (admin hub) |
 
 ## JavaScript libraries in the game resources
 
 | Part | Version | License | Where | License text |
 |---|---|---|---|---|
-| [Vue](https://vuejs.org) | 3.5.29 | MIT, © Yuxi (Evan) You and Vue contributors | `te_staff/html/js/vue.global.js` | header of the file |
+| [Vue](https://vuejs.org) | 3.5.29 | MIT, © Yuxi (Evan) You and Vue contributors | `te_staff/html/js/vue.global.js` | `te_staff/html/js/LICENSE-vue.txt` |
 
 ## Game imagery
 
@@ -41,7 +41,7 @@ servers, which only run with a licensed copy of the game:
 
 | Files | What |
 |---|---|
-| `src/main/resources/static/pictures/blip-sprites.png`, `te_staff/html/img/blip-sprites.png` | map blip symbols |
+| `src/main/resources/static/pictures/blip-sprites.png`, `te_world/web/blip-sprites.png` | map blip symbols |
 | `src/main/resources/static/pictures/livemap/` | map of the game world for the live map |
 
 They are not covered by the AGPL-3.0 of this project.

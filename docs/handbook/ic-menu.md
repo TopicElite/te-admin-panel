@@ -64,8 +64,8 @@ the areas you have a permission for:
 | **Staff Center** | always |
 | **Team Chat** | one of the three chat permissions |
 | **Dev Tools** | `canShowcoords`, `canDevlaser`, `canCopyvector` or `canCopyheading` |
-| **Jobs** | `canEditjobs` |
-| **World** | `canEditworld` |
+| **Jobs** | `canEditjobs` (or the ACE of te_jobs) |
+| **World** | `canEditworld` (or the ACE of te_world) |
 | **Settings** | always |
 
 The panel opens where you left it; the first time in the Staff Center. Colours, corners and
@@ -224,9 +224,11 @@ blue moves, violet changes, ochre restricts, rust punishes or takes away.
 | **Freeze** / **Release** | locks or frees the player's movement | `canFreeze` |
 | **Set ped** | searchable overview of all character models with preview; changes the player's appearance | `canGiveped` |
 
-**Spectate:** The panel closes and you watch from the camera perspective. If the server runs YaCA,
-you hear what the player hears nearby, including a speakerphone call; radio and normal phone calls
-are not included. You are muted meanwhile. End it with `Backspace`; it also ends when the player
+**Spectate:** The panel closes and you watch from the camera perspective. If the server's voice script
+can do it (yaca-voice), you hear what the player hears nearby, including a speakerphone call; radio and
+normal phone calls are not included, and you are muted meanwhile. With another voice script a message
+tells you when you cannot listen from the player or cannot be muted (SaltyChat, mumble-voip): people near
+the spot below the player may then hear you. End it with `Backspace`; it also ends when the player
 leaves the server.
 
 **Dimension:** Players in different dimensions cannot see or hear each other. Enter a number from 0
@@ -547,65 +549,61 @@ Each entry only appears with the matching permission.
 
 ## Jobs (job creator) { #jobs data-rights="ic:canEditjobs" }
 
-Unlocked by the IC permission **Job creator** (permissions view: Dev Tools → Editors). In the **Jobs** tab you
-can do almost everything the panel offers under **FiveM config → Jobs** (see
-[Jobs and world](jobs-world.md#jobs)); deleting jobs, fleet and garages are only in the panel.
-Everything takes effect immediately.
+Unlocked by the IC permission **Job creator** (permissions view: Dev Tools → Editors). **Jobs** in the bottom bar shows
+the job editor of `te_jobs` inside the menu. It does what the panel does under **FiveM config → Jobs** (see
+[Jobs and world](jobs-world.md#jobs)), and everything takes effect immediately. Without duty the item is not there; it
+appears as soon as you go on duty.
 
-Choose the job on the left (or **+ New job**), on the right switch between **Grades**, **Locations**
-and **Settings**.
+Choose the job on the left (or **New job**), on the right switch between **Grades**, **Locations** and **Settings**. A
+dot on a tab marks input that is not saved yet.
 
-- **New job:** The internal name is lower-cased as you type (only `a–z`, `0–9` and `_`, cannot be
-  changed later); below it you see the company account, stash and society account. An old job with
-  capitals in its name is marked; it can only be repaired in the panel ("Repair name").
-- **Grades:** At the top an overview (members, grades, boss grades, locations, type) and the master
-  data. In the grade table drag by the handle ⠿ or use ↑/↓; on saving, every player gets their new
-  grade number live. Boss right per grade by tick; grades with members cannot be removed. Members include players
-  who are online in the job right now.
-- **Not on duty:** If your IC group requires duty, the tab says that you are not on duty. Switch duty on (switch at
-  the top right) and the tab loads by itself. The tabs **World** and **Items** behave the same.
-- **Settings:** type, boss menu range, gang war, half pay cheque, GPS, blips (icon and colour with
-  preview, position with **Here**), logo and menu card with up to 10 pages (**+ Page**, ↑/↓ to
-  reorder, ✕ to remove; page 1 comes first).
+- **New job:** The internal name is lower-cased as you type (only `a–z`, `0–9` and `_`) and cannot be changed later. A
+  job of the framework with capitals in its name is marked; `te_jobs` cannot save it.
+- **Grades:** Drag by the handle ⠿ or use ↑/↓; on saving, every player gets their new grade number live. Boss right per
+  grade by tick; grades with members cannot be removed. Members include players who are online in the job right now.
+- **Settings:** the type of the job and its entry in the services app.
 
-In the **Locations** tab:
+**Locations** are stashes and cloakrooms:
 
-1. **Points in the game:** place boss menu, duty, bell and menu card at your position with **Set
-   here**, jump there with **Go**.
-2. **Locations:** stashes, wardrobes and tills. **Edit** loads a location into the form (label,
-   radius, minimum grade, slots, weight, private, fridge, till share). **Save** keeps the position,
-   **Save + move here** moves it to you, **Move here** moves it directly, **Delete** removes it (stash
-   contents are kept). **Go** takes you to the location, also from NoClip or in a vehicle.
-3. **New location:** choose the type, enter label, radius and minimum grade, for stashes slots,
-   weight, "private" and "fridge", then **Create here**.
+1. **New location:** choose the type and enter name, minimum grade and radius, for stashes also slots, weight and who may
+   use it. With **Where I stand** the place is taken when you save, with **Coordinates** you enter it.
+2. To place it elsewhere, close the menu, walk there and open **Jobs** again (with the ACE `command.jobadmin` also `/jobadmin`). Your input is still
+   there.
+3. In the list, **Move here** moves a location to you, **Go to** takes you there, **Edit** loads it into the form. A
+   deleted stash keeps its contents in the database.
+
+Deleting jobs, the game rules and faction bans are only in the editor for admins with the ACE `command.jobadmin` (or the
+right the operator chose), and in the panel.
 
 !!! tip "Show markers"
-    **Show markers** displays every point of the job in the game, even with the menu closed, so you
-    see what is already there while placing. After ten minutes without the menu open they switch off. Players use stashes and wardrobes through the server's
-    target script (e.g. `ox_target`), with `E` when there is none. Radius and range decide from how far away
-    the option appears.
+    **Show markers** displays every location of the job in the game, even with the window closed, so you
+    see what is already there while placing. After ten minutes without the editor they switch off. Players use stashes and
+    cloakrooms through the server's target script (e.g. `ox_target`), with `E` when there is none. The radius decides from
+    how far away the option appears.
 
 ## World { #world data-rights="ic:canEditworld" }
 
-Unlocked by the IC permission **World** (Dev Tools → Editors). In the **World** tab you maintain **blips**,
-**NPCs** and **elevators**, the same as in the panel under **FiveM config → World** (see
-[Jobs and world](jobs-world.md#world)); deleting is only possible there. After **Save** everything
-takes effect immediately for all players.
+Unlocked by the IC permission **World** (Dev Tools → Editors). **World** in the bottom bar shows the editor of
+te_world for **blips**, **NPCs** and **elevators** inside the menu, the same as in the panel under **FiveM config →
+World** (see [Jobs and world](jobs-world.md#world)). The editor also opens with `/world` if you have the right for it on
+the server. After **Save** everything takes effect immediately for all players.
 
-1. Choose the area at the top left, then click an entry or **+ New blip** / **+ New NPC** / **+ New
+1. Choose **Blips**, **NPCs** or **Elevators** at the top, then click an entry or **New blip** / **New NPC** / **New
    elevator**.
-2. **Set here** takes your position, for NPCs also your heading. **Go** teleports you to the entry,
-   also from NoClip or in a vehicle.
-3. **Elevators:** Stand at every spot where people should call and arrive, and use **+ Floor here**,
-   or **Set here** on an existing floor. An elevator needs at least two floors. **Options** on each
-   floor hold the description, **Jobs only (job:grade)** (empty = everyone) and **Arrival only**. The
-   **Passage** switch turns exactly two points into a jump without a menu. Players use elevators through
-   the server's target script (e.g. `ox_target`), with `E` when there is none.
-4. **Somewhere else:** the menu holds the mouse, so you cannot walk while it is open. **Close menu and
-   walk there** closes it and keeps the form; walk to the next floor (or the new spot of an NPC or
-   blip) and open the menu again. It opens on **World** with the form as you left it; then **+ Floor
-   here** or **Set here**, and **Save**. Nothing is stored before you save. The **Jobs** tab also
-   comes back after closing.
+2. **Set here** takes your position and heading. **Teleport** takes you to the entry, also from NoClip or in a vehicle.
+3. **Somewhere else:** **Walk there** hides the editor (and the menu). Walk to the spot and press `ENTER`; the editor comes back with
+   the form as you left it and the new position. `BACKSPACE` brings it back without a change. Nothing is stored before
+   you save.
+4. **Elevators:** Stand at every spot where people should call and arrive, and use **Floor here**, or **Walk to the
+   next floor**. An elevator needs at least two floors. **Options** on each floor hold the description, **Only for jobs
+   (job:grade)** (empty = everyone) and **Arrival only**. The **Passage** switch turns exactly two points into a jump
+   without a menu. Players use elevators through the server's target script (e.g. `ox_target`), with `E` when there is
+   none.
+5. **Delete** is greyed out unless the server gave you the right for it (`command.world`); otherwise delete in the
+   panel.
+
+The **population** has a right of its own and its own command, `/worldpopulation`; the IC permission **World** does not
+include it.
 
 !!! warning "NPCs of other systems"
     Some NPCs belong to other scripts (for example shops attached to the NPC via `ox_target`). Moving

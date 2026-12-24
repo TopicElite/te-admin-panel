@@ -89,6 +89,16 @@ function QbFamily.create(name, resource, access)
             gradeName = grade.name, boss = job.isboss == true, onDuty = job.onduty ~= false }
     end
 
+    --- QBCore and Qbox keep a gang next to the job; "none" is no gang.
+    function adapter.getGang(src)
+        local p = player(src)
+        local gang = p and p.PlayerData.gang
+        if type(gang) ~= "table" or not gang.name or gang.name == "none" then return nil end
+        local grade = type(gang.grade) == "table" and gang.grade or {}
+        return { name = gang.name, label = gang.label, grade = tonumber(grade.level) or 0, gradeLabel = grade.name,
+            boss = gang.isboss == true }
+    end
+
     function adapter.setJob(src, jobName, grade)
         return withPlayer(src, function(p) return p.Functions.SetJob(jobName, grade) end)
     end
@@ -129,6 +139,18 @@ function QbFamily.create(name, resource, access)
     end
 
     local CHAR_NAME = "TRIM(CONCAT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(p.charinfo, '$.firstname')), ''), ' ', COALESCE(JSON_UNQUOTE(JSON_EXTRACT(p.charinfo, '$.lastname')), '')))"
+
+    --- Names of characters from the database, offline included: { [id] = name } | nil. ids = a list that is not empty.
+    function adapter.characterNames(ids)
+        local rows = Db.await(("SELECT p.citizenid AS id, %s AS name FROM players p WHERE p.citizenid IN (%s)")
+            :format(CHAR_NAME, ("?,"):rep(#ids):sub(1, -2)), ids)
+        if not rows then return nil end
+        local out = {}
+        for _, r in ipairs(rows) do
+            if r.name and r.name ~= "" then out[r.id] = r.name end
+        end
+        return out
+    end
 
     --- Everybody with the job, offline included: { { id, name, grade } } | nil
     function adapter.jobEmployees(jobName)
@@ -236,23 +258,94 @@ function QbFamily.create(name, resource, access)
         return withPlayer(src, function(p) return p.Functions.SetMoney(account, amount, reason or "te_bridge") end)
     end
 
+    --- Takes money from a character that is not online, straight in players.money. Only when the column
+    --- covers the amount, in one statement: two debits at once cannot both pass.
+    function adapter.removeOfflineMoney(id, account, amount)
+        local path = "$." .. account
+        local changed = Db.await(("UPDATE players SET money = JSON_SET(money, '%s', " ..
+            "CAST(JSON_EXTRACT(money, '%s') AS DECIMAL(20, 2)) - ?) WHERE citizenid = ? " ..
+            "AND CAST(JSON_EXTRACT(money, '%s') AS DECIMAL(20, 2)) >= ?"):format(path, path, path),
+            { amount, id, amount })
+        return type(changed) == "table" and tonumber(changed.affectedRows) == 1
+    end
+
+    --- "dead", "downed" (last stand) or nil: qb-ambulancejob and qbx_medical keep it in the metadata.
+    function adapter.downState(src)
+        local p = player(src)
+        local meta = p and p.PlayerData.metadata
+        if type(meta) ~= "table" then return nil end
+        return meta.isdead == true and "dead" or meta.inlaststand == true and "downed" or nil
+    end
+
     function adapter.vehicleOwnerValues(src)
         local p = player(src)
         if not p then return nil end
         return { citizenid = p.PlayerData.citizenid, license = p.PlayerData.license }
     end
 
+    --- The stacks of an item in the player's slots → list by slot, pieces altogether. GetItemByName only finds the first
+    --- stack, so a count from it refuses what the player carries in two.
+    local function carried(src, item)
+        local p = player(src)
+        local list, total = {}, 0
+        for slot, entry in pairs(p and p.PlayerData.items or {}) do
+            local amount = type(entry) == "table" and type(entry.name) == "string"
+                and entry.name:lower() == tostring(item):lower() and tonumber(entry.amount) or 0
+            if amount > 0 then
+                list[#list + 1] = { slot = tonumber(entry.slot) or tonumber(slot) or 0, amount = amount, info = entry.info }
+                total = total + amount
+            end
+        end
+        table.sort(list, function(a, b) return a.slot < b.slot end)
+        return list, total
+    end
+
+    --- Puts back what is missing from the stacks `before`, each into its slot with its metadata.
+    local function restore(src, item, before)
+        local now = {}
+        for _, stack in ipairs((carried(src, item))) do now[stack.slot] = stack.amount end
+        local p = player(src)
+        for _, stack in ipairs(before) do
+            local missing = stack.amount - (now[stack.slot] or 0)
+            if missing > 0 and (not p or p.Functions.AddItem(item, missing, stack.slot, stack.info) == false) then
+                consolePrint("^1[INVENTORY] %d x %s could not be given back to player %s after a refused removal.^0",
+                    missing, tostring(item), tostring(src))
+            end
+        end
+    end
+
     adapter.inventory = {
         addItem = function(src, item, count, metadata)
             return withPlayer(src, function(p) return p.Functions.AddItem(item, count, nil, metadata) end)
         end,
+        -- All or nothing. Some inventories only take from one stack when no slot is named, so the rest goes stack by
+        -- stack. What is really gone decides, not the answer of the inventory; the player object may be a copy, so every
+        -- count reads a fresh one.
         removeItem = function(src, item, count)
-            return withPlayer(src, function(p) return p.Functions.RemoveItem(item, count) end)
+            local p = player(src)
+            if not p then return false, "character not loaded" end
+            local before, had = carried(src, item)
+            if had < count then return false, "not enough items" end
+            local function left() return count - (had - select(2, carried(src, item))) end
+
+            local said = p.Functions.RemoveItem(item, count)
+            if left() <= 0 then return true end
+            -- "yes" without any change: asking again could take the items twice
+            if said and left() == count then return false, "refused by " .. resource end
+
+            for _, stack in ipairs((carried(src, item))) do
+                local rest = left()
+                if rest <= 0 then break end
+                local take = math.min(stack.amount, rest)
+                p.Functions.RemoveItem(item, take, stack.slot)
+                if left() > rest - take then break end
+            end
+            if left() <= 0 then return true end
+            restore(src, item, before)
+            return false, "refused by " .. resource
         end,
         getItemCount = function(src, item)
-            local p = player(src)
-            local entry = p and p.Functions.GetItemByName(item)
-            return entry and tonumber(entry.amount) or 0
+            return (select(2, carried(src, item)))
         end,
         canCarryItem = function(src)
             return player(src) ~= nil
@@ -312,6 +405,20 @@ function QbFamily.create(name, resource, access)
                 }
             end
             return list
+        end
+
+        -- item names are lower case in QBCore; settings often write weapons in capitals like ox_inventory
+        adapter.inventory.getItemLabel = function(item)
+            local list = access.getItems() or {}
+            local found = list[item] or list[tostring(item):lower()]
+            return found and found.label or nil
+        end
+
+        --- True for an item qb-style inventories put into one stack by its name alone.
+        adapter.inventory.stacksByName = function(item)
+            local list = access.getItems() or {}
+            local found = list[item] or list[tostring(item):lower()]
+            return found ~= nil and not found.unique
         end
 
         adapter.inventory.getItems = function()

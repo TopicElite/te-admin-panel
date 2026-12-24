@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{garages.page-title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+    <main class="container" id="content">
+        <div th:if="${success}" class="success-banner"><span class="icon">&#10003;</span><span th:text="${success}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+        <div th:if="${error}" class="error-banner"><span class="icon">&#9888;</span><span th:text="${error}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+
+        <div class="page-header page-header--top">
+            <div><h1 th:text="#{inventory.garages.title}"></h1>
+                <p class="page-desc" th:with="workshop=${@gameServerRoles.serverName('WORKSHOP') ?: #messages.msg('server.role.workshop')},
+                                              deployTarget=${@gameServerRoles.serverName('DEPLOY_TARGET') ?: #messages.msg('server.role.deploy-target')}">
+                    <span th:text="#{inventory.garages.desc}"></span>
+                    <a href="/fivem/fleet" th:text="#{inventory.garages.fleet-link}"></a>
+                    <span th:text="#{inventory.workflow.hint(${workshop}, ${deployTarget})}"></span></p></div>
+            <div class="page-actions">
+                <th:block th:replace="~{fragments/devserver :: workflow-actions(@{/fivem/garages/regenerate}, '/fivem/garages', 'resource', 'garages')}"></th:block>
+            </div>
+        </div>
+
+        <div class="list-editor" style="--list-w: 280px;">
+            <div class="panel-card filterlist" data-key="garages" data-filter="all">
+                <div class="panel-card__head panel-card__head--block">
+                    <div class="flex-between" style="margin-bottom:8px;">
+                        <h2 class="panel-card__label"><span th:text="#{garages.list.heading}">Garagen</span> <span class="fl-count"></span></h2>
+                        <a href="/fivem/garages" class="btn btn-primary btn-sm" th:text="#{garages.list.new}">+ Neu</a>
+                    </div>
+                    <input type="text" th:aria-label="#{garages.list.search}" class="fl-search form-input" th:placeholder="#{garages.list.search.placeholder}" />
+                    <select th:aria-label="#{garages.list.sort}" class="fl-sort form-input" style="margin-top:8px;">
+                        <option value="name" th:text="#{garages.list.sort.key}">Key A–Z</option>
+                        <option value="label" th:text="#{garages.list.sort.label}">Name A–Z</option>
+                        <option value="state" th:text="#{garages.list.sort.state}">Status (Draft zuerst)</option>
+                    </select>
+                    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+                        <button aria-pressed="false" type="button" class="fl-filter" data-filter="all" th:text="#{garages.filter.all}">Alle</button>
+                        <button aria-pressed="false" type="button" class="fl-filter" data-filter="public" th:text="#{garages.kind.public}">Öffentlich</button>
+                        <button aria-pressed="false" type="button" class="fl-filter" data-filter="job" th:text="#{garages.kind.job}">Fraktion</button>
+                        <button aria-pressed="false" type="button" class="fl-filter" data-filter="impound" th:text="#{garages.kind.impound}">Impound</button>
+                        <button aria-pressed="false" type="button" class="fl-filter" data-filter="draft" th:text="#{garages.state.draft}">Entwurf</button>
+                        <button aria-pressed="false" type="button" class="fl-filter" data-filter="testing" th:text="#{garages.state.testing}">Testing</button>
+                    </div>
+                </div>
+                <div class="fl-list">
+                    <a class="fl-item" th:each="g : ${garages}" th:href="@{/fivem/garages(selectedId=${g.id})}"
+                       th:attr="data-name=${g.garageKey},data-label=${g.label},data-state=${g.publishState.name().toLowerCase()},data-tags=${g.publishState.name().toLowerCase() + ' ' + g.kind.luaValue + ' ' + g.vehicleType.luaValue}"
+                       style="display:flex;align-items:center;gap:10px;padding:12px 16px;text-decoration:none;border-bottom:1px solid color-mix(in srgb, var(--overlay-base) 5%, transparent);"
+                       th:classappend="${selected != null and selected.id == g.id} ? 'selected-group-item' : 'group-item'">
+                        <span class="dot" th:style="'--state-color:' + ${g.publishState.color}" th:title="#{${'garages.state.' + g.publishState.name().toLowerCase()}}"></span>
+                        <span style="display:flex;flex-direction:column;min-width:0;flex:1;">
+                            <span th:text="${g.label != '' ? g.label : g.garageKey}" style="font-weight:500;"></span>
+                            <span th:text="${g.garageKey}" class="t-meta t-muted" style="font-family:monospace;"></span>
+                        </span>
+                        <span class="status-badge badge--state" th:style="'--state-color:' + ${g.kind.color}"
+                              th:text="#{${g.kind.labelKey}}"></span>
+                    </a>
+                    <div th:if="${#lists.isEmpty(garages)}" class="empty-state" th:text="#{garages.list.empty}">Keine Garagen</div>
+                </div>
+            </div>
+
+            <div class="panel-card panel-card--padded">
+                <form th:action="@{/fivem/garages}" method="post" style="display:flex;flex-direction:column;gap:16px;">
+                    <input type="hidden" name="id" th:value="${selected?.id}"/>
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <h2 class="t-h2" style="margin:0" th:text="${selected != null ? selected.garageKey : #messages.msg('garages.form.new')}"></h2>
+                        <div style="margin-left:auto;display:flex;gap:8px;">
+                            <button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button>
+                            <!-- data-te-form instead of form.submit(): te-dialog.js asks first, and form.submit()
+                                 never fires the submit event. -->
+                            <button th:if="${selected != null}" type="button" class="btn btn-danger"
+                                    data-te-form="delForm"
+                                    th:data-te-confirm-title="#{garages.delete.title}"
+                                    th:data-te-confirm="#{garages.delete.text}"
+                                    th:data-te-confirm-label="#{garages.delete.confirm}"
+                                    th:data-te-expect="${selected.garageKey}" th:text="#{garages.form.delete}">Löschen</button>
+                        </div>
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                        <div>
+                            <label for="garage-key" class="form-label" th:text="#{garages.field.key}">Garagen-Key</label>
+                            <input id="garage-key" type="text" name="garageKey" class="form-input" th:value="${selected?.garageKey}"
+                                   th:readonly="${selected != null}" pattern="[a-z0-9_]+" required
+                                   th:placeholder="#{garages.field.key.placeholder}"/>
+                            <p class="text-hint" style="margin:4px 0 0;" th:text="#{garages.field.key.hint}">Kleinbuchstaben, Ziffern, Unterstrich. Steht als garage_id an jedem eingeparkten Fahrzeug und lässt sich deshalb nachträglich nicht ändern.</p>
+                        </div>
+                        <div><label for="garages-label" class="form-label" th:text="#{garages.field.label}">Anzeigename</label><input id="garages-label" type="text" name="label" class="form-input" th:value="${selected?.label}" required/></div>
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                        <div>
+                            <label for="vehicle-type" class="form-label" th:text="#{garages.field.vehicle-type}">Fahrzeugart</label>
+                            <select id="vehicle-type" name="vehicleType" class="form-input">
+                                <option th:each="t : ${vehicleTypes}" th:value="${t.name()}" th:text="#{${t.labelKey}}"
+                                        th:selected="${selected != null and selected.vehicleType == t}"></option>
+                            </select>
+                            <p class="text-hint" style="margin:4px 0 0;" th:text="#{garages.field.vehicle-type.hint}">Bestimmt, welche Fahrzeuge hier stehen dürfen. Ein Boot in einer Autogarage wäre nicht mehr herauszubekommen.</p>
+                        </div>
+                        <div>
+                            <label for="kindSelect" class="form-label" th:text="#{garages.field.kind}">Art</label>
+                            <select name="kind" id="kindSelect" class="form-input">
+                                <option th:each="k : ${kinds}" th:value="${k.name()}" th:text="#{${k.labelKey}}"
+                                        th:selected="${selected != null and selected.kind == k}"></option>
+                            </select>
+                            <p class="text-hint" style="margin:4px 0 0;" th:text="#{garages.field.kind.hint}">Öffentlich = Privatfahrzeuge · Fraktion = nur die Flotte · Impound = beschlagnahmt.</p>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="form-label" th:text="#{garages.field.location}">Standort (Blip, Marker &amp; NPC) — X · Y · Z · NPC-Heading</label>
+                        <div id="coordRows"></div>
+                        <button type="button" id="coordAdd" class="btn btn-sm" style="margin-top:4px;" th:text="#{garages.field.add-row}">+ Zeile</button>
+                        <textarea name="coordsText" id="coordText" th:text="${selected?.coordsText}" style="display:none;"></textarea>
+                        <p class="text-hint" style="margin:4px 0 0;" th:text="#{garages.field.location.hint}">Genau eine Zeile — es wird nur die erste verwendet. Der Knopf steht nur da, um eine versehentlich gelöschte Zeile zurückzuholen. Auf dem Punkt steht der Garagen-NPC; NPC-Heading ist seine Blickrichtung in Grad. Leer = er schaut zum ersten Ausparkplatz.</p>
+                    </div>
+
+                    <div>
+                        <label class="form-label" th:text="#{garages.field.spawns}">Ausparkplätze — X · Y · Z · Heading</label>
+                        <p class="text-hint" style="margin:0 0 6px;" th:text="#{garages.field.spawns.hint}">Mindestens einer. Sind alle belegt, kann niemand ausparken — mehrere Plätze sind bei vielbefahrenen Garagen Pflicht.</p>
+                        <div id="spawnRows"></div>
+                        <button type="button" id="spawnAdd" class="btn btn-sm" style="margin-top:4px;" th:text="#{garages.field.spawns.add}">+ Platz</button>
+                        <textarea name="spawnText" id="spawnText" th:text="${selected?.spawnText}" style="display:none;"></textarea>
+                    </div>
+
+                    <div id="jobsBlock">
+                        <label class="form-label" th:text="#{garages.field.jobs}">Zugriff (nur Fraktionsgaragen) — Job · Mindestrang</label>
+                        <p class="text-hint" style="margin:0 0 6px;" th:text="#{garages.field.jobs.hint}">Wird nur bei der Art „Fraktion" ausgegeben. Mindestrang 0 = alle Mitglieder.</p>
+                        <div id="jobRows"></div>
+                        <button type="button" id="jobAdd" class="btn btn-sm" style="margin-top:4px;" th:text="#{garages.field.jobs.add}">+ Job</button>
+                        <textarea name="jobsText" id="jobText" th:text="${selected?.jobsText}" style="display:none;"></textarea>
+                    </div>
+
+                    <div id="hallBlock">
+                        <label for="hall-key" class="form-label" th:text="#{garages.field.hall}">Begehbarer Innenraum (öffentliche und Fraktionsgaragen)</label>
+                        <select id="hall-key" name="hallKey" class="form-input">
+                            <option value="" th:selected="${selected == null or #strings.isEmpty(selected.hallKey)}" th:text="#{garages.field.hall.none}">Keine Halle</option>
+                            <option th:if="${legacyHall != null}" th:value="${legacyHall}" selected
+                                    th:text="#{garages.field.hall.legacy(${legacyHall})}"></option>
+                            <option th:each="h : ${halls}" th:value="${h.luaValue}" th:text="#{${h.labelKey}}"
+                                    th:attr="data-kinds=${h.kindsAttr}"
+                                    th:selected="${legacyHall == null and selected != null and selected.hallKey == h.luaValue}"></option>
+                        </select>
+                        <p class="text-hint" style="margin:4px 0 0;" th:text="#{garages.field.hall.hint}">Mit Halle bietet der NPC zusätzlich „Garage betreten“ an. Leer = nur das Garagenmenü wie bisher.</p>
+                        <label class="form-label" style="margin-top:10px;" th:text="#{garages.field.gate}">Torpunkt (optional) — X · Y · Z · Heading</label>
+                        <div id="gateRows"></div>
+                        <button type="button" id="gateAdd" class="btn btn-sm" style="margin-top:4px;" th:text="#{garages.field.add-row}">+ Zeile</button>
+                        <textarea name="gateText" id="gateText" th:text="${selected?.gateText}" style="display:none;"></textarea>
+                        <p class="text-hint" style="margin:4px 0 0;" th:text="#{garages.field.gate.hint}">Hier fährt man draußen mit dem Auto in die Halle. Nur die erste Zeile zählt. Beide Felder werden nur bei „Öffentlich“ und „Fraktion“ ausgegeben; eine Fraktion teilt sich die Halle je Standort.</p>
+                    </div>
+
+                    <details>
+                        <summary class="t-body t-muted" style="cursor:pointer;" th:text="#{garages.field.rare}">Selten: Blip / Vorschau-Platz / Raw-Lua</summary>
+                        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:10px;">
+                            <div><label for="blip-sprite" class="form-label" th:text="#{garages.field.blip-sprite}">Blip Sprite</label><input id="blip-sprite" type="number" name="blipSprite" class="form-input" th:value="${selected?.blipSprite}" placeholder="357"/></div>
+                            <div><label for="blip-color" class="form-label" th:text="#{garages.field.blip-color}">Blip Farbe</label><input id="blip-color" type="number" name="blipColor" class="form-input" th:value="${selected?.blipColor}" placeholder="2"/></div>
+                            <div><label for="blip-scale" class="form-label" th:text="#{garages.field.blip-scale}">Blip Größe</label><input id="blip-scale" type="number" step="any" name="blipScale" class="form-input" th:value="${selected?.blipScale}"/></div>
+                        </div>
+                        <p class="text-hint" style="margin:6px 0 0;" th:text="#{garages.field.blip.hint}">Kein Sprite = die Garage bekommt bewusst keinen Karteneintrag. Größe leer = Config.BlipScale gilt (der Normalfall).</p>
+                        <label class="form-label" style="margin-top:10px;" th:text="#{garages.field.preview}">Vorschau-Platz (optional) — X · Y · Z · Heading</label>
+                        <div id="prevRows"></div>
+                        <button type="button" id="prevAdd" class="btn btn-sm" style="margin-top:4px;" th:text="#{garages.field.add-row}">+ Zeile</button>
+                        <textarea name="previewText" id="prevText" th:text="${selected?.previewText}" style="display:none;"></textarea>
+                        <p class="text-hint" style="margin:4px 0 0;" th:text="#{garages.field.preview.hint}">Leer = die Vorschau nutzt einen freien Ausparkplatz. Nur die erste Zeile zählt.</p>
+                        <!-- Raw Lua (right canEditItemRawLua); without the right the stored value is kept -->
+                        <th:block th:if="${canEditRawLua}">
+                            <label for="raw-lua" class="form-label" style="margin-top:10px;" th:text="#{garages.field.raw-lua}">Raw-Lua (nur für Sonderfälle, meist leer)</label>
+                            <textarea id="raw-lua" name="rawLua" class="form-input lua-editor" rows="4" th:text="${selected?.rawLua}"></textarea>
+                        </th:block>
+                    </details>
+                </form>
+                <form id="delForm" th:if="${selected != null}" th:action="@{'/fivem/garages/' + ${selected.id} + '/delete'}" method="post" style="display:none;"></form>
+            </div>
+        </div>
+    </main>
+
+    <div id="publishModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header"><h2 class="modal-title" th:text="#{garages.publish.title}">Garagen veröffentlichen</h2><button th:aria-label="#{common.close-dialog}" class="modal-close" data-close-modal="publishModal">&times;</button></div>
+            <form th:action="@{/fivem/garages/publish}" method="post">
+                <div class="modal-body">
+                    <p class="text-hint" style="margin:0 0 12px;"><span th:text="#{garages.publish.hint.only}">Nur Garagen auf</span> <b style="color:var(--accent-blue);">Testing</b> <span th:text="#{garages.publish.hint.moved}">werden gezogen →</span> <b style="color:#a78bfa;">Review</b> <span th:text="#{garages.publish.hint.request}">+ Deploy-Anfrage.</span></p>
+                    <div style="margin:0 0 14px;padding:10px 12px;background:color-mix(in srgb, var(--overlay-base) 4%, transparent);border-radius: var(--radius-md);max-height:150px;overflow-y:auto;">
+                        <div class="t-meta t-muted" style="margin-bottom:6px;" th:text="#{garages.publish.list(${#lists.size(testingGarages) + #lists.size(testingRemovals)})}"></div>
+                        <div th:if="${#lists.isEmpty(testingGarages) and #lists.isEmpty(testingRemovals)}" class="t-body" style="color:var(--te-warn-text);" th:text="#{inventory.publish.nothing(${@gameServerRoles.serverName('WORKSHOP') ?: #messages.msg('server.role.workshop')})}"></div>
+                        <div th:each="tg : ${testingGarages}" class="t-body"><span th:text="${tg.label != '' ? tg.label : tg.garageKey}" style="font-weight:500;"></span> <span class="t-meta t-muted" style="font-family:monospace;" th:text="'· ' + ${tg.garageKey}"></span></div>
+                        <div th:each="rm : ${testingRemovals}" class="t-body" style="color:var(--accent-red);"><span th:text="#{garages.publish.removed}">🗑 Gelöscht:</span> <span th:text="${rm.entryKey}" style="font-family:monospace;"></span></div>
+                    </div>
+                    <div class="form-group"><label for="changelog-message" th:text="#{garages.publish.changelog}">Changelog (was wurde geändert?)</label><textarea id="changelog-message" name="changelogMessage" class="form-input" rows="3" required maxlength="2100" data-changelog-points data-type-emoji="✏️" th:placeholder="#{garages.publish.changelog.placeholder}"></textarea><th:block th:replace="~{fragments/changelog-visibility :: toggle}"></th:block></div>
+                    <div class="form-group"><label for="dev-note" th:text="#{garages.publish.note}">Notiz für Deploy-Team (optional)</label><textarea id="dev-note" name="devNote" class="form-input" rows="2" th:placeholder="#{garages.publish.note.placeholder}"></textarea></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn-cancel" data-close-modal="publishModal" th:text="#{common.cancel}">Abbrechen</button><button type="submit" class="btn-submit" th:text="#{garages.publish.submit}">Veröffentlichen &amp; Anfrage erstellen</button></div>
+            </form>
+        </div>
+    </div>
+
+    <datalist id="jobNames"><option th:each="j : ${jobNames}" th:value="${j.name}" th:label="${#strings.isEmpty(j.label) ? j.name : j.label + ' (' + j.name + ')'}"></option></datalist>
+    <link rel="stylesheet" th:href="@{/vendor/codemirror/codemirror.min.css}"/>
+    <link rel="stylesheet" th:href="@{/vendor/codemirror/material-darker.min.css}"/>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/changelog-points.js}"></script>
+    <script th:src="@{/vendor/codemirror/codemirror.min.js}"></script>
+    <script th:src="@{/vendor/codemirror/lua.min.js}"></script>
+    <script th:src="@{/js/lua-editor.js}"></script>
+    <script th:src="@{/js/inventory-rows.js}"></script>
+    <script th:src="@{/js/list-filter.js}"></script>
+    <script th:nonce="${cspNonce}">
+        // Location and preview use only the FIRST line (generator: rows(...).first()). The "+" button
+        // stays anyway: the row editor knows no empty list, so a deleted line could only come back by reload.
+        invRowsInit({container:'coordRows',hidden:'coordText',addBtn:'coordAdd',columns:[{ph:'X',type:'number',flex:true},{ph:'Y',type:'number',flex:true},{ph:'Z',type:'number',flex:true},{ph:TEI18n.t('js.garages.npc-heading'),type:'number',flex:true}]});
+        invRowsInit({container:'prevRows',hidden:'prevText',addBtn:'prevAdd',columns:[{ph:'X',type:'number',flex:true},{ph:'Y',type:'number',flex:true},{ph:'Z',type:'number',flex:true},{ph:'Heading',type:'number',flex:true}]});
+        invRowsInit({container:'spawnRows',hidden:'spawnText',addBtn:'spawnAdd',columns:[{ph:'X',type:'number',flex:true},{ph:'Y',type:'number',flex:true},{ph:'Z',type:'number',flex:true},{ph:'Heading',type:'number',flex:true}]});
+        invRowsInit({container:'gateRows',hidden:'gateText',addBtn:'gateAdd',columns:[{ph:'X',type:'number',flex:true},{ph:'Y',type:'number',flex:true},{ph:'Z',type:'number',flex:true},{ph:'Heading',type:'number',flex:true}]});
+        invRowsInit({container:'jobRows',hidden:'jobText',addBtn:'jobAdd',columns:[{ph:TEI18n.t('js.garages.job-search'),list:'jobNames',flex:true},{ph:TEI18n.t('js.garages.min-grade'),type:'number',step:'1',width:'140px'}]});
+
+        // The access block applies only to job garages, hall and gate to public and job garages (not impound).
+        // Hidden instead of removed: the values are kept on save so an accidental kind change does not lose them.
+        (function () {
+            var sel = document.getElementById('kindSelect');
+            var block = document.getElementById('jobsBlock');
+            var hall = document.getElementById('hallBlock');
+            if (!sel || !block || !hall) return;
+            var hallSel = document.getElementById('hall-key');
+            function sync() {
+                block.style.display = sel.value === 'JOB' ? '' : 'none';
+                var withHall = sel.value === 'PUBLIC' || sel.value === 'JOB';
+                hall.style.display = withHall ? '' : 'none';
+                if (!withHall || !hallSel) return;
+                Array.prototype.forEach.call(hallSel.options, function (o) {
+                    var kinds = o.getAttribute('data-kinds');
+                    var fits = kinds === null || kinds.split(' ').indexOf(sel.value) !== -1;
+                    o.hidden = !fits;
+                    o.disabled = !fits;
+                });
+                if (hallSel.selectedOptions[0] && hallSel.selectedOptions[0].disabled) hallSel.value = '';
+            }
+            sel.addEventListener('change', sync);
+            sync();
+        })();
+    </script>
+<th:block th:replace="~{fragments/devserver :: restart-modal}"></th:block>
+</body>
+</html>

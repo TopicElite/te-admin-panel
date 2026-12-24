@@ -1,5 +1,6 @@
 package de.topicelite.admin_panel.discord.gateway
 
+import de.topicelite.admin_panel.i18n.PanelMessages
 import de.topicelite.admin_panel.utils.HexColor
 import org.springframework.stereotype.Component
 
@@ -14,7 +15,7 @@ data class TeamRoleView(val id: Long, val displayName: String, val color: String
  * Used from templates as `${@discordTeamRoles.of(wu.discordRoles)}`.
  */
 @Component("discordTeamRoles")
-class DiscordTeamRoles(private val gateway: DiscordGateway) {
+class DiscordTeamRoles(private val gateway: DiscordGateway, private val messages: PanelMessages) {
 
     fun of(roleIds: Collection<Long>?): List<TeamRoleView> {
         if (roleIds.isNullOrEmpty()) return emptyList()
@@ -22,7 +23,7 @@ class DiscordTeamRoles(private val gateway: DiscordGateway) {
         return roleIds.map { id ->
             val role = guild?.getRoleById(id)
             if (role == null) {
-                TeamRoleView(id, "Rolle $id", DEFAULT_COLOR, -1)
+                TeamRoleView(id, messages.get("team.role.unknown", id.toString()), DEFAULT_COLOR, -1)
             } else {
                 val colors = role.colors
                 val color = if (colors.isDefault) DEFAULT_COLOR else HexColor.of(colors.primaryRaw)

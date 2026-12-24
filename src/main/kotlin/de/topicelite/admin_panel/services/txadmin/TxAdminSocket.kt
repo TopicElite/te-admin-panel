@@ -2,6 +2,7 @@ package de.topicelite.admin_panel.services.txadmin
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import de.topicelite.admin_panel.i18n.UiMessage
 import org.slf4j.LoggerFactory
 import java.net.URI
 import java.net.URLEncoder
@@ -61,7 +62,7 @@ class TxAdminSocket(
 
     /** Sends a Socket.io event to txAdmin, e.g. `consoleCommand`. */
     fun emit(event: String, arg: Any) {
-        if (!running || sid == null) throw IllegalStateException("Keine Live-Verbindung zu txAdmin.")
+        if (!running || sid == null) throw TxAdminException(UiMessage("txadmin.client.no-live"), "No live connection to txAdmin.")
         post("42" + mapper.writeValueAsString(listOf(event, arg)))
     }
 

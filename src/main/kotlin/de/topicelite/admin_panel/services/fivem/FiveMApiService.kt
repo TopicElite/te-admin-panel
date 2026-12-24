@@ -21,7 +21,7 @@ import org.springframework.web.client.ResourceAccessException
 import org.springframework.web.client.RestClientException
 
 /**
- * Calls from the panel to the running FiveM server (`te_bridge` → exports in `te_staff`).
+ * Calls from the panel to the running FiveM server (`te_bridge`, which answers itself, asks a script such as `te_jobs`, or hands over to `te_staff`).
  *
  * Three kinds of result:
  * - `Boolean` for calls without an alternative: worked or not;
@@ -76,6 +76,15 @@ class FiveMApiService(
         send("/v1/server/maintenance", mapOf("active" to active, "title" to title, "message" to message),
             sent = { logger.info("[FiveM API] Maintenance state pushed: active=$active") },
             failed = { logger.error("[FiveM API] Maintenance state push failed: ${it.message}") })
+
+    /**
+     * Tells te_bridge that the game UI settings changed; it fetches them again from `GET /api/fivem/server/ui-theme`.
+     * A failure is harmless (te_bridge fetches at start and every 10 minutes anyway), so it is only debug-logged.
+     */
+    fun postUiThemeChanged(): Boolean =
+        send("/v1/ui/theme", emptyMap(),
+            sent = { logger.debug("[FiveM API] UI theme change pushed") },
+            failed = { logger.debug("[FiveM API] UI theme push failed: {}", it.message) })
 
     /** Kicks all players without maintenance bypass. */
     fun postMaintenanceKick(reason: String): Boolean =
@@ -379,7 +388,7 @@ class FiveMApiService(
     // Stashes (ox_inventory)
 
     /**
-     * Removes an item from a stash via `te_staff:stashRemoveItem`.
+     * Removes an item from a stash via `te_bridge` (`/v1/stash/remove-item`).
      *
      * ox_inventory keeps open stashes in memory and writes them back on its next save, so a
      * database-only change would be lost. The server therefore removes it itself when the stash is
@@ -434,7 +443,7 @@ class FiveMApiService(
     // Jobs (te_jobs), world (te_world) and other live routes
 
     /**
-     * Writes via `/v1/jobs/…` or `/v1/world/…` → `te_staff` → `exports.te_jobs` / `exports.te_world`.
+     * Writes via `/v1/jobs/…` or `/v1/world/…` → `te_bridge` → `exports.te_jobs` / `exports.te_world`.
      *
      * Deliberately **without** database fallback: `te_jobs` keeps jobs and points in memory and
      * pushes every change to the clients; a direct database write would stay invisible in game until

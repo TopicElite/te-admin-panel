@@ -1,5 +1,6 @@
 -- Faction bans. A character may not join a faction (job of a type in the setting factionBanTypes) for a number of
--- days. Set and lifted from the panel (character page) and te_staff (player actions). Stored in UTC;
+-- days. Set and lifted from the panel (character page), the admin UI (server/admin/) and te_staff
+-- (player actions). Stored in UTC;
 -- `until` goes out as "YYYY-MM-DD HH:MM:SS" (UTC).
 --
 -- Enforced here: a banned character who gets such a job (by anybody, te_bridge:jobChanged) is set back
@@ -92,6 +93,23 @@ local function RemoveFactionBan(characterId, actor)
     return true
 end
 
+--- Active bans, the ones that end first on top: { { characterId, until, reason, createdBy } }.
+function TeJobs.ListFactionBans(limit)
+    TeJobs.AwaitSchema()
+    local rows = MySQL.query.await([[
+        SELECT character_id, DATE_FORMAT(banned_until, '%Y-%m-%d %H:%i:%s') AS banned_until, reason, created_by
+        FROM te_jobs_faction_bans WHERE banned_until > UTC_TIMESTAMP() ORDER BY banned_until LIMIT ?
+    ]], { limit or 200 })
+    local out = {}
+    for i, r in ipairs(rows or {}) do
+        out[i] = { characterId = r.character_id, ['until'] = r.banned_until, reason = r.reason, createdBy = r.created_by }
+    end
+    return out
+end
+
+TeJobs.SetFactionBan = SetFactionBan
+TeJobs.RemoveFactionBan = RemoveFactionBan
+
 exports('GetFactionBan', GetFactionBan)
 exports('SetFactionBan', TeJobs.exported(SetFactionBan))
 exports('RemoveFactionBan', TeJobs.exported(RemoveFactionBan))
@@ -127,7 +145,7 @@ local commandAdded = false
 local function addCommand()
     if commandAdded or not TeJobsRules.banEnabled(Config) then return end
     commandAdded = true
-    TE.command('factionban', { key = 'command.factionban', localized = L('command.factionban'), help = L('faction_ban') }, function(src)
+    TE.command('factionban', { key = 'command.factionban', text = L, localized = L('command.factionban') }, function(src)
         if not TeJobsRules.banEnabled(Config) then
             notify(src, L('faction_ban_disabled'))
             return

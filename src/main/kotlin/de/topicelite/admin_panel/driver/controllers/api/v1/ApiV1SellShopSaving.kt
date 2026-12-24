@@ -37,8 +37,8 @@ class ApiV1SellShopSaving(
             validated { sellPrices.saveSellShop(id, form, canEditRawLua(principal), actor, comment, confirmed) }
         } catch (e: PriceWarningsException) {
             throw ApiRequestException(409, "ECONOMY_WARNINGS",
-                "Nichts gespeichert — der Wirtschafts-Katalog meldet: ${e.warnings.joinToString(" ")}",
-                mapOf("warnings" to e.warnings, "hint" to "Geprüft und gewollt? Dann mit \"economyConfirmed\": true erneut senden."))
+                "Nothing saved — the economy catalogue reports: ${e.warnings.joinToString(" ")}",
+                mapOf("warnings" to e.warnings, "hint" to "Checked and intended? Then send again with \"economyConfirmed\": true."))
         }
     }
 

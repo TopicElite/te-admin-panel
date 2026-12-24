@@ -1,4 +1,4 @@
--- Checks what the panel and te_staff send: blips, NPCs, elevators, population. Plain Lua without
+-- Checks what the panel and the editor in the game send: blips, NPCs, elevators, population. Plain Lua without
 -- natives (only the text function L for the default floor label), so
 -- src/test/lua/teworld_validate_test.lua can load it outside FiveM.
 -- Every check returns the clean record or nil, reason.
@@ -86,7 +86,7 @@ local function parseJobText(text)
 end
 
 --- Job lock of a floor: { jobname = minimum grade }. Takes the table or text
---- ("ambulance:0, police 2"; without grade = 0), so panel and te_staff can send the same field.
+--- ("ambulance:0, police 2"; without grade = 0), so panel and editor can send the same field.
 --- The panel parses the text the same way (FiveMWorldService.parseJobs).
 --- @return table|nil jobs (nil = everybody), string|nil reason
 function TeWorldClean.jobs(v)

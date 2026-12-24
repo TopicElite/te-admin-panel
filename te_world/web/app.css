@@ -1,0 +1,111 @@
+/* Layout of the editor only; colours, fonts and components come from te-ui/. */
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+.tw-stage { position: fixed; inset: 0; display: grid; place-items: center; }
+.tw-window { width: min(calc(1120 * var(--te-px)), 94vw); height: min(calc(780 * var(--te-px)), 92vh); }
+/* inside te_staff's menu the root size is fixed like te_staff's own: its zoom scales the frame, a root that also
+   followed the frame width or the operator scale would scale twice (docs/bridge-api.md#admin-tools-page) */
+html.te-embedded { font-size: 16px; --te-px: 1px; }
+/* inside te_staff's menu: the frame is the window, so no own frame, title bar or close button */
+.is-embedded .tw-stage { display: flex; }
+.is-embedded .tw-window { width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; }
+.is-embedded .tw-window > .te-masthead { display: none; }
+.tw-body { min-height: 0; }
+.tw-block { display: block; }
+
+.tw-list-col { width: calc(300 * var(--te-px)); flex-shrink: 0; display: flex; flex-direction: column; gap: var(--te-s3); min-height: 0;
+  padding: var(--te-s4); background: var(--te-rail); border-right: 1px solid var(--te-line-soft); }
+.tw-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: calc(2 * var(--te-px)); }
+.tw-item { width: 100%; flex-shrink: 0; background: none; border: none; font: inherit; text-align: left; padding: calc(8 * var(--te-px)) calc(11 * var(--te-px)); }
+
+.tw-form-col { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.tw-form-head { display: flex; align-items: baseline; gap: var(--te-s2); padding: var(--te-s4) var(--te-s5) 0; min-height: calc(24 * var(--te-px)); }
+.tw-fields { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--te-s4);
+  padding: var(--te-s4) var(--te-s5); }
+.tw-fields > * { flex-shrink: 0; }
+.tw-foot { display: flex; align-items: center; gap: var(--te-s2); padding: var(--te-s3) var(--te-s5);
+  border-top: 1px solid var(--te-line-soft); }
+.tw-error { color: var(--te-bad-text); font-size: var(--te-t-meta); order: 1; }
+.tw-foot .te-spacer { order: 2; }
+.tw-foot .te-btn { flex-shrink: 0; }
+.tw-foot .te-spacer ~ .te-btn { order: 3; }
+.tw-pick { margin: auto; max-width: calc(340 * var(--te-px)); }
+
+.tw-field { display: flex; flex-direction: column; gap: calc(6 * var(--te-px)); min-width: 0; }
+.tw-field .te-field, .tw-coord .te-field { min-width: 0; }
+.tw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(200 * var(--te-px)), 1fr)); gap: var(--te-s3); align-items: end; }
+.tw-grid--3 { grid-template-columns: 1fr 1.4fr 1fr; }
+.tw-with-button { display: flex; align-items: flex-end; gap: var(--te-s2); }
+.tw-with-button .tw-field { flex: 1; }
+.tw-with-button .te-btn { height: var(--te-h-field); }
+.tw-inline { display: flex; align-items: center; gap: var(--te-s2); min-width: 0; }
+.tw-switches { display: flex; flex-wrap: wrap; gap: var(--te-s2) var(--te-s6); }
+
+.tw-position { display: flex; flex-direction: column; gap: var(--te-s2); }
+.tw-coords { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--te-s2); }
+.tw-coords--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tw-coord { display: flex; flex-direction: column; gap: calc(3 * var(--te-px)); min-width: 0; }
+.tw-actions { display: flex; flex-wrap: wrap; gap: var(--te-s2); }
+
+.tw-floor { display: flex; flex-direction: column; gap: var(--te-s2); padding: var(--te-s3);
+  border: 1px solid var(--te-line); border-radius: var(--te-r-ctrl); background: rgba(255, 255, 255, .015); }
+.tw-floor__head { display: flex; align-items: center; gap: var(--te-s2); }
+.tw-floor__head .te-field { flex: 1; min-width: 0; }
+.tw-floor__head .te-num { width: calc(18 * var(--te-px)); text-align: right; flex-shrink: 0; }
+.tw-options { align-self: flex-start; }
+
+/* Blip symbol: one cell (--c/--r from blip-sprites.js) of a 30 x 27 sheet, tinted like in the game: white becomes the
+   blip colour, the black outline stays, the same image is the mask. */
+.tw-blip { --s: calc(22 * var(--te-px)); display: inline-block; flex-shrink: 0; width: var(--s); height: var(--s);
+  background-color: var(--blip-colour, #fff); background-image: url('blip-sprites.png'); background-repeat: no-repeat;
+  background-size: calc(30 * var(--s)) calc(27 * var(--s));
+  background-position: calc(var(--c) * var(--s) * -1) calc(var(--r) * var(--s) * -1); background-blend-mode: multiply;
+  -webkit-mask-image: url('blip-sprites.png'); -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: calc(30 * var(--s)) calc(27 * var(--s));
+  -webkit-mask-position: calc(var(--c) * var(--s) * -1) calc(var(--r) * var(--s) * -1); }
+.tw-blip.is-unknown { background: none; -webkit-mask: none; border: 1px dashed var(--te-line-hard); }
+.tw-swatch { width: calc(14 * var(--te-px)); height: calc(14 * var(--te-px)); flex-shrink: 0; border-radius: 50%; border: 1px solid var(--te-line-hard); }
+
+.tw-picker { display: flex; flex-direction: column; gap: var(--te-s2); padding: var(--te-s3);
+  border: 1px solid var(--te-line); border-radius: var(--te-r-ctrl); background: var(--te-pop); }
+.tw-palette { display: grid; grid-template-columns: repeat(auto-fill, calc(24 * var(--te-px))); }
+.tw-colour { width: calc(24 * var(--te-px)); height: calc(24 * var(--te-px)); padding: 0; cursor: pointer; border-radius: 50%; border: 1px solid var(--te-line-hard); }
+.tw-colour[aria-pressed="true"], .tw-colour:focus-visible { outline: 2px solid var(--te-fg); outline-offset: 1px; }
+.tw-sprites { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(50 * var(--te-px)), 1fr)); gap: var(--te-s1);
+  max-height: calc(240 * var(--te-px)); overflow-y: auto; }
+.tw-sprite, .tw-ped { display: flex; flex-direction: column; align-items: center; gap: calc(3 * var(--te-px)); padding: calc(6 * var(--te-px)) calc(4 * var(--te-px)); min-width: 0;
+  cursor: pointer; color: var(--te-fg-3); background: rgba(255, 255, 255, .025); border: 1px solid transparent;
+  border-radius: var(--te-r-ctrl); font-family: var(--te-font); font-size: var(--te-t-caps); }
+.tw-sprite { font-family: var(--te-mono); }
+.tw-sprite .tw-blip { --s: calc(26 * var(--te-px)); }
+.tw-sprite:hover, .tw-ped:hover { border-color: var(--te-line-hard); color: var(--te-fg); }
+.tw-sprite[aria-pressed="true"], .tw-ped[aria-pressed="true"],
+.tw-sprite:focus-visible, .tw-ped:focus-visible { border-color: var(--te-fg); color: var(--te-fg); outline: none; }
+.tw-peds { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(96 * var(--te-px)), 1fr)); gap: var(--te-s1);
+  max-height: calc(300 * var(--te-px)); overflow-y: auto; }
+.tw-ped .te-truncate { max-width: 100%; }
+.tw-ped__image { height: calc(88 * var(--te-px)); display: grid; place-items: center; }
+.tw-ped__image img { max-height: calc(88 * var(--te-px)); max-width: 100%; }
+
+.tw-pop { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.tw-card, .tw-notice { padding: var(--te-s3) var(--te-s4); border: 1px solid var(--te-line); border-radius: var(--te-r-ctrl); }
+.tw-card { display: flex; flex-direction: column; gap: var(--te-s2); }
+.tw-notice { display: flex; gap: var(--te-s3); align-items: flex-start; }
+.tw-notice svg { width: calc(18 * var(--te-px)); height: calc(18 * var(--te-px)); flex-shrink: 0; }
+.tw-notice--warn { background: var(--te-warn-wash); border-color: var(--te-warn-edge); color: var(--te-warn-text); }
+.tw-notice--warn .te-meta { color: var(--te-fg-2); }
+.tw-pop-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--te-s4); flex-wrap: wrap; }
+.tw-densities, .tw-services { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(340 * var(--te-px)), 1fr)); gap: var(--te-s5) var(--te-s7); }
+.tw-services { gap: var(--te-s4) var(--te-s7); }
+.tw-service { display: flex; flex-direction: column; gap: calc(3 * var(--te-px)); }
+.tw-service .te-meta { padding-left: calc(42 * var(--te-px)); }
+.tw-density .te-slider__head { align-items: center; }
+.tw-percent { width: calc(78 * var(--te-px)); flex-shrink: 0; }
+.tw-percent input { width: 100%; text-align: right; }
+.tw-say { min-height: 2.9em; }
+
+/* Low windows (720p with a larger scale) and narrow ones */
+@media (max-width: 900px) {
+  .tw-list-col { width: calc(230 * var(--te-px)); }
+  .tw-coords--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tw-grid--3 { grid-template-columns: 1fr 1fr; }
+}

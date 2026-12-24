@@ -1,5 +1,6 @@
 package de.topicelite.admin_panel.discord.gateway
 
+import de.topicelite.admin_panel.i18n.UiMessage
 import de.topicelite.admin_panel.time.utcNow
 import de.topicelite.admin_panel.i18n.Translatable
 import de.topicelite.admin_panel.discord.listeners.JdaReadyCallback
@@ -106,15 +107,15 @@ class DiscordGateway internal constructor(
     private var currentStatus: DiscordGatewayStatus = DiscordGatewayStatus.NOT_CONFIGURED
 
     @Volatile
-    private var currentFailure: String? = null
+    private var currentFailure: UiMessage? = null
 
     @Volatile
     private var statusSince: LocalDateTime = utcNow()
 
     val status: DiscordGatewayStatus get() = currentStatus
 
-    /** Reason of the last failure, for the settings page. Never contains the token. */
-    val failure: String? get() = currentFailure
+    /** Reason of the last failure for the settings page and the setup guide. Never contains the token. */
+    val failure: UiMessage? get() = currentFailure
 
     /** When [status] last changed. */
     val since: LocalDateTime get() = statusSince
@@ -208,12 +209,13 @@ class DiscordGateway internal constructor(
         val connected = try {
             connector.connect(creds.token)
         } catch (e: Exception) {
-            fail("Verbindung fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}")
+            val reason = e.message ?: e.javaClass.simpleName
+            fail(UiMessage("discord.failure.connect", reason), "connection failed: $reason")
             return
         }
         if (connected.getGuildById(creds.guildId) == null) {
             runCatching { connected.shutdownNow() }
-            fail("Der Bot ist nicht Mitglied des Servers ${creds.guildId}")
+            fail(UiMessage("discord.failure.not-member", creds.guildId.toString()), "the bot is not a member of server ${creds.guildId}")
             return
         }
         jda = connected
@@ -233,12 +235,12 @@ class DiscordGateway internal constructor(
         }
     }
 
-    private fun fail(reason: String) {
+    private fun fail(reason: UiMessage, logLine: String) {
         setStatus(DiscordGatewayStatus.FAILED, reason)
-        log.warn("Discord-Bot: {}", reason)
+        log.warn("Discord bot: {}", logLine)
     }
 
-    private fun setStatus(newStatus: DiscordGatewayStatus, reason: String?) {
+    private fun setStatus(newStatus: DiscordGatewayStatus, reason: UiMessage?) {
         currentStatus = newStatus
         currentFailure = reason
         statusSince = utcNow()

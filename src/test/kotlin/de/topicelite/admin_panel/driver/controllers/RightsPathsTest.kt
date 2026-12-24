@@ -78,6 +78,8 @@ class RightsPathsTest {
             mock(de.topicelite.admin_panel.services.update.ResourceUpdateNotices::class.java),
             de.topicelite.admin_panel.services.fivem.BridgeRefusals(), mock(de.topicelite.admin_panel.gameserver.GameServerService::class.java),
             mock(de.topicelite.admin_panel.modules.ModuleService::class.java),
+            de.topicelite.admin_panel.services.update.PanelInstallation("", "", ""),
+            mock(de.topicelite.admin_panel.services.update.PanelSelfUpdateService::class.java),
         ),
         DeployController(
             login, mock(DeployRequestService::class.java), mock(DeployTransferService::class.java), sse,

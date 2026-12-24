@@ -7,6 +7,7 @@ import de.topicelite.admin_panel.entities.WebUser
 import de.topicelite.admin_panel.entities.WebUserPermissions
 import de.topicelite.admin_panel.enums.ChangelogVisibility
 import de.topicelite.admin_panel.repositories.WebUserRepository
+import de.topicelite.admin_panel.services.apitoken.ApiErrors
 import de.topicelite.admin_panel.services.apitoken.ApiPrincipal
 import de.topicelite.admin_panel.services.apitoken.ApiRequestException
 import de.topicelite.admin_panel.services.apitoken.ApiTokenAuthentication
@@ -29,12 +30,12 @@ object ApiV1 {
 
     fun principal(authentication: Authentication): ApiPrincipal =
         (authentication as? ApiTokenAuthentication)?.principal
-            ?: throw ApiRequestException(401, "UNAUTHORIZED", "Gültiger API-Token erforderlich.")
+            ?: throw ApiRequestException(401, "UNAUTHORIZED", "A valid API token is required.")
 
-    /** [right] = name as in the browser, for the error message. */
+    /** [right] = English name as in the browser, for the error message. */
     fun requireRight(principal: ApiPrincipal, right: String, check: (WebUserPermissions) -> Boolean) {
         if (!check(principal.permissions)) {
-            throw ApiRequestException(403, "NO_PERMISSION", "Dir fehlt im Panel das Recht „$right“.")
+            throw ApiRequestException(403, "NO_PERMISSION", "You lack the permission “$right” in the panel.")
         }
     }
 
@@ -61,23 +62,23 @@ object ApiV1 {
         val unknown = body.keys - allowed
         if (unknown.isNotEmpty()) {
             throw ApiRequestException(400, "UNKNOWN_FIELD",
-                "Unbekannte Felder: ${unknown.sorted().joinToString(", ")}. Erlaubt: ${allowed.sorted().joinToString(", ")}")
+                "Unknown fields: ${unknown.sorted().joinToString(", ")}. Allowed: ${allowed.sorted().joinToString(", ")}")
         }
     }
 
     fun invalid(field: String, hint: String) =
-        ApiRequestException(400, "INVALID_FIELD", "Feld „$field“: $hint.", mapOf("field" to field))
+        ApiRequestException(400, "INVALID_FIELD", "Field “$field”: $hint.", mapOf("field" to field))
 
     /** Trimmed text; empty counts as missing. */
     fun text(body: Map<String, Any?>, field: String, required: Boolean): String? {
         val raw = body[field]
         if (raw == null) {
-            if (required) throw invalid(field, "Pflichtfeld")
+            if (required) throw invalid(field, "required")
             return null
         }
-        val value = (raw as? String ?: throw invalid(field, "Text")).trim()
+        val value = (raw as? String ?: throw invalid(field, "must be a text")).trim()
         if (value.isEmpty()) {
-            if (required) throw invalid(field, "darf nicht leer sein")
+            if (required) throw invalid(field, "must not be empty")
             return null
         }
         return value
@@ -86,19 +87,19 @@ object ApiV1 {
     fun bool(body: Map<String, Any?>, field: String): Boolean? = when (val raw = body[field]) {
         null -> null
         is Boolean -> raw
-        else -> throw invalid(field, "true oder false")
+        else -> throw invalid(field, "must be true or false")
     }
 
     inline fun <reified E : Enum<E>> enumValue(body: Map<String, Any?>, field: String, required: Boolean): E? {
         val raw = body[field]
         val allowed = enumValues<E>()
         if (raw == null) {
-            if (required) throw invalid(field, "Pflichtfeld, erlaubt: ${allowed.joinToString(", ") { it.name }}")
+            if (required) throw invalid(field, "required, allowed: ${allowed.joinToString(", ") { it.name }}")
             return null
         }
-        val text = raw as? String ?: throw invalid(field, "Text")
+        val text = raw as? String ?: throw invalid(field, "must be a text")
         return allowed.firstOrNull { it.name.equals(text.trim(), ignoreCase = true) }
-            ?: throw invalid(field, "erlaubt: ${allowed.joinToString(", ") { it.name }}")
+            ?: throw invalid(field, "allowed: ${allowed.joinToString(", ") { it.name }}")
     }
 
     /**
@@ -109,22 +110,22 @@ object ApiV1 {
     fun changelogText(body: Map<String, Any?>, field: String, required: Boolean, previous: String? = null): String? {
         val raw = body[field]
         val joined = when (raw) {
-            null -> if (required) throw invalid(field, "Pflichtfeld") else return null
+            null -> if (required) throw invalid(field, "required") else return null
             is String -> raw
-            is List<*> -> raw.joinToString("\n") { it as? String ?: throw invalid(field, "Text oder Liste von Texten") }
-            else -> throw invalid(field, "Text oder Liste von Texten")
+            is List<*> -> raw.joinToString("\n") { it as? String ?: throw invalid(field, "must be a text or a list of texts") }
+            else -> throw invalid(field, "must be a text or a list of texts")
         }
-        ChangelogLines.problem(joined, previous)?.let {
+        ChangelogLines.problemMessage(joined, previous)?.let {
             throw ApiRequestException(
-                400, "INVALID_FIELD", "Feld „$field“: $it",
+                400, "INVALID_FIELD", "Field “$field”: ${ApiErrors.text(it)}",
                 mapOf(
                     "field" to field,
                     "limits" to mapOf("maxPoints" to ChangelogLines.MAX_POINTS, "maxPointLength" to ChangelogLines.MAX_POINT_LENGTH),
                     "pointLengths" to ChangelogLines.points(joined).map { p -> p.length },
-                    "hint" to "Ein Punkt je Zeile: höchstens ${ChangelogLines.MAX_POINTS} Punkte mit je ${ChangelogLines.MAX_POINT_LENGTH} Zeichen. " +
-                        "Teile lange Texte in mehrere kurze Punkte, entweder mit Zeilenumbrüchen " +
-                        "(\"$field\": \"Erster Punkt\\nZweiter Punkt\") oder als Liste (\"$field\": [\"Erster Punkt\", \"Zweiter Punkt\"]). " +
-                        "Jeder Punkt erscheint im Changelog als eigene Zeile. Neuerungen: GET /api/v1/changes?since=1",
+                    "hint" to "One point per line: at most ${ChangelogLines.MAX_POINTS} points of ${ChangelogLines.MAX_POINT_LENGTH} characters each. " +
+                        "Split long texts into several short points, either with line breaks " +
+                        "(\"$field\": \"First point\\nSecond point\") or as a list (\"$field\": [\"First point\", \"Second point\"]). " +
+                        "Every point becomes its own line in the changelog. What is new: GET /api/v1/changes?since=1",
                 ),
             )
         }
@@ -141,16 +142,16 @@ object ApiV1 {
 
     /** Plane identifiers as list or text; `null` when the field is missing. Invalid identifiers are an error, not silently dropped. */
     fun planeTickets(body: Map<String, Any?>, field: String = "planeTickets"): Set<String>? =
-        list(body, field, "Liste von Kürzeln wie SCRIPTING-121", ',', ' ', '\n', ';')?.let { raw ->
+        list(body, field, "must be a list of identifiers like SCRIPTING-121", ',', ' ', '\n', ';')?.let { raw ->
             val parsed = PlaneDeploySyncService.parseKeys(raw.joinToString(","))
             val rejected = raw.map { it.uppercase() }.filter { it !in parsed }
-            if (rejected.isNotEmpty()) throw invalid(field, "ungültig oder zu viele: ${rejected.joinToString(", ")}")
+            if (rejected.isNotEmpty()) throw invalid(field, "invalid or too many: ${rejected.joinToString(", ")}")
             parsed
         }
 
     /** [value] unchanged if it has at most [max] characters. */
     fun limited(field: String, value: String?, max: Int): String? = value?.also {
-        if (it.length > max) throw invalid(field, "höchstens $max Zeichen")
+        if (it.length > max) throw invalid(field, "at most $max characters")
     }
 
     /** Note on the deploy request, at most [MAX_DEV_NOTE] characters. */
@@ -162,7 +163,7 @@ object ApiV1 {
     /** The token owner's panel account, freshly loaded. */
     fun owner(webUserRepository: WebUserRepository, principal: ApiPrincipal): WebUser =
         webUserRepository.findById(principal.webUserId).orElseThrow {
-            ApiRequestException(403, "USER_INACTIVE", "Panel-Konto nicht gefunden.")
+            ApiRequestException(403, "USER_INACTIVE", "Panel account not found.")
         }
 
     /** Link to the deploy page when the panel's address is known. */

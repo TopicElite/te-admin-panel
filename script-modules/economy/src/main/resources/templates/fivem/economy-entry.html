@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(${entry.key})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+    <main class="container" id="content">
+        <div th:if="${success}" class="success-banner"><span class="icon">&#10003;</span><span th:text="${success}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+        <div th:if="${error}" class="error-banner"><span class="icon">&#9888;</span><span th:text="${error}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+
+        <p><a th:href="@{/fivem/economy(server=${selected.key}, tab='entries')}" th:text="#{economy.back}">← Preiskatalog</a></p>
+        <div class="page-header">
+            <h1 style="font-family:monospace;" th:text="${entry.key}"></h1>
+            <p class="page-desc"><th:block th:text="${entry.label}"></th:block> · <th:block th:text="${selected.name}"></th:block></p>
+        </div>
+
+        <div class="panel-card">
+            <div class="panel-card__body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
+                <div class="info-field"><span class="form-label" th:text="#{economy.col.category}">Kategorie</span>
+                    <span th:text="${entry.categoryKey}"></span>
+                    <span th:if="${entry.category != null}" class="t-muted" th:text="'× ' + ${@economyFormat.number(entry.category.multiplier)}"></span></div>
+                <div class="info-field"><span class="form-label" th:text="#{economy.col.resource}">Resource</span><span th:text="${entry.resource}"></span></div>
+                <div class="info-field"><span class="form-label" th:text="#{economy.col.unit}">Einheit</span>
+                    <span th:text="${units[entry.unit] != null} ? #{${units[entry.unit].labelKey}} : ${entry.unit}"></span></div>
+                <div class="info-field"><span class="form-label" th:text="#{economy.col.seed}">Startwert</span>
+                    <span class="te-num" th:text="${@economyFormat.amount(entry.seed?.value, entry.unit)}"></span></div>
+                <div class="info-field"><span class="form-label" th:text="#{economy.col.own}">Eigener Preis</span>
+                    <span class="te-num" th:text="${@economyFormat.amount(entry.price?.value, entry.unit)}"></span></div>
+                <div class="info-field"><span class="form-label" th:text="#{economy.col.effective}">Im Spiel</span>
+                    <b class="te-num" th:text="${@economyFormat.amount(entry.effective, entry.unit)}"></b></div>
+                <div class="info-field"><span class="form-label" th:text="#{economy.col.range}">Bereich</span>
+                    <span th:text="${@economyFormat.range(entry.min, entry.max, entry.unit)}"></span></div>
+                <div class="info-field" th:if="${entry.seed != null and entry.seed.seenAt != null}"><span class="form-label" th:text="#{economy.seen}">Zuletzt gemeldet</span>
+                    <span th:text="${#times.format(entry.seed.seenAt, #messages.msg('format.date-time'))}"></span></div>
+            </div>
+        </div>
+        <p class="text-hint" th:if="${entry.seed == null}" th:text="#{economy.no-seed.hint}">Kein Startwert.</p>
+        <p class="text-hint" th:if="${entry.unit == 'pct' or entry.unit == 'ratio' or entry.unit == 'count'}" th:text="#{economy.unscaled.hint}">Der Multiplikator gilt für diese Einheit nicht.</p>
+
+        <div class="panel-card" th:if="${canEdit}">
+            <div class="panel-card__head panel-card__head--block"><h2 class="t-h3" th:text="#{economy.price.title}">Preis ändern</h2></div>
+            <div class="panel-card__body">
+                <form th:action="@{/fivem/economy/price}" method="post" class="filter-bar filter-bar--flush"
+                      th:with="again=${typed != null and typed.matches('price', entry.key)}">
+                    <input type="hidden" name="base" th:value="${again and typed.base != null} ? ${typed.base} : ${revision}"/>
+                    <input type="hidden" name="server" th:value="${selected.key}"/>
+                    <input type="hidden" name="key" th:value="${entry.key}"/>
+                    <div class="form-group">
+                        <label for="eco-value" class="form-label" th:text="#{economy.price.value}">Grundwert</label>
+                        <input id="eco-value" type="text" inputmode="decimal" name="value" class="form-input" style="width:140px;" required
+                               th:value="${again} ? ${typed.value} : ${@economyFormat.num(entry.base)}"/>
+                    </div>
+                    <div class="form-group">
+                        <label for="eco-comment" class="form-label" th:text="#{economy.comment}">Kommentar</label>
+                        <input id="eco-comment" type="text" name="comment" th:value="${again} ? ${typed.comment}" class="form-input" style="width:320px;" required minlength="3" maxlength="255"
+                               th:placeholder="#{economy.comment.placeholder}"/>
+                    </div>
+                    <button type="submit" class="btn btn-primary" th:text="#{economy.save}">Speichern</button>
+                </form>
+                <p class="text-hint" style="margin:8px 0 0;" th:text="#{economy.price.hint}">Der Grundwert wird mit dem Multiplikator verrechnet.</p>
+            </div>
+        </div>
+
+        <div class="panel-card" th:if="${canEdit and entry.ownPrice and entry.seed != null}">
+            <div class="panel-card__head panel-card__head--block"><h2 class="t-h3" th:text="#{economy.reset.title}">Auf den Startwert zurücksetzen</h2></div>
+            <div class="panel-card__body">
+                <form th:action="@{/fivem/economy/price/reset}" method="post" th:with="seedValue=${@economyFormat.amount(entry.seed.value, entry.unit)}, again=${typed != null and typed.matches('reset', entry.key)}" class="filter-bar filter-bar--flush"
+                      th:data-te-confirm-title="#{economy.reset.title}" th:data-te-confirm-label="#{economy.reset}"
+                      th:data-te-confirm="#{economy.reset.confirm(${entry.key}, ${seedValue})}">
+                    <input type="hidden" name="base" th:value="${again and typed.base != null} ? ${typed.base} : ${revision}"/>
+                    <input type="hidden" name="server" th:value="${selected.key}"/>
+                    <input type="hidden" name="key" th:value="${entry.key}"/>
+                    <div class="form-group">
+                        <label for="eco-reset-comment" class="form-label" th:text="#{economy.comment}">Kommentar</label>
+                        <input id="eco-reset-comment" type="text" name="comment" th:value="${again} ? ${typed.comment}" class="form-input" style="width:320px;" required minlength="3" maxlength="255"
+                               th:placeholder="#{economy.comment.placeholder}"/>
+                    </div>
+                    <button type="submit" class="btn" th:text="#{economy.reset}">Zurücksetzen</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="panel-card">
+            <div class="panel-card__head panel-card__head--block"><h2 class="t-h3" th:text="#{economy.history}">Verlauf</h2></div>
+            <div class="panel-card__body">
+                <p th:if="${#lists.isEmpty(history)}" class="text-hint" style="margin:0;" th:text="#{economy.history.empty}">Keine Änderung in den letzten Revisionen.</p>
+                <table class="user-table" style="width:100%;" th:if="${!#lists.isEmpty(history)}">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{economy.col.revision}">Revision</th>
+                            <th scope="col" th:text="#{economy.col.time}">Zeit</th>
+                            <th scope="col" th:text="#{economy.col.author}">Von</th>
+                            <th scope="col" th:text="#{economy.col.change}">Wert</th>
+                            <th scope="col" th:text="#{economy.col.comment}">Kommentar</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="h : ${history}">
+                            <td class="te-num" th:text="${h.first.revision}"></td>
+                            <td th:text="${h.first.at != null} ? ${#times.format(h.first.at, #messages.msg('format.date-time'))} : '–'"></td>
+                            <td th:text="${h.first.author}"></td>
+                            <td class="te-num">
+                                <th:block th:text="${h.second.oldValue != null} ? ${@economyFormat.amount(h.second.oldValue, entry.unit)} : #{economy.change.seed}"></th:block> →
+                                <th:block th:text="${h.second.newValue != null} ? ${@economyFormat.amount(h.second.newValue, entry.unit)} : #{economy.change.seed}"></th:block>
+                            </td>
+                            <td th:text="${h.first.comment}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

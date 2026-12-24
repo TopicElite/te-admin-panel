@@ -13,6 +13,7 @@ local MIN_GAP_MS = {
     requestAllHealthData = 3000,
     requestItemList      = 1000,
     requestJobPicker     = 1000,
+    openAdminTool        = 1000,
     itemGive               = 1000,
     requestItemGiveTargets = 1000,
     -- the bundle window is used by every player, not only by staff

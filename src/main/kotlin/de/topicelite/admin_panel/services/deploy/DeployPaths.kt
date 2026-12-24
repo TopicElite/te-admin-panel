@@ -26,7 +26,7 @@ object DeployPaths {
         return null
     }
 
-    /** [problemMessage] as German text, for the API and the transfer log. */
+    /** [problemMessage] as German text for the transfer log. */
     fun problem(filePaths: String): String? = problemMessage(filePaths)?.let { m ->
         when (m.key) {
             "deploy.paths.none" -> "Keine Pfade angegeben."

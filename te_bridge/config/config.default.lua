@@ -18,7 +18,8 @@ return {
     commands = {},
 
     -- `restart te_bridge` (or stop + start): FXServer stops every resource that needs te_bridge (te_staff, te_jobs,
-    -- te_world …) but never starts them again. te_bridge starts those that went down with it once it runs again.
+    -- te_world …) but never starts them again. te_bridge starts those that went down with it once it runs again, and
+    -- likewise those that went down with another resource (`restart te_garage` stops te_mechanic).
     -- false = leave them stopped until you `ensure` them. Server only.
     restartDependents = true,
     -- Before that start, wait until te_bridge runs again on the client of every connected player (at least 2 s, at
@@ -42,6 +43,36 @@ return {
     -- keeps them clear of the corner where framework HUDs put their logo, money and job. "" = the
     -- provider's own default.
     notifyPosition = "center-right",
+
+    -- How players use the interaction points and NPCs of every resource that registers them through te_bridge
+    -- (area target: te_jobs, te_world, te_banking, te_sellshop …). The panel (Settings → Game UI) wins over this.
+    --   "auto"    a target script (ox_target, qb-target) when one runs, else a key prompt
+    --   "target"  the same as auto: without a target script the key prompt is the normal way
+    --   "prompt"  always a key prompt ("[E] …", area textui), also while a target script runs; several options at
+    --             one spot open a small menu (area menu)
+    -- A change in the panel applies at once, without a restart.
+    interaction = "auto",
+
+    -- Language of the few texts te_bridge shows in game itself (the key prompt, the hub /teadmin and the names of
+    -- the tools in it): en | de; everything else is English.
+    locale = "en",
+
+    -- Look of the in-game UI of te_bridge and of every resource that uses its shared theme (TE.uiTheme()).
+    -- Precedence per field: the panel (Settings → Game UI) > this table > the built-in default. An invalid value
+    -- at either level is ignored with one console warning, and the next level applies.
+    ui = {
+        accent = "#9fb0c6",     -- "#rrggbb", any colour (slate like the panel)
+        font = "fira",          -- fira | dm-sans
+        corners = "sharp",      -- sharp | rounded
+        motion = "normal",      -- normal | reduced (short fades instead of movement) | off (no animation)
+        glow = "off",           -- off | on
+        surface = "opaque",     -- opaque | translucent
+        logo = "",              -- "" = none, an https:// address, or a file name in te_bridge/ui/logo/ ("logo.png";
+                                -- png, jpg, jpeg, webp, svg)
+        scale = 1,              -- size of the UI, 0.75 … 1.5
+        currency = "USD",       -- ISO 4217 code in capitals: USD, EUR, GBP …
+        numberLocale = "",      -- "" = the language of each resource, or a locale such as "de-DE", "en-US"
+    },
 
     -- Web services other resources may ask through te_bridge (export externalRequest): a resource names a
     -- target and a path below its url, nothing else is reachable. methods = what the target accepts.
@@ -95,29 +126,32 @@ return {
     integrations = {
         -- server
         framework   = "auto",  -- qbox | qbcore | esx                                  no fallback
-        inventory   = "auto",  -- qs-inventory | ox_inventory | qb-inventory (stashes; item hooks only ox) fallback: framework
-        garage      = "auto",  -- te_garage                                            fallback: world
+        inventory   = "auto",  -- qs-inventory | ox_inventory | qb-inventory | lj-inventory | ps-inventory (stashes) fallback: framework
+        garage      = "auto",  -- te_garage | qb-garages | qbx_garages | esx_garage    fallback: world
         revive      = "auto",  -- esx_ambulancejob | qb-ambulancejob                   fallback: native
         log         = "auto",  -- discord (built in, only when set here; webhooks: discordLog) no fallback
         ban         = "auto",  -- WaveShield                                           fallback: kick
-        banking     = "auto",  -- Renewed-Banking | qb-banking | esx_banking | okokBanking | qb-core | esx
+        banking     = "auto",  -- te_banking | Renewed-Banking | qb-banking | esx_banking | okokBanking | qb-core | esx
                                -- | events (export reportTransaction)                fallback: bridge (framework bank money)
-                               -- auto finds only qb-core (resource qb-core); name esx or a banking script
-                               -- here to use it (they count every money change of the framework)
-        billing     = "auto",  -- esx_billing (sending only)                           no fallback (nothing sent)
+                               -- auto finds te_banking, else only qb-core (resource qb-core); name esx or another
+                               -- banking script here to use it (they count every money change of the framework)
+        billing     = "auto",  -- te_banking | esx_billing (sending only)              no fallback (nothing sent)
         logout      = "auto",  -- ZSX_Multicharacter                                   no fallback
         immigration = "auto",  -- (none built in; export: = admit)                    fallback: events
         multijob    = "auto",  -- qbx_core (Qbox)                                     no fallback
-        society     = "auto",  -- Renewed-Banking | qb-management | esx_addonaccount  no fallback (nothing booked)
+        society     = "auto",  -- te_banking | Renewed-Banking | qb-management | esx_addonaccount  no fallback (nothing booked)
         whitelist   = "auto",  -- (none built in; export:/event: = changed)           nothing listens
         dispatch    = "auto",  -- cd_dispatch                                          fallback: notify (jobs of the call)
         licenses    = "auto",  -- qbcore (metadata licences) | esx_license            no fallback
         duty        = "auto",  -- (none built in; export: = onDuty)                   fallback: framework (duty flag of the job)
         anticheat   = "auto",  -- WaveShield                                           no fallback
         weather     = "auto",  -- te_weather | qb-weathersync (export: = current)     no fallback (no weather)
+        prices      = "auto",  -- te_economy (export: = price)                         no fallback (no price; callers keep their own)
+        admin       = "auto",  -- te_staff (its menu; export: = open(src))            fallback: hub (command teadmin)
         -- client and server
         persistence = "auto",  -- AdvancedParking                                      no fallback
-        voice       = "auto",  -- yaca-voice                                           no fallback
+        voice       = "auto",  -- yaca-voice | saltychat | pma-voice | mumble-voip    no fallback
+                               -- auto tries them in this order; what each can do: getVoiceFeatures()
         -- client
         notify      = "auto",  -- te_hud | ox_lib | esx | qbcore                       no fallback
         announce    = "auto",  -- te_hud                                               fallback: notify
@@ -126,11 +160,11 @@ return {
         repair      = "auto",  -- (none built in)                                      fallback: native
         keys        = "auto",  -- te_garage | qb-vehiclekeys | wasabi_carlock | qs-vehiclekeys
                                -- | MrNewbVehicleKeys | Renewed-Vehiclekeys | cd_garage no fallback
-                               -- (server functions secure/removeKeys: te_garage only)
+                               -- (server functions secure/removeKeys/hasKey: te_garage only)
         clothing    = "auto",  -- crm-appearance | qb-clothing | esx_skin              no fallback
         needs       = "auto",  -- esx_status | qb-smallresources                       no fallback
         invincible  = "auto",  -- (none built in)                                      no fallback
-        target      = "auto",  -- ox_target | qb-target                                fallback: prompt (help text + E)
+        target      = "auto",  -- ox_target | qb-target                                fallback: prompt (key prompt, setting interaction)
         menu        = "auto",  -- te_hud | ox_lib | qb-menu                            no fallback
         hud         = "auto",  -- te_hud                                               fallback: text (lines at the bottom)
         progress    = "auto",  -- te_hud | ox_lib | progressbar                        fallback: native (text, X cancels)

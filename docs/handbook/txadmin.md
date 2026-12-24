@@ -150,6 +150,31 @@ extra access show “managers only” in the list.
     The history stores the full content, including passwords and keys. It is only shown to people with
     access to the file.
 
+## Updates of te resources { #updates data-rights="canUpdateResourcesTest canUpdateResourcesLive admin" }
+
+Under **Updates** (in the menu next to txAdmin) the panel compares the te resources running on a server with
+their official releases. A resource that is behind gets an **Update** button on a test server. The update runs
+in steps, and the page follows them:
+
+1. **Plan:** the panel downloads the release, checks its SHA-256 and its build attestation (the proof that GitHub
+   built it from the official repository) and compares it with the folder on the server. Nothing is written yet.
+2. **Check the plan:** which files are new, replaced or removed, which stay. Your own files, `config.lua`, files
+   ending in `.local.lua` and what the panel generates are never touched. A shipped file you changed yourself is
+   a **conflict**: it stays unless you tick **take the new file**.
+3. **Install:** the panel makes a backup of the whole folder, writes the plan and loads the new version **now**
+   (refresh and ensure through txAdmin, needs *Control resources* as well) or at the **next restart** of the server.
+4. **Active** once te_bridge reports the new version. If it does not within two minutes after a restart, the
+   update counts as failed: look at the console.
+
+**Take back** puts the folder back as it was before the update, from its backup. If an update stops with "update
+te_bridge first", update te_bridge on the same page first.
+
+**Live servers** never update by themselves. Once an update is **active** on a test server, the same release shows
+**Take over to live** on the live server (permission *Take te resource updates to live*): the panel uses the very archive that
+ran on the test server, makes a plan of its own against the live folder, and the new files become active at the
+**next restart** of the live server. Until then the old code runs. Without a test, only an owner can take an update
+over, with a reason that goes into the log.
+
 ## When something is stuck { #troubleshooting }
 
 | What you see | Cause |

@@ -17,8 +17,8 @@ import org.springframework.stereotype.Component
 /** Where a deploy request takes its files from and where it puts them. Only "delete only" has no source. */
 data class DeployRoute(val source: GameServer?, val target: GameServer)
 
-/** [message] stays German for the API; panel pages show [ui]. */
-class DeployRouteException(val ui: UiMessage, message: String) : IllegalArgumentException(message)
+/** [ui] in the language of the reader, in English for the API. */
+class DeployRouteException(val ui: UiMessage) : IllegalArgumentException(ui.toString())
 
 /** Carrying out requests is granted per kind of the target server, like the txAdmin rights. */
 object DeployRights {
@@ -51,12 +51,12 @@ class DeployRoutes(
      * [DeployRouteException] with the reason for the user.
      */
     fun resolve(sourceKey: String?, targetKey: String?, mode: DeployTransferMode): DeployRoute {
-        val target = pick(targetKey, ::defaultTarget, "Zielserver", UiMessage("deploy.route.target"))
+        val target = pick(targetKey, ::defaultTarget, UiMessage("deploy.route.target"))
         if (mode == DeployTransferMode.DELETE_ONLY) return DeployRoute(null, target)
-        val source = pick(sourceKey, ::defaultSource, "Quellserver", UiMessage("deploy.route.source"))
-        if (source == target) throw DeployRouteException(UiMessage("deploy.route.same"), "Quelle und Ziel sind derselbe Server.")
+        val source = pick(sourceKey, ::defaultSource, UiMessage("deploy.route.source"))
+        if (source == target) throw DeployRouteException(UiMessage("deploy.route.same"))
         sharedFolder(source, target)?.let {
-            throw DeployRouteException(UiMessage("deploy.route.overlap", it), "Quelle und Ziel sind derselbe Ordner oder liegen ineinander: $it")
+            throw DeployRouteException(UiMessage("deploy.route.overlap", it))
         }
         return DeployRoute(source, target)
     }
@@ -84,16 +84,10 @@ class DeployRoutes(
     /** The route of generated files: from the workshop server to the default target. */
     fun publishing(): DeployRoute = resolve(null, null, DeployTransferMode.COPY)
 
-    private fun pick(key: String?, default: () -> GameServer?, label: String, uiLabel: UiMessage): GameServer {
+    private fun pick(key: String?, default: () -> GameServer?, label: UiMessage): GameServer {
         if (key.isNullOrBlank()) {
-            return default() ?: throw DeployRouteException(
-                UiMessage("deploy.route.no-default", uiLabel),
-                "Kein $label gewählt und keiner voreingestellt (Einstellungen → Server).",
-            )
+            return default() ?: throw DeployRouteException(UiMessage("deploy.route.no-default", label))
         }
-        return find(ServerKey.parse(key)) ?: throw DeployRouteException(
-            UiMessage("deploy.route.unknown", uiLabel, key),
-            "$label „$key“ gibt es nicht oder er hat keinen Dateizugriff.",
-        )
+        return find(ServerKey.parse(key)) ?: throw DeployRouteException(UiMessage("deploy.route.unknown", label, key))
     }
 }

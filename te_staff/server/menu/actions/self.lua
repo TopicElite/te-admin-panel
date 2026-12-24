@@ -118,7 +118,7 @@ RegisterNetEvent('te_staff:dutyClothingLost', function(token)
     -- the admin changed on purpose: keep the new clothes
     sendDutyState(src, session, false, { keepCurrentClothes = true })
     TriggerClientEvent('te_staff:showNotification', src, T('menu.duty_ended_title'), T('menu.duty_ended_clothes'), 'error', 8000)
-    consolePrint("[Duty] %s automatically off duty, duty clothes taken off", GetPlayerName(src) or discordId)
+    debugPrint("[Duty] %s automatically off duty, duty clothes taken off", GetPlayerName(src) or discordId)
     MenuShared.logAction(session, 'duty', nil, 'duty clothes taken off', { state = 'off', auto = true })
 end)
 

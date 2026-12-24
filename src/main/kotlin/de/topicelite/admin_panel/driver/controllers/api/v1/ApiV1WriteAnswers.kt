@@ -10,7 +10,7 @@ import de.topicelite.admin_panel.repositories.ItemDefinitionRepository
 class ApiV1WriteAnswers(private val itemRepository: ItemDefinitionRepository) {
 
     fun written(dto: Map<String, Any?>, itemNames: List<String>, extraWarnings: List<String> = emptyList()): Map<String, Any?> {
-        val warnings = unknownItems(itemNames).map { "Item „$it“ gibt es nicht (Items-Liste). Ingame fehlt es dann still." } + extraWarnings
+        val warnings = unknownItems(itemNames).map { "There is no item “$it” (list of items). In the game it will be missing without a message." } + extraWarnings
         return dto + linkedMapOf<String, Any?>("nextStep" to DRAFT_HINT).apply { if (warnings.isNotEmpty()) put("warnings", warnings) }
     }
 

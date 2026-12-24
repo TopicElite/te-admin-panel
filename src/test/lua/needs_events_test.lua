@@ -3,6 +3,7 @@
 -- te_arena) refill without a set → report → set chain; te_world sets densities per frame only when it has to.
 -- Start from the repository root: lua5.3 src/test/lua/needs_events_test.lua
 
+local fx = dofile("src/test/lua/fx_exports.lua")   -- calls between resources lose what FiveM loses
 local failures = 0
 local function check(ok, what)
     if ok then
@@ -56,7 +57,7 @@ TriggerEvent = function(name, a, b)
     for _, fn in ipairs(handlers[name] or {}) do fn(a, b) end
     depth = depth - 1
 end
-exports = setmetatable({}, { __call = function(_, name, fn) registered[name] = fn end })
+exports = setmetatable({}, { __call = function(_, name, fn) registered[name] = fx.cross(fn) end })
 
 dofile("te_bridge/shared/framework_object.lua")
 dofile("te_bridge/shared/config.lua")

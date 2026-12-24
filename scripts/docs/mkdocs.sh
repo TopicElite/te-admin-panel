@@ -28,5 +28,5 @@ owner="$(id -u):$(id -g)"
 # inside the container would map to a foreign sub-uid the caller cannot delete.
 if docker info --format '{{.SecurityOptions}}' 2>/dev/null | grep -q rootless; then owner="0:0"; fi
 docker run --rm ${tty[@]+"${tty[@]}"} ${ports[@]+"${ports[@]}"} -v "$root":/docs -w /docs \
-  -e NO_MKDOCS_2_WARNING=1 -e PYTHONDONTWRITEBYTECODE=1 python:3.13-slim \
+  -e NO_MKDOCS_2_WARNING=1 -e PYTHONDONTWRITEBYTECODE=1 python:3.15-slim \
   sh -c "pip install --quiet --root-user-action=ignore --disable-pip-version-check -r docs/requirements.txt && $command; status=\$?; [ -d site ] && chown -R $owner site; exit \$status"

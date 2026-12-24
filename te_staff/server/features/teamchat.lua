@@ -30,7 +30,7 @@ CreateThread(function()
             function(result)
                 local count = type(result) == 'number' and result or (type(result) == 'table' and result.affectedRows or 0)
                 if count > 0 then
-                    consolePrint("[TeamChat] %d messages older than %d days deleted", count, days)
+                    debugPrint("[TeamChat] %d messages older than %d days deleted", count, days)
                 end
             end
         )

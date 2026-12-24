@@ -10,6 +10,13 @@ logger = {
 -- hud, without a HUD script te_bridge draws them as text lines). The admin menu itself (menu, quick menu, toasts in
 -- the open menu) lives in html/.
 
+--- Loads a model; false when it does not exist or does not arrive in time. lib.requestModel raises an error for an
+--- unknown model, so its answer alone never told the admin.
+function LoadModel(hash)
+    pcall(lib.requestModel, hash, 5000)
+    return HasModelLoaded(hash) and true or false
+end
+
 --- What runs on this server and unlocks tiles in the menu; goes with every openPanel to the NUI (state.features).
 --- The server checks the same condition again.
 function PanelFeatures()
@@ -18,6 +25,26 @@ function PanelFeatures()
         oxInventory = GetResourceState('ox_inventory') == 'started',
     }
 end
+
+--- Sends the operator theme of the in-game UI (te_bridge: panel, else its Config.ui) to the NUI as te:theme. The menu
+--- lays the team member's own design (web panel) over it. A te_bridge without the theme functions keeps the defaults.
+function SendUiTheme()
+    if TE and TE.sendUiTheme then TE.sendUiTheme() end
+end
+
+--- Windows of the menu wait until the page has loaded (TE.nui, docs/bridge-api.md#nui): a message sent earlier is lost
+--- while the focus would already hold the mouse. A te_bridge without TE.nui gets everything at once.
+StaffNui = (TE and TE.nui) or {
+    open = function(message)
+        if message then SendUiTheme() SendNUIMessage(message) end
+        SetNuiFocus(true, true)
+    end,
+    send = function(message) SendNUIMessage(message) end,
+    close = function(message) SetNuiFocus(false, false) if message then SendNUIMessage(message) end end,
+}
+
+-- Theme changes arrive through the state bag while the menu is open; no polling.
+if TE and TE.onUiTheme then TE.onUiTheme(SendUiTheme) end
 
 -- Permanent displays through te_bridge (area hud). te_bridge removes them itself when te_staff stops.
 function hudRegister(id, def) return exports.te_bridge:registerHudModule(id, def) end

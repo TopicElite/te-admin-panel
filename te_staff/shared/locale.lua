@@ -71,13 +71,14 @@ end
 T = Locale.t
 
 --- A command of te_staff through TE.command (te_bridge/imports/lib.lua): the English name always, the name of the
---- language from `command.<name>` on top. ACE and key bindings stay on the English name. The language is the one at
+--- language from `command.<name>` on top, the chat help from `command.<name>.help` and `.param1` … ACE and key bindings stay on the English name. The language is the one at
 --- registration (resource start); a later change of the language needs a restart of te_staff for the command names.
 function Locale.command(name, def, handler)
     if type(def) == 'function' then def, handler = nil, def end
     def = def or {}
     def.key = 'command.' .. name
     def.localized = Locale.t(def.key)
+    def.text = Locale.t
     def.lang = def.lang or current
     return TE.command(name, def, handler)
 end

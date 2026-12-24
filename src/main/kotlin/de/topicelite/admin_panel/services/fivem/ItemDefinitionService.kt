@@ -8,6 +8,9 @@ import de.topicelite.admin_panel.enums.DeployChangeType
 import de.topicelite.admin_panel.enums.PublishState
 import de.topicelite.admin_panel.enums.RemovalScope
 import de.topicelite.admin_panel.enums.SmokeCategory
+import de.topicelite.admin_panel.i18n.InvalidInputException
+import de.topicelite.admin_panel.i18n.UiMessage
+import de.topicelite.admin_panel.i18n.requireInput
 import de.topicelite.admin_panel.inventory.extensions.ItemEditorSection
 import de.topicelite.admin_panel.repositories.ItemDefinitionRepository
 import org.springframework.stereotype.Service
@@ -36,9 +39,9 @@ class ItemDefinitionService(
     @Transactional
     fun create(form: ItemForm, actor: WebUser, canEditRawLua: Boolean): ItemDefinition {
         val name = normalizeName(form.name)
-        require(name.isNotBlank()) { "Item-Name darf nicht leer sein." }
+        requireInput(name.isNotBlank()) { UiMessage("inventory.check.empty", UiMessage("inventory.check.field.item-name")) }
         requireValidName(name)
-        require(!itemDefinitionRepository.existsByName(name)) { "Item '$name' existiert bereits." }
+        requireInput(!itemDefinitionRepository.existsByName(name)) { UiMessage("inventory.check.item-exists", name) }
 
         val item = ItemDefinition(name = name, createdBy = actor)
         applyForm(item, form, canEditRawLua)
@@ -53,14 +56,14 @@ class ItemDefinitionService(
     @Transactional
     fun update(id: Long, form: ItemForm, actor: WebUser, canEditRawLua: Boolean): ItemDefinition {
         val item = itemDefinitionRepository.findById(id).orElseThrow {
-            IllegalArgumentException("Item nicht gefunden.")
+            InvalidInputException(UiMessage("inventory.items.error.not-found"))
         }
         val newName = normalizeName(form.name)
         if (newName != item.name) {
             // Only on a rename: a legacy name outside the rule must not block saving the other fields
             // (`petrolCan` gains nothing, normalizeName turns it into a rename anyway).
             requireValidName(newName)
-            require(!itemDefinitionRepository.existsByName(newName)) { "Item '$newName' existiert bereits." }
+            requireInput(!itemDefinitionRepository.existsByName(newName)) { UiMessage("inventory.check.item-exists", newName) }
             item.name = newName
         }
         applyForm(item, form, canEditRawLua)
@@ -83,7 +86,7 @@ class ItemDefinitionService(
     @Transactional
     fun setImage(id: Long, fileName: String) {
         val item = itemDefinitionRepository.findById(id).orElseThrow {
-            IllegalArgumentException("Item nicht gefunden.")
+            InvalidInputException(UiMessage("inventory.items.error.not-found"))
         }
         item.image = fileName
         item.publishState = PublishState.DRAFT
@@ -130,10 +133,7 @@ class ItemDefinitionService(
      * system.
      */
     private fun requireValidName(name: String) {
-        require(name.matches(ITEM_NAME)) {
-            "Item-Name '$name' ist ungültig: nur Kleinbuchstaben, Ziffern, '_' und '-' " +
-                "(Schlüssel in ox_inventory und Dateiname des Bilds)."
-        }
+        requireInput(name.matches(ITEM_NAME)) { UiMessage("inventory.check.item-name-invalid", name) }
     }
 
     /**
@@ -143,7 +143,7 @@ class ItemDefinitionService(
      * data blocks are also checked by `LuaGeneratorService.requireLuaData`, `rawLua` is not). A single truncated value
      * makes the whole config unreadable, not just the one item.
      */
-    private fun requireBalancedLua(field: String, value: String?) {
+    private fun requireBalancedLua(field: UiMessage, value: String?) {
         val text = value?.takeIf { it.isNotBlank() } ?: return
         var depth = 0
         var quote: Char? = null
@@ -163,16 +163,13 @@ class ItemDefinitionService(
                 c == '{' -> depth++
                 c == '}' -> {
                     depth--
-                    require(depth >= 0) { "$field: eine schliessende Klammer } zu viel." }
+                    requireInput(depth >= 0) { UiMessage("inventory.check.lua.extra-bracket", field) }
                 }
             }
             i++
         }
-        require(quote == null) { "$field: ein Anfuehrungszeichen ist nicht geschlossen." }
-        require(depth == 0) {
-            "$field: $depth Klammer(n) { nicht geschlossen. Das wuerde die generierte Lua-Datei " +
-                "unbrauchbar machen und ALLE Items dieser Config lahmlegen."
-        }
+        requireInput(quote == null) { UiMessage("inventory.check.lua.open-quote", field) }
+        requireInput(depth == 0) { UiMessage("inventory.check.lua.open-brackets", field, depth) }
     }
 
     /**
@@ -184,14 +181,14 @@ class ItemDefinitionService(
         // Only sections the editor showed: values of disabled extensions stay. null = all (API, import).
         fun shown(section: ItemEditorSection) = form.sections == null || section in form.sections
         if (canEditRawLua) requireValidRawLua(form.rawLua)
-        if (shown(ItemEditorSection.CONSUME_ANIM)) requireBalancedLua("Animations-Override (esx_basicneeds)", form.consumeAnimOverride)
-        if (shown(ItemEditorSection.ALCOHOL)) requireBalancedLua("Prop/Anim-Lua (devcore_needs)", form.devcorePropAnimLua)
-        if (shown(ItemEditorSection.SMOKE)) requireBalancedLua("Positionen, Partikel & Animationen (devcore_smoke)", form.smokeLua)
+        if (shown(ItemEditorSection.CONSUME_ANIM)) requireBalancedLua(UiMessage("inventory.check.field.anim-override"), form.consumeAnimOverride)
+        if (shown(ItemEditorSection.ALCOHOL)) requireBalancedLua(UiMessage("inventory.check.field.prop-anim"), form.devcorePropAnimLua)
+        if (shown(ItemEditorSection.SMOKE)) requireBalancedLua(UiMessage("inventory.check.field.smoke"), form.smokeLua)
         // These three blocks only need canManageItems, so data only, no code (only what is stored; applyForm drops
         // hidden fields anyway).
-        if (shown(ItemEditorSection.CONSUME_ANIM) && form.consumable) LuaGeneratorService.requireLuaData("Animations-Override (esx_basicneeds)", form.consumeAnimOverride)
-        if (shown(ItemEditorSection.ALCOHOL) && form.devcoreEnabled) LuaGeneratorService.requireLuaData("Prop/Anim-Lua (devcore_needs)", form.devcorePropAnimLua)
-        if (shown(ItemEditorSection.SMOKE) && form.smokeCategory != null) LuaGeneratorService.requireLuaData("Positionen, Partikel & Animationen (devcore_smoke)", form.smokeLua)
+        if (shown(ItemEditorSection.CONSUME_ANIM) && form.consumable) LuaGeneratorService.requireLuaData(UiMessage("inventory.check.field.anim-override"), form.consumeAnimOverride)
+        if (shown(ItemEditorSection.ALCOHOL) && form.devcoreEnabled) LuaGeneratorService.requireLuaData(UiMessage("inventory.check.field.prop-anim"), form.devcorePropAnimLua)
+        if (shown(ItemEditorSection.SMOKE) && form.smokeCategory != null) LuaGeneratorService.requireLuaData(UiMessage("inventory.check.field.smoke"), form.smokeLua)
         if (shown(ItemEditorSection.SMOKE)) requireSmokeReferences(form, item.name)
 
         item.label = form.label.trim()
@@ -234,7 +231,7 @@ class ItemDefinitionService(
      */
     private fun requireValidRawLua(rawLua: String?) {
         val text = rawLua?.takeIf { it.isNotBlank() } ?: return
-        LuaSyntax.problem(text)?.let { throw IllegalArgumentException("Raw-Lua ist kein gültiges Lua: ${it.message}") }
+        LuaSyntax.problem(text)?.let { throw InvalidInputException(UiMessage("inventory.check.raw-lua", it.message)) }
     }
 
     /**
@@ -282,26 +279,26 @@ class ItemDefinitionService(
      */
     private fun requireSmokeReferences(form: ItemForm, selfName: String) {
         val cat = form.smokeCategory ?: return
-        val refs = mutableListOf<Pair<String, String>>()   // field → item name
+        val refs = mutableListOf<Pair<UiMessage, String>>()   // field → item name
         if (cat == SmokeCategory.CIGARETTE_PACK) {
             val inPack = form.smokeItemInPack
-            require(!inPack.isNullOrBlank()) { "Zigarettenschachtel: „Inhalt“ (Item in der Schachtel) fehlt." }
-            refs += "Inhalt der Schachtel" to inPack
+            if (inPack.isNullOrBlank()) throw InvalidInputException(UiMessage("inventory.check.smoke.pack-empty"))
+            refs += UiMessage("inventory.check.smoke.field.pack") to inPack
         }
         val type = form.smokeType
         if (cat == SmokeCategory.SMOKING_ITEM && (type == "BONG" || type == "VAPE")) {
-            smokeRows(form.smokeAllowedItems).forEach { refs += "Befüllbar mit" to it[0] }
+            smokeRows(form.smokeAllowedItems).forEach { refs += UiMessage("inventory.check.smoke.field.fill") to it[0] }
         }
         if (cat == SmokeCategory.ROLLING_PAPER) {
             smokeRows(form.smokeRollingItems).forEach { row ->
-                refs += "Knospe" to row[0]
-                require(row.getOrNull(1)?.isNotBlank() == true) { "Blättchen: zu „${row[0]}“ fehlt der Joint." }
-                refs += "Joint" to row[1]
+                refs += UiMessage("inventory.check.smoke.field.bud") to row[0]
+                requireInput(row.getOrNull(1)?.isNotBlank() == true) { UiMessage("inventory.check.smoke.joint-missing", row[0]) }
+                refs += UiMessage("inventory.check.smoke.field.joint") to row[1]
             }
         }
         val missing = refs.filter { (_, name) -> name != selfName && !itemDefinitionRepository.existsByName(name) }
-        require(missing.isEmpty()) {
-            "Diese Items gibt es nicht: " + missing.joinToString(", ") { (field, name) -> "„$name“ ($field)" }
+        requireInput(missing.isEmpty()) {
+            UiMessage("inventory.check.items-missing", missing.map { (field, name) -> UiMessage("inventory.check.items-missing.entry", name, field) })
         }
     }
 

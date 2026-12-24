@@ -10,6 +10,7 @@ import de.topicelite.admin_panel.entities.ShopDefinition
 import de.topicelite.admin_panel.entities.ShopItem
 import de.topicelite.admin_panel.enums.PublishState
 import de.topicelite.admin_panel.enums.SellCurrency
+import de.topicelite.admin_panel.i18n.UiMessage
 import de.topicelite.admin_panel.services.fivem.LuaText.HEADER
 import de.topicelite.admin_panel.services.fivem.LuaText.indentRaw
 import de.topicelite.admin_panel.services.fivem.LuaText.luaStr
@@ -39,7 +40,7 @@ internal object ShopLuaGenerator {
         sb.append("return {\n")
         for (shop in filtered) {
             // Checked up front so the message names the shop; tok() itself does not know where it is.
-            LuaGeneratorService.requireShopNumbers("Shop '${shop.shopKey}': ", shop.groupsText, shop.locationsText, shop.targetsText)
+            LuaGeneratorService.requireShopNumbers(UiMessage("inventory.check.where.shop", shop.shopKey), shop.groupsText, shop.locationsText, shop.targetsText)
             sb.append("\t[").append(luaStr(shop.shopKey)).append("] = {\n")
             sb.append("\t\tname = ").append(luaStr(shop.label)).append(",\n")
             if (shop.blipId != null) {
@@ -137,7 +138,7 @@ internal object ShopLuaGenerator {
         if (filtered.isEmpty()) return sb.append("Config.Shops = {}\n").toString()
         sb.append("Config.Shops = {\n")
         for (shop in filtered) {
-            LuaGeneratorService.requireCoordNumbers("Ankauf-Shop '${shop.sellKey}': ", shop.coordsText)
+            LuaGeneratorService.requireCoordNumbers(UiMessage("inventory.check.where.sellshop", shop.sellKey), shop.coordsText)
             sb.append("\t{\n")
             sb.append("\t\tid = ").append(luaStr(shop.sellKey)).append(",\n")
             sb.append("\t\tlabel = ").append(luaStr(shop.label)).append(",\n")
@@ -238,7 +239,7 @@ internal object ShopLuaGenerator {
             .sortedBy { it.sortOrder }
         sb.append("Config.Workbenches = {\n")
         for (wb in wbs) {
-            LuaGeneratorService.requireCoordNumbers("Werkbank '${wb.label}': ", wb.coordsText)
+            LuaGeneratorService.requireCoordNumbers(UiMessage("inventory.check.where.workbench", wb.label), wb.coordsText)
             sb.append("\t{\n")
             sb.append("\t\tlabel = ").append(luaStr(wb.label)).append(",\n")
             wb.coordsText?.takeIf { it.isNotBlank() }?.let {

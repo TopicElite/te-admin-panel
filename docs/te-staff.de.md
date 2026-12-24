@@ -7,7 +7,8 @@ und Qbox. Was das Team damit macht, steht im Handbuch unter [IC-Menü](handbook/
 
 te_staff ist optional. Die Bridge, das Panel und alle seine Seiten arbeiten ohne es. Ohne es gibt es im Spiel kein
 Staff-Menü, keine Warteschlange und kein Verbindungsfenster, und niemand bekommt die Gruppen und ACEs aus dem Panel.
-Routen, die die Bridge an te_staff weiterreicht, antworten `503`, solange es nicht läuft, und **Verbindung testen**
+Speichern auf den Seiten Jobs und Welt, Lager, Kicks, Relogs und Nachrichten aus dem Panel gehen ohne es (te_bridge ab
+1.2.0); die Routen für Funktionen von te_staff selbst antworten `503`, und **Verbindung testen**
 meldet `te_staff: nicht installiert`. Schalte dann auch die Module *IC-Menü & FiveM-Rechte*, *Warteschlange* und
 *Reports aus dem Spiel* aus ([Module](modules.de.md)): Sie stellen te_staff ein und wirken ohne es nicht.
 
@@ -83,6 +84,41 @@ Schreibweisen; Tastenbelegungen hängen am englischen Namen. Die Befehle der Tea
 te_staff: nach einer Änderung von `language` te_staff neu starten. Eigene Namen gehören in die Einstellung `commands`,
 Schlüssel ist der englische Name (`commands = { report = "ticket" }`, je Sprache `{ report = { de = "meldung" } }`,
 `false` = aus); siehe [Befehlsnamen](bridge.de.md#befehlsnamen).
+
+## Aussehen { #look }
+
+Menü, Schnellmenü und Bundle-Fenster nutzen die gemeinsame Spiel-Oberfläche von te_bridge und folgen deren
+[UI-Theme](bridge.md#ui-theme): Akzent, Schrift, Ecken, Animationen, Glow, Flächen, Logo und Skalierung, eingestellt im
+Panel unter **Einstellungen → Spiel-Oberfläche** oder in `ui` der `config/config.lua` von te_bridge. Darüber behält jedes
+Teammitglied das Design, das es im Panel unter **Profil → Design** gewählt hat: Farbschema (Pure Black, Dunkel, Hell),
+Ecken und einen eigenen Akzent (der Standard *Panel-Standard* behält euren Akzent). Der Größenregler in den Einstellungen des Menüs
+multipliziert sich mit der Skalierung des Themes. Eigene Optik-Einstellungen hat te_staff nicht.
+
+## Zuschauen und Sprache
+
+Beim Zuschauen (Spectate) lässt te_staff den Admin vom beobachteten Spieler aus hören und schaltet den eigenen Ped
+stumm, der unsichtbar unter dem Ziel steht. Beides geht über den te_bridge-Bereich `voice`. yaca-voice kann beides. Mit
+pma-voice wird der Admin stummgeschaltet, kann aber nicht vom Spieler aus hören (pma-voices eigener Zuhör-Modus, den
+es beim Zuschauen selbst einschaltet, lässt den Admin alle hören); mit SaltyChat und mumble-voip geht beides nicht. Eine
+Meldung zu Beginn des Zuschauens sagt dem Admin, was fehlt. Was welches Voice-Skript kann:
+[Voice-Skripte](bridge-api.md#voice).
+
+## Admin-Werkzeuge anderer Resources { #admin-tools }
+
+Resources mit eigener Admin-Oberfläche (Preiskatalog von te_economy, Vorlagen von te_hud) melden sie bei te_bridge an,
+nie bei te_staff. Solange te_staff läuft, ist jedes Werkzeug, das das Teammitglied nutzen darf, ein Punkt der unteren
+Leiste, mit Icon und Namen der Resource, neben Fahrzeuge, Spieler und Items; was nicht passt, steht hinter *Mehr* am
+Ende der Leiste. Ein Werkzeug kann stattdessen einen Platz im Menü nennen ([Plätze](bridge-api.de.md#admin-tools):
+Admin-Tuning von te_mechanic steht im Reiter Fahrzeuge neben *Full Tunen*); das Staff Center listet keine Werkzeuge
+der Resources. Ein Werkzeug mit eigener Seite (Preiskatalog von te_economy) erscheint im Menü; jedes andere schließt
+das Menü und öffnet die Oberfläche der Resource, nachdem te_bridge das Recht erneut geprüft hat. Punkte kommen und gehen
+bei offenem Menü, wenn eine Resource startet oder stoppt. Der Befehl `/teadmin` von te_bridge öffnet für Teammitglieder
+das Menü auf dem ersten Werkzeug mit Seite (sonst dem Staff Center), für alle anderen den Hub von te_bridge. Die ACE
+eines Werkzeugs gilt immer; ein Werkzeug kann zusätzlich ein Recht von te_staff nennen (ein IC-Recht oder `"*"` für die Panel-Gruppe mit allen IC-Rechten), das ohne te_staff nirgends zählt.
+Keine Resource braucht te_staff: ohne stehen dieselben Werkzeuge im Hub. **Welt** (Editor von te_world) und **Jobs**
+(te_jobs) sind solche Punkte; die IC-Rechte `canEditworld` und `canEditjobs` öffnen sie weiterhin
+([Editor im Spiel](jobs-world.de.md#world-editor)). Einzelheiten:
+[Admin-Werkzeuge](bridge-api.de.md#admin-tools).
 
 ## Einstellungen { #settings }
 

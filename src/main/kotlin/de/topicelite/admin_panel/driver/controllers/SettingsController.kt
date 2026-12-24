@@ -27,6 +27,7 @@ import de.topicelite.admin_panel.services.settings.AuditLogLabels
 import de.topicelite.admin_panel.services.settings.AuditNames
 import de.topicelite.admin_panel.settings.PanelAuditEntry
 import de.topicelite.admin_panel.settings.Applies
+import de.topicelite.admin_panel.settings.BrandingSettings
 import de.topicelite.admin_panel.settings.SettingCategory
 import de.topicelite.admin_panel.settings.SettingKey
 import de.topicelite.admin_panel.settings.SettingType
@@ -111,6 +112,8 @@ class SettingsController(
                 }
                 if (category == SettingCategory.DISCORD) addDiscordState(model)
                 if (category == SettingCategory.APPEARANCE) model.addAttribute("brandingImages", brandingImageRows())
+                // Offered as a suggestion for the game accent ("Use panel accent")
+                if (category == SettingCategory.GAME_UI) model.addAttribute("panelAccent", settingsService.text(BrandingSettings.ACCENT))
                 if (category == SettingCategory.OPERATIONS) model.addAttribute("updateStatus", updateCheck.status())
                 if (category == SettingCategory.ITEM_IMAGES) model.addAttribute("itemImageStatus", itemImages.status())
             }
@@ -268,6 +271,7 @@ class SettingsController(
             AuditKind.RIGHTS, AuditKind.TEAM -> AuditLogLabels.subject(entry.subject, names) ?: UiMessage("settings.log.subject.other", entry.subject)
             AuditKind.TICKETS -> ticketsSubject(entry.subject)
             AuditKind.GAME_DATA -> UiMessage("settings.log.subject.game-data")
+            AuditKind.UPDATE -> UiMessage("settings.log.subject.update", entry.subject)
             else -> SettingsRegistry.find(entry.subject)?.labelMessage
                 ?: ModuleRegistry.find(entry.subject)?.let { UiMessage("settings.log.subject.module", it.labelMessage) }
                 ?: UiMessage("settings.log.subject.other", entry.subject)

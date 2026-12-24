@@ -1,5 +1,10 @@
 package de.topicelite.admin_panel.driver.controllers.api
 
+import org.springframework.web.bind.annotation.RequestAttribute
+import de.topicelite.admin_panel.services.fivem.FiveMApiKeyFilterService
+import de.topicelite.admin_panel.gameserver.GameServer
+import de.topicelite.admin_panel.services.fivem.BridgeRoute
+import de.topicelite.admin_panel.services.fivem.BridgeRouteKind
 import de.topicelite.admin_panel.discord.templates.DiscordTemplateService
 import de.topicelite.admin_panel.discord.templates.GameTextBundle
 import de.topicelite.admin_panel.driver.controllers.api.FiveMApiResponses.alreadyProcessed
@@ -31,6 +36,8 @@ import de.topicelite.admin_panel.services.livemap.LiveMapEnrichmentService
 import de.topicelite.admin_panel.services.livemap.LiveMapPositionService
 import de.topicelite.admin_panel.services.livemap.LiveMapSseService
 import de.topicelite.admin_panel.services.settings.MaintenanceService
+import de.topicelite.admin_panel.settings.GameUiTheme
+import de.topicelite.admin_panel.settings.SettingsService
 import de.topicelite.admin_panel.time.utcNow
 import org.slf4j.LoggerFactory
 import org.springframework.http.ResponseEntity
@@ -42,7 +49,7 @@ import org.springframework.web.bind.annotation.RestController
 
 /**
  * Player and character events, the active player list, connect check, maintenance kick filter and live map
- * positions from the game server, plus the texts and item image base te_staff fetches. Signed by the bridge
+ * positions from the game server, plus the texts, item image base and game UI theme the bridge fetches. Signed by the bridge
  * (`FiveMApiKeyFilterService`). Bans and media: [FiveMSecurityEventController]; duty and immigration:
  * [FiveMSupportActivityController].
  */
@@ -62,10 +69,12 @@ class FiveMApiController(
     private val templates: DiscordTemplateService,
     private val itemImages: ItemImages,
     private val plateSettings: PlateSettings,
+    private val settingsService: SettingsService,
 ) {
 
     private val logger = LoggerFactory.getLogger(FiveMApiController::class.java)
 
+    @BridgeRoute(BridgeRouteKind.EVERY_SERVER)
     @GetMapping("/server/health")
     fun healthCheck(): ResponseEntity<ApiResponse<Map<String, Any>>> =
         succeeded("API is running", mapOf("status" to "online", "version" to "1.0.0", "timestamp" to utcNow().toString()))
@@ -74,6 +83,7 @@ class FiveMApiController(
      * Texts te_staff fills itself (connect window, queue, kicks in the game), fetched at start and every
      * few minutes. Part of the core module: without it the connect window falls back to built-in texts.
      */
+    @BridgeRoute(BridgeRouteKind.EVERY_SERVER)
     @GetMapping("/server/game-texts")
     fun gameTexts(): ResponseEntity<GameTextBundle> = ResponseEntity.ok(templates.gameTextsForStaff())
 
@@ -81,6 +91,7 @@ class FiveMApiController(
      * Where te_staff loads item images in the game (Settings → Item images), fetched at start and every few
      * minutes. `base` ends in `/` (`https://…/` or `nui://ox_inventory/web/images/`); `null` = keep the default.
      */
+    @BridgeRoute(BridgeRouteKind.EVERY_SERVER)
     @GetMapping("/server/item-images")
     fun itemImageBase(): ResponseEntity<Map<String, String?>> = ResponseEntity.ok(mapOf("base" to itemImages.gameBase()))
 
@@ -89,15 +100,26 @@ class FiveMApiController(
      * every few minutes: `pattern` (`@` letter, `#` digit, `*` either, anything else literal) and `maxLength`. Only
      * the main server's bridge is admitted, so these are its settings; without any, `@@@ ###` and 8.
      */
+    @BridgeRoute(BridgeRouteKind.EVERY_SERVER)
     @GetMapping("/server/plates")
     fun plateFormat(): ResponseEntity<Map<String, Any>> {
         val format = plateSettings.forPrimary().format
         return ResponseEntity.ok(mapOf("pattern" to format.pattern, "maxLength" to format.maxLength))
     }
 
+    /**
+     * Look of the in-game screens (Settings → Game UI), fetched by te_bridge at start, after every push
+     * (`FiveMApiService.postUiThemeChanged`) and every 10 minutes as a safety net. Only the fields set in the panel;
+     * `{}` when none, te_bridge then keeps its own values.
+     */
+    @BridgeRoute(BridgeRouteKind.EVERY_SERVER)
+    @GetMapping("/server/ui-theme")
+    fun uiTheme(): ResponseEntity<Map<String, Any>> = ResponseEntity.ok(GameUiTheme.toJson(settingsService))
+
     // Join, drop and character login/logout come from the event queue of te_bridge. Live effects (online
     // count) only for live events, not for ones delivered late.
 
+    @BridgeRoute(BridgeRouteKind.MAIN_SERVER)
     @PostMapping("/player/join")
     fun onPlayerConnect(@RequestBody playerIds: PlayerIds): ResponseEntity<ApiResponse<Map<String, Any>>> {
         val time = fiveMApiEventService.eventTime(playerIds.occurredAt)
@@ -108,6 +130,7 @@ class FiveMApiController(
         return playerLookup(found)
     }
 
+    @BridgeRoute(BridgeRouteKind.MAIN_SERVER)
     @PostMapping("/player/drop")
     fun onPlayerLeave(@RequestBody playerDrop: PlayerDrop): ResponseEntity<ApiResponse<Map<String, Any>>> {
         val time = fiveMApiEventService.eventTime(playerDrop.occurredAt)
@@ -119,8 +142,9 @@ class FiveMApiController(
     }
 
     private fun playerLookup(found: Boolean): ResponseEntity<ApiResponse<Map<String, Any>>> =
-        if (found) succeeded("Spieler gefunden") else failed("Spieler nicht gefunden")
+        if (found) succeeded("Player found") else failed("Player not found")
 
+    @BridgeRoute(BridgeRouteKind.MAIN_SERVER)
     @PostMapping("/character/join")
     fun onCharacterJoin(@RequestBody request: CharacterEventJoin): ResponseEntity<ApiResponse<Map<String, Any>>> {
         val time = fiveMApiEventService.eventTime(request.occurredAt)
@@ -134,12 +158,12 @@ class FiveMApiController(
         val charId = request.charId?.takeIf { it > 0 }
             ?: fiveMUserService.slotOfCharacter(request.identifier)
         if (charId == null || request.identifier.isNullOrEmpty() || request.playerId == null || request.playerId == 0L || request.playerName == null) {
-            return notLogged("Nicht alle Parameter befüllt!")
+            return notLogged("Parameters missing")
         }
         val candidates = fiveMUserService.getByActiveId(request.playerId.toString())
-        if (candidates.isEmpty()) return notLogged("FiveM User nicht gefunden")
+        if (candidates.isEmpty()) return notLogged("FiveM user not found")
         val fiveMUser = singleActivePlayer(candidates, request.playerId, request.identifier)
-            ?: return notLogged("FiveM User nicht gefunden")
+            ?: return notLogged("FiveM user not found")
 
         fiveMUser.activeChar = request.identifier
         fiveMUserService.save(fiveMUser)
@@ -167,6 +191,7 @@ class FiveMApiController(
         return fiveMUserService.getByActiveId(playerId.toString()).singleOrNull()
     }
 
+    @BridgeRoute(BridgeRouteKind.MAIN_SERVER)
     @PostMapping("/character/leave")
     fun onCharacterLeave(@RequestBody request: CharacterEventLeave): ResponseEntity<ApiResponse<Map<String, Any>>> {
         val time = fiveMApiEventService.eventTime(request.occurredAt)
@@ -177,10 +202,10 @@ class FiveMApiController(
 
     private fun characterLeave(request: CharacterEventLeave, time: FiveMApiEventService.EventTime): ResponseEntity<ApiResponse<Map<String, Any>>> {
         if (request.playerId == null || request.playerId == 0L || request.playerName == null) {
-            return notLogged("Nicht alle Parameter befüllt!")
+            return notLogged("Parameters missing")
         }
         val players = fiveMUserService.getByActiveId(request.playerId.toString())
-        if (players.isEmpty()) return notLogged("FiveM User nicht gefunden")
+        if (players.isEmpty()) return notLogged("FiveM user not found")
 
         players.forEach { fiveMUser ->
             val charId = fiveMUserService.slotOfCharacter(fiveMUser.activeChar) ?: 0
@@ -188,40 +213,45 @@ class FiveMApiController(
             fiveMUser.activeChar = null
             fiveMUserService.save(fiveMUser)
         }
-        return succeeded("Character Leave geloggt", mapOf("logged" to true))
+        return succeeded("Character leave logged", mapOf("logged" to true))
     }
 
     private fun notLogged(message: String): ResponseEntity<ApiResponse<Map<String, Any>>> =
         failed(message, mapOf("logged" to false))
 
     /** Whitelist, bans and ban evasion before a player may join. */
+    @BridgeRoute(BridgeRouteKind.EVERY_SERVER)
     @PostMapping("/player/connect/check")
-    fun checkPlayerConnect(@RequestBody request: PlayerConnectRequest): ResponseEntity<PlayerConnectCheckResponse> =
-        ResponseEntity.ok(playerConnectService.checkPlayerConnect(request))
+    fun checkPlayerConnect(@RequestBody request: PlayerConnectRequest, @RequestAttribute(name = FiveMApiKeyFilterService.SERVER_ENTITY_ATTRIBUTE, required = false) server: GameServer?): ResponseEntity<PlayerConnectCheckResponse> =
+        ResponseEntity.ok(playerConnectService.checkPlayerConnect(request, server))
 
+    @BridgeRoute(BridgeRouteKind.MAIN_SERVER)
     @PostMapping("/player/list")
     fun postPlayerList(@RequestBody request: List<ActivePlayerList>): ResponseEntity<ApiResponse<Map<String, Any>>> {
         fiveMUserService.syncActivePlayers(request)
         dashboardSseService.broadcastOnlineCount()
-        return succeeded("Player List Sync abgeschlossen", mapOf("synced" to true, "playerCount" to request.size))
+        return succeeded("Player list synchronised", mapOf("synced" to true, "playerCount" to request.size))
     }
 
     /**
      * Takes the Discord IDs of everyone online and returns those the maintenance kick removes: everyone
-     * without a bypass role and without a personal release.
+     * without a bypass role and without a personal release. Other servers have no maintenance mode: nobody.
      */
+    @BridgeRoute(BridgeRouteKind.EVERY_SERVER)
     @PostMapping("/maintenance/kick-filter")
-    fun postMaintenanceKickFilter(@RequestBody request: MaintenanceKickFilterRequest): ResponseEntity<MaintenanceKickFilterResponse> {
+    fun postMaintenanceKickFilter(@RequestBody request: MaintenanceKickFilterRequest, @RequestAttribute(name = FiveMApiKeyFilterService.SERVER_ENTITY_ATTRIBUTE, required = false) server: GameServer?): ResponseEntity<MaintenanceKickFilterResponse> {
+        if (server != null && !server.primaryServer) return ResponseEntity.ok(MaintenanceKickFilterResponse(emptyList()))
         val ids = request.discordIds.mapNotNull { BridgeDiscordIds.parse(it)?.value }
         val kick = maintenanceService.resolveKickCandidates(ids)
         logger.info("Maintenance kick filter: ${ids.size} online, ${kick.size} without clearance")
         return ResponseEntity.ok(MaintenanceKickFilterResponse(kick.map { it.toString() }))
     }
 
+    @BridgeRoute(BridgeRouteKind.MAIN_SERVER)
     @PostMapping("/player/positions")
     fun postPlayerPositions(@RequestBody request: List<PlayerPosition>): ResponseEntity<ApiResponse<Map<String, Any>>> {
         liveMapPositionService.updateAll(request)
         liveMapSseService.broadcast(liveMapEnrichmentService.enrich(liveMapPositionService.getAll()))
-        return succeeded("Positionen aktualisiert", mapOf("count" to request.size))
+        return succeeded("Positions updated", mapOf("count" to request.size))
     }
 }

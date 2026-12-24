@@ -52,7 +52,7 @@ import de.topicelite.admin_panel.settings.AuditActor
  * role cannot be checked: then only owners and admins get in, and members of a provider's team group
  * ([TeamSource.SSO_GROUP]). An owner without a page in mind lands on the setup guide while nothing is set
  * up ([SetupGuide.landingPageAfterLogin]); the start page (`/`, `/dashboard`) remembered before the login is no
- * page in mind — opening the panel's address is how everyone starts (DOK-005).
+ * page in mind — opening the panel's address is how everyone starts.
  */
 @Component
 class OAuth2LoginSuccessHandler(

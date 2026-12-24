@@ -129,8 +129,8 @@ RegisterNetEvent('te_staff:doDevLaser', function(active)
                 local vel      = GetEntityVelocity(entityHit)
                 local eCoords  = GetEntityCoords(entityHit)
 
-                local typeNames = { [0] = 'Unbekannt', [1] = 'Ped', [2] = 'Fahrzeug', [3] = 'Objekt' }
-                local typeName  = typeNames[eType] or 'Unbekannt'
+                local typeNames = { [0] = 'Unknown', [1] = 'Ped', [2] = 'Vehicle', [3] = 'Object' }
+                local typeName  = typeNames[eType] or 'Unknown'
 
                 -- cross-hair at the hit point
                 DrawMarker(28, hitCoords.x, hitCoords.y, hitCoords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,

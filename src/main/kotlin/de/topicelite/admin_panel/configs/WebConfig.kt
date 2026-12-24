@@ -4,6 +4,7 @@ import de.topicelite.admin_panel.driver.handler.GameDataServerInterceptor
 import de.topicelite.admin_panel.driver.handler.WebUserAuthorizationInterceptor
 import de.topicelite.admin_panel.modules.ModuleGuardInterceptor
 import de.topicelite.admin_panel.onboarding.SetupGuideReturn
+import de.topicelite.admin_panel.services.fivem.BridgeRouteKindInterceptor
 import org.springframework.context.annotation.Configuration
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
@@ -14,6 +15,7 @@ class WebConfig(
     private val moduleGuardInterceptor: ModuleGuardInterceptor,
     private val setupGuideReturn: SetupGuideReturn,
     private val gameDataServerInterceptor: GameDataServerInterceptor,
+    private val bridgeRouteKindInterceptor: BridgeRouteKindInterceptor,
 ) : WebMvcConfigurer {
 
     override fun addInterceptors(registry: InterceptorRegistry) {
@@ -40,5 +42,7 @@ class WebConfig(
         registry.addInterceptor(setupGuideReturn).addPathPatterns("/settings/**")
         // Game data pages read from the server the user picked (GameDataServers, docs/servers.md)
         registry.addInterceptor(gameDataServerInterceptor).addPathPatterns("/fivem/**")
+        // Player data only from the main server, rights and settings from every server (docs/servers.md)
+        registry.addInterceptor(bridgeRouteKindInterceptor).addPathPatterns("/api/fivem/**", "/api/internal/**")
     }
 }

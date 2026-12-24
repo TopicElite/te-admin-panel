@@ -1,5 +1,6 @@
--- Client: stashes and cloakrooms of the own job. The server answers te_jobs:myPoints with the points of the current job from the minimum grade on.
--- Asked again when the server says so (character loaded, job changed, a point of the job changed) and,
+-- Client: stashes and cloakrooms of the own job and the stashes open to every player. The server answers te_jobs:myPoints with the points of the
+-- current job from the minimum grade on and the open stashes.
+-- Asked again when the server says so (character loaded, job changed, a point of the job or an open stash changed) and,
 -- as a net below, every 30 s if the job differs from the one the points were built for.
 
 local ICONS = {
@@ -10,7 +11,8 @@ local LABELS = { stash = 'open_stash', cloakroom = 'open_cloakroom' }
 
 local MARKER_DIST = tonumber(Config.markerDistance) or 15.0
 local DEFAULT_COLOUR = { 0, 182, 0, 160 }
-local MIN_INTERACT_DISTANCE = 1.5
+-- Smallest reach of a point, as in server/points.lua.
+local MIN_REACH = 1.5
 -- Net below the events: how often the client checks whether its job changed unnoticed.
 local RECHECK_MS = 30000
 
@@ -30,6 +32,7 @@ local markers = {}      -- [id] = lib.points object
 local built = {}        -- [id] = true while a target point exists
 local myJob = nil      -- 'job:grade' the points were built for
 local busy = false
+local again = false    -- asked for while busy: the answer under way may be older than the change
 
 local function jobKey(state)
     return state.job and (state.job .. ':' .. tostring(state.grade)) or nil
@@ -43,7 +46,7 @@ end
 
 local function interact(p)
     if p.kind == 'stash' then
-        exports.te_bridge:openStash(p.data.stashName)
+        TriggerServerEvent('te_jobs:openStash', p.id)
     elseif p.kind == 'cloakroom' then
         local ok, opened = pcall(function() return exports.te_bridge:openOutfitMenu() end)
         if not ok or opened == false then exports.te_bridge:notify({ text = L('no_clothing'), kind = 'error' }) end
@@ -64,7 +67,7 @@ local function build(p)
         icon = ICONS[p.kind],
         label = (p.label ~= '' and p.label) or L(LABELS[p.kind]),
         -- radius from the panel = how far away the player may be
-        distance = math.max(tonumber(p.radius) or MIN_INTERACT_DISTANCE, MIN_INTERACT_DISTANCE),
+        distance = math.max(tonumber(p.radius) or 0, MIN_REACH),
         onSelect = function() interact(p) end,
     }})
     built[p.id] = true
@@ -81,9 +84,13 @@ local function build(p)
 end
 
 local function refresh()
-    if busy then return end
+    if busy then again = true return end
     busy = true
-    local state = askServer()
+    local state
+    repeat
+        again = false
+        state = askServer()
+    until not again
     busy = false
     if not state then return end
     clear()
@@ -95,7 +102,7 @@ local function refresh()
 end
 
 RegisterNetEvent('te_jobs:client:pointsChanged', function(job)
-    -- Without a job name it is meant for this client; with one only when it is the own job.
+    -- Without a job name it is meant for this client (own job changed, open stash); with one only when it is the own job.
     if job and myJob and myJob:match('^(.-):') ~= job then return end
     CreateThread(refresh)
 end)

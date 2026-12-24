@@ -1,0 +1,2 @@
+-- Empty game database for the price catalogue. EconomyCatalogDbTest runs the schema of te_economy itself
+-- (te_economy/te_economy.sql in this folder's parent), the same statements te_economy runs at every start.

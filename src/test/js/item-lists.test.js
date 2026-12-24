@@ -27,6 +27,24 @@ test('the parsers read all three formats', () => {
     assert.deepEqual(PARSERS['esx.sql']("INSERT IGNORE INTO `items` VALUES\n    ('a_b', 'A', 1, 0, 1),\n    ('c', 'C', 1, 0, 1);"), ['a_b', 'c']);
 });
 
+// qb-inventory stacks an item that is not unique by its name and drops the metadata of the new piece.
+const WITH_METADATA = ['bank_card', 'car_wax', 'hl_keycard', 'hunting_license', 'markedbills', 'paint_sealant', 'phone', 'tuning_module'];
+
+test('QBCore: items told apart by their metadata are unique', () => {
+    const seen = new Set();
+    for (const name of resources) {
+        const file = path.join(ROOT, name, 'install/items/qbcore.lua');
+        if (!fs.existsSync(file)) continue;
+        for (const [, item, rest] of fs.readFileSync(file, 'utf8').matchAll(/^\s*([\w-]+)\s*=\s*\{(.*)$/gm)) {
+            if (!WITH_METADATA.includes(item)) continue;
+            seen.add(item);
+            assert.match(rest, /unique = true/, `${name}: ${item}`);
+        }
+    }
+    // the export of te-scripts has all of them, the one of the panel none
+    for (const item of seen.size ? WITH_METADATA : []) assert.ok(seen.has(item), `${item} is in no list`);
+});
+
 test('there are item lists', () => {
     assert.ok(resources.length > 0);
 });

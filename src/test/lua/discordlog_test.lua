@@ -83,7 +83,7 @@ embed = DiscordLog.embed({ event = ("e"):rep(200), level = "info", data = long }
 check(#embed.description <= 400 and #embed.title <= 80, "embed: kept short")
 check(DiscordLog.cut("aaäb", 4) == "a…" and DiscordLog.cut(("ä"):rep(10), 8) == "ää…", "cut: never inside a UTF-8 character")
 
--- W-2: titles, no fields twice, no raw Discord ids
+-- titles, no fields twice, no raw Discord ids
 embed = DiscordLog.embed({
     event = "ic_admin_menu_action", level = "info", resource = "te_staff",
     actor = { name = "Admin Char", serverId = 3, discordId = "111" }, target = { name = "Target Char", serverId = 9, discordId = "222" },
@@ -111,7 +111,7 @@ embed = DiscordLog.embed({ event = "ic_admin_bundle", level = "info", data = { m
 check(not embed.description:find("333", 1, true) and not embed.description:find("444", 1, true)
     and embed.description:find("bundleId: b1", 1, true), "fields: Discord ids of bundles left out")
 
--- W-1: the general webhook gets team actions always, other entries from discordLog.minLevel on
+-- the general webhook gets team actions always, other entries from discordLog.minLevel on
 local hooks = { te_bridge_log_webhook = "https://discord.com/api/webhooks/1/all" }
 local function hookConvar(n, default) return hooks[n] or default end
 local team = { team = { category = "menu" }, category = "menu", resource = "te_staff" }

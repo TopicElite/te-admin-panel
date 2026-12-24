@@ -233,6 +233,36 @@ players = { 1 }
 run(threads)
 check(clock == 0 and #printed == 0, "nothing stopped, nothing to wait for")
 
+-- 14. Another resource restarts while te_bridge runs (restart te_garage takes te_mechanic down)
+load()
+find("te_addon").state = "stopped"
+handlers.onResourceStop("te_addon")
+find("te_staff").state = "stopped"
+handlers.onResourceStop("te_staff")
+run(timers)
+check(#started == 0, "nothing starts while it is stopped")
+find("te_staff").state = "started"
+handlers.onResourceStart("te_staff")
+run(threads)
+check(joined(started) == "te_addon" and clock >= 2000, "what went down with it starts again (got " .. joined(started) .. ")")
+check(printed[1] and printed[1]:find("restart of te_staff: te_addon", 1, true), "the console names both")
+
+-- 15. Stopped by the operator before, or switched off: stays stopped
+load()
+find("te_addon").state = "stopped"
+handlers.onResourceStop("te_addon")
+run(timers)
+handlers.onResourceStop("te_staff")
+handlers.onResourceStart("te_staff")
+run(threads)
+check(#started == 0, "a dependant stopped earlier stays stopped")
+load({ restartDependents = false })
+find("te_addon").state = "stopped"
+handlers.onResourceStop("te_staff")
+handlers.onResourceStart("te_staff")
+run(threads)
+check(#started == 0, "switched off: nothing starts")
+
 if failures > 0 then
     print(failures .. " check(s) failed")
     os.exit(1)

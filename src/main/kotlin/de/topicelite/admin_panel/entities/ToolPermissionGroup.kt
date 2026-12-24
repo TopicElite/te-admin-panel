@@ -1,5 +1,7 @@
 package de.topicelite.admin_panel.entities
 
+import org.hibernate.annotations.JdbcTypeCode
+import org.hibernate.type.SqlTypes
 import jakarta.persistence.CollectionTable
 import jakarta.persistence.Column
 import jakarta.persistence.ElementCollection
@@ -153,6 +155,10 @@ data class ToolPermissionGroup(
     var canManageTxAdminConfigsTest: Boolean = false,
     var canManageTxAdminConfigsLive: Boolean = false,
 
+    // ── One-click updates ────────────────────────────────────────────
+    var canUpdateResourcesTest: Boolean = false,
+    var canUpdateResourcesLive: Boolean = false,
+
     // ── Maintenance mode ─────────────────────────────────────────────
     var canManageMaintenance: Boolean = false,
 
@@ -171,9 +177,19 @@ data class ToolPermissionGroup(
     var canManageDiscordCommunity: Boolean = false,
     var canManageDiscordLogs: Boolean = false,
 
+    /** Servers the group applies on ([ServerScoped]); existing groups apply everywhere. */
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "server_scope", length = 16, nullable = false)
+    override var serverScope: ServerScope = ServerScope.ALL,
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "tool_permission_group_server", joinColumns = [JoinColumn(name = "tool_permission_group_id")])
+    @Column(name = "game_server_id", nullable = false)
+    override var scopeServerIds: MutableSet<Long> = mutableSetOf(),
+
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long? = null
-) {
+) : ServerScoped {
     /** Rights of script modules this group grants; same table as `WebUserPermissions.moduleRights`, own column. */
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "module_permission", joinColumns = [JoinColumn(name = "tool_permission_group_id")])

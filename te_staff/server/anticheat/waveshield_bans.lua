@@ -145,7 +145,7 @@ end
 local function sendWithReasonBanId(banId, ids, banData, correlationId)
     verifyBanIdAsync(banId, ids, function(verified)
         if verified == false then
-            errorPrint("[WaveShield] ban ID %d from the disconnect reason does NOT match (Discord:%s), scanning instead",
+            debugPrint("[WaveShield] ban ID %d from the disconnect reason does NOT match (Discord:%s), scanning instead",
                 banId, tostring(ids.discord))
             sendWithScan(ids, banData, correlationId)
             return
@@ -225,7 +225,7 @@ local function waitForReason(source, ids, banData, correlationId)
     Citizen.SetTimeout(REASON_WAIT_MS, function()
         if not pendingBans[source] then return end
         pendingBans[source] = nil
-        errorPrint("[WaveShield] no disconnect reason with a ban ID after %ds (Discord:%s), scanning",
+        debugPrint("[WaveShield] no disconnect reason with a ban ID after %ds (Discord:%s), scanning",
             REASON_WAIT_MS / 1000, tostring(ids.discord))
         sendWithScan(ids, banData, correlationId)
     end)
@@ -254,7 +254,7 @@ AddEventHandler("__WaveShield_internal:playerBanned", function(source, data)
     -- Already gone before the ban (e.g. "Reliable network event overflow"): playerDropped ran without a ban ID in
     -- its reason, waiting brings nothing.
     if not GetPlayerName(source) then
-        consolePrint("[WaveShield] player had left before the ban, scanning for the ban ID (Discord:%s)", tostring(ids.discord))
+        debugPrint("[WaveShield] player had left before the ban, scanning for the ban ID (Discord:%s)", tostring(ids.discord))
         sendWithScan(ids, banData, correlationId)
         return
     end

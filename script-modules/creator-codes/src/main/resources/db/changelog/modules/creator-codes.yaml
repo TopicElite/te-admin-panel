@@ -1,0 +1,53 @@
+# Liquibase of the script module creator-codes (script-modules/creator-codes/).
+# Runs after the core changelog (includeAll in db.changelog-master.yaml); foreign keys only point at core tables.
+databaseChangeLog:
+  - changeSet:
+      id: creator-codes-001-table-creator_code_action_log
+      author: te-admin-panel
+      changes:
+        - createTable:
+            tableName: creator_code_action_log
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_creator_code_action_log
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: ${type.datetime}
+              - column:
+                  name: created_by_id
+                  type: BIGINT
+              - column:
+                  name: action
+                  type: VARCHAR(64)
+              - column:
+                  name: detail
+                  type: ${type.text}
+              - column:
+                  name: target
+                  type: ${type.text}
+  - changeSet:
+      id: creator-codes-001-index-IDXsyvup28fceslc6yhfpthbnsbf
+      author: te-admin-panel
+      changes:
+        - createIndex:
+            tableName: creator_code_action_log
+            indexName: IDXsyvup28fceslc6yhfpthbnsbf
+            columns:
+              - column:
+                  name: created_at
+  - changeSet:
+      id: creator-codes-001-fk-FK4rkjaqe14hnrlj16dcryuhfor
+      author: te-admin-panel
+      changes:
+        - addForeignKeyConstraint:
+            baseTableName: creator_code_action_log
+            baseColumnNames: created_by_id
+            referencedTableName: users
+            referencedColumnNames: id
+            constraintName: FK4rkjaqe14hnrlj16dcryuhfor

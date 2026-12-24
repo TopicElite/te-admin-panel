@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<!-- Fragments of the garages folder (modules fleet, garages) for the job page: page slots job.tabs, job.stats, job.tab,
+     job.end, job.points (GaragesModule). Variables of the page: job, tab, webUser. Data: bean fleetJobView. -->
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<body>
+
+<!-- job.tabs -->
+<th:block th:fragment="tab" th:with="fj=${@fleetJobView.of(job.name)}, fleetCount=${fj.fleetCount}">
+    <a class="fivem-tab" style="text-decoration:none;" th:href="@{/fivem/jobs/{n}(n=${job.name},tab='fleet')}"
+       th:classappend="${tab == 'fleet'} ? 'active'" th:attr="aria-current=${tab == 'fleet'} ? 'page' : null"
+       th:text="#{garages.job.tab(${fleetCount})}"></a>
+</th:block>
+
+<!-- job.stats -->
+<th:block th:fragment="stats" th:with="fj=${@fleetJobView.of(job.name)}, fleetCount=${fj.fleetCount}, jobGarageRows=${fj.garageRows}">
+    <div><dt th:text="#{garages.job.stat.vehicles}">Flottenfahrzeuge</dt><dd class="te-num" th:text="${fleetCount != null ? fleetCount : '—'}"></dd></div>
+    <div><dt th:text="#{garages.job.stat.garages}">Fraktionsgaragen</dt><dd class="te-num" th:text="${#lists.size(jobGarageRows)}"></dd></div>
+</th:block>
+
+<!-- job.tab: the fleet tab, same table and dialogs as /fivem/fleet (fragments/fleet.html) -->
+<th:block th:fragment="content" th:if="${tab == 'fleet'}"
+          th:with="fj=${@fleetJobView.of(job.name)}, vehicles=${fj.vehicles != null ? fj.vehicles : {}}, dbReachable=${fj.dbReachable},
+                   fleetSupported=${fj.fleetSupported}, jobGarages=${fj.jobGarages}, addGarages=${fj.addGarages},
+                   garageLabels=${fj.garageLabels}, garageJobs=${fj.garageJobs}, nativeTypes=${fj.nativeTypes},
+                   maxPerAdd=${fj.maxPerAdd}, filterGarage='', fleetPreferJob=${job.name}, fleetBack=${fj.back}">
+    <!-- Filtered to this job. Right canManageFleet: the fleet writes immediately into the vehicle table. -->
+    <div th:if="${tab == 'fleet'}">
+        <div class="error-banner" style="align-items:flex-start;">
+            <span class="icon">&#9888;</span>
+            <span><b th:text="#{garages.job.live.title}">Wirkt sofort.</b> <span th:text="#{garages.job.live.text}">Anlegen, Ändern, Verlegen und Löschen schreiben direkt in die Fahrzeugtabelle —
+                kein Entwurf, kein Deploy.</span> <a href="/fivem/garages" th:text="#{garages.job.garages-link}">Garagen und Zugriffe pflegst du unter Garagen.</a></span>
+        </div>
+        <div th:unless="${fleetSupported}" class="error-banner"><span class="icon">&#9888;</span>
+            <span><b th:text="#{garages.fleet.not-set-up.title}">te_garage ist auf diesem Server nicht eingerichtet</b> <span th:text="#{garages.job.not-set-up}">(Spalten owner und min_grade der Fahrzeugtabelle fehlen).</span></span></div>
+        <div th:unless="${dbReachable}" class="error-banner"><span class="icon">&#9888;</span>
+            <span th:text="#{garages.job.db-down}">FiveM-Datenbank nicht erreichbar — die Liste ist deshalb leer.</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px;">
+            <p class="text-hint" style="margin:0;" th:if="${#lists.isEmpty(addGarages)}"><span th:text="#{garages.job.no-garage(${job.name})}">An keiner Garage hängt dieser Job — erst eine Fraktionsgarage mit Zugriff für ihn anlegen.</span> <a href="/fivem/garages" th:text="#{garages.list.heading}">Garagen</a></p>
+            <p class="text-hint" style="margin:0;" th:unless="${#lists.isEmpty(addGarages)}" th:text="#{garages.job.owned-by(${'job:' + job.name})}">Fahrzeuge im Besitz von job:…. Mindestrang 0 = alle Mitglieder.</p>
+            <button type="button" class="btn btn-primary" data-open-modal="addModal" th:disabled="${#lists.isEmpty(addGarages) or !fleetSupported}" th:text="#{garages.fleet.add}">+ Fahrzeuge anlegen</button>
+        </div>
+        <div th:replace="~{fragments/fleet :: table}"></div>
+    </div>
+</th:block>
+
+<!-- job.end: dialogs and scripts of the fleet tab -->
+<th:block th:fragment="end" th:if="${tab == 'fleet'}"
+          th:with="fj=${@fleetJobView.of(job.name)}, jobGarages=${fj.jobGarages}, addGarages=${fj.addGarages},
+                   garageJobs=${fj.garageJobs}, nativeTypes=${fj.nativeTypes}, maxPerAdd=${fj.maxPerAdd},
+                   filterGarage='', fleetPreferJob=${job.name}, fleetBack=${fj.back}">
+    <th:block th:replace="~{fragments/fleet :: modals}"></th:block>
+    <script th:src="@{/js/table-sort.js}"></script>
+    <script th:src="@{/js/garage-fleet.js}"></script>
+</th:block>
+
+<!-- job.points: faction garages with access for this job (display only) -->
+<th:block th:fragment="garages" th:with="fj=${@fleetJobView.of(job.name)}, jobGarageRows=${fj.garageRows},
+          canGarages=${webUser.permissions.has('canManageGarages')}">
+    <!-- Display only: job garages go through the garage config with draft/deploy, unlike te_jobs,
+         so this links there instead of editing here. -->
+    <div class="panel-card" style="margin-top: 20px;">
+        <h2 class="t-h3" style="padding:16px 20px 4px;margin:0;" th:text="#{garages.job.stat.garages}">Fraktionsgaragen</h2>
+        <p class="text-hint" style="padding:0 20px 8px;margin:0;"><span th:text="#{garages.job.points.hint}">Garagen, auf die dieser Job Zugriff hat. Sie werden auf der Garagen-Seite gepflegt (Entwurf → Generieren → Deploy), nicht hier.
+            Die Mindestränge passen sich beim Umsortieren der Ränge nicht automatisch an.</span>
+            <a href="/fivem/garages" th:text="#{garages.job.points.link}">Garagen-Seite</a></p>
+        <table class="user-table" style="width:100%;">
+            <thead><tr>
+                <th scope="col" th:text="#{garages.fleet.col.garage}">Garage</th><th scope="col" th:text="#{garages.field.vehicle-type}">Fahrzeugart</th><th scope="col" th:text="#{garages.job.col.from-grade}">ab Rang</th>
+                <th scope="col" th:text="#{garages.fleet.col.status}">Status</th><th scope="col" style="width:200px;"><span class="sr-only" th:text="#{garages.fleet.edit}">Bearbeiten</span></th>
+            </tr></thead>
+            <tbody>
+                <tr th:each="row : ${jobGarageRows}" th:with="g=${row.first},min=${row.second}">
+                    <td><span th:text="${g.label != '' ? g.label : g.garageKey}"></span>
+                        <div class="t-meta t-muted te-num" th:text="${g.garageKey}"></div></td>
+                    <td th:text="#{${g.vehicleType.labelKey}}"></td>
+                    <td><span th:text="${min}"></span>
+                        <span class="t-muted" th:each="gr : ${job.grades}" th:if="${gr.grade == min}" th:text="' · ' + ${gr.label}"></span></td>
+                    <td><span class="status-badge badge--state" th:text="#{${'garages.state.' + g.publishState.name().toLowerCase()}}"
+                              th:style="'--state-color:' + ${g.publishState.color}"></span></td>
+                    <td>
+                        <a th:if="${canGarages}" class="btn btn-sm" th:href="@{/fivem/garages(selectedId=${g.id})}" th:text="#{garages.job.edit-on-page}">Auf der Garagen-Seite bearbeiten →</a>
+                        <span th:unless="${canGarages}" class="text-hint" th:text="#{garages.job.right-needed}">Recht „Garagen verwalten" nötig</span>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(jobGarageRows)}"><td colspan="5" class="empty-state" th:text="#{garages.job.points.empty}">Keine Fraktionsgarage gibt diesem Job Zugriff.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</th:block>
+
+</body>
+</html>

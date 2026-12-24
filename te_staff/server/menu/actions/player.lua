@@ -118,7 +118,7 @@ register('kick', { permission = 'kick', target = true, run = function(ctx)
     ctx:log(ctx.targetId, reason)
 end })
 
--- Ban and warning are stored by the panel; it also answers with the message for the admin.
+-- Ban and warning are stored by the panel; its texts are English, so the messages for the admin come from here.
 local function persistentAction(ctx)
     local payload = ctx.payload
     local body = {
@@ -131,10 +131,11 @@ local function persistentAction(ctx)
     }
     Bridge:persistentAction(ctx.action, body, function(status, data)
         if status ~= 200 or not data.success then
+            if status == 403 then return ctx:fail('menu.panel_no_right') end
             return ctx:failText(data.error or T('menu.action_failed'))
         end
         if ctx.action == 'ban' then
-            DropPlayer(ctx.targetId, data.message or T('menu.banned'))
+            DropPlayer(ctx.targetId, T('menu.banned'))
         elseif ctx.action == 'warn' and body.notifyUser then
             TriggerClientEvent('te_staff:showSanctionPresenter', ctx.targetId, {
                 type      = 'warn',
@@ -142,7 +143,9 @@ local function persistentAction(ctx)
                 adminName = GetPlayerName(ctx.src) or 'Admin',
             })
         end
-        ctx:okText(data.message)
+        local minutes = ctx.action == 'ban' and tonumber(payload.duration) or nil
+        ctx:ok(ctx.action == 'warn' and 'menu.warn_saved' or minutes and 'menu.ban_saved_minutes' or 'menu.ban_saved',
+            { minutes = minutes and math.floor(minutes) })
         MenuShared.logLocally(ctx.session, ctx.action, ctx.targetId, payload.reason, { duration = payload.duration })
     end)
 end
@@ -174,7 +177,8 @@ end })
 register('giveped', { permission = 'giveped', target = true, run = function(ctx)
     local model = ctx.payload.model or ''
     if model == '' then return ctx:fail('menu.ped_missing') end
-    TriggerClientEvent('te_staff:doPed', ctx.targetId, model)
+    if not ctx:modelLoaded(TE.callback.await('te_staff:setPed', ctx.targetId, model), model) then return end
+    ctx:ok('menu.ped_set', { model = model })
     ctx:log(ctx.targetId, model, { model = model })
 end })
 

@@ -28,6 +28,7 @@ Locale.add('en', {
     ['menu.open_no_rank']               = 'No admin permission.',
     ['menu.duty_required']              = 'You have to be on duty to use admin actions.',
     ['menu.not_on_duty']                = 'You are not on duty. Switch duty on at the top right to use this area.',
+    ['menu.admin_tool_refused']         = 'This tool is not available to you right now.',
     ['menu.player_not_found']           = 'Player not found.',
     ['menu.revive_failed']              = 'Revive failed.',
     ['menu.bring_no_origin']            = 'No stored position.',
@@ -39,6 +40,12 @@ Locale.add('en', {
     ['menu.kick_default_reason']        = 'You were kicked by an admin.',
     ['menu.action_failed']              = 'The action failed.',
     ['menu.banned']                     = 'You were banned.',
+    ['menu.ped_set']                    = 'Ped model set: {model}',
+    ['menu.no_answer']                  = 'The player did not answer.',
+    ['menu.panel_no_right']             = 'The panel refused: you lack the right.',
+    ['menu.warn_saved']                 = 'The warning was issued.',
+    ['menu.ban_saved']                  = 'The player was banned.',
+    ['menu.ban_saved_minutes']          = 'The player was banned for {minutes} minutes.',
     ['menu.message_from']               = 'Message from {name}',
     ['menu.message_sent']               = 'Message sent.',
     ['menu.ped_missing']                = 'No ped model given.',
@@ -248,30 +255,6 @@ Locale.add('en', {
     ['jobs.ban_off']                 = 'Faction bans are switched off on this server.',
     ['jobs.refused']                 = 'Refused.',
     ['jobs.refused_because']         = 'Refused: {reason}',
-    ['jobs.no_right']                = 'No permission for jobs (or not on duty).',
-    ['jobs.not_found']               = 'Job not found.',
-    ['jobs.no_jobs']                 = 'te_jobs delivers no jobs.',
-    ['jobs.reason.grade_in_use']     = 'A grade that is to go is still occupied.',
-    ['jobs.reason.no_grades']        = 'A job needs at least one grade.',
-    ['jobs.reason.bad_name']         = 'Invalid name: only lower-case a–z, digits 0–9 and _.',
-    ['jobs.reason.name_exists_ci']   = 'This name already exists in other upper/lower case.',
-    ['jobs.reason.bad_label']        = 'Display name missing.',
-    ['jobs.reason.bad_type']         = 'Unknown type.',
-    ['jobs.reason.unknown_job']      = 'The job does not exist.',
-    ['jobs.reason.no_inventory']     = 'Stashes need ox_inventory.',
-    ['jobs.reason.members_unknown']  = 'The members of the job could not be counted (framework?).',
-    ['jobs.reason.no_framework']     = 'te_bridge detects no framework.',
-    ['jobs.reason.job_exists']       = 'The job already exists.',
-    ['jobs.reason.grade_in_use_nr']  = 'Grade {value} is still occupied and cannot be removed. Move its members first.',
-    ['jobs.reason.grades_outdated']  = 'The grade list no longer matches the server. Select the job again and change it again.',
-    ['jobs.reason.bad_grade']        = 'Grade {value} is incomplete (name a–z/0–9/_, label, salary ≥ 0).',
-    ['jobs.reason.duplicate_grade']  = 'Grade name {value} appears twice.',
-    ['jobs.point_saved']             = 'Location saved.',
-    ['jobs.point_deleted']           = 'Location deleted.',
-    ['jobs.first_grade']             = 'Employee',
-    ['jobs.created']                 = 'Job {name} created.',
-    ['jobs.grades_saved']            = 'Grades saved.',
-    ['jobs.settings_saved']          = 'Settings saved.',
 })
 
 Locale.add('en', {
@@ -288,12 +271,6 @@ Locale.add('en', {
     ['world.reason.bad_percent']        = 'Percentages: whole numbers from 0 to 150.',
     ['world.reason.bad_data']           = 'Invalid data.',
     ['world.reason.not_running']        = 'te_world is not running.',
-    ['world.no_right']                  = 'No permission for the world (or not on duty).',
-    ['world.nothing']                   = 'te_world delivers nothing.',
-    ['world.floor']                     = 'Floor {number}',
-    ['world.saved.blip']                = 'Blip saved.',
-    ['world.saved.npc']                 = 'NPC saved.',
-    ['world.saved.elevator']            = 'Elevator saved.',
 })
 
 Locale.add('en', {
@@ -449,6 +426,8 @@ Locale.add('en', {
     ['keys.noclip_exit']      = 'Leave NoClip',
     ['keys.stop_spectate']    = 'Stop spectating',
     ['spectate.target_left']  = 'The player left the server.',
+    ['spectate.voice_no_listen'] = 'The voice script ({provider}) cannot let you hear from the watched player.',
+    ['spectate.voice_no_mute']   = 'The voice script ({provider}) cannot mute you: players near the spot below the target may hear you.',
 })
 
 Locale.add('en', {
@@ -531,13 +510,23 @@ Locale.add('en', {
 Locale.add('en', {
     ['command.report']                  = 'report',
     ['command.te_quickmenu']            = 'te_quickmenu',
+    ['command.te_quickmenu.help'] = 'Open or close the quick menu (team).',
     ['command.te_fullpanel']            = 'te_fullpanel',
+    ['command.te_fullpanel.help'] = 'Open or close the admin menu (team).',
     ['command.te_duty_toggle']          = 'te_duty_toggle',
+    ['command.te_duty_toggle.help'] = 'Go on or off team duty (team).',
     ['command.te_noclip_toggle']        = 'te_noclip_toggle',
+    ['command.te_noclip_toggle.help'] = 'Turn noclip on or off (team).',
     ['command.te_toggle_playerids']     = 'te_toggle_playerids',
+    ['command.te_toggle_playerids.help'] = 'Show or hide the ids above players (team).',
     ['command.te_pe_debug']             = 'te_pe_debug',
+    ['command.te_pe_debug.help'] = 'Print the state of the prop editor to the log (team).',
     ['command.te_waveshield_watermark'] = 'te_waveshield_watermark',
+    ['command.te_waveshield_watermark.help'] = 'Server console only: find the highest WaveShield ban id.',
+    ['command.te_waveshield_watermark.param1'] = 'maxId: optional, last id to check, default 10000',
+    ['command.te_waveshield_watermark.param2'] = 'maxMisses: optional, stop after this many gaps in a row, default 50',
     ['command.resetqueue']              = 'resetqueue',
+    ['command.resetqueue.help'] = 'Server console only: empty the join queue when it hangs.',
 })
 
 -- Update notice for admins (server/features/updates.lua)

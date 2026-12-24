@@ -327,7 +327,7 @@ class FiveMDataController(
 
     /**
      * Both phone routes answer with a **flash attribute**, not `?success…`: the message names old and new
-     * number, table count and backup file, which URL-encoded already broke the proxy headers once.
+     * number, table count and backup file, which URL-encoded can break the proxy headers.
      */
     @PostMapping("/character/{character}/phone/change")
     fun postChangePhoneNumber(

@@ -15,6 +15,7 @@ on:
       - 'gradle/**'
       - '.github/workflows/ci.yml'
       - 'scripts/**'
+      - 'deploy/jar/**'
       - 'te_bridge/**'
       - 'te_staff/**'
       - 'te_jobs/**'
@@ -91,6 +92,17 @@ jobs:
         run: node scripts/ci/check-comment-language.mjs
 
 
+  nui:
+    name: NUI builds
+    runs-on: ${{ vars.CI_RUNNER_LIGHT || vars.CI_RUNNER || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # The built web UIs (Vite/Vue) stay committed, since server owners install without Node. Every one is built again
+      # in a fixed Node container and must equal the committed files (scripts/ci/check-nui-builds.sh).
+      - name: Built UIs equal their sources
+        run: scripts/ci/check-nui-builds.sh
+
   lua:
     name: Lua (luacheck)
     runs-on: ${{ vars.CI_RUNNER_LIGHT || vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -114,6 +126,14 @@ jobs:
       # stops without it, this step finds it on every push (scripts/ci/check-bridge-min.sh).
       - name: te_bridge_min
         run: scripts/ci/check-bridge-min.sh
+
+      # Globs of te_update_keep: files a one-click update of the panel never overwrites (scripts/ci/check-update-keep.sh).
+      - name: te_update_keep
+        run: scripts/ci/check-update-keep.sh
+      # te_staff is never a requirement: no manifest depends on it, no resource but te_bridge calls its exports
+      # (scripts/ci/check-staff-optional.sh).
+      - name: te_staff optional
+        run: scripts/ci/check-staff-optional.sh
 
       # Lua tests without FXServer: the same lua5.3 from the luacheck image (src/test/lua/, one run per file).
       - name: Lua-Tests

@@ -1,6 +1,6 @@
 package de.topicelite.admin_panel.driver.controllers.api.v1
 
-import de.topicelite.admin_panel.i18n.PanelMessages
+import de.topicelite.admin_panel.i18n.UiMessage
 import de.topicelite.admin_panel.inventory.InventoryFile
 import de.topicelite.admin_panel.inventory.InventoryPublishPaths
 import de.topicelite.admin_panel.services.fivem.LuaFileWriteService
@@ -21,6 +21,7 @@ import de.topicelite.admin_panel.enums.RemovalScope
 import de.topicelite.admin_panel.repositories.DeployRequestRepository
 import de.topicelite.admin_panel.repositories.ItemDefinitionRepository
 import de.topicelite.admin_panel.repositories.WebUserRepository
+import de.topicelite.admin_panel.services.apitoken.ApiErrors
 import de.topicelite.admin_panel.services.apitoken.ApiPrincipal
 import de.topicelite.admin_panel.services.apitoken.ApiRequestException
 import de.topicelite.admin_panel.services.apitoken.ApiTokenRateLimiter
@@ -45,7 +46,6 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
-import java.util.Locale
 
 /**
  * Inventory via token, part 1 (`docs/api.md#inventory`): items, workflow state,
@@ -67,7 +67,6 @@ class ApiV1InventoryController(
     private val deployRoutes: DeployRoutes,
     private val deployRequestRepository: DeployRequestRepository,
     private val publishPaths: InventoryPublishPaths,
-    private val messages: PanelMessages,
     private val planeDeploySyncService: PlaneDeploySyncService,
     private val webUserRepository: WebUserRepository,
     private val rateLimiter: ApiTokenRateLimiter,
@@ -79,10 +78,10 @@ class ApiV1InventoryController(
 
     /** Areas per "publish" button in the browser, with their right. */
     enum class Area(val right: String, val file: InventoryFile, val allowed: (ApiPrincipal) -> Boolean) {
-        ITEMS("Items verwalten", InventoryFile.ITEMS, { it.permissions.canManageItems }),
-        SHOPS("Shops verwalten", InventoryFile.SHOPS, { it.permissions.canManageShops }),
-        SELLSHOPS("Shops verwalten", InventoryFile.SELLSHOPS, { it.permissions.canManageShops }),
-        CRAFTING("Crafting verwalten", InventoryFile.CRAFTING, { it.permissions.canManageCrafting }),
+        ITEMS("Manage items", InventoryFile.ITEMS, { it.permissions.canManageItems }),
+        SHOPS("Manage shops", InventoryFile.SHOPS, { it.permissions.canManageShops }),
+        SELLSHOPS("Manage shops", InventoryFile.SELLSHOPS, { it.permissions.canManageShops }),
+        CRAFTING("Manage crafting", InventoryFile.CRAFTING, { it.permissions.canManageCrafting }),
     }
 
     @Transactional(readOnly = true)
@@ -187,7 +186,7 @@ class ApiV1InventoryController(
         return linkedMapOf(
             "areas" to areas,
             "generateDevAvailable" to (luaFileWriteService.target() != null),
-            "workflow" to "DRAFT (gespeichert) → TESTING (auf dem Testserver, nach generate-dev) → REVIEW (Deploy-Anfrage, nach publish) → PUBLISHED (nach dem Transfer durch das Team)",
+            "workflow" to "DRAFT (saved) → TESTING (on the test server, after generate-dev) → REVIEW (deploy request, after publish) → PUBLISHED (after the transfer by the team)",
         )
     }
 
@@ -203,23 +202,23 @@ class ApiV1InventoryController(
         request: HttpServletRequest,
     ): Map<String, Any?> = ApiV1.logged(request) {
         val principal = ApiV1.principal(authentication)
-        ApiV1.requireRight(principal, "Items, Shops oder Crafting verwalten") {
+        ApiV1.requireRight(principal, "Manage items, shops or crafting") {
             it.canManageItems || it.canManageShops || it.canManageCrafting
         }
         ApiV1.rejectUnknown(body.orEmpty(), emptySet())
         if (luaFileWriteService.target() == null) {
-            throw ApiRequestException(422, "NOT_CONFIGURED", LuaFileWriteService.NO_TARGET)
+            throw ApiRequestException(422, "NOT_CONFIGURED", ApiErrors.text(UiMessage("inventory.generate.no-target")))
         }
         rateLimiter.tryAcquire("inventory-generate:${principal.tokenId}", GENERATES_PER_HOUR, ApiV1.HOUR_SECONDS)?.let { retry ->
-            throw ApiV1.rateLimited(retry, "Höchstens $GENERATES_PER_HOUR Generier-Läufe je Stunde und Token. In $retry s erneut versuchen.")
+            throw ApiV1.rateLimited(retry, "At most $GENERATES_PER_HOUR generate runs per hour and token. Try again in $retry s.")
         }
         // Data Lua and numbers are checked before the first write: after an error nothing is written.
         val result = try {
             itemLuaDeployService.regenerateDev("API-Token ${principal.displayPrefix}")
         } catch (e: IllegalArgumentException) {
-            throw ApiRequestException(422, "GENERATE_ABORTED", "Generieren abgebrochen, nichts geschrieben: ${e.message}")
+            throw ApiRequestException(422, "GENERATE_ABORTED", ItemLuaDeployService.DevWriteResult.aborted(e).parts.joinToString(" ", transform = ApiErrors::text))
         }
-        val text = result.text(messages, Locale.GERMAN)
+        val text = result.parts.joinToString(" ", transform = ApiErrors::text)
         if (!result.written) throw ApiRequestException(422, "GENERATE_FAILED", text)
         val marked = workflowService.markAllTesting()
         log.info("API token {} ({}): inventory generated on dev, {} entries set to TESTING",
@@ -228,8 +227,8 @@ class ApiV1InventoryController(
             "written" to true,
             "message" to text,
             "markedTesting" to marked,
-            "nextStep" to "Auf dem Testserver prüfen. Manche Resources lesen ihre Config erst beim Neustart. " +
-                "Danach POST /api/v1/inventory/publish je Bereich.",
+            "nextStep" to "Check it on the test server. Some resources read their config only on a restart. " +
+                "Then POST /api/v1/inventory/publish per area.",
         )
     }
 
@@ -252,25 +251,25 @@ class ApiV1InventoryController(
         val pending = testingCount(input.area)
         if (pending == 0) {
             throw ApiRequestException(409, "NOTHING_TESTING",
-                "Im Bereich ${input.area.name} steht nichts auf TESTING. Erst speichern, dann POST /api/v1/inventory/generate-dev.")
+                "Nothing in the area ${input.area.name} is in TESTING. Save first, then POST /api/v1/inventory/generate-dev.")
         }
         val route = try {
             deployRoutes.publishing()
         } catch (e: DeployRouteException) {
-            throw ApiRequestException(422, "NOT_CONFIGURED", e.message ?: "Quell- oder Zielserver fehlt.")
+            throw ApiRequestException(422, "NOT_CONFIGURED", ApiErrors.text(e.ui))
         }
         val paths = publishPaths.paths(input.area.file, route)
         if (paths.isEmpty()) {
             if (input.area == Area.ITEMS && publishPaths.itemsViaDatabase(route)) {
                 throw ApiRequestException(409, "DATABASE_ROUTE",
-                    "${route.target.name} bekommt Items über den Datenbank-Weg: keine Deploy-Anfrage nötig. Die getestete " +
-                        "Liste dort im Panel unter „Items in der Spiel-Datenbank“ veröffentlichen (/fivem/items/database).")
+                    "${route.target.name} gets items through the database route: no deploy request needed. Publish the tested " +
+                        "list there in the panel under “Items in the game database” (/fivem/items/database).")
             }
             throw ApiRequestException(422, "NOT_CONFIGURED",
-                "Für ${input.area.name} ist auf ${route.source?.name ?: route.target.name} kein Dateipfad eingestellt " +
-                    "(Einstellungen → Server → Inventar).")
+                "No file path is set for ${input.area.name} on ${route.source?.name ?: route.target.name} " +
+                    "(Settings → Servers → Inventory).")
         }
-        limits.check(principal, "neue Deploy-Anfragen")
+        limits.check(principal, "new deploy requests")
         val owner = owner(principal)
         val changeType = if (input.area == Area.ITEMS) itemService.testingChangeType() else DeployChangeType.CHANGED
         val promoted = when (input.area) {
@@ -306,8 +305,8 @@ class ApiV1InventoryController(
             "changelogPoints" to saved.changelogMessage.lines().filter { it.isNotBlank() },
             "changelogInternal" to input.changelogInternal,
             "panelUrl" to ApiV1.deployPageUrl(mainConfig),
-            "nextStep" to "Freigabe und Übertragung auf den Live-Server macht das Team im Panel (/deploy). " +
-                "Lesen mit GET /api/v1/deploy-requests/${saved.id} (Scope deploy:read).",
+            "nextStep" to "The team approves it and transfers it to the live server in the panel (/deploy). " +
+                "Read it with GET /api/v1/deploy-requests/${saved.id} (Scope deploy:read).",
         ))
     }
 
@@ -328,7 +327,7 @@ class ApiV1InventoryController(
         return PublishInput(area, changelog, devNote, ApiV1.bool(body, "changelogInternal") ?: false, tickets)
     }
 
-    private fun requireItems(p: ApiPrincipal) = ApiV1.requireRight(p, "Items verwalten") { it.canManageItems }
+    private fun requireItems(p: ApiPrincipal) = ApiV1.requireRight(p, "Manage items") { it.canManageItems }
 
     private fun findItem(name: String): ItemDefinition = itemRepository.findByName(name.trim()) ?: notFound("Item", name)
 
@@ -337,7 +336,7 @@ class ApiV1InventoryController(
     private fun parseState(raw: String): PublishState =
         PublishState.entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) }
             ?: throw ApiRequestException(400, "INVALID_PARAMETER",
-                "Parameter „state“: erlaubt ${PublishState.entries.joinToString(", ") { it.name }}.")
+                "Parameter “state”: allowed: ${PublishState.entries.joinToString(", ") { it.name }}.")
 
     private fun testingCount(area: Area): Int = when (area) {
         Area.ITEMS -> itemService.testingItems().size + itemService.testingRemovals().size
@@ -378,7 +377,7 @@ class ApiV1InventoryController(
         const val GENERATES_PER_HOUR = 6
         private const val LIST_LIMIT = 200
         val PUBLISH_FIELDS = setOf("area", "changelogMessage", "devNote", "changelogInternal", "planeTickets")
-        const val REMOVAL_HINT = "Gelöscht. Die Löschung steht als Platzhalter auf DRAFT; mit POST /api/v1/inventory/generate-dev " +
-            "auf den Testserver bringen, danach POST /api/v1/inventory/publish."
+        const val REMOVAL_HINT = "Deleted. The deletion waits as a placeholder in DRAFT; bring it to the test server with " +
+            "POST /api/v1/inventory/generate-dev, then POST /api/v1/inventory/publish."
     }
 }

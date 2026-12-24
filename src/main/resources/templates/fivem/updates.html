@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{updates.title})}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+    <main class="container" id="content">
+        <th:block th:replace="~{fragments/flash :: banners}"></th:block>
+
+        <div class="page-header">
+            <h1 th:text="#{updates.title}">Updates</h1>
+            <p class="page-desc" th:text="#{updates.intro}"></p>
+        </div>
+
+        <div th:if="${selected == null}" class="error-banner"><span class="icon">&#9888;</span>
+            <span th:text="#{updates.no-server}">Noch kein Server eingerichtet.</span></div>
+
+        <th:block th:if="${selected != null}">
+            <div class="panel-card panel-card--padded" style="margin-bottom: 20px;">
+                <form th:action="@{/fivem/updates}" method="get" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;">
+                    <div><label for="updates-server" class="form-label" th:text="#{updates.server}">Server</label>
+                        <select id="updates-server" name="server" class="form-input" style="width:280px;" data-action-change="submitForm">
+                            <option th:each="s : ${servers}" th:value="${s.key}" th:selected="${selected.key == s.key}"
+                                    th:text="${s.name + ' (' + #messages.msg(s.kind.labelKey) + ')'}"></option>
+                        </select></div>
+                    <noscript><button type="submit" class="btn" th:text="#{updates.show}">Anzeigen</button></noscript>
+                </form>
+                <p th:if="${selected.kind.name() == 'LIVE'}" class="t-meta t-muted" style="margin:12px 0 0;" th:text="#{updates.live.intro}"></p>
+            </div>
+
+            <div class="panel-card panel-card--padded" style="margin-bottom: 20px;">
+                <p th:if="${#lists.isEmpty(rows)}" class="t-body t-muted" style="margin:0;" th:text="#{updates.empty}"></p>
+                <table th:unless="${#lists.isEmpty(rows)}" class="data-table">
+                    <thead><tr>
+                        <th scope="col" th:text="#{updates.col.resource}">Resource</th>
+                        <th scope="col" th:text="#{updates.col.running}">Läuft</th>
+                        <th scope="col" th:text="#{updates.col.latest}">Neuestes Release</th>
+                        <th scope="col" th:text="#{updates.col.state}">Zustand</th>
+                        <th scope="col"><span class="sr-only" th:text="#{updates.col.action}">Aktion</span></th>
+                    </tr></thead>
+                    <tbody>
+                        <tr th:each="r : ${rows}">
+                            <td><code th:text="${r.resource}"></code></td>
+                            <td th:text="${r.running ?: '?'}"></td>
+                            <td><span th:text="${r.latest.version}"></span>
+                                <span th:if="${r.needsBridge != null}" class="t-meta t-muted" th:text="#{updates.needs-bridge(${r.needsBridge})}"></span></td>
+                            <td th:text="#{${r.state.labelKey}}"></td>
+                            <td>
+                                <a th:if="${r.last != null and (r.state.name() == 'WORKING' or r.state.name() == 'READY' or r.state.name() == 'WAITING')}"
+                                   class="btn btn-sm" th:href="@{/fivem/updates/runs/{id}(id=${r.last.id})}" th:text="#{updates.button.plan}">Öffnen</a>
+                                <th:block th:if="${selected.kind.name() == 'LIVE' and mayUpdate and r.state.offersUpdate}">
+                                    <form th:if="${r.tested != null}" th:action="@{/fivem/updates/{key}/plan(key=${selected.key})}" method="post" style="margin:0;display:inline;">
+                                        <input type="hidden" name="resource" th:value="${r.resource}"/>
+                                        <button type="submit" class="btn btn-sm" th:title="#{updates.live.tested(${r.tested.serverName})}"
+                                                th:text="#{updates.button.live}">Auf Live übernehmen</button>
+                                    </form>
+                                    <span th:if="${r.tested == null and !mayUpdateUntested}" class="t-meta t-muted" th:text="#{updates.live.untested}"></span>
+                                    <form th:if="${r.tested == null and mayUpdateUntested}" th:action="@{/fivem/updates/{key}/plan(key=${selected.key})}" method="post"
+                                          style="margin:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                                        <input type="hidden" name="resource" th:value="${r.resource}"/>
+                                        <label th:for="${'reason-' + r.resource}" class="sr-only" th:text="#{updates.live.reason}">Grund</label>
+                                        <input th:id="${'reason-' + r.resource}" type="text" name="reason" class="form-input" required
+                                               th:maxlength="${maxReason}" th:placeholder="#{updates.live.reason}" style="width:220px;"/>
+                                        <button type="submit" class="btn btn-sm btn-warning"
+                                                th:data-te-confirm="#{updates.confirm.untested(${r.resource}, ${selected.name})}"
+                                                th:data-te-confirm-label="#{updates.button.live-untested}" th:text="#{updates.button.live-untested}">Ohne Test übernehmen</button>
+                                    </form>
+                                </th:block>
+                                <form th:if="${selected.kind.name() != 'LIVE' and mayUpdate and r.state.offersUpdate}" th:action="@{/fivem/updates/{key}/plan(key=${selected.key})}"
+                                      method="post" style="margin:0;display:inline;">
+                                    <input type="hidden" name="resource" th:value="${r.resource}"/>
+                                    <button th:if="${r.state.name() == 'DEVELOPMENT'}" type="submit" class="btn btn-sm"
+                                            th:data-te-confirm="#{updates.confirm.development(${r.resource}, ${r.latest.version.toString()})}"
+                                            th:data-te-confirm-label="#{updates.button.update}" th:text="#{updates.button.update}">Aktualisieren</button>
+                                    <button th:unless="${r.state.name() == 'DEVELOPMENT'}" type="submit" class="btn btn-sm"
+                                            th:text="#{updates.button.update}">Aktualisieren</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="panel-card panel-card--padded">
+                <h2 class="t-body t-muted" style="margin:0 0 8px;text-transform:uppercase;" th:text="#{updates.history.heading}">Verlauf</h2>
+                <p th:if="${#lists.isEmpty(history)}" class="t-body t-muted" style="margin:0;" th:text="#{updates.history.empty}"></p>
+                <table th:unless="${#lists.isEmpty(history)}" class="data-table">
+                    <thead><tr>
+                        <th scope="col" th:text="#{updates.col.time}">Zeit</th>
+                        <th scope="col" th:text="#{updates.col.resource}">Resource</th>
+                        <th scope="col" th:text="#{updates.col.versions}">Versionen</th>
+                        <th scope="col" th:text="#{updates.col.state}">Zustand</th>
+                        <th scope="col" th:text="#{updates.col.by}">Von</th>
+                    </tr></thead>
+                    <tbody>
+                        <tr th:each="h : ${history}">
+                            <td><a th:href="@{/fivem/updates/runs/{id}(id=${h.id})}"
+                                   th:text="${#times.format(h.createdAt, #messages.msg('format.date-time'))}"></a></td>
+                            <td><code th:text="${h.resource}"></code></td>
+                            <td th:text="#{updates.run.versions(${h.fromVersion ?: '?'}, ${h.toVersion})}"></td>
+                            <td th:text="#{${'updates.status.' + #strings.toLowerCase(h.status.name())}}"></td>
+                            <td th:text="${h.createdByName}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </th:block>
+    </main>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -5,8 +5,9 @@
 local AREA_FILES = {
     "framework", "inventory", "notify", "announce", "fuel", "repair", "keys", "persistence", "garage",
     "clothing", "needs", "invincible", "revive", "log", "logout", "immigration", "voice", "target", "menu",
-    "hud", "multijob", "whitelist", "ban", "banking", "billing", "progress", "minigame", "dispatch", "licenses", "duty", "anticheat", "society", "vehicleprops", "screenshot", "textui", "input", "skillcheck", "weather",
+    "hud", "multijob", "whitelist", "ban", "banking", "billing", "progress", "minigame", "dispatch", "licenses", "duty", "anticheat", "society", "vehicleprops", "screenshot", "textui", "input", "skillcheck", "weather", "prices", "admin",
 }
+local VOICE_PROVIDERS = { "mumble", "pma", "saltychat", "yaca" }   -- integrations/areas/voice/*.lua, as the glob loads them
 
 local realPrint = print
 local started, calls, events, toClient, printed, registered = {}, {}, {}, {}, {}, {}
@@ -35,10 +36,17 @@ LoadResourceFile = function(resource, path)
 end
 GetResourceState = function(name) return started[name] and "started" or "missing" end
 GetResourceMetadata = function(name) return name == "ox_fuel" and "1.5.0" or nil end
-TriggerEvent = function(name, ...) events[#events + 1] = { name = name, args = { ... } } end
+local notified   -- the last te_bridge:notified, apart from the events a provider gets
+TriggerEvent = function(name, ...)
+    if name == "te_bridge:notified" then notified = { ... } return end
+    events[#events + 1] = { name = name, args = { ... } }
+end
 TriggerServerEvent = function(name, ...) events[#events + 1] = { name = name, args = { ... }, server = true } end
 TriggerClientEvent = function(name, target, ...) toClient[#toClient + 1] = { name = name, target = target, args = { ... } } end
-RegisterNetEvent = function(name, fn) registered["event:" .. name] = fn end
+RegisterNetEvent = function(name, fn)   -- several files may listen to one event
+    local before = registered["event:" .. name]
+    registered["event:" .. name] = before and function(...) before(...) fn(...) end or fn
+end
 AddEventHandler = function(name, fn)
     handlers[name] = handlers[name] or {}
     table.insert(handlers[name], fn)
@@ -47,7 +55,12 @@ local function fire(name, ...)
     for _, fn in ipairs(handlers[name] or {}) do fn(...) end
 end
 RegisterCommand = function(name, fn) registered["command:" .. name] = fn end
+AddStateBagChangeHandler = function() end
+PlayerId = function() return 1 end
+GetPlayerServerId = function() return 1 end
+LocalPlayer = { state = {} }
 IsPlayerAceAllowed = function() return false end
+IsPrincipalAceAllowed = function() return false end
 CreateThread = function() end
 Citizen = { SetTimeout = function() end, CreateThread = function() end }
 local clock = 0
@@ -74,6 +87,8 @@ DropPlayer = function(id, reason) log("kick " .. id .. " " .. reason) end
 DoesEntityExist = function() return alive end
 local pedHealth = 200
 GetPlayerPed = function(id) return id == 7 and 70 or 0 end
+PlayerPedId = PlayerPedId or function() return 70 end
+IsEntityDead = IsEntityDead or function() return false end
 GetEntityHealth = function() return pedHealth end
 GetVehicleNumberPlateText = function() return " AB 123  " end
 GetEntityModel = function() return 77 end
@@ -94,10 +109,11 @@ Entity = function()
     return { state = { set = function(_, key, value) log("statebag " .. key .. "=" .. value) end } }
 end
 
-exports = setmetatable({}, {
-    __call = function(_, name, fn) registered[name] = fn end,
+local fx = dofile("src/test/lua/fx_exports.lua")   -- calls between resources lose what FiveM loses
+exports = fx.exports(setmetatable({}, {
+    __call = function(_, name, fn) registered[name] = fx.cross(fn) end,
     __index = function(_, resource) return resources[resource] end,
-})
+}))
 
 local side
 IsDuplicityVersion = function() return side == "server" end
@@ -115,7 +131,10 @@ local function boot(newSide, config, newStarted, legacy)
     dofile("te_bridge/shared/config.lua")
     dofile("te_bridge/shared/secrets.lua")
     dofile("te_bridge/integrations/registry.lua")
+    dofile("te_bridge/integrations/areas/inventory/slots.lua")
+    dofile("te_bridge/integrations/areas/inventory/qb.lua")
     for _, name in ipairs(AREA_FILES) do dofile("te_bridge/integrations/areas/" .. name .. ".lua") end
+    for _, name in ipairs(VOICE_PROVIDERS) do dofile("te_bridge/integrations/areas/voice/" .. name .. ".lua") end
     if side == "server" then
         TE = nil
         dofile("te_bridge/imports/lib.lua")   -- first server script of the manifest: TE.command
@@ -343,6 +362,20 @@ check(Target_cleanOptions({ { label = "x" } }) == nil and Target_cleanOptions("x
 check(Target_promptOption(targetOptions, 1.0) == targetOptions[1], "target: the prompt offers the first option in reach")
 check(Target_promptOption(targetOptions, 2.6) == nil, "target: out of reach, no prompt")
 check(Target_promptOption({ targetOptions[2] }, 1.0) == nil, "target: canInteract false, no prompt")
+do
+    local nothing = Target_cleanOptions({ { label = "Clean", canInteract = function() return nil end, onSelect = function() end } })
+    check(Target_promptOption(nothing, 1.0) == nil and Target_toOx(nothing)[1].canInteract(1) == false
+        and Target_toQbTarget(nothing).options[1].canInteract(1) == false, "target: a check that finds nothing hides the option everywhere")
+    local plain = Target_cleanOptions({ { label = "Trade", onSelect = function() end },
+        { label = "Respawn", whenDown = true, onSelect = function() end } })
+    local before = Revive_selfDown
+    Revive_selfDown = function() return true end -- luacheck: ignore 111 121 122
+    local ox = Target_toOx(plain)
+    check(ox[1].canInteract(1) == false and ox[2].canInteract(1) == true and Target_promptOption(plain, 1.0) == plain[2],
+        "target: who is down gets only what says whenDown")
+    Revive_selfDown = before -- luacheck: ignore 111 121 122
+    check(Target_toOx(plain)[1].canInteract(1) == true, "target: standing again, everything is back")
+end
 local qb = Target_toQbTarget(targetOptions)
 qb.options[1].action()
 check(#qb.options == 2 and qb.distance == 2.5 and selected == 1 and qb.options[1].icon == "box",
@@ -357,6 +390,197 @@ check(oxOptions[1].name == "res:key:1" and oxOptions[2].name == "res:key:2" and 
     "target: ox_target gets unique names per caller and onSelect gets the entity")
 check(Target_promptOption({ { label = "x", distance = 2.0, canInteract = function(e) return e == 7 end,
     onSelect = function() end } }, 1.0, 7) ~= nil, "target: canInteract of an entity target gets the entity")
+local always = { label = "Bank", distance = 3.0, onSelect = function() end }
+local situational = { label = "Deliver", distance = 2.0, canInteract = function() return true end, onSelect = function() end }
+check(Target_promptOption({ always, situational }, 1.0) == situational and Target_promptOption({ always, situational }, 2.5) == always,
+    "target: the prompt prefers an allowed conditional option, the unconditional one stays the fallback")
+
+-- target entities: several resources on one entity
+local record = Target_entitySet(nil, "te_banking", Target_cleanOptions({ { label = "Bank", distance = 3.0, onSelect = function() end } }))
+record = Target_entitySet(record, "te_transport", Target_cleanOptions({ { label = "Deliver", onSelect = function() end },
+    { label = "Turn in", onSelect = function() end } }))
+check(#record.options == 3 and record.options[1].label == "Bank" and record.options[3].label == "Turn in" and record.reach == 3.0,
+    "target entity: the options of both resources are merged, first owner first, reach = largest distance")
+record = Target_entitySet(record, "te_banking", Target_cleanOptions({ { label = "Bank 2", onSelect = function() end } }))
+check(#record.options == 3 and record.options[1].label == "Bank 2" and record.reach == 2.0,
+    "target entity: adding again replaces only the own options and keeps the place")
+record = Target_entityDrop(record, "te_banking")
+check(record and #record.options == 2 and record.options[1].label == "Deliver", "target entity: removing one owner keeps the others")
+check(Target_entityDrop(record, "nobody") == record, "target entity: an unknown owner changes nothing")
+check(Target_entityDrop(record, "te_transport") == nil, "target entity: without owners the record goes")
+
+alive = true
+local oxSeen = {}
+resources.ox_target = {
+    addLocalEntity = function(_, entity, options)
+        local labels = {}
+        for _, o in ipairs(options) do labels[#labels + 1] = o.label end
+        oxSeen[#oxSeen + 1] = ("add %d %s"):format(entity, table.concat(labels, ","))
+    end,
+    removeLocalEntity = function(_, entity) oxSeen[#oxSeen + 1] = "remove " .. entity end,
+}
+set({}, { ox_target = true })
+local invoking = GetInvokingResource
+GetInvokingResource = function() return "te_banking" end
+check(registered.addTargetEntity(50, { { label = "Bank", onSelect = function() end } }) == true, "target entity: added")
+GetInvokingResource = function() return "te_transport" end
+registered.addTargetEntity(50, { { label = "Deliver", onSelect = function() end } })
+check(oxSeen[1] == "add 50 Bank" and oxSeen[2] == "remove 50" and oxSeen[3] == "add 50 Bank,Deliver",
+    "target entity: ox_target gets the merged list of both resources at once")
+oxSeen = {}
+GetInvokingResource = function() return "te_banking" end
+registered.removeTargetEntity(50)
+check(oxSeen[1] == "remove 50" and oxSeen[2] == "add 50 Deliver" and Target.entities[50] ~= nil,
+    "target entity: removing the options of one resource leaves the other's on the entity")
+registered.addTargetEntity(50, { { label = "Bank", onSelect = function() end } })
+oxSeen = {}
+fire("onClientResourceStop", "te_transport")
+check(oxSeen[1] == "remove 50" and oxSeen[2] == "add 50 Bank", "target entity: a stopping resource takes only its own options")
+oxSeen = {}
+fire("onClientResourceStop", "te_banking")
+check(#oxSeen == 1 and oxSeen[1] == "remove 50" and Target.entities[50] == nil, "target entity: the last owner gone, the entity is free")
+GetInvokingResource = invoking
+resources.ox_target = nil
+set({}, {})
+
+-- target: interaction mode (auto | target | prompt)
+local tmode, twarn = Target_mode(nil, nil)
+check(tmode == "auto" and #twarn == 0, "interaction: nothing set, auto")
+check(Target_mode("prompt", "target") == "prompt", "interaction: the panel wins over Config.interaction")
+tmode, twarn = Target_mode("E", "target")
+check(tmode == "target" and #twarn == 1 and twarn[1]:find("panel"), "interaction: an invalid panel value is skipped with a warning")
+tmode, twarn = Target_mode("", "bogus")
+check(tmode == "auto" and #twarn == 1, "interaction: an invalid config value falls back to auto")
+local oxProvider = { id = "ox_target" }
+check(Target_backend("prompt", oxProvider) == Target.PROMPT, "interaction: prompt takes the prompt while a target script runs")
+check(Target_backend("auto", oxProvider) == oxProvider and Target_backend("auto", nil) == Target.PROMPT,
+    "interaction: auto keeps the target script, without one the prompt")
+check(Target_backend("target", oxProvider) == oxProvider and Target_backend("target", Target.PROMPT) == Target.PROMPT,
+    "interaction: target without a target script uses the prompt")
+
+-- target: the prompt with several options
+local picks = {}
+-- prompt: distance to bones and to the box of large models (a stockade is about 8.4 m long, its middle 4.2 m from the rear)
+do
+    local truck = Target_shape({ x = -1.4, y = -4.2, z = -1.2 }, { x = 1.4, y = 3.4, z = 1.8 })
+    check(truck.large and not Target_shape({ x = -0.4, y = -0.3, z = -1.0 }, { x = 0.4, y = 0.3, z = 1.0 }).large,
+        "prompt: a truck is measured to its box, a ped to its middle")
+    check(Target_boxDistance({ x = 0, y = 0, z = 0 }, truck) == 0
+        and math.abs(Target_boxDistance({ x = 0, y = -5.2, z = 0 }, truck) - 1.0) < 1e-6
+        and math.abs(Target_boxDistance({ x = 4.4, y = 7.4, z = 0 }, truck) - 5.0) < 1e-6,
+        "prompt: distance to the box, inside 0, behind the rear, off a corner")
+
+    local deposit = { label = "Store", distance = 4.0, canInteract = function() return true end }
+    local tyre = { label = "Tyre", distance = 1.0 }
+    local car = { options = { deposit, tyre }, entity = 5, key = 4.6,
+        distance = function(o) return o == deposit end }
+    local ped = { options = { { label = "Talk", distance = 2.0, canInteract = function() return false end } }, entity = 6,
+        key = 1.0, distance = 1.0 }
+    local list, entities, entity = Target_promptPick({ car, ped })
+    check(entity == 5 and entities[deposit] == 5 and #list == 1 and list[1] == deposit,
+        "prompt: a closer entity that offers nothing does not hide the next one; only the option at its bone is offered")
+    local wax = { options = { { label = "Wax", distance = 2.0 } }, entity = 5, key = 4.6, distance = function() return true end }
+    list = Target_promptPick({ car, { options = { { label = "Far" } }, entity = 9, key = 9, distance = function() return true end }, wax })
+    check(#list == 3 and list[2].label == "Wax" and list[3].label == "Far", "prompt: another group on the same entity comes with it, then another place in reach")
+    check(Target_promptPick({}) == nil, "prompt: nothing in reach, nothing offered")
+end
+
+local promptList = Target_cleanOptions({
+    { label = "Bank", onSelect = function(e) picks[#picks + 1] = "bank " .. tostring(e) end },
+    { label = "Deliver", canInteract = function(e) return e == 9 end, onSelect = function(e) picks[#picks + 1] = "deliver " .. tostring(e) end },
+    { label = "Far", distance = 0.5, onSelect = function() picks[#picks + 1] = "far" end },
+})
+local offered = Target_promptOptions(promptList, 1.0, 9)
+check(#offered == 2 and offered[1].label == "Deliver" and offered[2].label == "Bank",
+    "prompt: every allowed option in reach, the conditional one first")
+check(#Target_promptOptions(promptList, 1.0, 8) == 1, "prompt: canInteract still filters")
+check(Target_promptText({ offered[2] }) == "[E] Bank" and Target_promptText(offered, nil, offered[1]) == "[E] Deliver (+1)",
+    "prompt: the text names the lead option and how many more")
+check(Target_promptText(offered) == "[E] Interact (+1)", "prompt: without a lead a neutral text")
+check(Target_promptLead(offered, nil) == offered[1], "prompt: options of one resource, the first one names it")
+do
+    local bankOption = { label = "Bank", onSelect = function() end }
+    local record = Target_entitySet(nil, "te_transport", Target_cleanOptions({
+        { label = "Deliver", canInteract = function() return true end, onSelect = function() end } }))
+    record = Target_entitySet(record, "te_banking", Target_cleanOptions({ bankOption }))
+    local list = Target_promptOptions(record.options, 1.0, 9)
+    check(list[1].label == "Deliver", "prompt: the conditional option stays the one E takes without a menu")
+    check(Target_promptText(list, nil, Target_promptLead(list, "te_banking")) == "[E] Bank (+1)",
+        "prompt: the resource that created the ped names the prompt")
+    check(Target_promptLead(list, nil) == nil and Target_promptLead(list, "someone") == nil,
+        "prompt: several resources and an unknown creator, no lead")
+    check(Target_promptLead({ list[1] }, "te_banking") == list[1], "prompt: the creator's option is not offered, only the other one")
+    local line, text = Target_promptLine(list, "te_banking", true)
+    check(#line == 2 and line[1].label == "Bank" and line[2].label == list[1].label and text == "[E] Bank (+1)",
+        "prompt: the option the hint names is the first line of the menu")
+    line, text = Target_promptLine(list, "te_banking", false)
+    check(line[1] == list[1] and text == ("[E] %s (+1)"):format(list[1].label), "prompt: without a menu the hint names what E runs")
+
+    -- the property behind both, with random lists: a hint that names an option names the first one, and nothing gets lost
+    math.randomseed(22)
+    local owners, broken = { "a", "b", "c" }, nil
+    for n = 1, 500 do
+        local all, on = {}, {}
+        for i = 1, math.random(1, 5) do
+            all[i] = { label = n .. "." .. i, owner = owners[math.random(1, 3)], first = i == 1 and math.random() < 0.2 or nil }
+            on[all[i]] = math.random(1, 2)
+        end
+        local ordered, hint = Target_promptLine(all, owners[math.random(1, 4)], math.random() < 0.7, nil, on, 1)
+        local named = hint:match("(%d+%.%d+)")
+        local seen = {}
+        for _, o in ipairs(ordered) do seen[o] = true end
+        for _, o in ipairs(all) do if not seen[o] then broken = "lost " .. o.label end end
+        if #ordered ~= #all or (named and named ~= ordered[1].label) then broken = hint end
+    end
+    check(broken == nil, "prompt: hint and first line always agree (" .. tostring(broken) .. ")")
+end
+local shownMenu
+Target_promptSelect(offered, 9, function(menu) shownMenu = menu; return true end)
+check(shownMenu and #shownMenu.options == 2 and shownMenu.options[1].title == "Deliver" and #picks == 0,
+    "prompt: several options open a menu, nothing runs yet")
+shownMenu.options[2].onSelect()
+check(picks[1] == "bank 9", "prompt: a menu entry runs its option with the entity")
+picks = {}
+Target_promptSelect(offered, 9, function() return false end)
+check(picks[1] == "deliver 9", "prompt: without a menu script the first option runs")
+picks = {}
+Target_promptSelect({ offered[2] }, 4, function() error("no menu for one option") end)
+check(picks[1] == "bank 4", "prompt: one option runs at once")
+for _, lang in ipairs({ "en", "de" }) do
+    local source = readDisk("te_bridge/locales/" .. lang .. ".json") or ""
+    local complete = true
+    for key in pairs(Target.TEXTS) do if not source:find('"' .. key .. '"', 1, true) then complete = false end end
+    check(complete, "prompt: locales/" .. lang .. ".json has every text of the prompt")
+end
+
+-- target: switching the mode moves the entities between target script and prompt
+local bagHandlers = {}
+local bagStub = AddStateBagChangeHandler
+AddStateBagChangeHandler = function(key, _, fn) bagHandlers[key] = fn end
+boot("client")
+AddStateBagChangeHandler = bagStub
+alive = true
+oxSeen = {}
+resources.ox_target = {
+    addLocalEntity = function(_, entity) oxSeen[#oxSeen + 1] = "add " .. entity end,
+    removeLocalEntity = function(_, entity) oxSeen[#oxSeen + 1] = "remove " .. entity end,
+}
+set({}, { ox_target = true })
+registered.addTargetEntity(60, { { label = "Talk", onSelect = function() end } })
+check(oxSeen[1] == "add 60" and Target.entities[60].provider.id == "ox_target", "interaction: auto hands the entity to ox_target")
+oxSeen = {}
+bagHandlers.teInteraction("global", "teInteraction", "prompt")
+check(oxSeen[1] == "remove 60" and #oxSeen == 1 and Target.entities[60].provider == nil,
+    "interaction: switching to prompt takes the entity from ox_target at once")
+oxSeen = {}
+registered.addTargetEntity(60, { { label = "Talk 2", onSelect = function() end } })
+check(#oxSeen == 0, "interaction: in prompt mode nothing new goes to ox_target")
+bagHandlers.teInteraction("global", "teInteraction", "auto")
+check(oxSeen[1] == "add 60" and Target.entities[60].provider.id == "ox_target", "interaction: back to auto, ox_target gets it again")
+oxSeen = {}
+bagHandlers.teInteraction("global", "teInteraction", "auto")
+check(#oxSeen == 0, "interaction: the same mode again changes nothing")
+resources.ox_target = nil
 set({}, {})
 
 -- progress, minigame, dispatch (clean-up of what callers send)
@@ -399,11 +623,36 @@ check(registered.showMenu({ id = "lift", title = "Elevator", options = { { title
 -- society (server): amounts
 check(Society_amount("250") == 250 and Society_amount(0) == nil and Society_amount(1.5) == nil, "society: only positive whole amounts")
 
+-- prices (server): service prices are whole numbers from 0
+check(Prices_whole("250") == 250 and Prices_whole(0) == 0 and Prices_whole(-1) == nil and Prices_whole(2.5) == nil
+    and Prices_whole("x") == nil, "prices: whole service prices from 0, nothing else")
+do
+    local own = function(n) return n == "pistol" and { label = "Pistol", degrade = 5 } or nil end
+    local list = function() return { tyre = { label = "Tyre", weight = 8000 } } end
+    check(Inventory_definition("pistol", own, list).degrade == 5, "item definition: the inventory's own first")
+    check(Inventory_definition("tyre", nil, list).label == "Tyre"
+        and Inventory_definition("tyre", function() return nil end, list).weight == 8000,
+        "item definition: without one (qb-inventory) the item list counts")
+    check(Inventory_definition("ghost", own, list) == nil and Inventory_definition(nil, own, list) == nil
+        and Inventory_definition("tyre", nil, nil) == nil, "item definition: unknown or nothing to ask is nil")
+end
+do
+    local seeds = Prices_seedEntries({ { key = "bread", price = 1.234, label = "Bread" }, { key = "", price = 1 },
+        { key = "fee", price = 0 }, { key = "neg", price = -1 }, "junk", { key = "nolabel", price = 2 } })
+    check(#seeds == 3 and seeds[1].price == 1.23 and seeds[2].price == 0 and seeds[3].label == "nolabel",
+        "prices: seed entries need a key and a price from 0, label falls back to the key")
+end
+
 -- weather (server): answers of a provider cleaned up
 check(Weather_clean(nil) == nil and Weather_clean({ temperature = 20 }) == nil, "weather: no weather type, nothing")
 local wx = Weather_clean({ weather = "rain", temperature = "12.5", minute = 2000, forecast = { { at = 60, weather = "clear" }, { at = "x", weather = "fog" } } })
 check(wx.weather == "RAIN" and wx.temperature == 12.5 and wx.minute == nil and #wx.forecast == 1 and wx.forecast[1].weather == "CLEAR",
     "weather: capitals, numbers, invalid minute and forecast steps dropped")
+
+-- prices (server): answers of a provider cleaned up
+check(Prices_clean(nil) == nil and Prices_clean(0) == nil and Prices_clean(-5) == nil and Prices_clean("x") == nil
+    and Prices_clean(0 / 0) == nil and Prices_clean(math.huge) == nil, "prices: no positive finite number, no price")
+check(Prices_clean("12.345") == 12.35 and Prices_clean(40) == 40, "prices: numbers rounded to cents")
 
 -- input, skill check (client): cleaning up
 -- progress, input, skill check (client): cleaning up
@@ -472,6 +721,12 @@ set({ notify = "auto" }, { ox_lib = true, es_extended = true })
 registered.notify(msg)
 check(#events == 1 and events[1].name == "ox_lib:notify" and events[1].args[1].type == "inform"
     and events[1].args[1].description == "Sent", "notify: auto picks ox_lib, info becomes inform")
+check(notified[1].text == "Sent" and notified[2] == true, "notify: te_bridge:notified after a shown message")
+set({}, {})
+registered.notify(msg)
+check(notified[1].text == "Sent" and notified[2] == false, "notify: te_bridge:notified says when nothing could show it")
+set({ notify = "auto" }, { ox_lib = true, es_extended = true })
+registered.notify(msg)
 check(events[1].args[1].position == "center-right", "notify: ox_lib gets the default position notifyPosition")
 Config.notifyPosition = "top-left"
 set({}, { ox_lib = true })
@@ -561,6 +816,34 @@ check(#events == 1 and events[1].name == "te_bridge:needsChanged" and events[1].
     and events[1].args[1].thirst == nil, "needs: SetPlayerData sends te_bridge:needsChanged for the changed need")
 check(registered.getNeed("hunger") == 55 and coreFetches == 1 and dataFetches == 1,
     "needs: getNeed after SetPlayerData without any framework call")
+GetGameTimer = GetGameTimer or function() return clock end
+clock = clock + 250
+check(Revive_selfDown() == false, "own down state: standing")
+do
+    local down = registered["event:QBCore:Player:SetPlayerData"]
+    local kept = #events
+    down({ citizenid = "CIT1", metadata = { hunger = 55, thirst = 80, inlaststand = true } })
+    clock = clock + 250
+    check(Revive_selfDown() == true, "own down state: QBCore's metadata counts, the ped is alive")
+    check(registered.isPlayerDown() == true, "isPlayerDown: the same answer for other resources")
+    down({ citizenid = "CIT1", metadata = { hunger = 55, thirst = 80, inlaststand = false } })
+    clock = clock + 250
+    check(Revive_selfDown() == false and #events == kept, "own down state: up again")
+    local changed = registered["event:QBCore:Client:OnPlayerUpdated"]
+    changed("metadata", { hunger = 55, isdead = true })
+    clock = clock + 250
+    check(Revive_selfDown() == true, "own down state: newer qb-core sends only the changed key")
+    changed("metadata", { hunger = 54.9 })
+    changed("money", { cash = 1 })
+    clock = clock + 250
+    check(Revive_selfDown() == true, "own down state: a part without the field says nothing")
+    changed("all", { citizenid = "CIT1", metadata = { hunger = 40, thirst = 80, isdead = false } })
+    clock = clock + 250
+    check(Revive_selfDown() == false and registered.getNeed("hunger") == 40 and events[#events].args[1].hunger == 40,
+        "own down state and needs: the key all carries everything")
+    changed("metadata", { hunger = 30 })
+    check(registered.getNeed("hunger") == 30 and registered.getNeed("thirst") == 80, "needs: a single change of newer qb-core")
+end
 registered["event:QBCore:Client:OnPlayerUnload"]()
 clock = clock + 1000
 check(registered.getNeed("hunger") == nil and dataFetches == 1, "needs: unloaded, no fetch more often than every 5 s")
@@ -675,6 +958,16 @@ pedHealth = 200
 check(registered.getDownState(7) == nil and registered.medicalHoldsVoice(7) == false,
     "down state: a healthy ped stands, nobody holds its voice")
 check(registered.getDownState(99) == nil, "down state: offline player")
+do
+    local plain, state = Framework.call, {}
+    Framework.call = function(fn, ...) if fn == "downState" then return state.framework end return plain(fn, ...) end
+    Player = function() return { state = state } end -- luacheck: ignore 111 121
+    state.framework = "downed"
+    check(registered.getDownState(7) == "downed", "down state: QBCore keeps it in the metadata, the ped is healthy")
+    state.framework, state.isDead = nil, true
+    check(registered.getDownState(7) == "dead", "down state: the state bag of a medical script")
+    Framework.call, Player = plain, nil -- luacheck: ignore 111 121
+end
 Integrations.provide("revive", { id = "my_med", resources = { "my_med" }, priority = 1, revive = function() end,
     downState = function() return "unconscious" end, holdsVoice = function() return true end })
 set({}, { my_med = true })
@@ -711,6 +1004,7 @@ check(registered.setVoiceMuted(7, true) == false and registered.isVoiceMuted(7) 
 resources.te_garage = {
     SecureVehicle = function(_, netId, owner) log("secure " .. netId .. " " .. tostring(owner)) return true end,
     RemoveVehicleKey = function(_, netId, id) log("remove " .. netId .. " " .. id) return false end,
+    HasVehicleKey = function(_, _, id) return id == "char1:abc" end,
 }
 set({ keys = "auto" }, {})
 check(registered.secureVehicle(5) == false and registered.removeKeys(5, "char1:abc") == false and #calls == 0,
@@ -722,6 +1016,11 @@ check(registered.secureVehicle("5", "") == true and has("secure 5 nil"), "keys: 
 check(registered.removeKeys(5, "char1:abc") == false and has("remove 5 char1:abc"),
     "keys: removeKeys passes the character and its answer")
 check(registered.removeKeys(5, nil) == false and #calls == 2, "keys: removeKeys without character is refused")
+check(registered.hasKey("5", "char1:abc") == true and registered.hasKey(5, "char1:xyz") == false,
+    "keys: hasKey passes on the answer of the key script")
+check(registered.hasKey(5, nil) == nil, "keys: hasKey without character cannot tell")
+set({}, { ["qb-vehiclekeys"] = true })
+check(registered.hasKey(5, "char1:abc") == nil, "keys: a key script without hasKey cannot tell, nil and not false")
 
 -- announce (server)
 registered.announce(-1, { text = "All" })
@@ -973,8 +1272,8 @@ check(#toClient == 1 and toClient[1].name == "ZSX_Multicharacter:LogoutPlayer", 
 
 -- multijob
 set({}, {})
-local noJobs, noReason = registered.getMultijobs("char1:abc")
-check(noJobs == nil and noReason == "no multijob script runs" and registered.getMultijobLimit() == nil,
+local noJobs = registered.getMultijobs("char1:abc")
+check(noJobs == nil and select(2, registered.addMultijob("c", "police", 0)) == "no multijob script runs" and registered.getMultijobLimit() == nil,
     "multijob: without a script nothing, with a reason")
 local held = {}
 Integrations.provide("multijob", { id = "my_multi", resources = { "my_multi" },
@@ -994,7 +1293,7 @@ registered.addMultijob("c", "ems", 0)
 check(registered.addMultijob("c", "taxi", 0) == false and #registered.getMultijobs("c") == 2,
     "multijob: a refusal of the script stays false")
 local failedGrade, failReason = registered.setMultijobGrade("c", "police", 1)
-check(failedGrade == nil and failReason:find("failed", 1, true) ~= nil, "multijob: a failing script gives nil and a reason")
+check(failedGrade == false and failReason:find("failed", 1, true) ~= nil, "multijob: a failing script gives false and a reason")
 check(registered.getMultijobLimit() == nil, "multijob: a script without maxJobs leaves the limit unknown")
 -- Qbox: qbx_core is the multijob script itself (jobs as name = grade, online or offline)
 local qbxJobs = { CIT1 = { police = 2 } }
@@ -1207,6 +1506,29 @@ registered.immigrationOfficerDuty(8, true)
 check(dutyLists[#dutyLists] == "456", "immigration: officer duty sends the full list")
 registered.immigrationOfficerDuty(8, false)
 check(dutyLists[#dutyLists] == "", "immigration: duty off sends the empty list")
+
+-- prices: te_economy is chosen under auto as soon as it runs, and gets every call
+boot("server")
+check(registered.getPrice("te_banking:card") == nil and registered.seedPrices({ { key = "water", price = 5 } }) == 0,
+    "prices: without a catalogue no price and nothing seeded")
+local priceCalls = {}
+resources.te_economy = {
+    BridgePrice = function(_, key, context)
+        priceCalls[#priceCalls + 1] = key .. "@" .. tostring(context and context.resource)
+        return ({ ["te_banking:card"] = 150, water = 4.5 })[key]
+    end,
+    BridgeSeed = function(_, entries, resource) priceCalls[#priceCalls + 1] = "seed " .. #entries .. " " .. resource; return #entries end,
+}
+set({}, { te_economy = true })
+check(Integrations.choice("prices").provider.id == "te_economy", "prices: auto picks te_economy while it runs")
+check(registered.getPrice("te_banking:card") == 150 and priceCalls[1] == "te_banking:card@te_jobs",
+    "prices: getPrice asks te_economy with the calling resource")
+check(registered.getItemPrice("water", { merchant = "m1" }) == 4.5, "prices: getItemPrice answers from te_economy")
+check(registered.seedPrices({ { key = "water", price = 5 } }) == 1 and priceCalls[#priceCalls] == "seed 1 te_jobs",
+    "prices: seedPrices hands the entries to te_economy")
+set({}, {})
+check(registered.getPrice("te_banking:card") == nil, "prices: te_economy stopped, no price")
+resources.te_economy = nil
 
 -- console command and report
 set({ garage = "auto", fuel = "LegacyFuel" }, { ox_fuel = true })

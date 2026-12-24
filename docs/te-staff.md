@@ -6,8 +6,9 @@ panel and the framework only through [te_bridge](bridge.md), so it runs on ESX, 
 with it is described in the user guide under [In-game menu](handbook/ic-menu.md).
 
 te_staff is optional. The bridge, the panel and all its pages work without it. Without it there is no staff menu,
-queue or connect window in the game, and nobody gets the panel's groups and ACEs. Routes the bridge hands to
-te_staff answer `503` while it does not run, and **Test connection** says `te_staff: not installed`. Then also switch
+queue or connect window in the game, and nobody gets the panel's groups and ACEs. Saving on the pages Jobs and World, stashes, kicks,
+relogs and messages from the panel work without it (te_bridge 1.2.0 or newer); the routes for functions of te_staff
+itself answer `503`, and **Test connection** says `te_staff: not installed`. Then also switch
 off the modules *IC menu & FiveM rights*, *Queue* and *In-game reports* ([modules](modules.md)): they configure
 te_staff and have no effect without it.
 
@@ -82,6 +83,40 @@ spellings; key bindings stay on the English name. The commands of the team chats
 te_staff: after changing `language`, restart te_staff. Your own names go into the setting `commands`, keyed by the
 English name (`commands = { report = "ticket" }`, per language `{ report = { de = "meldung" } }`, `false` = off);
 see [Command names](bridge.md#command-names).
+
+## Look { #look }
+
+The menu, the quick menu and the bundle window use the shared in-game UI of te_bridge and follow its
+[UI theme](bridge.md#ui-theme): accent, font, corners, motion, glow, surfaces, logo and scale, set in the panel under
+**Settings → Game UI** or in `ui` of te_bridge's `config/config.lua`. On top of that each team member keeps the design
+picked in the panel under **Profile → Design**: colour scheme (pure black, dark, light), corners, and an accent of their
+own (the default *Panel default* keeps your accent). The size slider in the menu's settings multiplies with the theme's scale.
+te_staff has no look settings of its own.
+
+## Spectate and voice
+
+While spectating, te_staff lets the admin hear from the watched player and mutes the admin's own ped, which stands
+invisible below the target. Both go through te_bridge's area `voice`. yaca-voice can do both. With pma-voice the admin
+is muted but cannot listen from the player (pma-voice's own listener mode, which it switches on in spectator mode,
+lets the admin hear everybody); with SaltyChat and mumble-voip neither works. A message at the start of spectating tells
+the admin what is missing. What each voice script can do: [voice scripts](bridge-api.md#voice).
+
+## Admin tools of other resources { #admin-tools }
+
+Resources with an admin screen of their own (te_economy's price catalogue, te_hud's presets) register it with
+te_bridge, never with te_staff. While te_staff runs, every tool the team member may use is an item of the bottom bar,
+with the icon and name the resource registered, next to Vehicles, Players and Items; items that do not fit go behind
+*More* at the end of the bar. A tool may name a place in the menu instead ([Places](bridge-api.md#admin-tools):
+te_mechanic's admin tuning stands on the Vehicles tab next to *Full tune*); the Staff Center lists no resource tools.
+A tool with a page of its own (te_economy's price catalogue) shows inside the menu; any
+other tool closes the menu and opens the resource's own UI after te_bridge checked the right again. Items appear and
+disappear while the menu is open when a resource starts or stops. te_bridge's command `/teadmin` opens the menu on the
+first tool with a page for a team member (else the Staff Center) and te_bridge's own hub for everybody else. A tool's
+ACE always counts; a tool may name a te_staff right that counts as well (an IC right, or `"*"`
+for the panel's group with all IC rights), and that right counts nowhere without te_staff. No resource needs te_staff:
+without it, the same tools are in the hub. **World** (te_world's editor) and **Jobs** (te_jobs) are such items; the IC
+permissions `canEditworld` and `canEditjobs` keep opening them ([Editor in the game](jobs-world.md#world-editor)).
+Details: [Admin tools](bridge-api.md#admin-tools).
 
 ## Settings { #settings }
 

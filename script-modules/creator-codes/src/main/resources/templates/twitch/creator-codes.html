@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-admin(#{creator-codes.title})}"></head>
+<style>
+    /* Two columns = one tier per row (redeemer | creator); stacked when narrow. */
+    .cc-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+    @media (max-width: 900px) { .cc-grid { grid-template-columns: 1fr; } }
+    /* .form-input comes with width: 100%; in the rows flex sets the width. */
+    .cc-row .form-input, .cc-add .form-input { width: auto; min-width: 0; }
+    .cc-group { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px 16px; }
+    .cc-group h3 { margin: 0 0 8px; }
+    .cc-money { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0 10px;
+        border-bottom: 1px solid color-mix(in srgb, var(--overlay-base) 8%, transparent); margin-bottom: 8px; }
+    .cc-row { display: flex; gap: 6px; align-items: center; padding: 4px 0; }
+    .cc-row .form-input { min-width: 0; }
+    .cc-row .cc-name, .cc-add .cc-name { flex: 1 1 120px; }
+    .cc-row .cc-amount, .cc-add .cc-amount { width: 72px; flex: 0 0 72px; }
+    .cc-kind { width: 70px; flex: 0 0 70px; }
+    .cc-add { display: flex; gap: 6px; align-items: center; margin-top: 10px; }
+    .cc-add select.form-input { flex: 0 0 104px; width: 104px; }
+    .cc-row .btn, .cc-add .btn { flex: 0 0 auto; }
+</style>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+
+    <main class="container" id="content">
+        <a href="/twitch" class="back-link" th:text="#{creator-codes.back}">&#8592; Zurück zur Twitch-Übersicht</a>
+
+        <div th:if="${success}" class="success-banner">
+            <span class="icon">&#10003;</span> <span th:text="${success}"></span>
+            <button aria-label="Hinweis schließen" th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+        <div th:if="${error}" class="error-banner">
+            <span class="icon">&#9888;</span> <span th:text="${error}"></span>
+            <button aria-label="Hinweis schließen" th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+        </div>
+
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{creator-codes.title}">Creator Codes</h1>
+                <p class="t-muted t-ui" style="margin-top: 6px;">
+                    <span th:text="#{creator-codes.intro.before}">Neue Spieler lösen einmal den Code eines Streamers mit</span> <code>/creatorcode</code>
+                    <span th:text="#{creator-codes.intro.after}">ein (unter 20 Stunden Spielzeit, nach der Einreise).
+                    Spieler und Creator bekommen dafür die Belohnung der Stufe. Angelegt wird ein Code auf der Seite des Streamers.</span>
+                </p>
+            </div>
+        </div>
+
+        <div th:unless="${connected}" class="error-banner" style="margin-bottom: 20px;">
+            <span class="icon">&#9888;</span>
+            <span th:text="#{creator-codes.no-connection}">Keine Verbindung zur Game-DB — Creator Codes lassen sich gerade nicht anzeigen.</span>
+        </div>
+        <div th:if="${connected and !tables.codes}" class="error-banner" style="margin-bottom: 20px;">
+            <span class="icon">&#9888;</span>
+            <span><span th:text="#{creator-codes.no-tables.before}">Die Tabellen von</span> <code>te_creatorcode</code> <span th:text="#{creator-codes.no-tables.after}">gibt es auf diesem Server nicht.</span></span>
+        </div>
+
+        <!-- ── Codes ─────────────────────────────────────────────────────── -->
+        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; gap: 12px; flex-wrap: wrap;">
+            <h2 class="t-h3" style="margin: 0;" th:text="#{creator-codes.active}">Aktive Codes</h2>
+            <span class="t-meta t-muted" th:text="#{creator-codes.total-redeemed(${totalRedeemed})}"></span>
+        </div>
+        <div class="user-table-container" style="margin-bottom: 32px;">
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{creator-codes.col.code}">Code</th>
+                        <th scope="col" th:text="#{creator-codes.col.streamer}">Streamer</th>
+                        <th scope="col" th:text="#{creator-codes.col.game-tier}">Stufe im Spiel</th>
+                        <th scope="col" style="text-align: center;" th:text="#{creator-codes.col.redeemed}">Eingelöst</th>
+                        <th scope="col" style="text-align: center;" th:text="#{creator-codes.col.last-30}">Letzte 30 Tage</th>
+                        <th scope="col" th:text="#{creator-codes.col.last}">Zuletzt</th>
+                        <th scope="col" th:if="${canManage}" style="text-align: center;" th:text="#{creator-codes.col.actions}">Aktionen</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="r : ${codes}">
+                        <td class="mono" th:text="${r.code.twitchName}"></td>
+                        <td>
+                            <a th:if="${r.streamerId != null}" th:href="@{'/twitch/streamer/' + ${r.streamerId} + '/view'} + '#creator-code'"
+                               th:text="${r.streamerName}" style="color: var(--accent); text-decoration: none;"></a>
+                            <span th:if="${r.streamerId == null}" class="t-muted"
+                                  th:text="#{creator-codes.no-streamer(${r.code.discordId})}"></span>
+                        </td>
+                        <td>
+                            <span th:text="#{creator-codes.tier(${r.code.tier})}"></span>
+                            <span th:if="${r.tierMismatch}" class="t-meta" style="color: var(--accent-yellow);"
+                                  th:text="' · ' + #{creator-codes.creator-tier-is(${r.streamerTier.level})}"></span>
+                        </td>
+                        <td style="text-align: center;" th:text="${r.total}"></td>
+                        <td style="text-align: center;" th:text="${r.last30Days}"></td>
+                        <td style="white-space: nowrap;"
+                            th:text="${r.usage != null and r.usage.lastAt != null ? #times.format(r.usage.lastAt, #messages.msg('creator-codes.format.date')) : '—'}"></td>
+                        <td th:if="${canManage}" style="text-align: center; white-space: nowrap;">
+                            <form th:if="${r.tierMismatch}" th:action="@{'/twitch/creator-codes/' + ${r.code.id} + '/sync-tier'}" method="post" style="display: inline;">
+                                <button type="submit" class="btn btn-sm" th:title="#{creator-codes.sync-tier.title(${r.streamerTier.level})}"
+                                        th:text="#{creator-codes.sync-tier}">Stufe angleichen</button>
+                            </form>
+                            <form th:action="@{'/twitch/creator-codes/' + ${r.code.id} + '/delete'}" method="post" style="display: inline;"
+                                  th:data-te-confirm-title="#{creator-codes.delete.title}"
+                                  th:data-te-confirm="#{creator-codes.delete.confirm}"
+                                  th:data-te-expect="${r.code.code}">
+                                <button type="submit" class="btn btn-sm btn-danger" th:text="#{creator-codes.delete}">Löschen</button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(codes)}">
+                        <td colspan="7" class="empty-state" th:text="#{creator-codes.empty}">Es gibt noch keinen Creator Code.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- ── Former codes ──────────────────────────────────────────────── -->
+        <th:block th:unless="${#lists.isEmpty(formerCodes)}">
+            <h2 class="t-h3" style="margin: 0 0 4px;" th:text="#{creator-codes.former}">Frühere Codes</h2>
+            <p class="text-hint" style="margin: 0 0 12px;" th:text="#{creator-codes.former.hint}">Codes, die gelöscht wurden. Ihre Einlösungen bleiben stehen, wer damals eingelöst hat, kann keinen zweiten Code einlösen.</p>
+            <div class="user-table-container" style="margin-bottom: 32px;">
+                <table class="user-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" th:text="#{creator-codes.col.code}">Code</th>
+                            <th scope="col" style="text-align: center;" th:text="#{creator-codes.col.redeemed}">Eingelöst</th>
+                            <th scope="col" th:text="#{creator-codes.col.first-redemption}">Erste Einlösung</th>
+                            <th scope="col" th:text="#{creator-codes.col.last-redemption}">Letzte Einlösung</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="u : ${formerCodes}">
+                            <td class="mono" th:text="${u.code}"></td>
+                            <td style="text-align: center;" th:text="${u.total}"></td>
+                            <td th:text="${u.firstAt != null ? #times.format(u.firstAt, #messages.msg('creator-codes.format.date')) : '—'}"></td>
+                            <td th:text="${u.lastAt != null ? #times.format(u.lastAt, #messages.msg('creator-codes.format.date')) : '—'}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </th:block>
+
+        <!-- ── Rewards per tier ───────────────────────────────────────────── -->
+        <div id="rewards" class="panel-card" style="margin-bottom: 32px;">
+            <div style="padding: 18px 24px; border-bottom: 1px solid color-mix(in srgb, var(--overlay-base) 8%, transparent);">
+                <h2 class="t-h3" style="margin: 0;" th:text="#{creator-codes.rewards}">Belohnungen je Stufe</h2>
+                <p class="text-hint" style="margin: 6px 0 0;">
+                    <span th:text="#{creator-codes.rewards.hint}">Die Stufe eines Codes ist die Creator-Stufe des Streamers (Creator = 1, Plus = 2, Ultra = 3).
+                    Änderungen gelten ab der nächsten Einlösung, ein Neustart ist nicht nötig. Das Geld kommt aus dem Preiskatalog von te_economy
+                    (Schlüssel event.creatorcode.*), ohne te_economy aus der Config der Resource. Fahrzeuge landen eingeparkt in der Garage aus der Config,
+                    Coins gehen an te_coinshop. Ist der Creator offline, bekommt er seinen Teil beim nächsten Login.</span>
+                </p>
+            </div>
+            <div style="padding: 16px 24px 20px;">
+                <p th:if="${connected and tables.codes and !tables.rewards}" class="text-hint">
+                    <span th:text="#{creator-codes.rewards.no-table.before}">Die Tabelle</span> <code>te_creatorcode_rewards</code>
+                    <span th:text="#{creator-codes.rewards.no-table.middle}">gibt es auf diesem Server noch nicht. Sie entsteht beim ersten Start von</span>
+                    <code>te_creatorcode</code> <span th:text="#{creator-codes.rewards.no-table.after}">2.0.0 und wird dabei mit den bisherigen Belohnungen aus der config.lua befüllt.</span>
+                </p>
+
+                <div class="cc-grid" th:if="${connected and tables.rewards}">
+                    <div class="cc-group" th:each="g : ${rewardGroups}" th:with="recipientLabel=#{${g.recipientKey}}">
+                        <h3 class="t-ui" th:text="#{creator-codes.reward-group(${g.tier}, ${g.tierLabel}, ${recipientLabel})}"></h3>
+                        <div class="cc-money">
+                            <span class="t-sub" th:text="#{creator-codes.money}">Geld (Bank)</span>
+                            <span th:if="${g.money != null}" th:text="#{creator-codes.money.amount(${g.money})}"></span>
+                            <span th:if="${g.money == null}" class="t-muted" th:title="${g.moneyKey}" th:text="#{creator-codes.not-in-catalog}">nicht im Katalog</span>
+                        </div>
+
+                        <div th:each="rw : ${g.rewards}" th:with="kindLabel=#{${rw.kindKey}}">
+                            <form th:if="${canManage}" class="cc-row" th:action="@{'/twitch/creator-codes/rewards/' + ${rw.id} + '/save'}" method="post">
+                                <span class="cc-kind t-meta t-muted" th:text="${kindLabel}"></span>
+                                <input th:if="${rw.kind != 'coins'}" type="text" name="name" class="form-input cc-name" th:value="${rw.name}"
+                                       th:aria-label="#{creator-codes.reward.name(${kindLabel})}" list="ccItemNames" required maxlength="64">
+                                <span th:if="${rw.kind == 'coins'}" class="cc-name t-sub" th:text="#{creator-codes.kind.coins}">Coins</span>
+                                <input type="number" name="amount" class="form-input cc-amount" th:value="${rw.amount}" min="1"
+                                       th:aria-label="${rw.kind == 'coins'} ? #{creator-codes.kind.coins} : #{creator-codes.amount}" required>
+                                <button type="submit" class="btn btn-sm" th:text="#{common.save}">Speichern</button>
+                                <button type="submit" class="btn btn-sm btn-danger" th:formaction="@{'/twitch/creator-codes/rewards/' + ${rw.id} + '/delete'}"
+                                        formnovalidate th:data-te-confirm-title="#{creator-codes.reward.remove.title}"
+                                        th:data-te-confirm-label="#{creator-codes.reward.remove.label}"
+                                        th:aria-label="#{creator-codes.reward.remove.title}"
+                                        th:data-te-confirm="#{creator-codes.reward.remove.confirm(${g.tier}, ${recipientLabel})}">&times;</button>
+                            </form>
+                            <div th:unless="${canManage}" class="cc-row">
+                                <span class="cc-kind t-meta t-muted" th:text="${kindLabel}"></span>
+                                <span class="cc-name" th:text="${rw.kind == 'coins'} ? #{creator-codes.kind.coins} : ${rw.name}"></span>
+                                <span th:text="${rw.amount} + '×'"></span>
+                            </div>
+                        </div>
+                        <p th:if="${#lists.isEmpty(g.rewards)}" class="t-meta t-muted" style="margin: 4px 0;" th:text="#{creator-codes.reward.none}">Keine Items, Fahrzeuge oder Coins.</p>
+
+                        <form th:if="${canManage}" class="cc-add" th:action="@{/twitch/creator-codes/rewards}" method="post">
+                            <input type="hidden" name="tier" th:value="${g.tier}">
+                            <input type="hidden" name="recipient" th:value="${g.recipient}">
+                            <select name="kind" class="form-input" th:aria-label="#{creator-codes.reward.kind}">
+                                <option th:each="k : ${rewardKinds}" th:value="${k}" th:text="#{${'creator-codes.kind.' + k}}"></option>
+                            </select>
+                            <input type="text" name="name" class="form-input cc-name" list="ccItemNames" maxlength="64"
+                                   th:aria-label="#{creator-codes.reward.name-label}" th:placeholder="#{creator-codes.reward.name-placeholder}">
+                            <input type="number" name="amount" class="form-input cc-amount" value="1" min="1" th:aria-label="#{creator-codes.reward.amount-label}" required>
+                            <button type="submit" class="btn btn-sm btn-primary" th:text="#{creator-codes.reward.add}">+ Hinzufügen</button>
+                        </form>
+                    </div>
+                </div>
+                <datalist id="ccItemNames" th:if="${itemNames != null}">
+                    <option th:each="n : ${itemNames}" th:value="${n}"></option>
+                </datalist>
+            </div>
+        </div>
+
+        <!-- ── Log ───────────────────────────────────────────────────────── -->
+        <h2 class="t-h3" style="margin: 0 0 12px;" th:text="#{creator-codes.log}">Protokoll</h2>
+        <div class="user-table-container" style="margin-bottom: 16px;">
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th scope="col" th:text="#{creator-codes.col.time}">Zeitpunkt</th>
+                        <th scope="col" th:text="#{creator-codes.col.action}">Aktion</th>
+                        <th scope="col" th:text="#{creator-codes.col.target}">Ziel</th>
+                        <th scope="col" th:text="#{creator-codes.col.details}">Details</th>
+                        <th scope="col" th:text="#{creator-codes.col.by}">Von</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="l : ${protocol.content}">
+                        <td style="white-space: nowrap;" th:text="${#times.format(l.createdAt, #messages.msg('format.date-time'))}"></td>
+                        <td th:text="${l.actionKey != null} ? #{${l.actionKey}} : ${l.action}"></td>
+                        <td th:with="target=${@panelMessages.stored(l.target)}" th:text="${target}"></td>
+                        <td class="t-meta" th:with="detail=${@panelMessages.stored(l.detail)}" th:text="${detail ?: ''}"></td>
+                        <td th:text="${l.createdBy != null ? l.createdBy.username : '—'}"></td>
+                    </tr>
+                    <tr th:if="${protocol.empty}">
+                        <td colspan="5" class="empty-state" th:text="#{creator-codes.log.empty}">Noch keine Änderungen aus dem Panel.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div style="display: flex; gap: 8px; justify-content: center; margin-bottom: 32px;" th:if="${protocol.totalPages > 1}">
+            <a th:if="${protocol.hasPrevious()}" class="btn btn-sm" th:href="@{/twitch/creator-codes(page=${protocol.number - 1})}" th:text="#{creator-codes.newer}">&#8249; Neuer</a>
+            <span class="t-meta t-muted" th:text="#{creator-codes.page(${protocol.number + 1}, ${protocol.totalPages})}"></span>
+            <a th:if="${protocol.hasNext()}" class="btn btn-sm" th:href="@{/twitch/creator-codes(page=${protocol.number + 1})}" th:text="#{creator-codes.older}">Älter &#8250;</a>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

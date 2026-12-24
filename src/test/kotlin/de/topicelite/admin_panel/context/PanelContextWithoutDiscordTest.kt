@@ -216,6 +216,17 @@ class PanelContextWithoutDiscordTest {
     }
 
     @Test
+    fun `settings tab Spiel-Oberflaeche offers not set and the panel accent`() {
+        val html = page("/settings/game-ui", adminId = 205L)
+
+        assertContains(html, Regex("""<select[^>]*name="game-ui\.font"[^>]*>\s*(<!--[^>]*-->\s*)?<option value="" selected="selected">"""))
+        assertContains(html, Regex("""<input type="text"[^>]*name="game-ui\.accent""""))
+        assertContains(html, """data-action="usePanelAccent"""")
+        // Another test of this context changes the panel accent: any color will do
+        assertContains(html, Regex("""data-value="#[0-9a-fA-F]{6}""""))
+    }
+
+    @Test
     fun `an uploaded image is public under a new address until it is reset`() {
         val admin = admin(204L)
         fun upload(bytes: ByteArray) = perform(

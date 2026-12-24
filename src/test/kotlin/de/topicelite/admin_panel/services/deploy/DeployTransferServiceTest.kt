@@ -6,6 +6,7 @@ import de.topicelite.admin_panel.configs.PanelDataDir
 import de.topicelite.admin_panel.settings.TestSettings
 import de.topicelite.admin_panel.entities.DeployRequest
 import de.topicelite.admin_panel.enums.DeployTransferMode
+import de.topicelite.admin_panel.gameserver.MemoryServerFileLocks
 import de.topicelite.admin_panel.gameserver.FileAccessType
 import de.topicelite.admin_panel.gameserver.GameServer
 import de.topicelite.admin_panel.gameserver.GameServerConnections
@@ -29,6 +30,7 @@ import java.nio.file.Path
 import java.nio.file.attribute.FileTime
 import java.nio.file.attribute.PosixFilePermissions
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Base64
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -51,6 +53,7 @@ open class DeployTransferServiceTest {
     private lateinit var source: GameServer
     private lateinit var target: GameServer
     private val log = mutableListOf<String>()
+    private val locks = MemoryServerFileLocks()
 
     @BeforeEach
     fun setUp() {
@@ -62,7 +65,7 @@ open class DeployTransferServiceTest {
         files = GameServerFiles(GameServerConnections(cipher), ssh)
         val config = DeployConfig(PanelDataDir(temp.resolve("panel-data").toString()), TestSettings.service())
         val processes = if (withRsync) ProcessRunner() else NoRsync()
-        service = DeployTransferService(config, files, TransferStrategies(Rsync(ssh, processes), temp.resolve("data").toString()))
+        service = DeployTransferService(config, files, TransferStrategies(Rsync(ssh, processes), temp.resolve("data").toString()), locks)
         write(source, "[esx]/res/config.lua", "new")
         write(source, "[esx]/res/stream/car.ytd", "car")
     }
@@ -91,6 +94,18 @@ open class DeployTransferServiceTest {
     private fun transfer(request: DeployRequest) = service.transferAll(request, { log += it }).also {
         request.lastBackupDir = it.backupDir
         request.lastBackupLocation = it.targetLocation
+    }
+
+    @Test
+    fun `a file with the same size and time but another content is copied`() {
+        val file = "[esx]/res/fxmanifest.lua"
+        write(source, file, "version '1.1.0'")
+        write(target, file, "version '1.0.0'")
+        val time = FileTime.from(Instant.now().minusSeconds(60).truncatedTo(ChronoUnit.SECONDS))
+        listOf(source, target).forEach { Files.setLastModifiedTime(path(it, file), time) }
+
+        assertEquals(TransferOutcome.SUCCESS, transfer(request()).outcome)
+        assertEquals("version '1.1.0'", read(target, file))
     }
 
     @Test
@@ -226,6 +241,16 @@ open class DeployTransferServiceTest {
         assertEquals(TransferOutcome.SUCCESS, service.rollback(request) { log += it }.outcome)
         assertFalse(Files.exists(path(target, "[new]/res")))
         assertEquals("x", read(target, "[new]/other/x.lua"))
+    }
+
+    @Test
+    fun `a transfer waits for nobody and touches nothing while the target is locked`() {
+        write(target, "[esx]/res/config.lua", "old")
+        locks.occupy(target, "resource update te_bridge")
+        val result = transfer(request())
+        assertEquals(TransferOutcome.FAILED, result.outcome)
+        assertEquals("old", read(target, "[esx]/res/config.lua"))
+        assertTrue(log.any { it.contains("⟦js.deploy.log.locked|") }, log.joinToString("\n"))
     }
 
     @Test

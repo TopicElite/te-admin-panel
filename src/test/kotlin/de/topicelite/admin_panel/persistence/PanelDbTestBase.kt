@@ -141,6 +141,7 @@ abstract class PanelDbTestBase {
     @Autowired lateinit var teamActionRepository: de.topicelite.admin_panel.teamlog.TeamActionRepository
     @Autowired lateinit var changelogRepository: de.topicelite.admin_panel.repositories.ChangelogRepository
     @Autowired lateinit var releaseImportRepository: de.topicelite.admin_panel.repositories.ChangelogReleaseImportRepository
+    @Autowired lateinit var resourceUpdateRepository: de.topicelite.admin_panel.entities.ResourceUpdateRunRepository
 
     @Test
     fun `Liquibase schema passes Hibernate validation`() {
@@ -1097,6 +1098,69 @@ abstract class PanelDbTestBase {
         val lifted = userTempBanRepository.findById(tempBan.id!!).orElseThrow()
         assertTrue(lifted.revoked)
         assertEquals(de.topicelite.admin_panel.enums.AntiCheatUnbanStatus.OK, lifted.antiCheatUnbanStatus)
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    fun `the server file lock admits one writer per server across two panels`() {
+        val one = de.topicelite.admin_panel.gameserver.DatabaseServerFileLocks(dataSource)
+        val other = de.topicelite.admin_panel.gameserver.DatabaseServerFileLocks(dataSource)
+        val server = GameServer(key = "lock", name = "Lock", id = 4242)
+        val elsewhere = GameServer(key = "lock2", name = "Lock 2", id = 4243)
+        val purpose = de.topicelite.admin_panel.gameserver.ServerFileLocks.Purpose.RESOURCE_UPDATE
+        val inside = one.hold(server, purpose, "update te_bridge") {
+            val busy = kotlin.test.assertFailsWith<de.topicelite.admin_panel.gameserver.ServerBusyException> {
+                other.hold(server, de.topicelite.admin_panel.gameserver.ServerFileLocks.Purpose.DEPLOY, "deploy #1") { }
+            }
+            assertTrue(busy.holder.contains("update te_bridge"), busy.holder)
+            other.hold(elsewhere, purpose, "update te_staff") { "parallel" }
+        }
+        assertEquals("parallel", inside)
+        assertEquals("free", other.hold(server, purpose, "next") { "free" })
+        JdbcTemplate(dataSource).update(
+            "INSERT INTO server_file_lock (server_id, purpose, holder, instance_id, token, acquired_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            4242L, "DEPLOY", "crashed", "gone", "t", LocalDateTime.of(2026, 1, 1, 0, 0), LocalDateTime.of(2026, 1, 1, 0, 5),
+        )
+        assertEquals("taken over", one.hold(server, purpose, "after a crash") { "taken over" })
+        assertEquals(0, JdbcTemplate(dataSource).queryForObject("SELECT COUNT(*) FROM server_file_lock", Int::class.java))
+    }
+
+    @Test
+    fun `resource updates keep their plan, log and status`() {
+        val repo = resourceUpdateRepository
+        val run = repo.save(de.topicelite.admin_panel.entities.ResourceUpdateRun(
+            serverName = "Test", resource = "te_bridge", toVersion = "1.3.0", repo = "TopicElite/te-admin-panel", releaseTag = "v1.3.0",
+            status = de.topicelite.admin_panel.entities.ResourceUpdateStatus.WAITING_FOR_RESTART, plan = "{\"files\":[]}", log = "x".repeat(70_000),
+            restartMode = de.topicelite.admin_panel.entities.ResourceRestartMode.NEXT_RESTART,
+        ))
+        entityManager.flush()
+        entityManager.clear()
+        val loaded = repo.findById(run.id!!).orElseThrow()
+        assertEquals(de.topicelite.admin_panel.entities.ResourceUpdateStatus.WAITING_FOR_RESTART, loaded.status)
+        assertEquals(70_000, loaded.log!!.length)
+        assertEquals(listOf(run.id), repo.findAllByStatusIn(listOf(de.topicelite.admin_panel.entities.ResourceUpdateStatus.WAITING_FOR_RESTART)).map { it.id })
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    fun `the backup before a panel update restores every row`() {
+        val jdbc = JdbcTemplate(dataSource)
+        jdbc.update("INSERT INTO panel_setting (setting_key, setting_value, secret, updated_at) VALUES (?, ?, ?, ?)", "backup.test", "it's \"quoted\"\nline", false, LocalDateTime.of(2026, 12, 21, 12, 0))
+        val backup = de.topicelite.admin_panel.services.update.PanelDatabaseBackup(dataSource)
+        val file = java.nio.file.Files.createTempDirectory("panel-backup").resolve("backup.sql.gz")
+        val result = backup.write(file)
+        assertTrue(result.tables > 10)
+        assertTrue(backup.changesets() > 0)
+        val before = jdbc.queryForObject("SELECT COUNT(*) FROM panel_setting", Int::class.java)
+
+        jdbc.update("UPDATE panel_setting SET setting_value = ? WHERE setting_key = ?", "changed", "backup.test")
+        dataSource.connection.use { connection ->
+            val script = java.util.zip.GZIPInputStream(java.nio.file.Files.newInputStream(file)).bufferedReader().readText()
+            connection.createStatement().use { statement -> script.split(";\n").filter { it.isNotBlank() && !it.trimStart().startsWith("--") }.forEach { statement.execute(it) } }
+        }
+        assertEquals(before, jdbc.queryForObject("SELECT COUNT(*) FROM panel_setting", Int::class.java))
+        assertEquals("it's \"quoted\"\nline", jdbc.queryForObject("SELECT setting_value FROM panel_setting WHERE setting_key = ?", String::class.java, "backup.test"))
+        jdbc.update("DELETE FROM panel_setting WHERE setting_key = ?", "backup.test")
     }
 
     private fun <T : Any> persist(entity: T): T {

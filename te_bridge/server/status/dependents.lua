@@ -49,19 +49,21 @@ local function dependenciesOf(name)
     return list
 end
 
---- Whether `name` names te_bridge in its dependencies, directly or through another resource (te_x needs te_staff,
+--- Whether `name` names `target` in its dependencies, directly or through another resource (te_x needs te_staff,
 --- te_staff needs te_bridge: FXServer stops both).
-local function dependsOnBridge(name, seen)
+local function dependsOn(name, target, seen)
     seen = seen or { [name] = true }
     for _, dependency in ipairs(dependenciesOf(name)) do
-        if dependency == SELF then return true end
+        if dependency == target then return true end
         if not seen[dependency] then
             seen[dependency] = true
-            if dependsOnBridge(dependency, seen) then return true end
+            if dependsOn(dependency, target, seen) then return true end
         end
     end
     return false
 end
+
+local function dependsOnBridge(name) return dependsOn(name, SELF) end
 DependentResources.dependsOnBridge = dependsOnBridge
 
 local function remember(name)
@@ -142,6 +144,42 @@ function DependentResources.restore()
     end
 end
 
+-- The same for a restart of another resource, while te_bridge keeps running: `restart te_garage` takes te_mechanic down.
+-- [stopped resource] = names of the te_bridge dependants that went down with it
+local stoppedWith = {}
+-- the clients start the resource first, then those that need it
+local AFTER_START_MS = 2000
+
+local function rememberStoppedWith(name)
+    if not enabled() then return end
+    local list = {}
+    for _, other in ipairs(DependentResources.list()) do
+        if other ~= name and dependsOn(other, name) then list[#list + 1] = other end
+    end
+    stoppedWith[name] = #list > 0 and list or nil
+end
+
+local function restoreStoppedWith(name)
+    local list = stoppedWith[name]
+    if not list then return end
+    stoppedWith[name] = nil
+    Citizen.CreateThread(function()
+        Wait(AFTER_START_MS)
+        if GetResourceState(name) ~= "started" then return end
+        local started, failed = {}, {}
+        for _, other in ipairs(list) do
+            if GetResourceState(other) == "stopped" then
+                if StartResource(other) then started[#started + 1] = other else failed[#failed + 1] = other end
+            end
+        end
+        if #started > 0 then consolePrint("started again after the restart of %s: %s", name, table.concat(started, ", ")) end
+        if #failed > 0 then
+            errorPrint("could not start again after the restart of %s: %s (see the console above, then `ensure` them)",
+                name, table.concat(failed, ", "))
+        end
+    end)
+end
+
 -- Sent by every client once te_bridge runs there (client/started.lua), also on a normal connect.
 RegisterNetEvent("te_bridge:server:clientStarted", function()
     clientsReady[tonumber(source)] = true
@@ -152,7 +190,9 @@ AddEventHandler("playerDropped", function()
 end)
 
 AddEventHandler("onResourceStart", function(name)
-    if name ~= SELF then remember(name) end
+    if name == SELF then return end
+    remember(name)
+    restoreStoppedWith(name)
 end)
 
 AddEventHandler("onResourceStop", function(name)
@@ -162,6 +202,7 @@ AddEventHandler("onResourceStop", function(name)
         GlobalState:set(STATE_KEY, enabled() and DependentResources.list() or nil, false)
         return
     end
+    rememberStoppedWith(name)
     if not running[name] then return end
     -- An operator's `stop` leaves the list on the next tick; a stop by the restart of te_bridge never gets there.
     Citizen.SetTimeout(0, function()

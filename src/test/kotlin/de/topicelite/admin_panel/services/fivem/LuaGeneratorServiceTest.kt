@@ -6,9 +6,15 @@ import de.topicelite.admin_panel.entities.ShopItem
 import de.topicelite.admin_panel.enums.ConsumeType
 import de.topicelite.admin_panel.enums.PublishState
 import de.topicelite.admin_panel.enums.SmokeCategory
+import de.topicelite.admin_panel.i18n.InvalidInputException
+import de.topicelite.admin_panel.i18n.PanelMessageSource
+import de.topicelite.admin_panel.i18n.PanelMessages
+import de.topicelite.admin_panel.i18n.UiMessage
 import de.topicelite.admin_panel.inventory.ItemOutputOptions
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -252,8 +258,8 @@ class LuaGeneratorServiceTest {
 
     @Test
     fun `metadata keeps numbers unquoted and quotes free text`() {
-        val lua = shopLua(shopItem("autowachs", price = 2500, metadataText = "label=1D - Autowachs; tier=wax_1d; stufe=3"))
-        assertContains(lua, "metadata = { label = '1D - Autowachs', tier = 'wax_1d', stufe = 3 }")
+        val lua = shopLua(shopItem("car_wax", price = 2500, metadataText = "label=1D - Car wax; tier=wax_1d; stufe=3"))
+        assertContains(lua, "metadata = { label = '1D - Car wax', tier = 'wax_1d', stufe = 3 }")
     }
 
     @Test
@@ -362,11 +368,11 @@ class LuaGeneratorServiceTest {
 
     @Test
     fun `data lua accepts the presets`() {
-        LuaGeneratorService.requireLuaData("food", ConsumeDefaults.food.animLua)
-        LuaGeneratorService.requireLuaData("drink", ConsumeDefaults.drink.animLua)
-        SmokeDefaults.presets.forEach { LuaGeneratorService.requireLuaData(it.key, it.lua) }
+        LuaGeneratorService.requireLuaData(UiMessage("food"), ConsumeDefaults.food.animLua)
+        LuaGeneratorService.requireLuaData(UiMessage("drink"), ConsumeDefaults.drink.animLua)
+        SmokeDefaults.presets.forEach { LuaGeneratorService.requireLuaData(UiMessage(it.key), it.lua) }
         LuaGeneratorService.requireLuaData(
-            "devcore",
+            UiMessage("devcore"),
             "Anim = { Use = { anim = 'loop_bottle', dict = 'mp_player_intdrink', params = { [3] = 2000, [4] = 49 } } },\r\n" +
                 "Prop = { Main = { BoneID = 18905, Model = 'x', Offset = vec3(0.12, -0.028, .001), Rot = vec3(-80.0, 115.0, 0.0) } }, -- ok",
         )
@@ -388,7 +394,7 @@ class LuaGeneratorServiceTest {
             "x = 'a\\z\n b'",
             "x = " + "{".repeat(60) + "}".repeat(60),
         ).forEach { bad ->
-            assertFailsWith<IllegalArgumentException>(bad) { LuaGeneratorService.requireLuaData("field", bad) }
+            assertFailsWith<IllegalArgumentException>(bad) { LuaGeneratorService.requireLuaData(UiMessage("field"), bad) }
         }
     }
 
@@ -396,6 +402,8 @@ class LuaGeneratorServiceTest {
     fun `generator refuses code in item data blocks`() {
         val burger = item("burger", consumable = true).apply { consumeAnimOverride = "anim = os.execute('id')," }
         val e = assertFailsWith<IllegalArgumentException> { service.generateBasicneeds(listOf(burger), includeDrafts = true) }
-        assertContains(e.message.orEmpty(), "Item 'burger'")
+        val english = PanelMessages(PanelMessageSource()).get(InvalidInputException.problemOf(e), Locale.ENGLISH)
+        assertEquals("Item “burger”: Animation override (esx_basicneeds): “os” is not a data value (line 1). Only data is allowed here — " +
+            "numbers, strings, true/false/nil, tables and vec3(…); no code.", english)
     }
 }

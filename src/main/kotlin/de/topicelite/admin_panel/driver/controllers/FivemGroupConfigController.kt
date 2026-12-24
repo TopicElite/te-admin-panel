@@ -1,5 +1,7 @@
 ﻿package de.topicelite.admin_panel.driver.controllers
 
+import de.topicelite.admin_panel.entities.ServerScope
+import de.topicelite.admin_panel.gameserver.GameServerService
 import de.topicelite.admin_panel.i18n.PanelMessages
 import de.topicelite.admin_panel.services.fivem.FiveMApiService
 import de.topicelite.admin_panel.services.login.DiscordOAuth2Service
@@ -26,6 +28,7 @@ class FivemGroupConfigController(
     private val fiveMApiService: FiveMApiService,
     private val acePermissionTemplateService: AcePermissionTemplateService,
     private val messages: PanelMessages,
+    private val gameServers: GameServerService,
     private val rightsAudit: RightsAuditTrail,
 ) {
 
@@ -57,6 +60,8 @@ class FivemGroupConfigController(
         }
 
         model.addAttribute("allAceTemplates", acePermissionTemplateService.getAll())
+        model.addAttribute("scopeServers", gameServers.all())
+        model.addAttribute("serverScopes", ServerScope.entries)
 
         return "admin/fivem-groups"
     }

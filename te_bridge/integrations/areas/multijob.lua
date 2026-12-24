@@ -58,11 +58,12 @@ if Integrations.IS_SERVER then
     --- Also used by the routes /v1/multijob/* (server/routes/bridge.lua), which the panel calls.
     Multijob = {}
 
+    --- → the script's answer, or false and why nobody answered
     local function multijob(fn, ...)
-        if not Integrations.get("multijob") then return nil, "no multijob script runs" end
-        local results = table.pack(Integrations.call("multijob", fn, ...))
-        if not results[1] then return nil, ("the multijob script failed (%s)"):format(fn) end
-        return results[2]
+        if not Integrations.get("multijob") then return false, "no multijob script runs" end
+        local ok, answer = Integrations.call("multijob", fn, ...)
+        if not ok then return false, ("the multijob script failed (%s)"):format(fn) end
+        return answer or false
     end
 
     function Multijob.available() return Integrations.get("multijob") ~= nil end
@@ -79,7 +80,8 @@ if Integrations.IS_SERVER then
         return ok and tonumber(limit) or nil
     end
 
-    exports("getMultijobs", Multijob.jobs)
+    -- nil without a reason: callers tell "no multijob script" by `~= nil` since the first release
+    exports("getMultijobs", function(identifier) return (Multijob.jobs(identifier)) or nil end)
     exports("addMultijob", Multijob.add)
     exports("removeMultijob", Multijob.remove)
     exports("setMultijobGrade", Multijob.setGrade)

@@ -5,8 +5,11 @@ MenuVehicles = {}
 --- Where a vehicle stands, as text for the list (the data comes from te_bridge: owned_vehicles / player_vehicles).
 local function location(vehicle)
     if vehicle.status == 'impound' then
-        return vehicle.impoundReason and T('vehicles.impound_reason', { reason = vehicle.impoundReason }) or T('vehicles.impound')
+        if vehicle.impoundReason then return T('vehicles.impound_reason', { reason = vehicle.impoundReason }) end
+        return vehicle.place or T('vehicles.impound')
     elseif vehicle.status == 'stored' then
+        -- the garage script's own words: a vehicle without its garage may be offered in all of them
+        if vehicle.place then return vehicle.place end
         local gid = tostring(vehicle.garage or '')
         return gid ~= '' and gid:gsub('_', ' '):gsub('%f[%a]%u', string.upper) or T('vehicles.garage')
     elseif vehicle.position then

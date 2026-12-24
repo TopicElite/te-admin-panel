@@ -28,6 +28,7 @@ Locale.add('de', {
     ['menu.open_no_rank']               = 'Keine Admin-Berechtigung.',
     ['menu.duty_required']              = 'Du musst im Dienst sein, um Admin-Aktionen ausführen zu können.',
     ['menu.not_on_duty']                = 'Du bist nicht im Dienst. Schalte oben rechts den Dienst ein, um diesen Bereich zu nutzen.',
+    ['menu.admin_tool_refused']         = 'Dieses Werkzeug steht dir gerade nicht zur Verfügung.',
     ['menu.player_not_found']           = 'Spieler nicht gefunden.',
     ['menu.revive_failed']              = 'Wiederbeleben fehlgeschlagen.',
     ['menu.bring_no_origin']            = 'Keine gespeicherte Position vorhanden.',
@@ -39,6 +40,12 @@ Locale.add('de', {
     ['menu.kick_default_reason']        = 'Du wurdest von einem Admin gekickt.',
     ['menu.action_failed']              = 'Fehler beim Ausführen der Aktion.',
     ['menu.banned']                     = 'Du wurdest gebannt.',
+    ['menu.ped_set']                    = 'Ped-Modell gesetzt: {model}',
+    ['menu.no_answer']                  = 'Der Spieler hat nicht geantwortet.',
+    ['menu.panel_no_right']             = 'Das Panel hat abgelehnt: dir fehlt das Recht.',
+    ['menu.warn_saved']                 = 'Verwarnung wurde ausgesprochen.',
+    ['menu.ban_saved']                  = 'Spieler wurde gebannt.',
+    ['menu.ban_saved_minutes']          = 'Spieler wurde für {minutes} Minuten gebannt.',
     ['menu.message_from']               = 'Nachricht von {name}',
     ['menu.message_sent']               = 'Nachricht gesendet.',
     ['menu.ped_missing']                = 'Kein Ped-Modell angegeben.',
@@ -248,30 +255,6 @@ Locale.add('de', {
     ['jobs.ban_off']                 = 'Fraktionssperren sind auf diesem Server ausgeschaltet.',
     ['jobs.refused']                 = 'Abgelehnt.',
     ['jobs.refused_because']         = 'Abgelehnt: {reason}',
-    ['jobs.no_right']                = 'Keine Berechtigung für Jobs (oder nicht im Dienst).',
-    ['jobs.not_found']               = 'Job nicht gefunden.',
-    ['jobs.no_jobs']                 = 'te_jobs liefert keine Jobs.',
-    ['jobs.reason.grade_in_use']     = 'Ein Rang, der entfallen soll, ist noch belegt.',
-    ['jobs.reason.no_grades']        = 'Ein Job braucht mindestens einen Rang.',
-    ['jobs.reason.bad_name']         = 'Ungültiger Name: nur Kleinbuchstaben a–z, Ziffern 0–9 und _.',
-    ['jobs.reason.name_exists_ci']   = 'Diesen Namen gibt es schon in anderer Groß-/Kleinschreibung.',
-    ['jobs.reason.bad_label']        = 'Anzeigename fehlt.',
-    ['jobs.reason.bad_type']         = 'Unbekannter Typ.',
-    ['jobs.reason.unknown_job']      = 'Den Job gibt es nicht.',
-    ['jobs.reason.no_inventory']     = 'Lager brauchen ox_inventory.',
-    ['jobs.reason.members_unknown']  = 'Die Mitglieder des Jobs konnten nicht gezählt werden (Framework?).',
-    ['jobs.reason.no_framework']     = 'te_bridge erkennt kein Framework.',
-    ['jobs.reason.job_exists']       = 'Den Job gibt es schon.',
-    ['jobs.reason.grade_in_use_nr']  = 'Rang {value} ist noch belegt und kann nicht entfernt werden. Erst die Mitglieder umsetzen.',
-    ['jobs.reason.grades_outdated']  = 'Die Rangliste passt nicht mehr zum Server. Job neu auswählen und erneut ändern.',
-    ['jobs.reason.bad_grade']        = 'Rang {value} ist unvollständig (Name a–z/0–9/_, Label, Gehalt ≥ 0).',
-    ['jobs.reason.duplicate_grade']  = 'Rang-Name {value} kommt doppelt vor.',
-    ['jobs.point_saved']             = 'Standort gespeichert.',
-    ['jobs.point_deleted']           = 'Standort gelöscht.',
-    ['jobs.first_grade']             = 'Mitarbeiter',
-    ['jobs.created']                 = 'Job {name} angelegt.',
-    ['jobs.grades_saved']            = 'Ränge gespeichert.',
-    ['jobs.settings_saved']          = 'Einstellungen gespeichert.',
 })
 
 Locale.add('de', {
@@ -288,12 +271,6 @@ Locale.add('de', {
     ['world.reason.bad_percent']        = 'Prozentwerte: ganze Zahlen von 0 bis 150.',
     ['world.reason.bad_data']           = 'Ungültige Daten.',
     ['world.reason.not_running']        = 'te_world läuft nicht.',
-    ['world.no_right']                  = 'Keine Berechtigung für die Welt (oder nicht im Dienst).',
-    ['world.nothing']                   = 'te_world liefert nichts.',
-    ['world.floor']                     = 'Etage {number}',
-    ['world.saved.blip']                = 'Blip gespeichert.',
-    ['world.saved.npc']                 = 'NPC gespeichert.',
-    ['world.saved.elevator']            = 'Fahrstuhl gespeichert.',
 })
 
 Locale.add('de', {
@@ -449,6 +426,8 @@ Locale.add('de', {
     ['keys.noclip_exit']      = 'NoClip verlassen',
     ['keys.stop_spectate']    = 'Spectate beenden',
     ['spectate.target_left']  = 'Der Spieler hat den Server verlassen.',
+    ['spectate.voice_no_listen'] = 'Das Voice-Skript ({provider}) kann dich nicht vom beobachteten Spieler aus hören lassen.',
+    ['spectate.voice_no_mute']   = 'Das Voice-Skript ({provider}) kann dich nicht stummschalten: Spieler nahe der Stelle unter dem Ziel können dich hören.',
 })
 
 Locale.add('de', {
@@ -531,13 +510,23 @@ Locale.add('de', {
 Locale.add('de', {
     ['command.report']                  = 'melden',
     ['command.te_quickmenu']            = 'te_schnellmenue',
+    ['command.te_quickmenu.help'] = 'Das Schnellmenü öffnen oder schließen (Team).',
     ['command.te_fullpanel']            = 'te_adminmenue',
+    ['command.te_fullpanel.help'] = 'Das Admin-Menü öffnen oder schließen (Team).',
     ['command.te_duty_toggle']          = 'te_dienst',
+    ['command.te_duty_toggle.help'] = 'Den Team-Dienst beginnen oder beenden (Team).',
     ['command.te_noclip_toggle']        = 'te_noclip',
+    ['command.te_noclip_toggle.help'] = 'Noclip ein- oder ausschalten (Team).',
     ['command.te_toggle_playerids']     = 'te_spielerids',
+    ['command.te_toggle_playerids.help'] = 'Die IDs über den Spielern ein- oder ausblenden (Team).',
     ['command.te_pe_debug']             = 'te_pe_diagnose',
+    ['command.te_pe_debug.help'] = 'Den Zustand des Prop-Editors ins Log schreiben (Team).',
     ['command.te_waveshield_watermark'] = 'te_waveshield_wasserzeichen',
+    ['command.te_waveshield_watermark.help'] = 'Nur Server-Konsole: die höchste WaveShield-Bann-ID suchen.',
+    ['command.te_waveshield_watermark.param1'] = 'maxId: optional, letzte geprüfte ID, Standard 10000',
+    ['command.te_waveshield_watermark.param2'] = 'maxMisses: optional, Abbruch nach so vielen Lücken in Folge, Standard 50',
     ['command.resetqueue']              = 'warteschlange_leeren',
+    ['command.resetqueue.help'] = 'Nur Server-Konsole: die Warteschlange leeren, wenn sie hängt.',
 })
 
 -- Update notice for admins (server/features/updates.lua)

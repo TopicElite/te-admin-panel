@@ -53,6 +53,18 @@ class MessageBundleTest {
     }
 
     @Test
+    fun `english texts have no german quotation marks and templates none around a value`() {
+        assertEquals(emptyList(), english.filterValues { '„' in it }.keys.sorted())
+        // Between a th: attribute and its text: such a mark shows in every language, unlike the sample text of an element.
+        val inExpression = Regex("th:[a-z-]+=\"[^\"]*„")
+        val roots = listOf(File("src/main/resources/templates")) +
+            File("script-modules").listFiles().orEmpty().map { File(it, "src/main/resources/templates") }
+        val templates = roots.filter { it.isDirectory }.flatMap { root -> root.walk().filter { it.extension == "html" } }
+        assertTrue(templates.isNotEmpty())
+        assertEquals(emptyList(), templates.filter { inExpression.containsMatchIn(it.readText()) }.map { it.path })
+    }
+
+    @Test
     fun `the english override file stays empty`() {
         assertEquals(emptySet(), load("messages_en.properties").keys, "English belongs into messages.properties")
     }

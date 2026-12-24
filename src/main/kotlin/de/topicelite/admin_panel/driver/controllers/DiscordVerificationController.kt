@@ -52,8 +52,8 @@ class DiscordVerificationController(
         model.addAttribute("messageUrl", pages.messageUrl(msgChannelId, config.messageId))
         model.addAttribute("messageChannelId", msgChannelId)
         model.addAttribute("rulesMax", RULES_MAX)
-        model.addAttribute("acceptanceCount", pages.safe("Regel-Bestätigungen") { verificationConfigService.acceptanceCount() } ?: 0L)
-        model.addAttribute("acceptances", pages.safe("Regel-Bestätigungen") { acceptances() } ?: emptyList<AcceptanceView>())
+        model.addAttribute("acceptanceCount", pages.safe("rule confirmations") { verificationConfigService.acceptanceCount() } ?: 0L)
+        model.addAttribute("acceptances", pages.safe("rule confirmations") { acceptances() } ?: emptyList<AcceptanceView>())
         return "admin/discord-verification"
     }
 

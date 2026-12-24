@@ -1,6 +1,7 @@
 package de.topicelite.admin_panel.services.report
 
 import de.topicelite.admin_panel.discord.gateway.DiscordGateway
+import de.topicelite.admin_panel.discord.texts.BotTexts
 import de.topicelite.admin_panel.entities.IngameReport
 import de.topicelite.admin_panel.entities.IngameReportPlayer
 import de.topicelite.admin_panel.entities.IngameReportShot
@@ -24,6 +25,7 @@ internal class IngameReportImagePoster(
     private val reportRepository: IngameReportRepository,
     private val playerRepository: IngameReportPlayerRepository,
     private val discordGateway: DiscordGateway,
+    private val bot: BotTexts,
     private val logger: Logger,
 ) {
     private companion object {
@@ -65,7 +67,7 @@ internal class IngameReportImagePoster(
         val toPost = players.filter { it.screenshotStatus == IngameReportShot.OK && !it.screenshotPosted }
         val thread = report.threadId?.takeIf { discordGateway.sendsToDiscord() }?.let { discordGateway.requireGuild().getThreadChannelById(it) }
         if (thread != null && (toPost.isNotEmpty() || final)) {
-            val missing = if (final) IngameReportTexts.missingLine(players) else null
+            val missing = if (final) IngameReportTexts.missingLine(players, bot) else null
             post(thread, report, toPost, missing)
         }
         if (toPost.isNotEmpty() || final) report.imagesPostedAt = report.imagesPostedAt ?: utcNow()
@@ -78,12 +80,13 @@ internal class IngameReportImagePoster(
         val firstPost = report.imagesPostedAt == null
         val batches = batch(toPost)
         if (batches.isEmpty() && missing != null) {
-            thread.sendMessage("📸 **Screenshots**\n$missing").setAllowedMentions(emptyList()).complete()
+            thread.sendMessage("📸 **${bot.get("bot.reports.images.heading")}**\n$missing").setAllowedMentions(emptyList()).complete()
         }
         batches.forEachIndexed { i, files ->
             val head = buildString {
-                append(if (firstPost && i == 0) "📸 **Screenshots**" else "📸 **Screenshots** (Fortsetzung)")
-                if (!firstPost && i == 0) append(" — nachgereicht")
+                append("📸 **").append(bot.get("bot.reports.images.heading")).append("**")
+                if (!(firstPost && i == 0)) append(' ').append(bot.get("bot.reports.images.continued"))
+                if (!firstPost && i == 0) append(" — ").append(bot.get("bot.reports.images.late"))
                 if (i == batches.lastIndex && missing != null) append('\n').append(missing)
             }
             thread.sendMessage(head).setAllowedMentions(emptyList()).addFiles(files.map(::upload)).complete()

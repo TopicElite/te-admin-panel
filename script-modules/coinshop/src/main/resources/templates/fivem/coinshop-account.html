@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments/layout :: head-module(#{coinshop.account.title}, '/css/coinshop.css')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: navbar-user(${webUser})}"></nav>
+    <main class="container" id="content" th:attr="data-coin-live=${liveStamp}">
+        <div th:if="${success}" class="success-banner"><span class="icon">&#10003;</span><span th:text="${success}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+        <div th:if="${error}" class="error-banner"><span class="icon">&#9888;</span><span th:text="${error}"></span><button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button></div>
+        <div th:if="${watchAction}" class="info-box" th:data-coin-watch="${watchAction}" data-coin-refresh-on-done role="status" aria-live="polite" style="margin-bottom:14px;">
+            <span data-coin-watch-text th:text="#{coinshop.watch.waiting(${watchAction.toString()})}"></span>
+        </div>
+        <div th:if="${loadFailed}" class="error-banner"><span class="icon">&#9888;</span><span th:text="#{coinshop.account.load-failed}">Der Verlauf ließ sich nicht laden (Datenbankfehler).</span></div>
+
+        <p style="margin:0 0 8px;"><a th:href="@{/fivem/coinshop(tab='accounts')}" th:text="#{coinshop.account.all}">‹ Alle Konten</a></p>
+        <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+            <div>
+                <h1 th:text="${account.name ?: #messages.msg('coinshop.account.unknown')}">Konto</h1>
+                <p class="page-desc mono" th:text="${account.identifier}"></p>
+                <p class="page-desc" style="margin-top:2px;" th:text="${account.lastSeen != null} ? #{coinshop.account.last-seen(${#times.format(account.lastSeen, #messages.msg('format.date-time'))})} : #{coinshop.account.last-seen-unknown}"></p>
+            </div>
+            <div style="text-align:right;">
+                <div class="t-meta t-sub" th:text="#{coinshop.account.balance}">Kontostand</div>
+                <div class="coin-balance te-num" th:text="#{coinshop.coins-amount(${account.coins})}"></div>
+                <a th:if="${canViewChars and account.characterPath != null}" class="btn btn-sm" style="margin-top:6px;"
+                   th:href="@{${account.characterPath}}" th:text="#{coinshop.account.open-character}">Charakter öffnen</a>
+            </div>
+        </div>
+
+        <form th:if="${canCoins}" th:action="@{/fivem/coinshop/coins}" method="post" class="coin-card" style="margin-bottom:22px;">
+            <h2 class="section-title" style="margin:0 0 10px;" th:text="#{coinshop.account.change}">Coins ändern</h2>
+            <input type="hidden" name="identifier" th:value="${account.identifier}"/>
+            <div class="coin-bar">
+                <div class="form-group" style="margin:0;"><label for="coin-act" th:text="#{coinshop.col.action}">Aktion</label>
+                    <select id="coin-act" name="action" class="form-input" style="width:170px;">
+                        <option value="give" th:text="#{coinshop.order.give}">Geben</option>
+                        <option value="remove" th:text="#{coinshop.order.remove}">Abziehen</option>
+                        <option value="set" th:text="#{coinshop.account.set-to}">Stand setzen auf</option>
+                    </select></div>
+                <div class="form-group" style="margin:0;"><label for="coin-amount" th:text="#{coinshop.col.coins}">Coins</label>
+                    <input id="coin-amount" name="amount" type="number" min="0" max="1000000" class="form-input te-num" style="width:130px;" required/></div>
+                <div class="form-group" style="margin:0;flex:1 1 280px;"><label for="coin-note" th:text="#{coinshop.account.reason}">Grund (steht im Verlauf des Spielers)</label>
+                    <input id="coin-note" name="note" class="form-input" maxlength="120" required th:placeholder="#{coinshop.account.reason.placeholder}"/></div>
+                <button type="submit" class="btn btn-primary" th:text="#{coinshop.account.submit}">Auftrag stellen</button>
+            </div>
+            <p class="text-hint" style="margin:8px 0 0;" th:text="#{coinshop.account.change.hint}">Das Panel stellt einen Auftrag, der FiveM-Server führt ihn innerhalb weniger Sekunden aus. Abziehen scheitert,
+                wenn das Guthaben nicht reicht. Ist der Spieler online, sieht er den neuen Stand sofort.</p>
+        </form>
+
+        <h2 class="section-title" style="margin:0 0 8px;" th:text="#{coinshop.account.orders}">Aufträge aus dem Panel</h2>
+        <div class="user-table-container" style="position:relative;margin-bottom:22px;">
+            <table class="user-table">
+                <thead><tr><th scope="col" style="width:70px;" th:text="#{coinshop.col.number}">Nr.</th><th scope="col" style="width:160px;" th:text="#{coinshop.col.queued}">Gestellt</th><th scope="col" style="width:110px;" th:text="#{coinshop.col.action}">Aktion</th>
+                    <th scope="col" style="width:90px;" th:text="#{coinshop.col.amount}">Betrag</th><th scope="col" th:text="#{coinshop.col.reason}">Grund</th><th scope="col" style="width:150px;" th:text="#{coinshop.col.by}">Von</th><th scope="col" style="width:220px;" th:text="#{coinshop.col.result}">Ergebnis</th></tr></thead>
+                <tbody>
+                    <tr th:each="a : ${actions}" th:attr="data-coin-pending=${a.pending} ? ${a.id} : null">
+                        <td class="te-num" th:text="${a.id}"></td>
+                        <td th:text="${a.createdAt != null ? #times.format(a.createdAt, #messages.msg('format.date-time-seconds')) : '—'}"></td>
+                        <td th:text="${a.actionKey != null} ? #{${a.actionKey}} : ${a.action}"></td>
+                        <td class="te-num" th:text="${a.amount ?: '—'}"></td>
+                        <td style="overflow-wrap:anywhere;" th:text="${a.note ?: '—'}"></td>
+                        <td th:text="${a.actor}"></td>
+                        <td data-coin-result>
+                            <span th:if="${a.status == 'done'}" class="status-badge active" th:text="#{coinshop.status.done}">erledigt</span>
+                            <span th:if="${a.status == 'error'}" class="status-badge danger" th:text="#{coinshop.status.error}">Fehler</span>
+                            <span th:if="${a.pending}" class="status-badge warning" th:text="#{coinshop.status.pending}">wartet</span>
+                            <span th:text="${a.result ?: ''}"></span>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(actions)}"><td class="t-muted" colspan="7" style="text-align:center;padding:24px;" th:text="#{coinshop.account.orders.empty}">Keine Aufträge.</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2 class="section-title" style="margin:0 0 8px;" th:text="#{coinshop.account.ledger}">Verlauf</h2>
+        <div class="user-table-container" style="position:relative;">
+            <table class="user-table">
+                <thead><tr><th scope="col" style="width:160px;" th:text="#{coinshop.col.when}">Wann</th><th scope="col" style="width:150px;" th:text="#{coinshop.col.kind}">Art</th><th scope="col" style="width:100px;" th:text="#{coinshop.col.change}">Änderung</th>
+                    <th scope="col" style="width:100px;" th:text="#{coinshop.col.balance}">Stand</th><th scope="col" th:text="#{coinshop.col.reference}">Bezug</th><th scope="col" style="width:200px;" th:text="#{coinshop.col.by}">Von</th></tr></thead>
+                <tbody>
+                    <tr th:each="l : ${ledger}">
+                        <td th:text="${l.createdAt != null ? #times.format(l.createdAt, #messages.msg('format.date-time-seconds')) : '—'}"></td>
+                        <td th:text="${l.reasonKey != null} ? #{${l.reasonKey}} : ${l.reason}"></td>
+                        <td class="te-num" th:text="${l.delta > 0 ? '+' + l.delta : l.delta}" th:classappend="${l.delta < 0} ? 't-bad' : ''"></td>
+                        <td class="te-num" th:text="${l.balance}"></td>
+                        <td style="overflow-wrap:anywhere;" th:text="${l.ref ?: '—'}"></td>
+                        <td style="overflow-wrap:anywhere;" th:text="${l.actor ?: '—'}"></td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(ledger)}"><td class="t-muted" colspan="6" style="text-align:center;padding:24px;" th:text="#{coinshop.account.ledger.empty}">Noch keine Bewegungen.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div th:if="${totalPages > 1}" style="display:flex;gap:8px;align-items:center;padding:16px 4px;">
+            <a th:if="${currentPage > 0}" class="btn btn-primary btn-sm" th:href="@{/fivem/coinshop/account(identifier=${account.identifier}, page=${currentPage - 1})}" th:text="#{coinshop.page.back}">&#8592; Zurück</a>
+            <span class="t-body t-sub" th:text="#{coinshop.page(${currentPage + 1}, ${totalPages})}"></span>
+            <a th:if="${currentPage + 1 < totalPages}" class="btn btn-sm" th:href="@{/fivem/coinshop/account(identifier=${account.identifier}, page=${currentPage + 1})}" th:text="#{coinshop.page.next}">Weiter &#8594;</a>
+        </div>
+
+        <th:block th:if="${!#lists.isEmpty(redemptions)}">
+            <h2 class="section-title" style="margin:22px 0 8px;" th:text="#{coinshop.account.redemptions}">Einlösungen</h2>
+            <div class="user-table-container" style="position:relative;">
+                <table class="user-table">
+                    <thead><tr><th scope="col" style="width:160px;" th:text="#{coinshop.col.when}">Wann</th><th scope="col" th:text="#{coinshop.col.code-transaction}">Code / Transaktion</th><th scope="col" style="width:110px;" th:text="#{coinshop.col.source}">Quelle</th><th scope="col" style="width:90px;" th:text="#{coinshop.col.coins}">Coins</th></tr></thead>
+                    <tbody>
+                        <tr th:each="r : ${redemptions}">
+                            <td th:text="${r.createdAt != null ? #times.format(r.createdAt, #messages.msg('format.date-time')) : '—'}"></td>
+                            <td class="mono" style="overflow-wrap:anywhere;" th:text="${r.code}"></td>
+                            <td th:text="${r.source == 'tebex'} ? #{coinshop.reason.tebex} : (${r.source == 'code'} ? #{coinshop.reason.code} : ${r.source})"></td>
+                            <td class="te-num" th:text="${r.coins}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </th:block>
+    </main>
+    <footer th:replace="~{fragments/layout :: footer}"></footer>
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:src="@{/js/coinshop.js}"></script>
+</body>
+</html>

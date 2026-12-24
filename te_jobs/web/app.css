@@ -1,0 +1,78 @@
+/* Layout of the job editor only; every colour, font and component comes from te-ui/. */
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+.jo-stage { position: fixed; inset: 0; display: grid; place-items: center; }
+.jo-window { width: min(calc(1320 * var(--te-px)), 95vw); height: min(calc(840 * var(--te-px)), 92vh); }
+/* inside te_staff's menu the root size is fixed like te_staff's own: its zoom scales the frame, a root that also
+   followed the frame width or the operator scale would scale twice (docs/bridge-api.md#admin-tools-page) */
+html.te-embedded { font-size: 16px; --te-px: 1px; }
+/* inside te_staff's menu: the frame is the window, so no own frame, title bar or close button */
+.is-embedded .jo-stage { display: flex; }
+.is-embedded .jo-window { width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; }
+.is-embedded .jo-window > .te-masthead { display: none; }
+.jo-window input, .jo-window textarea { user-select: text; }
+
+.jo-list { width: 300px; flex-shrink: 0; display: flex; flex-direction: column; min-height: 0;
+  background: var(--te-rail); border-right: 1px solid var(--te-line-soft); }
+.jo-list__head { display: flex; flex-direction: column; gap: var(--te-s2); padding: var(--te-s3) var(--te-s3) var(--te-s1); }
+.jo-list .te-list { flex: 1; min-height: 0; }
+.jo-list .te-item { width: 100%; border: none; background: none; font: inherit; text-align: left; flex-shrink: 0; }
+.jo-list .te-item.is-selected { background: var(--te-raised); }
+
+.jo-main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.jo-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: var(--te-s4); display: flex; flex-direction: column; gap: var(--te-s4); }
+.jo-scroll > * { flex-shrink: 0; }
+.jo-head { padding: var(--te-s4) var(--te-s4) 0; display: flex; flex-direction: column; gap: var(--te-s2); }
+.jo-head__row { display: flex; align-items: center; gap: var(--te-s2); flex-wrap: wrap; }
+.jo-head .te-tabs { padding: var(--te-s1) 0 0; }
+.jo-mono { font-family: var(--te-mono); }
+.jo-dirty { width: 6px; height: 6px; border-radius: 50%; background: var(--te-warn); }
+.jo-foot { display: flex; align-items: center; gap: var(--te-s2); padding: var(--te-s3) var(--te-s4);
+  border-top: 1px solid var(--te-line-soft); background: var(--te-rail); }
+
+.jo-card { display: flex; flex-direction: column; gap: var(--te-s3); padding: var(--te-s4);
+  background: rgba(255,255,255,.018); border: 1px solid var(--te-line); border-radius: var(--te-r-ctrl); min-width: 0; }
+.jo-card.is-editing { border-color: var(--te-line-hard); }
+.jo-columns { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--te-s4); align-items: start; }
+.jo-halves { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--te-s4); align-items: start; }
+.jo-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--te-s3); }
+.jo-coords { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--te-s2); }
+.jo-field { display: flex; flex-direction: column; gap: var(--te-s1); min-width: 0; }
+.jo-field .te-field { width: 100%; box-sizing: border-box; }
+.jo-hint { font-size: var(--te-t-meta); line-height: 1.45; color: var(--te-fg-3); }
+.jo-note { padding: var(--te-s2) var(--te-s3); border: 1px solid var(--te-warn-edge); background: var(--te-warn-wash);
+  border-radius: var(--te-r-ctrl); color: var(--te-warn-text); font-size: var(--te-t-meta); line-height: 1.45; }
+.jo-stack { display: flex; flex-direction: column; gap: var(--te-s2); align-items: flex-start; }
+.jo-window .te-segment { align-self: flex-start; max-width: 100%; }
+.jo-window .te-segment button:disabled { opacity: .4; cursor: not-allowed; }
+.jo-window select { width: 100%; background: none; border: none; outline: none; color: var(--te-fg);
+  font: inherit; font-size: var(--te-t-body); font-weight: var(--te-w-ui); cursor: pointer; }
+.jo-window select option { background: var(--te-pop); color: var(--te-fg); }
+.jo-window .te-stats { padding: 0; border: none; }
+.jo-stat-text { font-size: var(--te-t-h3); }
+
+.jo-grades { display: flex; flex-direction: column; gap: var(--te-s1); overflow-x: auto; }
+.jo-grade { display: grid; min-width: 720px; align-items: center; gap: var(--te-s2);
+  grid-template-columns: 22px 26px minmax(110px, 1fr) minmax(130px, 1.3fr) 104px 74px 44px 108px; }
+.jo-grade--head { padding: 0 0 var(--te-s1); font-size: var(--te-t-caps); font-weight: var(--te-w-label);
+  letter-spacing: var(--te-ls-caps); text-transform: uppercase; color: var(--te-fg-3); }
+.jo-grade.is-dragging { opacity: .45; }
+.jo-grade__handle { cursor: grab; color: var(--te-fg-3); text-align: center; user-select: none; }
+.jo-grade__nr, .jo-grade__members { font-family: var(--te-mono); font-variant-numeric: tabular-nums; color: var(--te-fg-2); }
+.jo-grade__nr, .jo-grade__members { text-align: center; }
+.jo-grade__boss { display: grid; place-items: center; }
+.jo-grade__actions { display: flex; gap: var(--te-s1); justify-content: flex-end; }
+
+.jo-row { display: flex; align-items: center; gap: var(--te-s3); padding: var(--te-s2) var(--te-s3); flex-wrap: wrap;
+  border: 1px solid var(--te-line-soft); border-radius: var(--te-r-ctrl); background: rgba(255,255,255,.018); }
+.jo-row.is-active { border-color: var(--te-line-hard); background: var(--te-raised); }
+.jo-row__main { flex: 1; min-width: 180px; }
+.jo-row__actions { display: flex; gap: var(--te-s1); flex-wrap: wrap; }
+.jo-blip { display: grid; grid-template-columns: 92px 92px minmax(0, 1fr) auto; gap: var(--te-s2); align-items: center; width: 100%; }
+
+@media (max-width: 1180px) {
+  .jo-columns, .jo-halves { grid-template-columns: minmax(0, 1fr); }
+  .jo-list { width: 250px; }
+}
+/* te-panel puts its children into the flow; the dialog covers the window instead */
+#jo-modal { position: absolute; inset: 0; z-index: var(--te-z-modal); }
+#jo-modal:empty { display: none; }

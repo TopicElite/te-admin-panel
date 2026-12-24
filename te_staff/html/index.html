@@ -4,11 +4,14 @@
     <meta charset="UTF-8">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        /* Only until panel.css has loaded; the real font comes from there via
-           @font-face from html/fonts/. */
+        /* Only until the stylesheets have loaded; the real font comes from te-ui/te-fonts.css. */
         body { background: transparent; overflow: hidden; font-family: 'Fira Sans', system-ui, sans-serif; }
     </style>
-    <link rel="stylesheet" href="css/panel.css?v=28">
+    <!-- TE UI 5 from te_bridge/ui (copied by scripts/sync-te-ui.sh), then the menu's own sheet on top -->
+    <link rel="stylesheet" href="te-ui/te-fonts.css?v=1">
+    <link rel="stylesheet" href="te-ui/te-tokens.css?v=1">
+    <link rel="stylesheet" href="te-ui/te-ui.css?v=1">
+    <link rel="stylesheet" href="css/panel.css?v=30">
 </head>
 <body>
 
@@ -24,17 +27,21 @@
     <script type="text/x-template" id="tpl-app">
         <hud-overlays></hud-overlays>
 
-        <div id="admin-panel" v-if="state.panelOpen">
+        <div id="admin-panel" v-if="state.panelOpen" :class="{ 'is-tool-hidden': state.toolHidden }">
             <div class="panel-shell">
 
-                <div class="panel-topbar">
-                    <!-- Measuring scale: must stay the first child of the header zone -->
-                    <div class="topbar-scale"></div>
-                    <div class="topbar-brand">
-                        <div class="topbar-logo-title">TE ADMIN</div>
-                        <div class="topbar-logo-rank" :style="state.groupColor ? { color: state.groupColor, borderColor: state.groupColor + '66' } : {}">{{ state.groupName || state.rank }}</div>
+                <!-- Header as the TE UI 5 masthead: measuring scale, accent mark, title, operator logo on the right -->
+                <div class="panel-topbar te-masthead">
+                    <span class="te-masthead__scale"></span>
+                    <span class="te-mark te-mark--accent"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6z"/></svg></span>
+                    <div class="te-masthead__titles">
+                        <div class="te-h3 topbar-logo-title">TE ADMIN</div>
+                        <div class="te-masthead__sub">
+                            <span class="topbar-logo-rank" :style="state.groupColor ? { color: state.groupColor, borderColor: state.groupColor + '66' } : {}">{{ state.groupName || state.rank }}</span>
+                        </div>
                     </div>
-                    <div class="topbar-right">
+                    <div class="te-masthead__right">
+                        <img v-if="state.uiLogo" class="te-logo" :src="state.uiLogo" alt="">
                         <button v-if="can('duty')" type="button" class="duty-toggle" :class="{ 'duty-on': state.dutyActive }"
                                 :aria-pressed="state.dutyActive ? 'true' : 'false'" @click="toggleDuty">
                             <!-- Drawn dot instead of ● / ○: the two text characters sit differently on the baseline depending on
@@ -43,7 +50,7 @@
                             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.5"/></svg>
                             {{ state.dutyActive ? t('ui.app.duty_on') : t('ui.app.duty_off') }}
                         </button>
-                        <button type="button" class="btn-close" @click="closePanel"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg> {{ t('ui.app.schliessen') }}</button>
+                        <button type="button" class="te-btn te-btn--ghost te-btn--sm btn-close" @click="closePanel"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg> <span>{{ t('ui.app.schliessen') }}</span></button>
                     </div>
                 </div>
 
@@ -55,8 +62,7 @@
                     <page-settings v-if="state.activePage === 'settings'"></page-settings>
                     <page-staffcenter v-if="state.activePage === 'staffcenter'"></page-staffcenter>
                     <page-teamchat v-if="state.activePage === 'teamchat'"></page-teamchat>
-                    <page-jobs v-if="state.activePage === 'jobs' && can('editjobs')"></page-jobs>
-                    <page-world v-if="state.activePage === 'world' && can('editworld')"></page-world>
+                    <admin-tool-page v-if="isToolPage(state.activePage)" :key="state.activePage"></admin-tool-page>
                 </div>
 
                 <!-- Bottom navigation, tab pattern: role="tablist"/"tab", only the active tab is in the tab order
@@ -64,7 +70,7 @@
                      with @click brought nothing. -->
                 <div class="bottom-nav-bar">
                     <div class="bottom-nav" role="tablist" :aria-label="t('ui.app.panel_bereiche')" @keydown="onNavTabKey">
-                        <button v-if="can('givevehicle')" type="button" id="nav-tab-vehiclespawner" class="nav-tab" role="tab" aria-controls="panel-content"
+                        <button v-if="navShown('vehiclespawner')" type="button" id="nav-tab-vehiclespawner" class="nav-tab" role="tab" aria-controls="panel-content"
                                 :class="{ active: state.activePage === 'vehiclespawner' }"
                                 :aria-selected="state.activePage === 'vehiclespawner' ? 'true' : 'false'"
                                 :tabindex="state.activePage === 'vehiclespawner' ? 0 : -1"
@@ -72,7 +78,7 @@
                             <svg class="icon nav-tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14M6 17l1-6h10l1 6M7 11l1-4h8l1 4"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg>
                             <span class="nav-tab-label">{{ t('ui.app.fahrzeuge') }}</span>
                         </button>
-                        <button type="button" id="nav-tab-players" class="nav-tab" role="tab" aria-controls="panel-content"
+                        <button v-if="navShown('players')" type="button" id="nav-tab-players" class="nav-tab" role="tab" aria-controls="panel-content"
                                 :class="{ active: state.activePage === 'players' }"
                                 :aria-selected="state.activePage === 'players' ? 'true' : 'false'"
                                 :tabindex="state.activePage === 'players' ? 0 : -1"
@@ -81,7 +87,7 @@
                             <span class="nav-tab-label">{{ t('ui.app.spieler') }}</span>
                         </button>
                         <!-- Give items: between players and Staff Center, only with right giveitem -->
-                        <button v-if="can('giveitem')" type="button" id="nav-tab-items" class="nav-tab" role="tab" aria-controls="panel-content"
+                        <button v-if="navShown('items')" type="button" id="nav-tab-items" class="nav-tab" role="tab" aria-controls="panel-content"
                                 :class="{ active: state.activePage === 'items' }"
                                 :aria-selected="state.activePage === 'items' ? 'true' : 'false'"
                                 :tabindex="state.activePage === 'items' ? 0 : -1"
@@ -89,7 +95,7 @@
                             <svg class="icon nav-tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9M7.8 5.3l8.4 4.5"/></svg>
                             <span class="nav-tab-label">Items</span>
                         </button>
-                        <button type="button" id="nav-tab-staffcenter" class="nav-tab" role="tab" aria-controls="panel-content"
+                        <button v-if="navShown('staffcenter')" type="button" id="nav-tab-staffcenter" class="nav-tab" role="tab" aria-controls="panel-content"
                                 :class="{ active: state.activePage === 'staffcenter' }"
                                 :aria-selected="state.activePage === 'staffcenter' ? 'true' : 'false'"
                                 :tabindex="state.activePage === 'staffcenter' ? 0 : -1"
@@ -97,7 +103,7 @@
                             <svg class="icon nav-tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
                             <span class="nav-tab-label">Staff Center</span>
                         </button>
-                        <button v-if="tcTabs.length > 0" type="button" id="nav-tab-teamchat" class="nav-tab" role="tab" aria-controls="panel-content"
+                        <button v-if="navShown('teamchat')" type="button" id="nav-tab-teamchat" class="nav-tab" role="tab" aria-controls="panel-content"
                                 :class="{ active: state.activePage === 'teamchat' }"
                                 :aria-selected="state.activePage === 'teamchat' ? 'true' : 'false'"
                                 :tabindex="state.activePage === 'teamchat' ? 0 : -1"
@@ -105,7 +111,7 @@
                             <svg class="icon nav-tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/></svg>
                             <span class="nav-tab-label">Team Chat</span>
                         </button>
-                        <button v-if="can('showcoords') || can('devlaser') || can('copyvector') || can('copyheading')" type="button" id="nav-tab-devtools" class="nav-tab" role="tab" aria-controls="panel-content"
+                        <button v-if="navShown('devtools')" type="button" id="nav-tab-devtools" class="nav-tab" role="tab" aria-controls="panel-content"
                                 :class="{ active: state.activePage === 'devtools' }"
                                 :aria-selected="state.activePage === 'devtools' ? 'true' : 'false'"
                                 :tabindex="state.activePage === 'devtools' ? 0 : -1"
@@ -113,23 +119,18 @@
                             <svg class="icon nav-tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.1 2.1 0 0 1-3-3z"/><path d="M19.7 11.3 21 10a4 4 0 0 0-5-5l-1.3 1.3"/></svg>
                             <span class="nav-tab-label">Dev Tools</span>
                         </button>
-                        <button v-if="can('editjobs')" type="button" id="nav-tab-jobs" class="nav-tab" role="tab" aria-controls="panel-content"
-                                :class="{ active: state.activePage === 'jobs' }"
-                                :aria-selected="state.activePage === 'jobs' ? 'true' : 'false'"
-                                :tabindex="state.activePage === 'jobs' ? 0 : -1"
-                                @click="setPage('jobs')">
-                            <svg class="icon nav-tab-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12.5h18"/></svg>
-                            <span class="nav-tab-label">Jobs</span>
+                        <!-- Admin tools of other resources (te_bridge area admin): one tab each, with the icon and name
+                             they registered. A tool with a page shows it inside the menu, one without opens its own UI. -->
+                        <button v-for="tab in shownToolTabs" :key="tab.id" type="button" :id="'nav-tab-' + tab.id" class="nav-tab nav-tab--tool" role="tab" aria-controls="panel-content"
+                                :class="{ active: state.activePage === tab.id }"
+                                :aria-selected="state.activePage === tab.id ? 'true' : 'false'"
+                                :tabindex="state.activePage === tab.id ? 0 : -1"
+                                :title="tab.description || null"
+                                @click="setPage(tab.id)">
+                            <span class="nav-tab-icon nav-tab-icon--set" aria-hidden="true" v-html="toolIcon(tab.icon)"></span>
+                            <span class="nav-tab-label">{{ tab.title }}</span>
                         </button>
-                        <button v-if="can('editworld')" type="button" id="nav-tab-world" class="nav-tab" role="tab" aria-controls="panel-content"
-                                :class="{ active: state.activePage === 'world' }"
-                                :aria-selected="state.activePage === 'world' ? 'true' : 'false'"
-                                :tabindex="state.activePage === 'world' ? 0 : -1"
-                                @click="setPage('world')">
-                            <svg class="icon nav-tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
-                            <span class="nav-tab-label">{{ t('ui.app.welt') }}</span>
-                        </button>
-                        <button type="button" id="nav-tab-settings" class="nav-tab" role="tab" aria-controls="panel-content"
+                        <button v-if="navShown('settings')" type="button" id="nav-tab-settings" class="nav-tab" role="tab" aria-controls="panel-content"
                                 :class="{ active: state.activePage === 'settings' }"
                                 :aria-selected="state.activePage === 'settings' ? 'true' : 'false'"
                                 :tabindex="state.activePage === 'settings' ? 0 : -1"
@@ -137,6 +138,21 @@
                             <svg class="icon nav-tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 14a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 7a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 10a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
                             <span class="nav-tab-label">{{ t('ui.app.einstellungen') }}</span>
                         </button>
+                        <!-- Tabs that do not fit go behind "More": the bar never wraps -->
+                        <div v-if="navOverflow.length" class="nav-more">
+                            <button type="button" class="nav-tab nav-tab--more" :class="{ active: navOverflow.includes(state.activePage), open: state.navMoreOpen }"
+                                    aria-haspopup="menu" :aria-expanded="state.navMoreOpen ? 'true' : 'false'" @click="state.navMoreOpen = !state.navMoreOpen">
+                                <span class="nav-tab-icon nav-tab-icon--set" aria-hidden="true" v-html="toolIcon('more')"></span>
+                                <span class="nav-tab-label">{{ t('ui.app.mehr') }}</span>
+                            </button>
+                            <div v-if="state.navMoreOpen" class="nav-more-menu" role="menu">
+                                <button v-for="id in navOverflow" :key="id" type="button" role="menuitem" class="nav-more-item"
+                                        :class="{ active: state.activePage === id }" @click="state.navMoreOpen = false; setPage(id)">
+                                    <span class="nav-more-icon" aria-hidden="true" v-html="toolIcon(navIcon(id))"></span>
+                                    <span>{{ navTitle(id) }}</span>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -191,6 +207,20 @@
     </script>
 
     <!-- HUDs and toasts outside the panel -->
+    <!-- A page of another resource inside the menu (te_bridge area admin). Loading, error and the frame are three states;
+         the frame stays hidden until the page reports ready, so no blank box shows. -->
+    <script type="text/x-template" id="tpl-admin-tool-page">
+        <div class="admin-tool-page">
+            <div v-if="state.toolFrame.state === 'loading'" class="no-selection">{{ t('ui.app.werkzeug_laedt') }}</div>
+            <div v-else-if="state.toolFrame.state === 'error'" class="state-error">
+                <span>{{ state.toolFrame.error }}</span>
+                <button type="button" class="te-btn te-btn--sm state-retry" @click="reloadToolFrame">{{ t('ui.app.erneut_versuchen') }}</button>
+            </div>
+            <iframe v-if="state.toolFrame.src" :key="state.toolFrame.src" ref="frame" class="admin-tool-frame" :class="{ ready: state.toolFrame.state === 'ready' }"
+                    :src="state.toolFrame.src" :title="state.toolFrame.title" allow="clipboard-write"></iframe>
+        </div>
+    </script>
+
     <script type="text/x-template" id="tpl-hud-overlays">
         <div v-if="state.sanctionPresenter.visible" class="sp-vignette"></div>
         <div v-if="state.sanctionPresenter.visible" class="sanction-presenter">
@@ -629,7 +659,7 @@
                         <span class="money-card-title">Cash</span>
                     </div>
                     <div class="money-card-balance">
-                        <span v-if="state.moneyBalances.cash !== null">${{ Number(state.moneyBalances.cash).toLocaleString('de-DE') }}</span>
+                        <span v-if="state.moneyBalances.cash !== null">${{ formatAmount(state.moneyBalances.cash) }}</span>
                         <span v-else class="money-balance-unknown">—</span>
                     </div>
                     <input class="money-input" type="number" min="0" :placeholder="t('ui.player_tab_money.betrag')" v-model="state.moneyInputs.cash" @keydown.enter="doMoneyAction('cash', 'add')" />
@@ -646,7 +676,7 @@
                         <span class="money-card-title">Bank</span>
                     </div>
                     <div class="money-card-balance">
-                        <span v-if="state.moneyBalances.bank !== null">${{ Number(state.moneyBalances.bank).toLocaleString('de-DE') }}</span>
+                        <span v-if="state.moneyBalances.bank !== null">${{ formatAmount(state.moneyBalances.bank) }}</span>
                         <span v-else class="money-balance-unknown">—</span>
                     </div>
                     <input class="money-input" type="number" min="0" :placeholder="t('ui.player_tab_money.betrag')" v-model="state.moneyInputs.bank" @keydown.enter="doMoneyAction('bank', 'add')" />
@@ -663,7 +693,7 @@
                         <span class="money-card-title">Black Money</span>
                     </div>
                     <div class="money-card-balance">
-                        <span v-if="state.moneyBalances.black_money !== null">${{ Number(state.moneyBalances.black_money).toLocaleString('de-DE') }}</span>
+                        <span v-if="state.moneyBalances.black_money !== null">${{ formatAmount(state.moneyBalances.black_money) }}</span>
                         <span v-else class="money-balance-unknown">—</span>
                     </div>
                     <input class="money-input" type="number" min="0" :placeholder="t('ui.player_tab_money.betrag')" v-model="state.moneyInputs.black_money" @keydown.enter="doMoneyAction('black_money', 'add')" />
@@ -790,23 +820,29 @@
 
             <!-- Right column: actions -->
             <div class="vsp-right">
-                <div class="vsp-action-grid">
-                    <button type="button" class="vsp-action-card" :aria-expanded="state.vspColorPicker.visible ? 'true' : 'false'" @click="state.vspColorPicker.visible = !state.vspColorPicker.visible">
+                <div class="vsp-action-grid" :class="{ 'vsp-action-grid--tuning': placedTools('vehicles.tuning').length > 0 }">
+                    <button type="button" class="vsp-action-card vsp-action-card--color" :aria-expanded="state.vspColorPicker.visible ? 'true' : 'false'" @click="state.vspColorPicker.visible = !state.vspColorPicker.visible">
                         <svg class="icon vsp-card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2a8.8 8.8 0 0 0 0 17.6c1.3 0 2-.8 2-1.8 0-1.5-1.4-1.7-1.4-2.9 0-.9.7-1.6 1.7-1.6h1.6a5 5 0 0 0 5-5c0-3.5-4-6.3-8.9-6.3z"/><circle cx="7.6" cy="11.2" r="1"/><circle cx="10.2" cy="7.6" r="1"/><circle cx="15" cy="8.2" r="1"/></svg>
                         <span class="vsp-card-label">{{ t('ui.vehiclespawner.farbe_aendern') }}</span>
                         <span class="vsp-card-sub">{{ t('ui.vehiclespawner.primaer_amp_sekundaer') }}</span>
                     </button>
-                    <button type="button" class="vsp-action-card" @click="adminVehicleAction('fulltune')">
+                    <button type="button" class="vsp-action-card vsp-action-card--fulltune" @click="adminVehicleAction('fulltune')">
                         <svg class="icon vsp-card-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 14a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 7a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 10a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
                         <span class="vsp-card-label">{{ t('ui.vehiclespawner.full_tunen') }}</span>
                         <span class="vsp-card-sub">{{ t('ui.vehiclespawner.alle_upgrades') }}</span>
+                    </button>
+                    <!-- Admin tools of other resources that name this place (te_bridge area admin, placement vehicles.tuning) -->
+                    <button v-for="tool in placedTools('vehicles.tuning')" :key="tool.id" type="button" class="vsp-action-card vsp-action-card--placed" :title="tool.description || tool.title" @click="setPage(tool.id)">
+                        <span class="vsp-card-icon nav-tab-icon--set" aria-hidden="true" v-html="toolIcon(tool.icon)"></span>
+                        <span class="vsp-card-label">{{ tool.title }}</span>
+                        <span class="vsp-card-sub">{{ tool.description }}</span>
                     </button>
                     <button type="button" class="vsp-action-card" @click="adminVehicleAction('repair')">
                         <svg class="icon vsp-card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.1 2.1 0 0 1-3-3z"/><path d="M19.7 11.3 21 10a4 4 0 0 0-5-5l-1.3 1.3"/></svg>
                         <span class="vsp-card-label">{{ t('ui.player_tab_actions.reparieren') }}</span>
                         <span class="vsp-card-sub">{{ t('ui.vehiclespawner.schaeden_beheben') }}</span>
                     </button>
-                    <button type="button" class="vsp-action-card" @click="adminVehicleAction('fuel')">
+                    <button type="button" class="vsp-action-card" :class="{ 'vsp-action-card--wide': placedTools('vehicles.tuning').length % 2 === 1 }" @click="adminVehicleAction('fuel')">
                         <svg class="icon vsp-card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16M3 21h12M6.5 9.5h4"/><path d="m16 9 2.6 2.6a2 2 0 0 1 .6 1.4v3.4a1.9 1.9 0 0 0 3.8 0V8.2L20 5.5"/></svg>
                         <span class="vsp-card-label">{{ t('ui.player_tab_actions.tank_fuellen') }}</span>
                         <span class="vsp-card-sub">{{ t('ui.vehiclespawner.100_kraftstoff') }}</span>
@@ -1176,372 +1212,6 @@
         </div>
     </script>
 
-    <!-- Page: world (right editworld, server/features/world.lua -> exports.te_world). Then the jobs page
-         (right editjobs, server/features/jobs.lua -> exports.te_jobs): left the job list, right grades,
-         locations and settings of the selected job. "Set here" takes the own position -- read by the server,
-         not the client. -->
-    <script type="text/x-template" id="tpl-page-world">
-        <div class="content-header">
-            <h2>{{ t('ui.app.welt') }}</h2>
-            <div class="jb-head-actions">
-                <button type="button" class="action-btn-small" @click="loadWorld"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 3.5V9h-5.5"/></svg> {{ t('ui.staffcenter.aktualisieren') }}</button>
-            </div>
-        </div>
-        <div class="ig-layout jb-layout">
-            <section class="ig-catalog" :aria-label="t('ui.world.eintraege')">
-                <div class="ig-seg" role="group" :aria-label="t('ui.world.bereich')">
-                    <button v-for="kind in ['blip', 'npc', 'elevator']" :key="kind" type="button" class="ig-seg-btn"
-                            :class="{ 'ig-seg-btn--active': state.world.kind === kind }"
-                            :aria-pressed="state.world.kind === kind ? 'true' : 'false'"
-                            @click="worldSetKind(kind)">{{ t('ui.world.kind.' + kind) }}</button>
-                </div>
-                <button type="button" class="action-btn-small" @click="worldSelect(null)">+ {{ t('ui.world.new.' + state.world.kind) }}</button>
-                <div class="player-search-wrap">
-                    <svg class="icon player-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
-                    <input class="player-search" v-model="state.world.search" :placeholder="t('ui.world.suchen')" autocomplete="off" spellcheck="false" :aria-label="t('ui.world.eintraege_suchen')" />
-                </div>
-                <div class="ig-catalog-list">
-                    <div v-if="state.world.error" class="state-error">
-                        <svg class="icon state-error-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 20h18.4z"/><path d="M12 10v4.5M12 17.6v.01"/></svg>
-                        <div class="state-error-text">{{ state.world.error }}</div>
-                        <button type="button" class="state-retry" @click="loadWorld()">{{ t('ui.app.erneut_versuchen') }}</button>
-                    </div>
-                    <div v-else-if="!state.world.data" class="loading-hint">{{ t('ui.world.lade_welt') }}</div>
-                    <div v-else-if="worldItems.length === 0" class="ig-hint ig-hint--pad">{{ t('ui.world.keine_eintraege') }}</div>
-                    <div v-else class="jb-list">
-                        <button v-for="it in worldItems" :key="it.id" type="button" class="jb-row"
-                                :class="{ 'jb-row--active': state.world.form && state.world.form.id === it.id }"
-                                :aria-pressed="state.world.form && state.world.form.id === it.id ? 'true' : 'false'"
-                                @click="worldSelect(it)">
-                            <span class="jb-row-label">
-                                <span v-if="state.world.kind === 'blip'" class="blip-icon" :class="{ 'is-unknown': !BlipSprites.has(it.sprite) }" :style="blipIconStyle(it.sprite, it.colour)" aria-hidden="true"></span>
-                                {{ worldItemTitle(it) }}</span>
-                            <span class="jb-row-sub">{{ worldItemSub(it) }}</span>
-                        </button>
-                    </div>
-                </div>
-            </section>
-
-            <section class="ig-side jb-side" :aria-label="t('ui.world.eintrag_bearbeiten')">
-                <div v-if="!state.world.form" class="ig-hint">{{ t('ui.world.pick_hint') }}</div>
-                <template v-else>
-                    <div class="jb-head">
-                        <div class="jb-head-title">
-                            <h3 class="jb-title">{{ state.world.form.id ? worldItemTitle(state.world.form) : t('ui.world.new.' + state.world.kind) }}</h3>
-                            <span v-if="state.world.form.id" class="jb-muted">#{{ state.world.form.id }}</span>
-                        </div>
-                        <div class="ig-hint">{{ t('ui.world.wirkt_nach_speichern_sofort') }}</div>
-                    </div>
-
-                    <!-- Blip -->
-                    <section v-if="state.world.kind === 'blip'" class="jb-card" aria-label="Blip">
-                        <label class="jb-field"><span>{{ t('ui.world.titel_auf_der_karte') }}</span><input class="prompt-input" v-model="state.world.form.title" maxlength="100" /></label>
-                        <div class="jb-grid jb-grid--3">
-                            <div class="jb-field"><span>{{ t('ui.world.symbol') }}</span>
-                                <button type="button" class="jb-sprite-btn" :aria-expanded="state.world.spriteOpen ? 'true' : 'false'"
-                                        :title="t('ui.world.number', { name: BlipSprites.name(state.world.form.sprite) || t('ui.world.sprite_unknown'), nr: state.world.form.sprite })"
-                                        @click="state.world.paletteOpen = false; state.world.spriteSearch = ''; state.world.spriteOpen = !state.world.spriteOpen">
-                                    <span class="blip-icon" :class="{ 'is-unknown': !BlipSprites.has(state.world.form.sprite) }" :style="blipIconStyle(state.world.form.sprite, state.world.form.colour)" aria-hidden="true"></span>{{ state.world.form.sprite }}
-                                </button></div>
-                            <div class="jb-field"><span>{{ t('ui.world.farbe') }}</span>
-                                <button type="button" class="jb-color-btn" :aria-expanded="state.world.paletteOpen ? 'true' : 'false'"
-                                        @click="state.world.spriteOpen = false; state.world.paletteOpen = !state.world.paletteOpen">
-                                    <span class="jb-swatch" :style="{ background: blipColor(state.world.form.colour).hex }"></span>{{ blipColor(state.world.form.colour).name }}
-                                </button></div>
-                            <label class="jb-field"><span>{{ t('ui.world.groesse') }}</span><input class="prompt-input jb-num" type="number" step="0.1" min="0.1" max="3" v-model.number="state.world.form.scale" /></label>
-                        </div>
-                        <div v-if="state.world.paletteOpen" class="jb-palette" role="group" :aria-label="t('ui.world.blipfarbe_waehlen')">
-                            <button v-for="c in BLIP_COLORS" :key="c.id" type="button" class="jb-palette-swatch"
-                                    :style="{ background: c.hex }" :title="t('ui.world.number', { name: c.name, nr: c.id })" :aria-label="c.name + ' (' + c.id + ')'"
-                                    :aria-pressed="Number(state.world.form.colour) === c.id ? 'true' : 'false'"
-                                    @click="state.world.form.colour = c.id; state.world.paletteOpen = false"></button>
-                        </div>
-                        <div v-if="state.world.spriteOpen" class="jb-sprite-picker" role="group" :aria-label="t('ui.world.blip_symbol_waehlen')">
-                            <input class="prompt-input" v-model="state.world.spriteSearch" :placeholder="t('ui.world.name_oder_nummer_z')" :aria-label="t('ui.world.symbol_suchen')" />
-                            <div class="jb-sprite-grid">
-                                <button v-for="s in BlipSprites.list.filter(s => !state.world.spriteSearch.trim() || String(s[0]) === state.world.spriteSearch.trim() || s[1].includes(state.world.spriteSearch.trim().toLowerCase()))" :key="s[0]" type="button" class="jb-sprite-opt"
-                                        :title="t('ui.world.number', { name: s[1], nr: s[0] })" :aria-label="s[1] + ' (' + s[0] + ')'"
-                                        :aria-pressed="Number(state.world.form.sprite) === s[0] ? 'true' : 'false'"
-                                        @click="state.world.form.sprite = s[0]; state.world.spriteOpen = false">
-                                    <span class="blip-icon" :style="blipIconStyle(s[0], state.world.form.colour)" aria-hidden="true"></span>{{ s[0] }}
-                                </button>
-                            </div>
-                        </div>
-                        <label class="jb-check"><input type="checkbox" class="set-switch" v-model="state.world.form.shortRange" /><span>{{ t('ui.world.nur_in_der_naehe') }}</span></label>
-                        <label class="jb-check"><input type="checkbox" class="set-switch" v-model="state.world.form.enabled" /><span>{{ t('ui.world.aktiv') }}</span></label>
-                        <div class="jb-point">
-                            <span class="jb-point-kind">Position</span>
-                            <span class="jb-point-coords">{{ state.world.form.x != null ? fmtCoords(state.world.form) : t('ui.world.no_position') }}</span>
-                            <button v-if="state.world.form.x != null" type="button" class="action-btn-small" @click="worldGoto(state.world.form)">{{ t('ui.world.hin') }}</button>
-                            <button type="button" class="action-btn-small" @click="worldHere()">{{ t('ui.world.hier_setzen') }}</button>
-                            <button type="button" class="action-btn-small" @click="worldWalk">{{ t('ui.world.walk') }}</button>
-                        </div>
-                    </section>
-
-                    <!-- NPC -->
-                    <section v-if="state.world.kind === 'npc'" class="jb-card" aria-label="NPC">
-                        <div class="jb-grid">
-                            <label class="jb-field"><span>{{ t('ui.world.bezeichnung') }}</span><input class="prompt-input" v-model="state.world.form.label" maxlength="100" :placeholder="t('ui.world.z_b_schwarzmarkt')" /></label>
-                            <label class="jb-field"><span>{{ t('ui.world.modell') }}</span><input class="prompt-input jb-num" v-model="state.world.form.model" maxlength="64" :placeholder="t('ui.world.z_b_a_m')" /></label>
-                        </div>
-                        <label class="jb-field"><span>{{ t('ui.world.szenario_optional') }}</span><input class="prompt-input jb-num" v-model="state.world.form.scenario" maxlength="64" :placeholder="t('ui.world.z_b_world_human')" /></label>
-                        <label class="jb-check"><input type="checkbox" class="set-switch" v-model="state.world.form.enabled" /><span>{{ t('ui.world.aktiv') }}</span></label>
-                        <div class="jb-point">
-                            <span class="jb-point-kind">Position</span>
-                            <span class="jb-point-coords">{{ state.world.form.x != null ? fmtCoords(state.world.form) + ' · ' + Math.round(state.world.form.heading) + '°' : t('ui.world.no_position') }}</span>
-                            <button v-if="state.world.form.x != null" type="button" class="action-btn-small" @click="worldGoto(state.world.form)">{{ t('ui.world.hin') }}</button>
-                            <button type="button" class="action-btn-small" @click="worldHere()">{{ t('ui.world.hier_setzen') }}</button>
-                            <button type="button" class="action-btn-small" @click="worldWalk">{{ t('ui.world.walk') }}</button>
-                        </div>
-                        <div class="ig-hint">{{ t('ui.world.hier_setzen_nimmt_position') }}</div>
-                    </section>
-
-                    <!-- Elevator -->
-                    <section v-if="state.world.kind === 'elevator'" class="jb-card" :aria-label="t('ui.world.fahrstuhl')">
-                        <label class="jb-field"><span>Name</span><input class="prompt-input" v-model="state.world.form.name" maxlength="100" :placeholder="t('ui.world.z_b_fib')" /></label>
-                        <label class="jb-check"><input type="checkbox" class="set-switch" v-model="state.world.form.enabled" /><span>{{ t('ui.world.aktiv') }}</span></label>
-                        <label class="jb-check"><input type="checkbox" class="set-switch" v-model="state.world.form.direct" /><span>{{ t('ui.world.durchgang_genau_zwei_punkte') }}</span></label>
-                        <h3 class="jb-card-title">{{ t('ui.world.etagen') }} <span class="jb-muted">{{ state.world.form.floors.length }}</span></h3>
-                        <div class="ig-hint">{{ t('ui.world.floors_hint') }}</div>
-                        <div v-for="(f, i) in state.world.form.floors" :key="i" class="jb-floor">
-                            <div class="jb-point">
-                                <input class="prompt-input" v-model="f.label" maxlength="60" :aria-label="t('ui.world.floor_label', { nr: i + 1 })" style="max-width: 180px;" />
-                                <span class="jb-point-coords">{{ fmtCoords(f) }}</span>
-                                <button type="button" class="action-btn-small" @click="worldGoto(f)">{{ t('ui.world.hin') }}</button>
-                                <button type="button" class="action-btn-small" @click="worldHere(i)">{{ t('ui.world.hier_setzen') }}</button>
-                                <button type="button" class="action-btn-small" :aria-expanded="f._opts ? 'true' : 'false'" @click="f._opts = !f._opts">{{ worldFloorOptsLabel(f) }}</button>
-                                <button type="button" class="action-btn-small" :aria-label="t('ui.world.floor_up', { nr: i + 1 })" :disabled="i === 0" @click="state.world.form.floors.splice(i - 1, 0, state.world.form.floors.splice(i, 1)[0])">↑</button>
-                                <button type="button" class="action-btn-small danger" :aria-label="t('ui.world.floor_remove', { nr: i + 1 })" @click="state.world.form.floors.splice(i, 1)">✕</button>
-                            </div>
-                            <div v-if="f._opts" class="jb-grid jb-grid--3 jb-floor-extra">
-                                <label class="jb-field"><span>{{ t('ui.world.beschreibung_im_menue') }}</span><input class="prompt-input" v-model="f.description" maxlength="100" :placeholder="t('ui.world.z_b_lobby_empfang')" /></label>
-                                <label class="jb-field"><span>{{ t('ui.world.nur_fuer_jobs_job') }}</span><input class="prompt-input jb-num" v-model="f.jobs" maxlength="300" :placeholder="t('ui.world.leer_jeder_z_b')" /></label>
-                                <label class="jb-check"><input type="checkbox" class="set-switch" v-model="f.arrivalOnly" /><span>{{ t('ui.world.nur_ankunft') }}</span></label>
-                            </div>
-                        </div>
-                        <div class="jb-card-foot jb-card-foot--start">
-                            <button type="button" class="action-btn-small" @click="worldHere(-1)">{{ t('ui.world.etage_hier') }}</button>
-                            <button type="button" class="action-btn-small" @click="worldWalk">{{ t('ui.world.walk') }}</button>
-                        </div>
-                        <div class="ig-hint">{{ t('ui.world.walk_hint') }}</div>
-                    </section>
-
-                    <div class="jb-save-bar">
-                        <button type="button" class="action-btn-small" @click="state.world.form = null">{{ t('ui.vehiclespawner.abbrechen') }}</button>
-                        <button type="button" class="action-btn-small success" :disabled="state.world.busy" @click="worldSave">{{ t('ui.world.speichern') }}</button>
-                    </div>
-                </template>
-            </section>
-        </div>
-    </script>
-    <script type="text/x-template" id="tpl-page-jobs">
-        <div class="content-header">
-            <h2>Jobs</h2>
-            <div class="jb-head-actions">
-                <button v-if="state.jobs.detail" type="button" class="action-btn-small" :aria-pressed="state.jobs.markers ? 'true' : 'false'" @click="toggleJobMarkers">{{ state.jobs.markers ? t('ui.jobs.markers_hide') : t('ui.jobs.markers_show') }}</button>
-                <button type="button" class="action-btn-small" @click="loadJobs"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 3.5V9h-5.5"/></svg> {{ t('ui.staffcenter.aktualisieren') }}</button>
-            </div>
-        </div>
-        <div class="ig-layout jb-layout">
-            <section class="ig-catalog" :aria-label="t('ui.jobs.jobliste')">
-                <button v-if="!state.jobs.createForm.open" type="button" class="action-btn-small" @click="state.jobs.createForm.open = true">{{ t('ui.jobs.neuer_job') }}</button>
-                <div v-else class="ig-block jb-create">
-                    <h3 class="sc-section-title">{{ t('ui.jobs.neuer_job_2') }}</h3>
-                    <label class="jb-field"><span>{{ t('ui.jobs.job_name_a_z') }}</span><input class="prompt-input" :value="state.jobs.createForm.name" @input="jobNameInput" maxlength="50" :placeholder="t('ui.jobs.z_b_burgershot')" autocomplete="off" spellcheck="false" /></label>
-                    <dl v-if="state.jobs.createForm.name" class="jb-name-preview" :aria-label="t('ui.jobs.daraus_wird')">
-                        <dt>{{ t('ui.jobs.lager') }}</dt><dd>{{ state.jobs.createForm.name }}_&lt;{{ t('ui.jobs.no_short') }}&gt;</dd>
-                    </dl>
-                    <label class="jb-field"><span>{{ t('ui.jobs.anzeigename') }}</span><input class="prompt-input" v-model="state.jobs.createForm.label" maxlength="50" :placeholder="t('ui.jobs.z_b_burger_shot')" /></label>
-                    <label class="set-row"><span>Whitelisted</span><input type="checkbox" class="set-switch" v-model="state.jobs.createForm.whitelisted" /></label>
-                    <div class="jb-head-actions">
-                        <button type="button" class="action-btn-small success" :disabled="state.jobs.busy" @click="jobCreate">{{ t('ui.jobs.anlegen_sofort_live') }}</button>
-                        <button type="button" class="action-btn-small" @click="state.jobs.createForm.open = false">{{ t('ui.vehiclespawner.abbrechen') }}</button>
-                    </div>
-                </div>
-                <div class="player-search-wrap">
-                    <svg class="icon player-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
-                    <input class="player-search" v-model="state.jobs.search" :placeholder="t('ui.jobs.job_suchen')" autocomplete="off" spellcheck="false" :aria-label="t('ui.jobs.jobs_suchen')" />
-                </div>
-                <div class="ig-catalog-list">
-                    <div v-if="state.jobs.listError" class="state-error">
-                        <svg class="icon state-error-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 20h18.4z"/><path d="M12 10v4.5M12 17.6v.01"/></svg>
-                        <div class="state-error-text">{{ state.jobs.listError }}</div>
-                        <button type="button" class="state-retry" @click="loadJobs()">{{ t('ui.app.erneut_versuchen') }}</button>
-                    </div>
-                    <div v-else-if="!state.jobs.list" class="loading-hint">{{ t('ui.jobs.lade_jobs') }}</div>
-                    <div v-else-if="filteredJobs.length === 0" class="ig-hint ig-hint--pad">{{ t('ui.app.keine_treffer') }}</div>
-                    <div v-else class="jb-list">
-                        <button v-for="j in filteredJobs" :key="j.name" type="button" class="jb-row"
-                                :class="{ 'jb-row--active': state.jobs.selected === j.name }"
-                                :aria-pressed="state.jobs.selected === j.name ? 'true' : 'false'"
-                                @click="selectJob(j.name)">
-                            <span class="jb-row-label">{{ j.label }}</span>
-                            <span class="jb-row-sub">{{ j.name }} · {{ j.points }} Standorte</span>
-                            <span v-if="j.validName === false" class="jb-badge jb-badge--warn">{{ t('ui.jobs.name_mit_grossbuchstaben') }}</span>
-                        </button>
-                    </div>
-                </div>
-            </section>
-
-            <section class="ig-side jb-side" :aria-label="t('ui.jobs.job_bearbeiten')">
-                <div v-if="!state.jobs.selected" class="ig-hint">{{ t('ui.jobs.links_einen_job_waehlen') }}</div>
-                <div v-else-if="state.jobs.detailError" class="state-error state-error--inline">
-                    <svg class="icon state-error-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 20h18.4z"/><path d="M12 10v4.5M12 17.6v.01"/></svg>
-                    <div class="state-error-text">{{ state.jobs.detailError }}</div>
-                    <button type="button" class="state-retry" @click="selectJob(state.jobs.selected)">{{ t('ui.app.erneut_versuchen') }}</button>
-                </div>
-                <div v-else-if="!state.jobs.detail" class="loading-hint">{{ t('ui.jobs.lade_job') }}</div>
-                <template v-else>
-                    <div class="jb-head">
-                        <div class="jb-head-title">
-                            <h3 class="jb-title">{{ state.jobs.detail.label }}</h3>
-                            <span class="jb-muted">{{ state.jobs.detail.name }}</span>
-                            <span v-if="jobOverview.managed" class="jb-badge jb-badge--ok">{{ t('ui.jobs.von_te_jobs_verwaltet') }}</span>
-                            <span v-else class="jb-badge">{{ t('ui.jobs.aus_dem_framework_beim') }}</span>
-                        </div>
-                        <div class="ig-hint">{{ t('ui.jobs.wirkt_sofort_wie_im') }}</div>
-                        <div v-if="state.jobs.detail.validName === false" class="jb-name-warn" role="alert">
-                            Der interne Name „{{ state.jobs.detail.name }}“ enthält Großbuchstaben oder andere Zeichen als a–z, 0–9 und _.
-                            te_jobs speichert ihn deshalb nicht; der Job bleibt so, wie das Framework ihn kennt.
-                        </div>
-                    </div>
-
-                    <div class="ig-seg" role="group" :aria-label="t('ui.jobs.bereich_des_jobs')">
-                        <button v-for="tab in ['grades', 'points', 'settings']" :key="tab" type="button" class="ig-seg-btn"
-                                :class="{ 'ig-seg-btn--active': state.jobs.subTab === tab }"
-                                :aria-pressed="state.jobs.subTab === tab ? 'true' : 'false'"
-                                @click="state.jobs.subTab = tab">{{ t('ui.jobs.tab.' + tab) }}</button>
-                    </div>
-
-                    <!-- Grades: overview + master data + grade table (like the job page in the web panel) -->
-                    <template v-if="state.jobs.subTab === 'grades' && state.jobs.gradesForm">
-                        <div class="jb-cards">
-                            <section class="jb-card" aria-labelledby="jb-h-ov">
-                                <h3 id="jb-h-ov" class="jb-card-title">{{ t('ui.jobs.ueberblick') }}</h3>
-                                <dl class="jb-stats">
-                                    <div><dt>{{ t('ui.jobs.mitglieder') }}</dt><dd>{{ jobOverview.members }}</dd></div>
-                                    <div><dt>{{ t('ui.jobs.raenge') }}</dt><dd>{{ jobOverview.grades }}</dd></div>
-                                    <div><dt>{{ t('ui.jobs.boss_raenge') }}</dt><dd>{{ jobOverview.bossGrades }}</dd></div>
-                                    <div><dt>{{ t('ui.jobs.standorte') }}</dt><dd>{{ jobOverview.points }}</dd></div>
-                                    <div><dt>{{ t('ui.hud_overlays.typ') }}</dt><dd class="jb-stat-text">{{ jobOverview.type }}</dd></div>
-                                </dl>
-                            </section>
-                            <section class="jb-card" aria-labelledby="jb-h-base">
-                                <h3 id="jb-h-base" class="jb-card-title">{{ t('ui.jobs.stammdaten') }}</h3>
-                                <label class="jb-field"><span>{{ t('ui.jobs.anzeigename') }}</span><input class="prompt-input" v-model="state.jobs.gradesForm.label" maxlength="50" /></label>
-                                <label class="jb-check"><input type="checkbox" class="set-switch" v-model="state.jobs.gradesForm.whitelisted" /><span>Whitelisted</span></label>
-                            </section>
-                        </div>
-                        <section class="jb-card" aria-labelledby="jb-h-grades">
-                            <h3 id="jb-h-grades" class="jb-card-title">{{ t('ui.jobs.raenge') }}</h3>
-                            <div class="ig-hint">{{ t('ui.jobs.grades_hint') }}</div>
-                            <div class="jb-gtable" role="table" :aria-label="t('ui.jobs.raenge')">
-                                <div class="jb-grow jb-grow--head" role="row">
-                                    <span role="columnheader"></span><span role="columnheader">{{ t('ui.jobs.nr') }}</span><span role="columnheader">Name</span>
-                                    <span role="columnheader">{{ t('ui.jobs.anzeigename') }}</span><span role="columnheader">{{ t('ui.jobs.gehalt') }}</span>
-                                    <span role="columnheader">{{ t('ui.jobs.mitglieder') }}</span><span role="columnheader">Boss</span><span role="columnheader"></span>
-                                </div>
-                                <div v-for="(g, i) in state.jobs.gradesForm.grades" :key="g.from != null ? 'g' + g.from : 'n' + i" class="jb-grow" role="row"
-                                     :class="{ 'is-dragging': state.jobs.dragIndex === i }"
-                                     :draggable="state.jobs.dragHandle === i ? 'true' : 'false'"
-                                     @dragstart="jobDragStart(i, $event)" @dragover.prevent="jobDragOver(i)" @drop.prevent @dragend="jobDragEnd">
-                                    <span class="jb-grade-handle" aria-hidden="true" :title="t('ui.jobs.ziehen_zum_umsortieren')" @mousedown="state.jobs.dragHandle = i" @mouseup="state.jobs.dragHandle = null">⠿</span>
-                                    <span class="jb-grade-nr">{{ i }}</span>
-                                    <input class="prompt-input" v-model="g.name" maxlength="50" placeholder="name" :aria-label="t('ui.jobs.grade_name', { nr: i })" />
-                                    <input class="prompt-input" v-model="g.label" maxlength="50" :placeholder="t('ui.jobs.anzeigename')" :aria-label="t('ui.jobs.grade_label', { nr: i })" />
-                                    <input class="prompt-input jb-num" type="number" min="0" v-model="g.salary" :aria-label="t('ui.jobs.grade_salary', { nr: i })" />
-                                    <span class="jb-num jb-members" :class="{ 'jb-muted': !jobGradeMembers(g) }">{{ jobGradeMembers(g) }}</span>
-                                    <span class="jb-boss"><input type="checkbox" v-model="g.boss" :aria-label="t('ui.jobs.grade_boss', { nr: i })" /></span>
-                                    <span class="jb-grade-actions">
-                                        <button type="button" class="action-btn-small" :aria-label="t('ui.jobs.grade_up', { nr: i })" :disabled="i === 0" @click="jobGradeMove(i, -1)">↑</button>
-                                        <button type="button" class="action-btn-small" :aria-label="t('ui.jobs.grade_down', { nr: i })" :disabled="i === state.jobs.gradesForm.grades.length - 1" @click="jobGradeMove(i, 1)">↓</button>
-                                        <button type="button" class="action-btn-small danger" :aria-label="t('ui.jobs.grade_remove', { nr: i })" :disabled="jobGradeMembers(g) > 0" @click="jobGradeRemove(i)">✕</button>
-                                    </span>
-                                </div>
-                            </div>
-                            <div class="jb-card-foot">
-                                <button type="button" class="action-btn-small" @click="jobGradeAdd">{{ t('ui.jobs.rang') }}</button>
-                                <button type="button" class="action-btn-small success" :disabled="state.jobs.busy" @click="jobSaveGrades">{{ t('ui.jobs.raenge_speichern') }}</button>
-                            </div>
-                        </section>
-                    </template>
-
-                    <template v-if="state.jobs.subTab === 'points'">
-                        <section class="jb-card" aria-labelledby="jb-h-pts">
-                            <h3 id="jb-h-pts" class="jb-card-title">{{ t('ui.jobs.standorte') }} <span class="jb-muted">{{ (state.jobs.detail.points || []).length }}</span></h3>
-                            <div v-if="!(state.jobs.detail.points || []).length" class="ig-hint">{{ t('ui.jobs.noch_keine_lager_oder') }}</div>
-                            <div v-for="p in state.jobs.detail.points" :key="p.id" class="jb-point" :class="{ 'jb-point--editing': state.jobs.editId === p.id }">
-                                <span class="jb-point-kind">{{ JOB_KIND_LABELS[p.kind] || p.kind }}</span>
-                                <span class="jb-point-coords">{{ p.label || t('ui.jobs.no_label') }}<template v-if="p.minGrade"> · {{ t('ui.jobs.from_grade', { grade: jobGradeLabel(p.minGrade) }) }}</template><template v-if="p.data && p.data.cooled"> {{ t('ui.jobs.kuehlschrank') }}</template></span>
-                                <button type="button" class="action-btn-small" @click="jobGoto(p)">{{ t('ui.world.hin') }}</button>
-                                <button type="button" class="action-btn-small" :disabled="state.jobs.busy" :aria-pressed="state.jobs.editId === p.id ? 'true' : 'false'" @click="jobEditPoint(p)">{{ t('ui.jobs.bearbeiten') }}</button>
-                                <button type="button" class="action-btn-small" :disabled="state.jobs.busy" @click="jobMovePointHere(p)">{{ t('ui.jobs.hierher') }}</button>
-                                <button type="button" class="action-btn-small danger" :disabled="state.jobs.busy" :aria-label="t('ui.jobs.delete_location', { name: p.label || p.kind })" @click="jobDeletePoint(p)">{{ t('ui.player_tab_vehicles.loeschen') }}</button>
-                            </div>
-                        </section>
-
-                        <section id="jb-point-form" class="jb-card" :class="{ 'jb-form--editing': !!state.jobs.editId }" aria-labelledby="jb-new-title">
-                            <h3 id="jb-new-title" class="jb-card-title">{{ state.jobs.editId ? t('ui.jobs.edit_location') : t('ui.jobs.new_location') }}</h3>
-                            <div class="ig-seg" role="group" aria-labelledby="jb-new-title">
-                                <button v-for="(lbl, k) in JOB_KIND_LABELS" :key="k" type="button" class="ig-seg-btn"
-                                        :disabled="!!state.jobs.editId && state.jobs.newPoint.kind !== k"
-                                        :class="{ 'ig-seg-btn--active': state.jobs.newPoint.kind === k }"
-                                        :aria-pressed="state.jobs.newPoint.kind === k ? 'true' : 'false'"
-                                        @click="state.jobs.newPoint.kind = k">{{ lbl }}</button>
-                            </div>
-                            <div class="jb-grid jb-grid--3">
-                                <label class="jb-field"><span>{{ t('ui.world.bezeichnung') }}</span><input class="prompt-input" v-model="state.jobs.newPoint.label" maxlength="100" :placeholder="t('ui.jobs.z_b_boss_lager')" /></label>
-                                <label class="jb-field"><span>Radius (m)</span><input class="prompt-input" type="number" step="0.1" min="0.5" max="10" v-model="state.jobs.newPoint.radius" /></label>
-                                <label class="jb-field"><span>{{ t('ui.jobs.ab_rang') }}</span>
-                                    <select class="prompt-input" v-model.number="state.jobs.newPoint.minGrade">
-                                        <option v-for="g in state.jobs.detail.grades" :key="g.grade" :value="g.grade">{{ g.label }} ({{ g.grade }})</option>
-                                    </select></label>
-                            </div>
-                            <template v-if="state.jobs.newPoint.kind === 'stash'">
-                                <div class="jb-grid">
-                                    <label class="jb-field"><span>Slots</span><input class="prompt-input" type="number" min="1" max="500" v-model="state.jobs.newPoint.slots" /></label>
-                                    <label class="jb-field"><span>{{ t('ui.jobs.max_gewicht_g') }}</span><input class="prompt-input" type="number" min="1000" v-model="state.jobs.newPoint.maxWeight" /></label>
-                                </div>
-                                <label class="jb-check"><input type="checkbox" class="set-switch" v-model="state.jobs.newPoint.private" /><span>{{ t('ui.jobs.privat_jeder_charakter_eigenes') }}</span></label>
-                                <label class="jb-check"><input type="checkbox" class="set-switch" v-model="state.jobs.newPoint.global" /><span>{{ t('ui.jobs.fuer_alle_spieler_offen') }}</span></label>
-                                <label class="jb-check"><input type="checkbox" class="set-switch" v-model="state.jobs.newPoint.cooled" /><span>{{ t('ui.jobs.kuehlschrank_haltbarkeit_steht_still') }}</span></label>
-                            </template>
-                            <div class="jb-card-foot">
-                                <template v-if="!state.jobs.editId">
-                                    <button type="button" class="action-btn-small success" :disabled="state.jobs.busy" @click="jobCreatePointHere">{{ t('ui.jobs.hier_anlegen') }}</button>
-                                </template>
-                                <template v-else>
-                                    <button type="button" class="action-btn-small" @click="jobCancelEdit">{{ t('ui.vehiclespawner.abbrechen') }}</button>
-                                    <button type="button" class="action-btn-small" :disabled="state.jobs.busy" @click="jobSaveEditedPoint(true)">{{ t('ui.jobs.speichern_hierher') }}</button>
-                                    <button type="button" class="action-btn-small success" :disabled="state.jobs.busy" @click="jobSaveEditedPoint(false)">{{ t('ui.world.speichern') }}</button>
-                                </template>
-                            </div>
-                        </section>
-                    </template>
-
-                    <!-- te_jobs settings: the type. Boss grades live in the grades tab. -->
-                    <template v-if="state.jobs.subTab === 'settings' && state.jobs.settingsForm">
-                        <section class="jb-card" aria-labelledby="jb-h-gen">
-                            <h3 id="jb-h-gen" class="jb-card-title">{{ t('ui.player_tab_actions.allgemein') }}</h3>
-                            <div class="jb-field"><span id="jb-type-lbl">{{ t('ui.hud_overlays.typ') }}</span>
-                                <div class="ig-seg" role="group" aria-labelledby="jb-type-lbl">
-                                    <button v-for="t in jobTypes" :key="t.name" type="button" class="ig-seg-btn"
-                                            :class="{ 'ig-seg-btn--active': state.jobs.settingsForm.type === t.name }"
-                                            :aria-pressed="state.jobs.settingsForm.type === t.name ? 'true' : 'false'"
-                                            @click="state.jobs.settingsForm.type = t.name">{{ t.label }}</button>
-                                </div></div>
-                            <!-- Text of te_jobs built from the types with faction ban; switched off = no hint -->
-                            <div v-if="state.jobs.factionBan && state.jobs.factionBan.enabled && state.jobs.factionBan.hint" class="ig-hint">Fraktionssperre: {{ state.jobs.factionBan.hint }}</div>
-                            <div class="jb-card-foot">
-                                <button type="button" class="action-btn-small success" :disabled="state.jobs.busy" @click="jobSaveSettings">{{ t('ui.jobs.einstellungen_speichern') }}</button>
-                            </div>
-                        </section>
-                    </template>
-                </template>
-            </section>
-        </div>
-    </script>
-
     <!-- Page: give items (right giveitem, server/features/itemgive.lua). Left the catalog (item picker
          tiles), right selection, recipients, mode, progress. -->
     <script type="text/x-template" id="tpl-page-items">
@@ -1692,7 +1362,7 @@
                 <!-- Progress -->
                 <div v-if="state.itemGive.running || state.itemGive.progress.length || state.itemGive.runError || state.itemGive.summary" class="ig-block">
                     <div class="ig-block-head">
-                        <h3 class="sc-section-title">Fortschritt ({{ state.itemGive.progress.length }}/{{ state.itemGive.total || '?' }})</h3>
+                        <h3 class="sc-section-title">{{ t('ui.players.item_give_progress', { done: state.itemGive.progress.length, total: state.itemGive.total || '?' }) }}</h3>
                         <button type="button" class="action-btn-small" :disabled="state.itemGive.running" @click="clearItemGiveProgress">{{ t('ui.players.leeren') }}</button>
                     </div>
                     <div v-if="state.itemGive.runError" class="state-error state-error--inline">
@@ -1700,7 +1370,7 @@
                         <div class="state-error-text">{{ state.itemGive.runError }}</div>
                     </div>
                     <div v-if="state.itemGive.summary" class="ig-summary">
-                        {{ state.itemGive.summary.given }} vergeben · {{ state.itemGive.summary.offline }} offline · {{ state.itemGive.summary.noslot }} kein Platz · {{ state.itemGive.summary.tooheavy }} zu schwer · {{ state.itemGive.summary.error }} Fehler
+                        {{ t('ui.players.item_give_summary', state.itemGive.summary) }}
                     </div>
                     <div class="ig-progress-list" role="log" aria-live="polite">
                         <div v-for="(row, i) in state.itemGive.progress" :key="i" class="ig-progress-row">
@@ -1962,7 +1632,7 @@
                     <div class="state-error-text">{{ state.addCarModal.optsError }} {{ t('ui.app_modals.garages_missing') }}</div>
                     <button type="button" class="state-retry" @click="loadAddCarOptions()">{{ t('ui.app.erneut_versuchen') }}</button>
                 </div>
-                <div v-else-if="state.addCarModal.loadingOpts" style="color:var(--text-muted);font-size:13px;text-align:center;">{{ t('ui.staffcenter.lade_daten') }}</div>
+                <div v-else-if="state.addCarModal.loadingOpts" style="color:var(--te-fg-3);font-size:13px;text-align:center;">{{ t('ui.staffcenter.lade_daten') }}</div>
 
                 <template v-if="!state.addCarModal.loadingOpts">
                     <!-- Server ID of the player who should own the vehicle -->
@@ -2070,7 +1740,7 @@
                                 <span v-if="itemPickerOwned(item.name)" class="item-pick-owned" :aria-label="t('ui.app_modals.owned', { count: itemPickerOwned(item.name) })">x{{ itemPickerOwned(item.name) }}</span>
                             </button>
                         </div>
-                        <div v-if="itemPickerAll.length > ITEM_PICKER_LIMIT" class="item-pick-more">{{ itemPickerAll.length - ITEM_PICKER_LIMIT }} weitere — Suche verfeinern.</div>
+                        <div v-if="itemPickerAll.length > ITEM_PICKER_LIMIT" class="item-pick-more">{{ t('ui.app_modals.items_more', { count: itemPickerAll.length - ITEM_PICKER_LIMIT }) }}</div>
                     </template>
                 </div>
 
@@ -2158,14 +1828,14 @@
                                     <span class="jp-row-label">{{ g.label }}</span>
                                     <span class="jp-row-name">{{ g.name }}</span>
                                 </span>
-                                <span v-if="g.salary != null" class="jp-salary">${{ formatJobSalary(g.salary) }}</span>
+                                <span v-if="g.salary != null" class="jp-salary">${{ formatAmount(g.salary) }}</span>
                             </button>
                         </div>
                     </div>
                 </div>
 
                 <div v-if="jobPickerFull" class="jb-name-warn">
-                    Der Spieler hat schon {{ state.jobPicker.employed.length }} von {{ state.jobPicker.maxJobs }} Jobs. Ein weiterer geht erst, wenn eine Anstellung entfernt ist (Web-Panel → Charakter → Jobs).
+                    {{ t('ui.app_modals.jobs_full', { count: state.jobPicker.employed.length, max: state.jobPicker.maxJobs }) }}
                 </div>
 
                 <div class="item-pick-foot">
@@ -2316,29 +1986,32 @@
 
     <!-- Quick Menu -->
     <script type="text/x-template" id="tpl-quick-menu">
-        <!-- Quick Menu -->
-        <div id="quick-menu" v-if="state.quickMenuOpen">
-            <div class="qm-header">
-                <div class="qm-logo">TE ADMIN</div>
-                <div class="qm-breadcrumb">{{ state.qmBreadcrumb }}</div>
-                <div v-if="state.qmIsActionsPage && state.qmSelectedPlayer" class="qm-selected-player">
-                    <span class="qm-selected-id">[{{ state.qmSelectedPlayer.id }}]</span>
-                    <span class="qm-selected-name">{{ state.qmSelectedPlayer.name }}</span>
+        <!-- Quick Menu: TE UI 5 panel. The drag handle is .qm-header (app.js binds it on open). -->
+        <div id="quick-menu" class="te-panel" v-if="state.quickMenuOpen">
+            <div class="qm-header te-masthead">
+                <span class="te-masthead__scale"></span>
+                <span class="te-mark te-mark--accent"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6z"/></svg></span>
+                <div class="te-masthead__titles">
+                    <div class="te-h3 qm-logo">TE ADMIN</div>
+                    <div class="te-masthead__sub qm-breadcrumb">{{ state.qmBreadcrumb }}</div>
                 </div>
             </div>
-            <div class="qm-list">
+            <div v-if="state.qmIsActionsPage && state.qmSelectedPlayer" class="qm-selected-player">
+                <span class="te-badge te-badge--bad te-badge--count qm-selected-id">{{ state.qmSelectedPlayer.id }}</span>
+                <span class="qm-selected-name">{{ state.qmSelectedPlayer.name }}</span>
+            </div>
+            <div class="qm-list te-list">
                 <div
                     v-for="(item, i) in state.qmItems"
                     :key="item.id"
-                    class="qm-item"
+                    class="qm-item te-item"
                     :class="{
-                        'qm-item--selected': i === state.qmSelectedIndex,
-                        'qm-item--disabled': item.disabled
+                        'is-selected': i === state.qmSelectedIndex,
+                        'is-disabled': item.disabled
                     }"
                 >
-                    <div class="qm-item-left">
-                        <span class="qm-item-arrow">&#9658;</span>
-                        <span class="qm-item-label">{{ item.label }}</span>
+                    <div class="te-item__main">
+                        <div class="te-item__title qm-item-label">{{ item.label }}</div>
                     </div>
                     <div class="qm-item-right">
                         <template v-if="item.options">
@@ -2346,32 +2019,34 @@
                             <span class="qm-opt-label" :class="{ 'qm-opt-label--active': item.optionActive }">{{ item.optionLabel }}</span>
                             <span class="qm-opt-arrow" :class="{ 'qm-opt-arrow--visible': i === state.qmSelectedIndex }">&#8594;</span>
                         </template>
-                        <span v-else-if="item.toggle" class="qm-badge" :class="item.active ? 'qm-badge--on' : 'qm-badge--off'">
-                            {{ item.active ? t('ui.quick_menu.on') : t('ui.quick_menu.off') }}
+                        <span v-else-if="item.toggle" class="te-status" :class="{ 'te-status--ok': item.active }">
+                            <span class="te-status__dot"></span>{{ item.active ? t('ui.quick_menu.on') : t('ui.quick_menu.off') }}
                         </span>
-                        <span v-else-if="item.hasSubmenu" class="qm-item-sub">{{ item.sub }} &#8250;</span>
+                        <span v-else-if="item.hasSubmenu" class="qm-item-sub">{{ item.sub }} <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
                         <span v-else class="qm-item-sub">{{ item.sub }}</span>
                     </div>
                 </div>
             </div>
             <div v-if="state.qmPositionMode" class="qm-position-overlay">
                 <div class="qm-position-hint">{{ t('ui.quick_menu.ziehe_den_header_um') }}</div>
-                <button type="button" class="qm-position-done" @click="exitQmPositionMode()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.8 4.6 4.7L19 6.8"/></svg> {{ t('ui.prop_editor.fertig') }}</button>
+                <button type="button" class="te-btn te-btn--primary te-btn--sm te-btn--block" @click="exitQmPositionMode()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.8 4.6 4.7L19 6.8"/></svg> <span>{{ t('ui.prop_editor.fertig') }}</span></button>
             </div>
             <div v-else class="qm-hints">
-                <span>&#8593;&#8595; Nav</span>
-                <span>&#8592;&#8594; Option</span>
-                <span>{{ t('ui.quick_menu.9166_ausw') }}</span>
-                <span>{{ t('ui.quick_menu.9003_zurueck') }}</span>
-                <span>{{ t('ui.quick_menu.tab_vollmenu') }}</span>
+                <span><span class="te-key">&#8593;&#8595;</span> {{ t('ui.quick_menu.hint_nav') }}</span>
+                <span><span class="te-key">&#8592;&#8594;</span> {{ t('ui.quick_menu.hint_option') }}</span>
+                <span><span class="te-key">&#9166;</span> {{ t('ui.quick_menu.hint_select') }}</span>
+                <span><span class="te-key">&#9003;</span> {{ t('ui.quick_menu.hint_back') }}</span>
+                <span><span class="te-key">Tab</span> {{ t('ui.quick_menu.hint_full') }}</span>
             </div>
         </div>
     </script>
 
     <script src="js/vue.global.js"></script>
-    <script src="js/blip-sprites.js?v=1"></script>
+    <script src="te-ui/te-ui.js?v=1"></script>
+    <script src="te-ui/te-icons.js?v=1"></script>
+    <script src="js/admin-tools.js?v=1"></script>
     <script src="js/i18n.js?v=1"></script>
-    <script src="js/app.js?v=21"></script>
+    <script src="js/app.js?v=23"></script>
 
 </body>
 </html>

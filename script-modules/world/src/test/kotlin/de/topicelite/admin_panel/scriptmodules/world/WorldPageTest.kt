@@ -11,6 +11,7 @@ import de.topicelite.admin_panel.models.fiveMDatabase.BlipColors
 import de.topicelite.admin_panel.models.fiveMDatabase.JobVec3
 import de.topicelite.admin_panel.modules.ResourceState
 import de.topicelite.admin_panel.modules.ScriptResources
+import de.topicelite.admin_panel.services.fivem.FiveMCallResult
 import de.topicelite.admin_panel.services.login.DiscordOAuth2Service
 import de.topicelite.admin_panel.time.PanelTimeDialect
 import org.mockito.Mockito.mock
@@ -123,6 +124,16 @@ class WorldPageTest {
             Locale.ENGLISH,
         )
         assertEquals("Floor 1: fill in X, Y and Z.", result.flashMap["error"])
+    }
+
+    @Test
+    fun `a refusal of te_world is translated, a text of an older te_bridge stays as it is`() {
+        val actor = FiveMWorldService.Actor("Panel: Admin", "discord:1")
+        `when`(service.delete("npc", 2L, actor)).thenReturn(FiveMCallResult.Rejected("not_found"))
+        `when`(service.delete("blip", 1L, actor)).thenReturn(FiveMCallResult.Rejected("Eintrag weg"))
+        val npc = perform(post("/fivem/world/npcs/2/delete"), Locale.GERMAN).flashMap["error"].toString()
+        assertContains(npc, "Eintrag nicht gefunden")
+        assertContains(perform(post("/fivem/world/blips/1/delete"), Locale.GERMAN).flashMap["error"].toString(), "Eintrag weg")
     }
 
     @Test

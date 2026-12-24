@@ -140,6 +140,7 @@ enum class Applies { LIVE, RECONNECT }
  */
 enum class SettingCategory(val slug: String, val integration: Boolean = false) : Translatable {
     APPEARANCE("appearance"),
+    GAME_UI("game-ui"),
     DISCORD("discord"),
     LOGIN("login"),
     OPERATIONS("operations"),

@@ -54,8 +54,7 @@
             </p>
             <th:block th:if="${bridgeRefusal != null}">
                 <p class="t-body">
-                    <span class="status-badge" th:classappend="${bridgeRefusal.reason.name() == 'NOT_MAIN_SERVER'} ? 'active' : 'inactive'"
-                          th:text="${bridgeRefusal.reason.name() == 'NOT_MAIN_SERVER'} ? #{server.bridge-status.info} : #{server.bridge-status.refused}"></span>
+                    <span class="status-badge inactive" th:text="#{server.bridge-status.refused}"></span>
                     <span th:text="#{server.bridge-status.refusal(${#times.format(bridgeRefusal.at, #messages.msg('format.date-time-seconds'))}, ${bridgeRefusal.address}, ${bridgeRefusal.path})}"></span>
                 </p>
                 <p class="t-body t-muted" th:text="#{${bridgeRefusal.reason.labelKey}}"></p>
@@ -278,6 +277,31 @@
                 <button type="submit" class="btn btn-danger btn-lg" th:text="#{common.save}">Speichern</button>
             </div>
         </form>
+
+        <div th:if="${server != null}" class="panel-card panel-card--padded" id="multi-server">
+            <h2 class="t-h3" th:text="#{server.multi.heading}">Weitere Server</h2>
+            <p class="t-body t-muted" th:if="${server.primaryServer}" th:text="#{server.multi.primary}">Der Hauptserver prüft Banns und meldet Team-Aktionen immer.</p>
+            <form th:unless="${server.primaryServer}" th:action="@{/settings/servers/{key}/multi-server(key=${server.key})}" method="post">
+                <p class="t-body t-muted" th:text="#{server.multi.hint}">Dieser Server holt Rechte und Gruppen aus dem Panel. Spielerdaten nimmt das Panel nur vom Hauptserver.</p>
+                <label class="form-checkbox">
+                    <input type="checkbox" name="enforceBans" value="true" th:checked="${server.enforceBans}">
+                    <span class="checkbox-toggle"></span>
+                    <div class="checkbox-label">
+                        <span th:text="#{server.multi.enforce-bans}">Banns prüfen</span>
+                        <span th:text="#{server.multi.enforce-bans.hint}">Gebannte Spieler kommen auch auf diesen Server nicht.</span>
+                    </div>
+                </label>
+                <label class="form-checkbox">
+                    <input type="checkbox" name="recordTeamActions" value="true" th:checked="${server.recordTeamActions}">
+                    <span class="checkbox-toggle"></span>
+                    <div class="checkbox-label">
+                        <span th:text="#{server.multi.team-actions}">Team-Aktionen protokollieren</span>
+                        <span th:text="#{server.multi.team-actions.hint}">Team-Aktionen dieses Servers landen mit seinem Namen im Protokoll.</span>
+                    </div>
+                </label>
+                <button type="submit" class="btn btn-primary" th:text="#{common.save}">Speichern</button>
+            </form>
+        </div>
 
         <div th:if="${server != null}" class="panel-card">
             <div class="panel-card__section">

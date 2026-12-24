@@ -1,5 +1,10 @@
 package de.topicelite.admin_panel.driver.controllers.api
 
+import org.springframework.web.bind.annotation.RequestAttribute
+import de.topicelite.admin_panel.services.fivem.FiveMApiKeyFilterService
+import de.topicelite.admin_panel.gameserver.GameServer
+import de.topicelite.admin_panel.services.fivem.BridgeRoute
+import de.topicelite.admin_panel.services.fivem.BridgeRouteKind
 import de.topicelite.admin_panel.discord.DiscordId
 import de.topicelite.admin_panel.discord.discordId
 import de.topicelite.admin_panel.discord.services.NotificationService
@@ -67,12 +72,13 @@ class InternalSanctionController(
         val notifyUser: Boolean = false,
     )
 
+    @BridgeRoute(BridgeRouteKind.EVERY_SERVER)
     @PostMapping("/ban")
-    fun banPlayer(@RequestBody request: BanRequest): ResponseEntity<*> {
+    fun banPlayer(@RequestBody request: BanRequest, @RequestAttribute(name = FiveMApiKeyFilterService.SERVER_ENTITY_ATTRIBUTE, required = false) server: GameServer?): ResponseEntity<*> {
         val adminId = BridgeDiscordIds.parse(request.adminDiscordId)
-            ?: return badRequest("Ungültige Admin Discord-ID.")
+            ?: return badRequest("Invalid Discord ID of the admin.")
         val targetId = BridgeDiscordIds.parse(request.targetDiscordId)
-            ?: return badRequest("Ungültige Ziel Discord-ID.")
+            ?: return badRequest("Invalid Discord ID of the target.")
         val endTime = when (val d = IcBanDuration.parse(request.duration)) {
             is IcBanDuration.Invalid -> return badRequest(d.message)
             is IcBanDuration.Permanent -> null
@@ -82,15 +88,15 @@ class InternalSanctionController(
         return try {
             // The admin is checked before the target user is created.
             val adminUser = userService.getByDiscordIdLong(adminId)
-            if (!mayExecute(adminUser) { it.canBan }) {
+            if (!mayExecute(adminUser, server) { it.canBan }) {
                 logger.warn("[IC Admin] Ban rejected: {} has no ban permission", request.adminDiscordId)
-                return ResponseEntity.status(403).body(ErrorResponse(error = "Keine Berechtigung zum Bannen."))
+                return ResponseEntity.status(403).body(ErrorResponse(error = "No right to ban."))
             }
             val targetUser = userService.checkUserAndCreateByDiscordIdLong(targetId)
-                ?: return badRequest("Ziel-Benutzer nicht gefunden.")
+                ?: return badRequest("Target user not found.")
             executeBan(request, targetUser, adminUser, endTime)
         } catch (e: UserNotFoundException) {
-            ResponseEntity.status(404).body(ErrorResponse(error = "Admin-Benutzer nicht gefunden."))
+            ResponseEntity.status(404).body(ErrorResponse(error = "Admin user not found."))
         }
     }
 
@@ -112,32 +118,33 @@ class InternalSanctionController(
         }
         logger.info("[IC Admin] Ban: {} banned {} until {} — {}", request.adminDiscordId, request.targetDiscordId, endTime ?: "permanent", request.reason)
         return ResponseEntity.ok(SuccessResponse(success = true,
-            message = if (endTime != null) "Spieler wurde für ${request.duration} Minuten gebannt." else "Spieler wurde gebannt."))
+            message = if (endTime != null) "The player was banned for ${request.duration} minutes." else "The player was banned."))
     }
 
+    @BridgeRoute(BridgeRouteKind.EVERY_SERVER)
     @PostMapping("/warn")
-    fun warnPlayer(@RequestBody request: WarnRequest): ResponseEntity<*> {
+    fun warnPlayer(@RequestBody request: WarnRequest, @RequestAttribute(name = FiveMApiKeyFilterService.SERVER_ENTITY_ATTRIBUTE, required = false) server: GameServer?): ResponseEntity<*> {
         val adminId = BridgeDiscordIds.parse(request.adminDiscordId)
-            ?: return badRequest("Ungültige Admin Discord-ID.")
+            ?: return badRequest("Invalid Discord ID of the admin.")
         val targetId = BridgeDiscordIds.parse(request.targetDiscordId)
-            ?: return badRequest("Ungültige Ziel Discord-ID.")
+            ?: return badRequest("Invalid Discord ID of the target.")
 
         return try {
             val adminUser = userService.getByDiscordIdLong(adminId)
-            if (!mayExecute(adminUser) { it.canWarn }) {
+            if (!mayExecute(adminUser, server) { it.canWarn }) {
                 logger.warn("[IC Admin] Warn rejected: {} has no warn permission", request.adminDiscordId)
-                return ResponseEntity.status(403).body(ErrorResponse(error = "Keine Berechtigung zum Verwarnen."))
+                return ResponseEntity.status(403).body(ErrorResponse(error = "No right to warn."))
             }
             val targetUser = userService.checkUserAndCreateByDiscordIdLong(targetId)
-                ?: return badRequest("Ziel-Benutzer nicht gefunden.")
+                ?: return badRequest("Target user not found.")
 
             userWarnService.executeWarn(targetUser, adminUser, request.reason, request.verbal)
             if (request.notifyUser) notifyWarned(request, targetUser, targetId)
 
             logger.info("[IC Admin] Warn: {} warned {} (verbal={}) — {}", request.adminDiscordId, request.targetDiscordId, request.verbal, request.reason)
-            ResponseEntity.ok(SuccessResponse(success = true, message = "Verwarnung wurde ausgesprochen."))
+            ResponseEntity.ok(SuccessResponse(success = true, message = "The warning was issued."))
         } catch (e: UserNotFoundException) {
-            ResponseEntity.status(404).body(ErrorResponse(error = "Benutzer nicht gefunden."))
+            ResponseEntity.status(404).body(ErrorResponse(error = "User not found."))
         }
     }
 
@@ -160,17 +167,18 @@ class InternalSanctionController(
      * May the admin from the body run the action? Mirrors the two ways te_staff hands out a session:
      * globally like `/rank` ([de.topicelite.admin_panel.entities.WebUser.activeStaff]; the FiveM group with all IC
      * rights = bypass as in `HasPermission`, [AllRightsGroupService]) and per character (`CharIcPermission`, rank `char`).
-     * Blocked users never, except owners. The duty requirement is checked by te_staff alone.
+     * Blocked users never, except owners. The duty requirement is checked by te_staff alone. Groups count only
+     * on the [server] they apply on.
      */
-    private fun mayExecute(adminUser: User, granted: (IcPermissions) -> Boolean): Boolean {
+    private fun mayExecute(adminUser: User, server: GameServer?, granted: (IcPermissions) -> Boolean): Boolean {
         val webUser = webUserRepository.findByUser(adminUser).orElse(null)
         if (webUser?.blocked == true && !webUser.panelOwner) return false
-        if (webUser != null && webUser.activeStaff) {
-            if (allRightsGroupService.holds(adminUser)) return true
-            if (granted(icPermissionGroupService.computeEffectivePermissions(webUser))) return true
+        if (webUser != null && webUser.activeStaffOn(server)) {
+            if (allRightsGroupService.holds(adminUser, server)) return true
+            if (granted(icPermissionGroupService.computeEffectivePermissions(webUser, server))) return true
         }
         return charPermissionService.getIcPermissionsForUser(adminUser)
-            .any { granted(charPermissionService.computeEffectiveCharIcPermissions(it)) }
+            .any { granted(charPermissionService.computeEffectiveCharIcPermissions(it, server)) }
     }
 
     private fun badRequest(error: String): ResponseEntity<ErrorResponse> = ResponseEntity.badRequest().body(ErrorResponse(error = error))

@@ -5,9 +5,9 @@
 
 function addLiveBadge(card) {
     // Do NOT tie this to the heading level. The level is structure (exactly one
-    // <h1> per page, everything below <h2>) and it has changed before: with only
-    // `h3` in the selector querySelector returned null, the next line threw, and
-    // since this call sits inside the await handler EVERY card after it stayed
+    // <h1> per page, everything below <h2>) and may change: with a single level
+    // in the selector querySelector returns null, the next line throws, and
+    // since this call sits inside the await handler EVERY card after it stays
     // on "loading".
     const heading = card.querySelector('.card-content :is(h1, h2, h3, h4)');
     // And if there is none after all: a missing heading may cost one card,
@@ -258,4 +258,16 @@ document.addEventListener('DOMContentLoaded', async function () {
         deployCard?.classList.remove('loading');
         deployReadyCard?.classList.remove('loading');
     }
+});
+
+// The update card of a Docker install: the commands are text in a <pre>, so a copy keeps their line breaks.
+TEActions.register({
+    copyUpdateCommand(el) {
+        const target = document.getElementById(el.dataset.copyTarget);
+        if (!target || !navigator.clipboard) return;
+        navigator.clipboard.writeText(target.textContent).then(
+            () => teToast(TEI18n.t('js.dashboard.update.copied'), { level: 'ok' }),
+            () => teToast(TEI18n.t('js.dashboard.update.copy-failed'), { level: 'error' }),
+        );
+    },
 });

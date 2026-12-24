@@ -3,8 +3,8 @@ package de.topicelite.admin_panel.services.txadmin
 import de.topicelite.admin_panel.i18n.UiMessage
 
 /**
- * A txAdmin failure the panel explains itself: [ui] for the page (language of the request), the
- * exception message stays the German protocol/log text.
+ * A txAdmin failure the panel explains itself: [ui] for the page (language of the request) and the API
+ * (English), the exception message is for the log.
  */
 class TxAdminException(val ui: UiMessage, message: String) : IllegalStateException(message) {
     companion object {

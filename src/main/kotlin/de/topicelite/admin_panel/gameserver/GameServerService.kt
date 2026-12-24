@@ -112,6 +112,20 @@ class GameServerService(
         return plain
     }
 
+    /** The two switches of a server that is not the main server: check bans on connect, take team actions. */
+    @Transactional
+    fun updateMultiServer(key: ServerKey, enforceBans: Boolean, recordTeamActions: Boolean, actor: String): Boolean {
+        val server = find(key) ?: return false
+        val before = audit.snapshot(server)
+        server.enforceBans = enforceBans
+        server.recordTeamActions = recordTeamActions
+        stamp(server, actor)
+        repository.save(server)
+        audit.fieldChanges(server, before, actor)
+        publish(server, deleted = false)
+        return true
+    }
+
     /**
      * Adds [address] to the allowed senders of the bridge. Only an address the panel has just refused for
      * this server with a valid signature ([refusedAddress], from `BridgeRefusals`) qualifies, so the button

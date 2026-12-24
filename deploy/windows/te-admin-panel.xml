@@ -11,6 +11,12 @@
 
     sc.exe config te-admin-panel obj= "NT SERVICE\te-admin-panel"
 
+  Panel updates with a click put the new JAR into %BASE%\app (PANEL_APP_DIR below). The service account needs
+  modify rights there, and only there:
+
+    mkdir app
+    icacls app /grant "NT SERVICE\te-admin-panel:(OI)(CI)M"
+
   %BASE% is the folder of this file.
 -->
 <service>
@@ -21,6 +27,7 @@
   <executable>powershell.exe</executable>
   <arguments>-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%BASE%\start.ps1"</arguments>
   <workingdirectory>%BASE%</workingdirectory>
+  <env name="PANEL_APP_DIR" value="%BASE%\app"/>
 
   <startmode>Automatic</startmode>
   <!-- Starts after the other automatic services, for example a database on the same machine. -->

@@ -25,7 +25,8 @@ end })
 register('givevehicle', { permission = 'givevehicle', target = true, run = function(ctx)
     local model = ctx.payload.model or ''
     if model == '' then return ctx:fail('menu.vehicle_model_missing') end
-    TriggerClientEvent('te_staff:doSpawnVehicle', ctx.targetId, model, false)
+    if not ctx:modelLoaded(TE.callback.await('te_staff:spawnTempVehicle', ctx.targetId, model), model) then return end
+    ctx:ok('vehicles.spawned', { name = model })
     ctx:log(ctx.targetId, model .. ' (temp)', { model = model, vehicleType = 'temp' })
 end })
 

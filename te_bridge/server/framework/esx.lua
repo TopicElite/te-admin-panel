@@ -122,14 +122,28 @@ function adapter.setDuty(src, on)
     return true
 end
 
+local function fullName(row)
+    local full = ((row.firstname or "") .. " " .. (row.lastname or "")):gsub("^%s+", ""):gsub("%s+$", "")
+    return full ~= "" and full or nil
+end
+
+--- Names of characters from the database, offline included: { [id] = name } | nil. ids = a list that is not empty.
+function adapter.characterNames(ids)
+    local rows = Db.await(("SELECT identifier, firstname, lastname FROM users WHERE identifier IN (%s)")
+        :format(("?,"):rep(#ids):sub(1, -2)), ids)
+    if not rows then return nil end
+    local out = {}
+    for _, r in ipairs(rows) do out[r.identifier] = fullName(r) end
+    return out
+end
+
 --- Everybody with the job, offline included: { { id, name, grade } } | nil
 function adapter.jobEmployees(name)
     local rows = Db.await("SELECT identifier, firstname, lastname, job_grade AS grade FROM users WHERE job = ? LIMIT 500", { name })
     if not rows then return nil end
     local out = {}
     for i, r in ipairs(rows) do
-        local full = ((r.firstname or "") .. " " .. (r.lastname or "")):gsub("^%s+", ""):gsub("%s+$", "")
-        out[i] = { id = r.identifier, name = full ~= "" and full or r.identifier, grade = tonumber(r.grade) or 0 }
+        out[i] = { id = r.identifier, name = fullName(r) or r.identifier, grade = tonumber(r.grade) or 0 }
     end
     return out
 end
@@ -217,12 +231,36 @@ function adapter.addMoney(src, account, amount, reason)
     return withPlayer(src, function(x) x.addAccountMoney(account, amount, reason or "te_bridge") end)
 end
 
+-- ESX returns nothing from removeAccountMoney/removeInventoryItem and lets an account go below zero: only the
+-- balance before and after tells whether something was really taken.
+local function balance(x, account)
+    local acc = x.getAccount(account)
+    return acc and tonumber(acc.money) or nil
+end
+
 function adapter.removeMoney(src, account, amount, reason)
-    return withPlayer(src, function(x) x.removeAccountMoney(account, amount, reason or "te_bridge") end)
+    local x = xPlayer(src)
+    if not x then return false, "character not loaded" end
+    local before = balance(x, account)
+    if not before or before < amount then return false, "not enough money" end
+    x.removeAccountMoney(account, amount, reason or "te_bridge")
+    if amount > 0 and (balance(x, account) or before) > before - amount then return false, "refused by es_extended" end
+    return true
 end
 
 function adapter.setMoney(src, account, amount, reason)
     return withPlayer(src, function(x) x.setAccountMoney(account, amount, reason or "te_bridge") end)
+end
+
+--- Takes money from a character that is not online, straight in users.accounts. Only when the account covers the
+--- amount, in one statement: two debits at once cannot both pass.
+function adapter.removeOfflineMoney(id, account, amount)
+    local path = "$." .. account
+    local changed = Db.await(("UPDATE users SET accounts = JSON_SET(accounts, '%s', " ..
+        "CAST(JSON_EXTRACT(accounts, '%s') AS DECIMAL(20, 2)) - ?) WHERE identifier = ? " ..
+        "AND CAST(JSON_EXTRACT(accounts, '%s') AS DECIMAL(20, 2)) >= ?"):format(path, path, path),
+        { amount, id, amount })
+    return type(changed) == "table" and tonumber(changed.affectedRows) == 1
 end
 
 function adapter.vehicleOwnerValues(src)
@@ -236,7 +274,17 @@ adapter.inventory = {
         return withPlayer(src, function(x) x.addInventoryItem(item, count) end)
     end,
     removeItem = function(src, item, count)
-        return withPlayer(src, function(x) x.removeInventoryItem(item, count) end)
+        local x = xPlayer(src)
+        if not x then return false, "character not loaded" end
+        local function held()
+            local entry = x.getInventoryItem(item)
+            return entry and tonumber(entry.count) or 0
+        end
+        local before = held()
+        if before < count then return false, "not enough items" end
+        x.removeInventoryItem(item, count)
+        if held() > before - count then return false, "refused by es_extended" end
+        return true
     end,
     getItemCount = function(src, item)
         local x = xPlayer(src)

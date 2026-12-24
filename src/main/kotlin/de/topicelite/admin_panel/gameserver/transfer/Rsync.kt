@@ -75,8 +75,12 @@ class Rsync(
     internal companion object {
         val VERSION_TIMEOUT: Duration = Duration.ofSeconds(10)
 
-        /** `--no-inc-recursive` counts all files first; otherwise the percentage of `progress2` jumps back. */
-        val OPTIONS = listOf("-a", "--protect-args", "--timeout=300", "--info=name1,progress2", "--no-inc-recursive")
+        /**
+         * `--checksum`: by default rsync skips a file whose size and time (to the second) match, although its content
+         * differs, e.g. one changed digit written in the same second. `--no-inc-recursive` counts all files first;
+         * otherwise the percentage of `progress2` jumps back.
+         */
+        val OPTIONS = listOf("-a", "--checksum", "--protect-args", "--timeout=300", "--info=name1,progress2", "--no-inc-recursive")
 
         /**
          * `  1,234,567  45%   12.34MB/s    0:00:12 (xfr#3, to-chk=10/50)`; rsync 3.2 also writes the unit as

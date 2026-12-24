@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
-<!--/* Flash banners after a redirect: the controller sets the flash attribute "success" or "error"
-       (redirectAttributes.addFlashAttribute). "banners" shows both; pages that only ever report one
-       of them include "success" or "error" alone. Closing works via data-close-banner (modal.js). */-->
+<!--/* Flash banners after a redirect: the controller sets the flash attribute "success", "warning" or "error"
+       (redirectAttributes.addFlashAttribute). "banners" shows all three; "warning" = saved, but with a
+       consequence the user should see. Pages that only ever report one of them include it alone. Closing works via data-close-banner (modal.js). */-->
 <th:block th:fragment="banners">
     <th:block th:replace="~{fragments/flash :: success}"></th:block>
+    <th:block th:replace="~{fragments/flash :: warning}"></th:block>
     <th:block th:replace="~{fragments/flash :: error}"></th:block>
 </th:block>
 
@@ -15,6 +16,12 @@
     <span class="icon">&#10003;</span>
     <span th:text="${success != null} ? ${success} : #{${successKey}}"></span>
     <a th:if="${successLink != null}" th:href="@{${successLink.path}}" th:text="#{${successLink.textKey}}">Deploy-Anfragen</a>
+    <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
+</div>
+
+<div th:fragment="warning" th:if="${warning}" class="warn-banner">
+    <span class="icon">&#9888;</span>
+    <span th:text="${warning}"></span>
     <button th:aria-label="#{common.close-notice}" class="banner-close" data-close-banner>&times;</button>
 </div>
 

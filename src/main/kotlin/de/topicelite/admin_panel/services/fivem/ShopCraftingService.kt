@@ -20,6 +20,8 @@ import de.topicelite.admin_panel.repositories.SellItemRepository
 import de.topicelite.admin_panel.repositories.SellShopRepository
 import de.topicelite.admin_panel.repositories.ShopDefinitionRepository
 import de.topicelite.admin_panel.repositories.ShopItemRepository
+import de.topicelite.admin_panel.i18n.UiMessage
+import de.topicelite.admin_panel.i18n.requireInput
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -66,11 +68,8 @@ class ShopCraftingService(
      * on the whitelabel error page. [existingId] owns the key, [editingId] is the record being edited (null when
      * creating).
      */
-    private fun requireKeyFree(existingId: Long?, editingId: Long?, keyLabel: String, keyValue: String) {
-        require(existingId == null || existingId == editingId) {
-            "$keyLabel '$keyValue' ist bereits vergeben. Bitte einen anderen Key wählen " +
-                "oder den bestehenden Eintrag bearbeiten."
-        }
+    private fun requireKeyFree(existingId: Long?, editingId: Long?, keyLabel: UiMessage, keyValue: String) {
+        requireInput(existingId == null || existingId == editingId) { UiMessage("inventory.check.key-taken", keyLabel, keyValue) }
     }
 
     /**
@@ -80,10 +79,10 @@ class ShopCraftingService(
      */
     @Transactional
     fun saveShop(id: Long?, f: ShopForm, canEditRawLua: Boolean): ShopDefinition {
-        require(f.shopKey.isNotBlank()) { "Shop-Key darf nicht leer sein." }
-        requireKeyFree(shopRepo.findByShopKey(f.shopKey.trim())?.id, id, "Shop-Key", f.shopKey.trim())
+        requireInput(f.shopKey.isNotBlank()) { UiMessage("inventory.check.empty", UiMessage("inventory.check.field.shop-key")) }
+        requireKeyFree(shopRepo.findByShopKey(f.shopKey.trim())?.id, id, UiMessage("inventory.check.field.shop-key"), f.shopKey.trim())
         // These numbers go unwrapped into shops.lua: the same check as when generating.
-        LuaGeneratorService.requireShopNumbers("", f.groupsText, f.locationsText, f.targetsText)
+        LuaGeneratorService.requireShopNumbers(null, f.groupsText, f.locationsText, f.targetsText)
         val shop = (id?.let { shopRepo.findById(it).orElse(null) } ?: ShopDefinition()).apply {
             shopKey = f.shopKey.trim(); label = f.label.trim()
             blipId = f.blipId; blipColour = f.blipColour; blipScale = f.blipScale
@@ -105,9 +104,7 @@ class ShopCraftingService(
         parseLines(f.itemsText, 5).forEachIndexed { idx, p ->
             val extra = p.getOrNull(4)?.takeIf { it.isNotBlank() }
             // Refusing also rolls back the deletion of the old lines via @Transactional.
-            require(extra == null || canEditRawLua || oldExtras.remove(extra)) {
-                "Zeile '${p[0]}': Zusatz-Lua braucht das Recht 'Raw-Lua bearbeiten'."
-            }
+            requireInput(extra == null || canEditRawLua || oldExtras.remove(extra)) { UiMessage("inventory.check.extra-lua-right", p[0]) }
             shopItemRepo.save(ShopItem(shop = saved, itemName = p[0], price = p[1].toIntOrNull() ?: 0,
                 grade = p.getOrNull(2)?.takeIf { it.isNotBlank() }?.toIntOrNull(),
                 metadataText = p.getOrNull(3)?.takeIf { it.isNotBlank() },
@@ -133,9 +130,9 @@ class ShopCraftingService(
     /** [canEditRawLua] like in [saveShop]: without the right `rawLua` stays unchanged. */
     @Transactional
     fun saveSellShop(id: Long?, f: SellForm, canEditRawLua: Boolean): SellShop {
-        require(f.sellKey.isNotBlank()) { "Ankauf-Shop-Key (id) darf nicht leer sein." }
-        requireKeyFree(sellRepo.findBySellKey(f.sellKey.trim())?.id, id, "Ankauf-Shop-Key", f.sellKey.trim())
-        LuaGeneratorService.requireCoordNumbers("", f.coordsText)
+        requireInput(f.sellKey.isNotBlank()) { UiMessage("inventory.check.empty", UiMessage("inventory.check.field.sell-key")) }
+        requireKeyFree(sellRepo.findBySellKey(f.sellKey.trim())?.id, id, UiMessage("inventory.check.field.sell-key"), f.sellKey.trim())
+        LuaGeneratorService.requireCoordNumbers(null, f.coordsText)
         val shop = (id?.let { sellRepo.findById(it).orElse(null) } ?: SellShop()).apply {
             sellKey = f.sellKey.trim(); label = f.label.trim(); ped = f.ped?.takeIf { it.isNotBlank() }
             coordsText = f.coordsText?.takeIf { it.isNotBlank() }; heading = f.heading
@@ -173,8 +170,8 @@ class ShopCraftingService(
 
     @Transactional
     fun saveCategory(id: Long?, catKey: String, label: String): CraftCategory {
-        require(catKey.isNotBlank()) { "Kategorie-Key darf nicht leer sein." }
-        requireKeyFree(catRepo.findByCatKey(catKey.trim())?.id, id, "Kategorie-Key", catKey.trim())
+        requireInput(catKey.isNotBlank()) { UiMessage("inventory.check.empty", UiMessage("inventory.check.field.category-key")) }
+        requireKeyFree(catRepo.findByCatKey(catKey.trim())?.id, id, UiMessage("inventory.check.field.category-key"), catKey.trim())
         val cat = (id?.let { catRepo.findById(it).orElse(null) } ?: CraftCategory()).apply {
             this.catKey = catKey.trim(); this.label = label.trim(); publishState = PublishState.DRAFT
         }
@@ -193,8 +190,8 @@ class ShopCraftingService(
 
     @Transactional
     fun saveRecipe(id: Long?, f: RecipeForm): CraftRecipe {
-        require(f.categoryKey.isNotBlank()) { "Kategorie darf nicht leer sein." }
-        require(f.itemName.isNotBlank()) { "Item (Ergebnis) darf nicht leer sein." }
+        requireInput(f.categoryKey.isNotBlank()) { UiMessage("inventory.check.empty", UiMessage("inventory.check.field.category")) }
+        requireInput(f.itemName.isNotBlank()) { UiMessage("inventory.check.empty", UiMessage("inventory.check.field.recipe-item")) }
         val recipe = (id?.let { recipeRepo.findById(it).orElse(null) } ?: CraftRecipe()).apply {
             categoryKey = f.categoryKey.trim(); itemName = f.itemName.trim(); label = f.label.trim()
             amount = f.amount; amountMin = f.amountMin; amountMax = f.amountMax
@@ -228,9 +225,9 @@ class ShopCraftingService(
     @Transactional
     fun saveWorkbench(id: Long?, label: String, coordsText: String?, jobsText: String?, categoriesText: String?,
                       noCrime: Boolean, noState: Boolean): CraftWorkbench {
-        require(label.isNotBlank()) { "Bezeichnung darf nicht leer sein." }
+        requireInput(label.isNotBlank()) { UiMessage("inventory.check.empty", UiMessage("inventory.check.field.label")) }
         // Crafting has no raw Lua field; the coordinate was the only way to get code into the config here.
-        LuaGeneratorService.requireCoordNumbers("", coordsText)
+        LuaGeneratorService.requireCoordNumbers(null, coordsText)
         val wb = (id?.let { workbenchRepo.findById(it).orElse(null) } ?: CraftWorkbench()).apply {
             this.label = label.trim()
             this.coordsText = coordsText?.takeIf { it.isNotBlank() }

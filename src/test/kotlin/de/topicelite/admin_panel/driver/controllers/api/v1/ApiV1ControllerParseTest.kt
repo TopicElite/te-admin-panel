@@ -92,7 +92,7 @@ class ApiV1ControllerParseTest {
     fun `zu langer Punkt erklaert, wie es mit mehreren Punkten geht`() {
         val e = assertFailsWith<ApiRequestException> { controller.parseCreate(valid + ("changelogMessage" to "x".repeat(250))) }
         assertEquals(listOf(250), e.extra["pointLengths"])
-        assertEquals(true, (e.extra["hint"] as String).contains("Liste"))
+        assertEquals(true, (e.extra["hint"] as String).contains("list"))
     }
 
     @Test

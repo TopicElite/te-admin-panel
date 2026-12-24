@@ -128,6 +128,14 @@ const app = createApp({
             staffCenter:      null,
             staffCenterError: null,
 
+            // Admin tools of other resources (te_bridge area admin): the list the server sent, the page shown in the
+            // menu, and how many tabs of the bottom bar fit (the rest goes behind "More")
+            adminTools:   [],
+            toolFrame:    { key: '', src: '', origin: '', title: '', state: 'idle', error: '' },
+            navFit:       Infinity,
+            navMoreOpen:  false,
+            toolHidden:   false,   // the tool's page asked to step aside (walk to a spot), its frame keeps running
+
             // Ped list (loaded from Lua)
             pedList:        [],
             pedListError:   null,
@@ -176,6 +184,8 @@ const app = createApp({
 
             // UI scale in % (70–130, persisted in localStorage)
             uiScale: JSON.parse(localStorage.getItem('te_staff.uiScale') || '100'),
+            // Operator logo from the UI theme ('' = none); bound in the header
+            uiLogo: '',
 
             // NoClip settings (persisted in localStorage)
             noclipSettings: JSON.parse(localStorage.getItem('te_staff.noclipSettings') || 'null') || {
@@ -238,43 +248,6 @@ const app = createApp({
                 error:      null,
             },
 
-            // Tab "Jobs": editor for te_jobs (server/features/jobs.lua, client/menu/jobs.lua)
-            // Tab "World" (te_world): blips, NPCs, elevators. Right `editworld`.
-            world: {
-                kind:         'blip',  // blip | npc | elevator
-                data:         null,    // answer of exports.te_world:GetAll ({ blips, npcs, elevators })
-                error:        null,
-                search:       '',
-                form:         null,    // form of the selected/new entry (copy, id = edit)
-                busy:         false,
-                paletteOpen:  false,
-                spriteOpen:   false,
-                spriteSearch: '',
-            },
-
-            jobs: {
-                list:        null,   // [{ name, label, grades, points, configured, type }]
-                listError:   null,
-                search:      '',
-                selected:    null,   // job name
-                detail:      null,   // answer of exports.te_jobs:GetJob
-                detailError: null,
-                markers:     false,
-                busy:        false,
-                newPoint: { kind: 'stash', label: '', radius: 1.5, minGrade: 0, slots: 50, maxWeight: 100000, private: false, global: false, cooled: false },
-                editId:   null,   // set = the form edits this location instead of creating a new one
-                subTab:   'grades',   // grades | points | settings
-                gradesForm:   null,   // { label, whitelisted, grades: [{ name, label, salary }] }
-                settingsForm: null,   // { type }, see jobSettingsToForm
-                // Job types with their names (exports.te_jobs:GetJobTypes) and the faction ban settings
-                // (GetSettings().factionBan, with `hint`); both arrive with the job list.
-                types:        null,
-                factionBan:   null,
-                stash:        null,   // GetSettings().stash: size of a new stash { slots, maxWeight }
-                createForm:   { open: false, name: '', label: '', whitelisted: false },
-                dragIndex:    null,   // dragging in the grade list
-                dragHandle:   null,   // row whose handle is pressed (only that one is draggable)
-            },
 
             // Tab "Items": bulk give, single or as bundle (server/features/itemgive.lua)
             itemGive: {
@@ -392,71 +365,6 @@ const app = createApp({
             state.players.find(p => p.id === state.selectedPlayerId) || null
         );
 
-        const filteredJobs = computed(() => {
-            const q = state.jobs.search.trim().toLowerCase();
-            const list = state.jobs.list || [];
-            return q ? list.filter(j => (j.name + ' ' + j.label).toLowerCase().includes(q)) : list;
-        });
-
-        // Locations of a job (te_jobs_points): stashes and wardrobes.
-        const JOB_KIND_LABELS = computed(() => ({ stash: t('js.jobs.kind_stash'), cloakroom: t('js.jobs.kind_cloakroom') }));
-
-        // GTA blip colours for the colour picker. COPY of BlipColors in
-        // src/main/kotlin/.../models/fiveMDatabase/JobModels.kt (panel) — the reason why the hex
-        // values are approximations is there. The number is what gets stored.
-        const BLIP_COLORS = [
-            [0,'white','#fefefe'],[1,'red','#e03232'],[2,'green','#71cb71'],[3,'blue','#5db6e5'],[4,'white','#f0f0f0'],
-            [5,'yellow','#eec64e'],[6,'light_red','#c25050'],[7,'violet','#9c6eaf'],[8,'pink','#fe7ac3'],[9,'light_orange','#f59d79'],
-            [10,'light_brown','#b18f83'],[11,'light_green','#8dcea7'],[12,'light_blue','#70a8ae'],[13,'light_purple','#d3d1e7'],[14,'dark_purple','#8f7e98'],
-            [15,'cyan','#6ac4bf'],[16,'light_yellow','#d5c398'],[17,'orange','#ea8e50'],[18,'light_blue','#97cae9'],[19,'dark_pink','#b26287'],
-            [20,'dark_yellow','#8f8d79'],[21,'dark_orange','#a6755e'],[22,'light_grey','#afa8a8'],[23,'light_pink','#e78d9a'],[24,'lime_green','#bbd65b'],
-            [25,'forest_green','#0c7b56'],[26,'electric_blue','#7ac3fe'],[27,'bright_purple','#ab3ce6'],[28,'dark_yellow','#cda80c'],[29,'dark_blue','#4561ab'],
-            [30,'dark_cyan','#29a5b8'],[31,'light_brown','#b89b7b'],[32,'light_blue','#c8e0fe'],[33,'light_yellow','#f0f096'],[34,'light_pink','#ed8ca1'],
-            [35,'light_red','#f98a8a'],[36,'beige','#fbeea5'],[37,'white','#fefefe'],[38,'blue','#2c6db8'],[39,'light_grey','#9a9a9a'],
-            [40,'dark_grey','#4c4c4c'],[41,'rose_red','#f29d9d'],[42,'blue','#6cb7d6'],[43,'light_green','#afedae'],[44,'light_orange','#ffa75f'],
-            [45,'white','#f1f1f1'],[46,'gold','#ecf029'],[47,'orange','#ff9a18'],[48,'ros','#f644a5'],[49,'red','#e03a3a'],
-            [50,'medium_purple','#8a6de3'],[51,'salmon','#ff8b5c'],[52,'dark_green','#416c41'],[53,'ice_blue','#b3ddf3'],[54,'oracle_blue','#3a6479'],
-            [55,'silver','#a0a0a0'],[56,'brown','#846a1e'],[57,'blue','#3ec5da'],[58,'east_bay','#4c4c8c'],[59,'red','#c43636'],
-            [60,'yellow_orange','#f0a530'],[61,'mulberry_pink','#c64f88'],[62,'light_grey','#d8d8d8'],[63,'jellybean_blue','#3a7fa6'],[64,'dark_orange','#c86e1e'],
-            [65,'mamba','#8d7f8f'],[66,'yellow_orange','#f0a530'],[67,'blue','#5d9be5'],[68,'blue','#5d9be5'],[69,'green','#71cb71'],
-            [70,'yellow_orange','#f0a530'],[71,'yellow_orange','#f0a530'],[72,'black_transparent','#000000'],[73,'yellow_orange','#f0a530'],[74,'blue','#5d9be5'],
-            [75,'red','#e03232'],[76,'deep_red','#7a1a1a'],[77,'blue','#5d9be5'],[78,'oracle_blue','#3a6479'],[79,'red_transparent','#e03232'],
-            [80,'blue_transparent','#5d9be5'],[81,'orange','#ff9a18'],[82,'light_green','#afedae'],[83,'purple','#9c4fd6'],[84,'blue','#5d9be5'],
-            [85,'black_transparent','#000000'],
-        ].map(c => ({ id: c[0], hex: c[2], get name() { return t('js.blip.' + c[1]); } }));
-        const blipColor = (id) => BLIP_COLORS.find(c => c.id === Number(id)) || BLIP_COLORS[0];
-        // Blip icons from js/blip-sprites.js (sprite sheet img/blip-sprites.png, class .blip-icon).
-        const BlipSprites = window.BlipSprites || { list: [], has: () => false, name: () => null, vars: () => '' };
-        const blipIconStyle = (spriteId, colourId) => BlipSprites.vars(spriteId) + ';--blip-color:' + blipColor(colourId).hex;
-
-        // Job types for the picker and the overview: names from te_jobs, otherwise the three known ones.
-        const jobTypes = computed(() => (Array.isArray(state.jobs.types) && state.jobs.types.length)
-            ? state.jobs.types
-            : ['legal', 'state', 'crime'].map(name => ({ name, label: t('js.job_types.' + name) })));
-        const jobTypeLabel = (name) => {
-            const t = jobTypes.value.find(x => x.name === name);
-            return t ? t.label : name;
-        };
-
-        // Figures for the overview in the grades tab (like the job page in the web panel).
-        const jobOverview = computed(() => {
-            const d = state.jobs.detail;
-            if (!d) return null;
-            const members = (d.membersByGrade || []).reduce((sum, n) => sum + (Number(n) || 0), 0);
-            const st = d.settings || {};
-            return {
-                members,
-                grades: (d.grades || []).length,
-                bossGrades: Array.isArray(st.bossGrades) ? st.bossGrades.length : 0,
-                points: (d.points || []).length,
-                managed: !!d.managed,
-                type: jobTypeLabel(st.type || 'legal'),
-            };
-        });
-        const jobGradeLabel = (nr) => {
-            const g = state.jobs.detail && (state.jobs.detail.grades || []).find(x => x.grade === Number(nr));
-            return g ? g.label : t('js.grade_nr', { nr });
-        };
 
         const filteredPlayers = computed(() => {
             const q = state.playerSearch.trim().toLowerCase();
@@ -565,7 +473,7 @@ const app = createApp({
             );
             return list;
         });
-        // No multijob here any more: the server sends employed = [] and maxJobs = null, so it is never "full".
+        // No multijob here: the server sends employed = [] and maxJobs = null, so it is never "full".
         const jobPickerFull = computed(() => {
             const p = state.jobPicker;
             return !!p.selected && p.selected.name !== p.defaultJob && p.maxJobs != null
@@ -582,7 +490,7 @@ const app = createApp({
             const g = p.selected.grades.find(x => x.grade === p.grade);
             return g ? t('js.job_choice', { job: p.selected.label, grade: g.label, nr: g.grade }) : p.selected.label + ' · ' + t('js.no_grade_chosen');
         });
-        const formatJobSalary = (n) => Number(n).toLocaleString(numberLocale());
+        const formatAmount = (n) => Number(n).toLocaleString(numberLocale());
 
         // The image source is set in the panel (Settings -> Item images). If it is the inventory on the
         // game server (nui://…) or the panel sends nothing, the file name the inventory knows per item
@@ -699,9 +607,14 @@ const app = createApp({
             fetch('https://' + RESOURCE_NAME + '/noclipSettings', { method: 'POST', body: JSON.stringify(val) }).catch(() => {});
         }, { deep: true, immediate: true });
 
+        // The menu is laid out in px, so the player value and the operator scale both go into one zoom.
+        let operatorScale = 1;
+        const applyUiZoom = () => {
+            document.documentElement.style.setProperty('--ui-zoom', (state.uiScale / 100) * operatorScale);
+        };
         watch(() => state.uiScale, (val) => {
             localStorage.setItem('te_staff.uiScale', JSON.stringify(val));
-            document.documentElement.style.setProperty('--ui-zoom', val / 100);
+            applyUiZoom();
         }, { immediate: true });
 
         // Periodic health/armour/down-state refresh (every 4 s while the panel is open and the display is on)
@@ -811,14 +724,23 @@ const app = createApp({
         // --- Navigation ---
 
         const setPage = (page) => {
+            if (TEStaffTools.isToolPage(page)) {
+                const tab = toolById(page);
+                if (!tab) return;
+                // Without a page the tool opens its own UI (and the menu closes for it), as from the hub
+                if (!tab.page) { openAdminTool(tab); return; }
+                state.activePage = page;
+                localStorage.setItem('te_staff.lastPage', page);
+                startToolFrame(tab);
+                return;
+            }
+            stopToolFrame();
             state.activePage = page;
             localStorage.setItem('te_staff.lastPage', page);
             if (page === 'staffcenter')    loadStaffCenter();
             if (page === 'vehiclespawner') loadVspData();
             if (page === 'teamchat')       loadTeamChatHistory(state.teamchat.activeType);
             if (page === 'items')          loadItemGive();
-            if (page === 'jobs' && !state.jobs.list) loadJobs();
-            if (page === 'world' && !state.world.data) loadWorld();
         };
 
         const filterPlayersByJob = (jobName) => {
@@ -840,11 +762,135 @@ const app = createApp({
             t.push('staffcenter');
             if (tcTabs.value.length > 0) t.push('teamchat');
             if (can('showcoords') || can('devlaser') || can('copyvector') || can('copyheading')) t.push('devtools');
-            if (can('editjobs')) t.push('jobs');
-            if (can('editworld')) t.push('world');
+            for (const tab of TEStaffTools.inBar(toolTabs.value)) t.push(tab.id);
             t.push('settings');
             return t;
         });
+
+        // --- Admin tools of other resources in the bottom bar (te_bridge area admin, js/admin-tools.js) ---
+
+        const toolTabs = computed(() => TEStaffTools.tabs(state.adminTools, locale.value, window.TEIcons));
+        const toolById = (id) => toolTabs.value.find((tab) => tab.id === id) || null;
+        const isToolPage = TEStaffTools.isToolPage;
+        // Markup of an icon of the TE UI set; the name was resolved against the set, so nothing foreign is inserted
+        const toolIcon = (name) => (window.TEIcons ? TEIcons.get(TEStaffTools.icon(name, TEIcons)) : '');
+
+        const navShown = (id) => navTabs.value.indexOf(id) > -1 && navTabs.value.indexOf(id) < state.navFit;
+        const navOverflow = computed(() => (state.navFit >= navTabs.value.length ? [] : navTabs.value.slice(state.navFit)));
+        const shownToolTabs = computed(() => toolTabs.value.filter((tab) => navShown(tab.id)));
+        const placedTools = (place) => TEStaffTools.placed(toolTabs.value, place);
+        const NAV_BUILTIN = {
+            vehiclespawner: ['ui.app.fahrzeuge', 'car'], players: ['ui.app.spieler', 'people'], items: [null, 'box', 'Items'],
+            staffcenter: [null, 'receipt', 'Staff Center'], teamchat: [null, 'chat', 'Team Chat'],
+            devtools: [null, 'wrench', 'Dev Tools'],
+            settings: ['ui.app.einstellungen', 'gear'],
+        };
+        const navTitle = (id) => {
+            const tab = toolById(id);
+            if (tab) return tab.title;
+            const b = NAV_BUILTIN[id];
+            return b ? (b[0] ? t(b[0]) : b[2]) : id;
+        };
+        const navIcon = (id) => {
+            const tab = toolById(id);
+            return tab ? tab.icon : (NAV_BUILTIN[id] ? NAV_BUILTIN[id][1] : TEStaffTools.FALLBACK_ICON);
+        };
+
+        // The bar never wraps: render every tab once, measure, keep as many as fit next to "More"
+        const NAV_MORE_WIDTH = 96;
+        function measureNav() {
+            state.navFit = Infinity;
+            nextTick(() => {
+                const bar = document.querySelector('.bottom-nav-bar');
+                const nav = bar && bar.querySelector('.bottom-nav');
+                if (!nav) return;
+                const widths = Array.from(nav.children).filter((el) => el.classList.contains('nav-tab')).map((el) => el.offsetWidth);
+                const style = getComputedStyle(nav);
+                const gap = parseFloat(style.columnGap) || 0;
+                const room = bar.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0) - 24;
+                const n = TEStaffTools.fit(widths, room, NAV_MORE_WIDTH, gap);
+                state.navFit = n >= widths.length ? Infinity : Math.max(1, n);
+            });
+        }
+        window.addEventListener('resize', () => { if (state.panelOpen) measureNav(); });
+        document.addEventListener('mousedown', (e) => {
+            if (state.navMoreOpen && !(e.target.closest && e.target.closest('.nav-more'))) state.navMoreOpen = false;
+        });
+
+        // The page of a tool lives in a frame of its own resource; it talks to the menu only by postMessage, and only
+        // messages from that frame and that origin count (TEStaffTools.accept). Contract: docs/bridge-api.md#admin-tools
+        const TOOL_READY_MS = 10000;
+        let toolTimer = null, toolReloads = 0;
+        function stopToolFrame() {
+            if (toolTimer) { clearTimeout(toolTimer); toolTimer = null; }
+            state.toolFrame = { key: '', src: '', origin: '', title: '', state: 'idle', error: '' };
+        }
+        function startToolFrame(tab) {
+            stopToolFrame();
+            toolReloads += 1;
+            state.toolFrame = {
+                key: tab.key, origin: tab.origin, title: tab.title, state: 'loading', error: '',
+                src: TEStaffTools.frameUrl(tab.page, locale.value, tab.key) + '&r=' + toolReloads,
+            };
+            toolTimer = setTimeout(() => {
+                toolTimer = null;
+                if (state.toolFrame.state === 'loading') {
+                    state.toolFrame.state = 'error';
+                    state.toolFrame.error = t('js.admin_tool_timeout');
+                }
+            }, TOOL_READY_MS);
+        }
+        const reloadToolFrame = () => {
+            const tab = toolById(state.activePage);
+            if (tab && tab.page) startToolFrame(tab);
+        };
+        function toolFrameWindow() {
+            const frame = document.querySelector('.admin-tool-frame');
+            return frame ? frame.contentWindow : null;
+        }
+        function postToTool(message) {
+            const win = toolFrameWindow();
+            if (win && state.toolFrame.origin) win.postMessage(message, state.toolFrame.origin);
+        }
+        function onToolMessage(event) {
+            if (!TEStaffTools.accept(event, toolFrameWindow(), state.toolFrame.origin)) return;
+            const kind = event.data.teAdmin;
+            if (kind === 'ready') {
+                if (toolTimer) { clearTimeout(toolTimer); toolTimer = null; }
+                state.toolFrame.state = 'ready';
+                postToTool({ teAdmin: 'init', host: 'te_staff', lang: locale.value, theme: embedTheme.theme, scheme: embedTheme.scheme, tokens: embedTheme.tokens });
+                const frame = document.querySelector('.admin-tool-frame');
+                if (frame) frame.focus();
+            } else if (kind === 'close') {
+                closePanel();
+            } else if (kind === 'hide' && !state.toolHidden) {
+                state.toolHidden = true;
+                fetch('https://' + RESOURCE_NAME + '/toolHide', { method: 'POST', body: JSON.stringify({}) }).catch(() => {});
+            } else if (kind === 'show' && state.toolHidden) {
+                state.toolHidden = false;
+                fetch('https://' + RESOURCE_NAME + '/toolShow', { method: 'POST', body: JSON.stringify({}) }).catch(() => {});
+                const frame = document.querySelector('.admin-tool-frame');
+                if (frame) frame.focus();
+            }
+        }
+        watch(locale, (lang) => {
+            if (state.toolFrame.state === 'ready') postToTool({ teAdmin: 'locale', lang });
+            if (state.panelOpen) measureNav();
+        });
+        // A new list from the server (open, adminToolsChanged, resource stop): a shown tool that is gone closes
+        function applyAdminTools(list) {
+            state.adminTools = Array.isArray(list) ? list : [];
+            if (TEStaffTools.isToolPage(state.activePage) && !toolById(state.activePage)) {
+                stopToolFrame();
+                state.activePage = 'staffcenter';
+                loadStaffCenter();
+                if (state.panelOpen) showToast(t('js.admin_tool_gone'), 'error');
+            } else if (TEStaffTools.isToolPage(state.activePage) && state.toolFrame.state === 'ready') {
+                // rights or duty changed: the page asks again for what it may show
+                postToTool({ teAdmin: 'refresh' });
+            }
+            if (state.panelOpen) measureNav();
+        }
 
         // IDs of the chats this admin may use, in the configured order
         const tcTabs = computed(() =>
@@ -882,12 +928,13 @@ const app = createApp({
             });
         };
 
-        const onNavTabKey = (e) => moveTabFocus(e, navTabs.value, state.activePage, setPage, '.bottom-nav');
+        const onNavTabKey = (e) => moveTabFocus(e, navTabs.value.filter(navShown), state.activePage, setPage, '.bottom-nav');
         const onTcTabKey  = (e) => moveTabFocus(e, tcTabs.value, state.teamchat.activeType, setTeamChatType, '.tc-type-tabs');
 
         // --- Panel ---
 
         const closePanel = () => {
+            state.pedPickerOpen = false;
             fetch('https://' + RESOURCE_NAME + '/closePanel', { method: 'POST', body: JSON.stringify({}) });
         };
 
@@ -1906,342 +1953,6 @@ const app = createApp({
             doAction('duty', {});
         };
 
-        // --- Jobs (te_jobs) ---
-        // Two steps like every load path: fetch only acknowledges, the data comes as NUI message.
-        // Hence catch AND watchdog (beginLoad/endLoad).
-
-        const loadJobs = () => {
-            state.jobs.listError = null;
-            const fail = () => { state.jobs.listError = t('js.jobs_failed'); };
-            beginLoad('jobsList', fail);
-            fetch('https://' + RESOURCE_NAME + '/jobsList', { method: 'POST', body: JSON.stringify({}) })
-                .catch(() => { endLoad('jobsList'); fail(); });
-        };
-
-        const selectJob = (name) => {
-            // Stashes and wardrobes are only visible in game with the job active -- the editing admin
-            // usually does not have it. So turn the markers on when selecting (can be turned off).
-            state.jobs.markers = true;
-            if (state.jobs.editId) jobCancelEdit();
-            _rebuildJobForms = true;
-            state.jobs.selected = name;
-            state.jobs.detail = null;
-            state.jobs.detailError = null;
-            const fail = () => { state.jobs.detailError = t('js.job_failed'); };
-            beginLoad('jobDetail', fail);
-            fetch('https://' + RESOURCE_NAME + '/jobDetail', { method: 'POST', body: JSON.stringify({ name }) })
-                .catch(() => { endLoad('jobDetail'); fail(); });
-        };
-
-        // Writing calls: the result comes as `jobsResult`, then the server resends the
-        // details. On fetch failure only the notice is shown.
-        const jobsPost = (cb, body) => {
-            state.jobs.busy = true;
-            // If the server rejects without answering (rate limit, token), the buttons would stay locked.
-            setTimeout(() => { state.jobs.busy = false; }, 8000);
-            fetch('https://' + RESOURCE_NAME + '/' + cb, { method: 'POST', body: JSON.stringify(body) })
-                .catch(() => { state.jobs.busy = false; showToast(t('js.request_failed'), 'error'); });
-        };
-
-        const JOB_POINT_DEFAULTS = { kind: 'stash', label: '', radius: 1.5, minGrade: 0, slots: 50, maxWeight: 100000, private: false, global: false, cooled: false };
-
-        // Size of a new stash from the te_jobs settings (GetSettings().stash), else the defaults above.
-        const jobStashDefaults = () => {
-            const s = state.jobs.stash || {};
-            return { slots: Number(s.slots) || JOB_POINT_DEFAULTS.slots, maxWeight: Number(s.maxWeight) || JOB_POINT_DEFAULTS.maxWeight };
-        };
-
-        const jobPointFormData = (n) => n.kind === 'stash'
-            ? { slots: Number(n.slots) || 50, maxWeight: Number(n.maxWeight) || 100000, shared: !n.private, global: !!n.global, cooled: !!n.cooled }
-            : {};
-
-        const jobCreatePointHere = () => {
-            const n = state.jobs.newPoint;
-            jobsPost('jobPointSave', {
-                here: true,
-                point: { job: state.jobs.selected, kind: n.kind, label: n.label, radius: Number(n.radius) || 1.5, minGrade: Number(n.minGrade) || 0, data: jobPointFormData(n) },
-            });
-        };
-
-        // Edit: load the location's values into the form. Kind and stash name stay fixed (te_jobs
-        // rejects a changed kind and keeps the stashName of the old record).
-        const jobEditPoint = (p) => {
-            const d = p.data || {};
-            Object.assign(state.jobs.newPoint, {
-                kind: p.kind, label: p.label || '', radius: p.radius, minGrade: p.minGrade || 0,
-                slots: d.slots != null ? d.slots : 50, maxWeight: d.maxWeight != null ? d.maxWeight : 100000,
-                private: d.shared === false, global: d.global === true, cooled: d.cooled === true,
-            });
-            state.jobs.editId = p.id;
-            // The form sits below all locations -- with many points out of view.
-            // Without scrolling the click looked as if nothing happened.
-            nextTick(() => {
-                const form = document.getElementById('jb-point-form');
-                if (!form) return;
-                form.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-                const first = form.querySelector('input.prompt-input');
-                if (first) first.focus({ preventScroll: true });
-            });
-        };
-
-        // ---- Grades / settings / create / delete: the same as in the web panel ----
-        // The forms are only refilled when a job is selected and after an own save -- otherwise
-        // e.g. saving a location would discard unsaved grades.
-        let _worldReselect = null;   // { kind, id } after worldResult: refill the form with the fresh state
-        let _rebuildJobForms = true;
-
-        // te_jobs settings: only the type. Boss grades are managed in the grades sub-tab.
-        const jobSettingsToForm = (s) => ({ type: (s && s.type) || 'legal' });
-        const jobFormToSettings = (f) => ({ type: f.type });
-
-        const rebuildJobForms = (d) => {
-            state.jobs.gradesForm = {
-                label: d.label, whitelisted: !!d.whitelisted,
-                // from = previous grade number: te_jobs renumbers the players from it when saving.
-                grades: (d.grades || []).map(g => ({
-                    name: g.name, label: g.label, salary: g.salary, from: g.grade,
-                    boss: Array.isArray(d.settings && d.settings.bossGrades) && d.settings.bossGrades.includes(g.name),
-                })),
-            };
-            state.jobs.settingsForm = jobSettingsToForm(d.settings);
-        };
-
-        const jobGradeAdd = () => state.jobs.gradesForm.grades.push({ name: '', label: '', salary: 0, from: null, boss: false });
-        const jobGradeMove = (i, dir) => {
-            const list = state.jobs.gradesForm.grades, j = i + dir;
-            if (j < 0 || j >= list.length) return;
-            list.splice(j, 0, list.splice(i, 1)[0]);
-        };
-        // Drag: only the handle makes the row draggable (otherwise every click into a field would grab the row).
-        const jobDragStart = (i, e) => { state.jobs.dragIndex = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); };
-        const jobDragOver = (i) => {
-            const from = state.jobs.dragIndex;
-            if (from === null || from === i) return;
-            const list = state.jobs.gradesForm.grades;
-            list.splice(i, 0, list.splice(from, 1)[0]);
-            state.jobs.dragIndex = i;
-        };
-        const jobDragEnd = () => { state.jobs.dragIndex = null; state.jobs.dragHandle = null; };
-        const jobGradeRemove = (i) => state.jobs.gradesForm.grades.splice(i, 1);
-        // Occupancy follows the ORIGIN of the grade, not the row — otherwise it would not move
-        // along when reordering.
-        const jobGradeMembers = (g) => {
-            const m = state.jobs.detail && state.jobs.detail.membersByGrade;
-            return (m && g.from != null && m[g.from]) || 0;
-        };
-
-        const jobSaveGrades = () => {
-            const f = state.jobs.gradesForm;
-            _rebuildJobForms = true;
-            jobsPost('jobSaveGrades', { def: {
-                name: state.jobs.selected, label: f.label, whitelisted: !!f.whitelisted,
-                grades: f.grades.map(g => {
-                    const out = { name: String(g.name).trim(), label: String(g.label).trim(), salary: Number(g.salary) };
-                    if (g.from != null) out.from = g.from;
-                    return out;
-                }),
-                bossGrades: f.grades.filter(g => g.boss).map(g => String(g.name).trim()),
-            } });
-        };
-
-        const jobSaveSettings = () => {
-            _rebuildJobForms = true;
-            jobsPost('jobSaveSettings', {
-                name: state.jobs.selected,
-                settings: jobFormToSettings(state.jobs.settingsForm),
-            });
-        };
-
-
-        // Name field "New job": lowercase at once, only a–z, 0–9 and _ (like NAME_PATTERN in te_jobs).
-        // Lua compares job names exactly: capitals break stash rights and other scripts.
-        const jobNameInput = (e) => {
-            const clean = String(e.target.value).toLowerCase().replace(/[^a-z0-9_]/g, '');
-            state.jobs.createForm.name = clean;
-            if (e.target.value !== clean) e.target.value = clean;
-        };
-
-        const jobCreate = () => {
-            const f = state.jobs.createForm;
-            const name = String(f.name).trim().toLowerCase();
-            if (!/^[a-z0-9_]{2,50}$/.test(name)) { showToast(t('js.job_name_rule'), 'error'); return; }
-            if (!String(f.label).trim()) { showToast(t('js.label_missing'), 'error'); return; }
-            state.jobs.selected = name;
-            _rebuildJobForms = true;
-            jobsPost('jobCreate', { name, label: String(f.label).trim(), whitelisted: !!f.whitelisted });
-            state.jobs.createForm = { open: false, name: '', label: '', whitelisted: false };
-        };
-
-        const jobCancelEdit = () => {
-            state.jobs.editId = null;
-            Object.assign(state.jobs.newPoint, JOB_POINT_DEFAULTS, jobStashDefaults());
-        };
-
-        // here = false: position stays (the coordinates of the existing point go along).
-        const jobSaveEditedPoint = (here) => {
-            const p = (state.jobs.detail && state.jobs.detail.points || []).find(x => x.id === state.jobs.editId);
-            if (!p) { jobCancelEdit(); return; }
-            const n = state.jobs.newPoint;
-            jobsPost('jobPointSave', {
-                here: !!here,
-                point: {
-                    id: p.id, job: p.job, kind: p.kind, label: n.label,
-                    x: p.x, y: p.y, z: p.z, heading: p.heading,
-                    radius: Number(n.radius) || 1.5, minGrade: Number(n.minGrade) || 0,
-                    data: jobPointFormData(Object.assign({}, n, { kind: p.kind })),
-                },
-            });
-        };
-
-        // Move = the same point with the own position; kind, stash name etc. stay.
-        const jobMovePointHere = (p) => jobsPost('jobPointSave', {
-            here: true,
-            point: { id: p.id, job: p.job, kind: p.kind, label: p.label, radius: p.radius, minGrade: p.minGrade, data: p.data },
-        });
-
-        const jobDeletePoint = async (p) => {
-            const answer = await showPrompt(t('js.delete_question', { what: JOB_KIND_LABELS.value[p.kind] || t('js.jobs.location') }), t('js.confirm_hint_stash', { word: t('js.confirm_word') }));
-            if (!answer || answer.toLowerCase() !== t('js.confirm_word')) return;
-            jobsPost('jobPointDelete', { id: p.id, job: p.job });
-        };
-
-        const jobGoto = (c) => {
-            if (!c) return;
-            fetch('https://' + RESOURCE_NAME + '/jobGoto', { method: 'POST', body: JSON.stringify({ x: c.x, y: c.y, z: c.z }) })
-                .catch(() => showToast(t('js.teleport_failed'), 'error'));
-        };
-
-        const syncJobMarkers = () => {
-            const d = state.jobs.detail;
-            const points = [];
-            if (state.jobs.markers && d) {
-                (d.points || []).forEach(p => points.push({ x: p.x, y: p.y, z: p.z, kind: p.kind, label: (JOB_KIND_LABELS.value[p.kind] || p.kind) + (p.label ? ' · ' + p.label : '') }));
-            }
-            // Harmless on failure: the next change sends the list again.
-            fetch('https://' + RESOURCE_NAME + '/jobMarkers', { method: 'POST', body: JSON.stringify({ enabled: state.jobs.markers, points }) }).catch(() => {});
-        };
-
-        const toggleJobMarkers = () => {
-            state.jobs.markers = !state.jobs.markers;
-            syncJobMarkers();
-        };
-
-        // --- World (te_world) ---
-        // Read: the complete list from the server (small: a few dozen entries). Write: worldSave,
-        // then the server resends the list. Delete only in the web panel.
-        const WORLD_LISTS = { blip: 'blips', npc: 'npcs', elevator: 'elevators' };
-
-        const loadWorld = () => {
-            state.world.error = null;
-            const fail = () => { state.world.error = t('js.world_failed'); };
-            beginLoad('worldData', fail);
-            fetch('https://' + RESOURCE_NAME + '/worldData', { method: 'POST', body: JSON.stringify({}) })
-                .catch(() => { endLoad('worldData'); fail(); });
-        };
-
-        const worldItems = computed(() => {
-            const d = state.world.data;
-            if (!d) return [];
-            const list = d[WORLD_LISTS[state.world.kind]] || [];
-            const q = state.world.search.trim().toLowerCase();
-            const name = (it) => (it.title || it.label || it.name || it.model || '').toLowerCase();
-            return (q ? list.filter(it => name(it).includes(q) || String(it.id) === q) : list)
-                .slice().sort((a, b) => name(a).localeCompare(name(b)));
-        });
-
-        const worldSetKind = (k) => {
-            state.world.kind = k;
-            state.world.form = null;
-            state.world.search = '';
-        };
-
-        const WORLD_DEFAULTS = {
-            blip:     () => ({ title: '', sprite: 1, colour: 0, scale: 0.8, x: null, y: null, z: null, shortRange: true, enabled: true }),
-            npc:      () => ({ label: '', model: '', x: null, y: null, z: null, heading: 0, scenario: '', enabled: true }),
-            elevator: () => ({ name: '', floors: [], direct: false, enabled: true }),
-        };
-
-        // Job lock of a floor: te_world sends { jobname: min grade }, the form shows
-        // text ("ambulance:0, police:2"). te_world also accepts the text when saving.
-        const worldJobsText = (jobs) => (jobs && typeof jobs === 'object')
-            ? Object.keys(jobs).sort().map(k => k + ':' + jobs[k]).join(', ')
-            : (jobs || '');
-
-        const worldSelect = (it) => {
-            state.world.paletteOpen = false;
-            state.world.spriteOpen = false;
-            const f = it ? JSON.parse(JSON.stringify(it)) : WORLD_DEFAULTS[state.world.kind]();
-            if (state.world.kind === 'elevator') {
-                f.direct = f.direct === true;
-                f.floors.forEach(fl => {
-                    fl.description = fl.description || '';
-                    fl.jobs = worldJobsText(fl.jobs);
-                    fl.arrivalOnly = fl.arrivalOnly === true;
-                    // Options only expanded when something is set. _opts is display only,
-                    // te_world takes only the known fields.
-                    fl._opts = worldFloorOptsCount(fl) > 0;
-                });
-            }
-            state.world.form = f;
-        };
-
-        const worldFloorOptsCount = (fl) =>
-            (fl.description && fl.description.trim() ? 1 : 0) + (fl.jobs && String(fl.jobs).trim() ? 1 : 0) + (fl.arrivalOnly ? 1 : 0);
-        const worldFloorOptsLabel = (fl) => { const n = worldFloorOptsCount(fl); return n ? t('js.world.options_count', { count: n }) : t('js.world.options'); };
-
-        const worldMyPosition = () =>
-            fetch('https://' + RESOURCE_NAME + '/worldMyPosition', { method: 'POST', body: '{}' }).then(r => r.json());
-
-        // Own position into the form. floorIndex: floor (0-based) or -1 = append a new floor.
-        const worldHere = (floorIndex) => {
-            const f = state.world.form;
-            if (!f) return;
-            worldMyPosition().then(p => {
-                const c = { x: p.x, y: p.y, z: p.z };
-                if (state.world.kind === 'elevator') {
-                    if (floorIndex === -1) f.floors.push({ label: t('js.floor', { nr: f.floors.length + 1 }), ...c, heading: p.heading, description: '', jobs: '', arrivalOnly: false, _opts: false });
-                    else Object.assign(f.floors[floorIndex], c, { heading: p.heading });
-                } else {
-                    Object.assign(f, c);
-                    if (state.world.kind === 'npc') f.heading = Math.round(p.heading * 10) / 10;
-                }
-            }).catch(() => showToast(t('js.position_unreadable'), 'error'));
-        };
-
-        // The menu holds the focus, so a position elsewhere (the next elevator floor, a moved NPC) needs the menu
-        // closed. The form stays in memory and the menu opens on this tab again; the notice says so in the game.
-        const worldWalk = () => {
-            hudNotify({ title: t('js.world.walk_title'), text: t('js.world.walk_text'), kind: 'info', duration: 8000 });
-            closePanel();
-        };
-
-        const worldSave = () => {
-            const f = state.world.form;
-            if (!f) return;
-            if (state.world.kind !== 'elevator' && f.x == null) { showToast(t('js.position_missing'), 'error'); return; }
-            if (state.world.kind === 'elevator' && f.floors.length < 2) { showToast(t('js.elevator_two_floors'), 'error'); return; }
-            if (state.world.kind === 'elevator' && f.direct && f.floors.length !== 2) { showToast(t('js.passage_two_points'), 'error'); return; }
-            state.world.busy = true;
-            setTimeout(() => { state.world.busy = false; }, 8000);
-            fetch('https://' + RESOURCE_NAME + '/worldSave', { method: 'POST', body: JSON.stringify({ kind: state.world.kind, data: f }) })
-                .catch(() => { state.world.busy = false; showToast(t('js.request_failed'), 'error'); });
-        };
-
-        const worldGoto = (c) => {
-            if (!c || c.x == null) return;
-            fetch('https://' + RESOURCE_NAME + '/worldGoto', { method: 'POST', body: JSON.stringify({ x: c.x, y: c.y, z: c.z }) })
-                .catch(() => showToast(t('js.teleport_failed'), 'error'));
-        };
-
-        const worldItemTitle = (it) => it.title || it.label || it.name || it.model || ('#' + it.id);
-        const worldItemSub = (it) => {
-            if (state.world.kind === 'blip') return t('js.world.symbol', { nr: it.sprite }) + ' · ' + blipColor(it.colour).name + (it.enabled ? '' : t('js.world.off'));
-            if (state.world.kind === 'npc') return it.model + (it.enabled ? '' : t('js.world.off'));
-            return (it.direct ? t('js.world.passage') : t('js.world.floors', { count: (it.floors || []).length })) + (it.enabled ? '' : t('js.world.off'));
-        };
-
-        const fmtCoords = (c) => c ? (Number(c.x).toFixed(1) + ', ' + Number(c.y).toFixed(1) + ', ' + Number(c.z).toFixed(1)) : '—';
-
         // --- Staff Center ---
 
         const loadStaffCenter = () => {
@@ -2256,6 +1967,17 @@ const app = createApp({
                 method: 'POST',
                 body: JSON.stringify({})
             }).catch(() => { endLoad('staffCenter'); fail(); });
+        };
+
+        // --- Admin tools of other resources (te_bridge area admin) ---
+
+        // The server checks the right again and opens the tool's own UI; the menu closes for it.
+        const openAdminTool = (tool) => {
+            if (!tool || typeof tool.key !== 'string') return;
+            fetch('https://' + RESOURCE_NAME + '/openAdminTool', {
+                method: 'POST',
+                body: JSON.stringify({ key: tool.key })
+            }).catch(() => {});   // the server answers a refusal with actionError; nothing to undo here
         };
 
         // --- Load vehicles ---
@@ -2467,15 +2189,62 @@ const app = createApp({
 
         // --- NUI Message Handler ---
 
-        // Applies the design chosen in the web panel (theme/corners/accent) as data attributes
-        // on <html> — panel.css hangs the token overrides on them. Unknown -> defaults.
+        // Two layers: the operator theme of the in-game UI (te_bridge, message te:theme) and on top the
+        // design the team member picked in the web panel (scheme, corners, accent). Accent 'panel' or an
+        // unknown name keeps the operator accent; the named ones are the swatches of the web panel.
+        const DESIGN_ACCENTS = {
+            crimson: '#ff2d2d', blue: '#60a5fa', green: '#4ade80', purple: '#c084fc',
+            orange: '#fb923c', teal: '#2dd4bf', pink: '#f472b6', yellow: '#fbbf24',
+        };
+        let operatorTheme = TEUI.normalize(null);
+        let menuDesign = {};
+        let embedTheme = { theme: {}, scheme: 'pure_black', tokens: {} };
+        // The accent tones the light scheme turns below, on top of the ones panel.css names.
+        const SCHEME_ACCENTS = ['--te-accent', '--te-accent-base', '--te-accent-hi', '--te-accent-text', '--te-accent-ink'];
+
+        // The colours of the scheme as the menu shows them right now. TE UI has no light scheme, so an embedded page
+        // gets the values instead of a name it could not resolve.
+        function schemeTokens() {
+            const shown = getComputedStyle(document.documentElement);
+            const tokens = {};
+            for (const name of TEStaffTools.schemeNames(document.styleSheets).concat(SCHEME_ACCENTS)) {
+                const value = shown.getPropertyValue(name).trim();
+                if (value) tokens[name] = value;
+            }
+            return tokens;
+        }
+
+        function applyUiTheme() {
+            const d = menuDesign;
+            const accent = DESIGN_ACCENTS[d.accent] || operatorTheme.accent;
+            const corners = d.corners === 'rounded' || d.corners === 'sharp' ? d.corners : operatorTheme.corners;
+            const applied = TEUI.theme(Object.assign({}, operatorTheme, { accent, corners }));
+            const root = document.documentElement;
+            const scheme = d.theme === 'dark' || d.theme === 'light' ? d.theme : 'pure_black';
+            root.setAttribute('data-theme', scheme);
+            if (scheme === 'light') {
+                // The accent tones are measured against a dark panel; on white the darker solid tone is the
+                // one that still reads as text and as a marker.
+                const a = TEUI.accentShades(accent);
+                for (const name of ['--te-accent', '--te-accent-base', '--te-accent-hi', '--te-accent-text']) {
+                    root.style.setProperty(name, a.solid);
+                }
+                root.style.setProperty('--te-accent-ink', '#ffffff');
+            }
+            state.uiLogo = TEUI.resolveLogo(applied.logo);
+            operatorScale = applied.scale;
+            applyUiZoom();
+            // The frame sits inside .panel-shell, whose zoom already carries the operator scale into it.
+            embedTheme = { theme: Object.assign({}, applied, { scale: 1 }), scheme, tokens: schemeTokens() };
+            if (state.toolFrame.state === 'ready') postToTool({ teAdmin: 'theme', theme: embedTheme.theme, scheme, tokens: embedTheme.tokens });
+        }
+
         function applyMenuDesign(d) {
             if (!d) return;
-            const root = document.documentElement;
-            root.setAttribute('data-theme',   d.theme   || 'pure_black');
-            root.setAttribute('data-corners', d.corners || 'sharp');
-            root.setAttribute('data-accent',  d.accent  || 'crimson');
+            menuDesign = { theme: d.theme, corners: d.corners, accent: d.accent };
+            applyUiTheme();
         }
+        applyUiTheme();
 
         // New address: retry images that failed with the old source.
         function setItemImageBase(base) {
@@ -2493,8 +2262,15 @@ const app = createApp({
 
         window.addEventListener('message', (event) => {
             const data = event.data;
+            if (data && typeof data === 'object' && typeof data.teAdmin === 'string') { onToolMessage(event); return; }
+            // Everything below comes from the te_staff client; a page in a frame has another origin
+            if (event.origin && /^https:\/\/cfx-nui-/.test(event.origin) && event.origin !== location.origin) return;
 
             switch (data.action) {
+                case 'adminTools':
+                    applyAdminTools(data.tools);
+                    break;
+
                 case 'itemImageBase':
                     setItemImageBase(data.base);
                     break;
@@ -2505,6 +2281,11 @@ const app = createApp({
 
                 case 'applyDesign':
                     applyMenuDesign({ theme: data.theme, corners: data.corners, accent: data.accent });
+                    break;
+
+                case 'te:theme':
+                    operatorTheme = TEUI.normalize(data.theme);
+                    applyUiTheme();
                     break;
 
                 case 'openPanel':
@@ -2518,13 +2299,19 @@ const app = createApp({
                     state.features         = data.features   || {};
                     state.players          = data.players    || [];
                     applyTeamChats(data.teamChats);
+                    state.adminTools       = Array.isArray(data.adminTools) ? data.adminTools : [];
                     state.panelOpen        = true;
                     state.selectedPlayerId = null;
                     // New menu session: fetch the item catalog again on the next picker open
                     state.itemCatalog       = [];
                     state.itemCatalogLoaded = false;
                     // Restore the last page from localStorage, check permissions
-                    const _savedPage = localStorage.getItem('te_staff.lastPage') || 'staffcenter';
+                    // data.page: opened for one page (te_bridge's command teadmin → staffcenter), else the last one
+                    // 'admintools': the first tool with a page of its own (teadmin), else the Staff Center
+                    const _firstTool = toolTabs.value.find((tab) => tab.page);
+                    const _wanted = data.page === 'admintools' ? (_firstTool ? _firstTool.id : 'staffcenter') : data.page;
+                    const _savedPage = _wanted || localStorage.getItem('te_staff.lastPage') || 'staffcenter';
+                    const _savedTool = TEStaffTools.isToolPage(_savedPage) ? toolById(_savedPage) : null;
                     const _perms = state.permissions;
                     const _pageOk =
                         _savedPage === 'players' ||
@@ -2534,17 +2321,15 @@ const app = createApp({
                         (_savedPage === 'items' && can('giveitem')) ||
                         (_savedPage === 'devtools' && (_perms.showcoords || _perms.devlaser || _perms.copyvector || _perms.copyheading)) ||
                         (_savedPage === 'teamchat' && tcTabs.value.length > 0) ||
-                        // Jobs and World keep their unsaved form across closing: an elevator floor or a point
-                        // elsewhere is set by closing the menu, walking there and opening it again (worldWalk).
-                        (_savedPage === 'jobs' && can('editjobs')) ||
-                        (_savedPage === 'world' && can('editworld'));
+                        (_savedTool !== null && !!_savedTool.page);
                     state.activePage = _pageOk ? _savedPage : 'staffcenter';
+                    if (_savedTool && _pageOk) startToolFrame(_savedTool); else stopToolFrame();
+                    state.navMoreOpen = false;
+                    measureNav();
                     if (state.activePage === 'staffcenter')    loadStaffCenter();
                     if (state.activePage === 'vehiclespawner') loadVspData();
                     if (state.activePage === 'teamchat')       loadTeamChatHistory(state.teamchat.activeType);
                     if (state.activePage === 'items')          loadItemGive();
-                    if (state.activePage === 'jobs' && !state.jobs.list) loadJobs();
-                    if (state.activePage === 'world' && !state.world.data) loadWorld();
                     // Sync the auto settings to Lua on open.
                     // Harmless: the same state is in localStorage and goes out again on every
                     // change and every further open.
@@ -2558,6 +2343,9 @@ const app = createApp({
 
                 case 'closePanel':
                     state.panelOpen               = false;
+                    state.navMoreOpen             = false;
+                    state.toolHidden              = false;
+                    stopToolFrame();
                     state.token                   = null;
                     state.selectedPlayerId        = null;
                     state.prompt.visible          = false;
@@ -3029,74 +2817,8 @@ const app = createApp({
                     if (data.active && _dutyRetry.size) {
                         const retry = new Set(_dutyRetry);
                         _dutyRetry.clear();
-                        if (retry.has('jobs')) loadJobs();
-                        if (retry.has('jobDetail') && state.jobs.selected) selectJob(state.jobs.selected);
-                        if (retry.has('world')) loadWorld();
                         if (retry.has('items')) loadItemGive(true);
                     }
-                    break;
-
-                case 'jobsListData':
-                    endLoad('jobsList');
-                    if (data.data && data.data.error) {
-                        state.jobs.listError = data.data.error;
-                        if (data.data.noDuty) _dutyRetry.add('jobs');
-                        break;
-                    }
-                    state.jobs.list = (data.data && data.data.jobs) || [];
-                    state.jobs.types = (data.data && Array.isArray(data.data.types)) ? data.data.types : null;
-                    state.jobs.factionBan = (data.data && data.data.factionBan) || null;
-                    state.jobs.stash = (data.data && data.data.stash) || null;
-                    if (state.jobs.editId == null) Object.assign(state.jobs.newPoint, jobStashDefaults());
-                    state.jobs.listError = null;
-                    break;
-
-                case 'jobDetailData':
-                    endLoad('jobDetail');
-                    state.jobs.busy = false;
-                    if (!data.data || data.data.error) {
-                        state.jobs.detailError = (data.data && data.data.error) || t('js.job_not_found');
-                        if (data.data && data.data.noDuty) _dutyRetry.add('jobDetail');
-                        break;
-                    }
-                    // Only apply if it is still the selected job (fast switching).
-                    if (data.data.name !== state.jobs.selected) break;
-                    state.jobs.detail = data.data;
-                    state.jobs.detailError = null;
-                    if (_rebuildJobForms) { rebuildJobForms(data.data); _rebuildJobForms = false; }
-                    if (state.jobs.markers) syncJobMarkers();
-                    break;
-
-                case 'worldData':
-                    endLoad('worldData');
-                    state.world.busy = false;
-                    if (!data.data || data.data.error) {
-                        state.world.error = (data.data && data.data.error) || t('js.world_nothing');
-                        if (data.data && data.data.noDuty) _dutyRetry.add('world');
-                        break;
-                    }
-                    state.world.data = data.data;
-                    state.world.error = null;
-                    // After saving load the fresh state of the entry into the form
-                    if (_worldReselect) {
-                        const list = data.data[WORLD_LISTS[_worldReselect.kind]] || [];
-                        const it = list.find(x => x.id === _worldReselect.id);
-                        if (it && state.world.kind === _worldReselect.kind) state.world.form = JSON.parse(JSON.stringify(it));
-                        _worldReselect = null;
-                    }
-                    break;
-
-                case 'worldResult':
-                    state.world.busy = false;
-                    if (data.data && data.data.ok && data.data.id) _worldReselect = { kind: data.data.kind, id: data.data.id };
-                    if (data.data) showToast(data.data.ok ? data.data.message : data.data.error, data.data.ok ? 'success' : 'error');
-                    break;
-
-                case 'jobsResult':
-                    state.jobs.busy = false;
-                    // Edit done -> form back to "new"; on error it stays open.
-                    if (data.data && data.data.ok && state.jobs.editId) jobCancelEdit();
-                    if (data.data) showToast(data.data.ok ? data.data.message : data.data.error, data.data.ok ? 'success' : 'error');
                     break;
 
                 case 'staffCenterData':
@@ -3192,6 +2914,10 @@ const app = createApp({
                 peFocusOff();
             } else if (state.roInventory || state.roInventoryLoading || state.roInventoryError) {
                 closeRoInventory();
+            } else if (state.pedPickerOpen) {
+                closePedPicker();
+            } else if (state.navMoreOpen) {
+                state.navMoreOpen = false;
             } else if (state.panelOpen) {
                 closePanel();
             }
@@ -3398,53 +3124,21 @@ const app = createApp({
         const ui = {
             state,
             t, locale,
-            filteredJobs,
-            jobOverview, jobTypes,
-            jobGradeLabel,
-            loadWorld,
-            worldItems,
-            worldSetKind,
-            worldSelect,
-            worldHere,
-            worldWalk,
-            worldSave,
-            worldGoto,
-            worldItemTitle,
-            worldItemSub,
-            worldFloorOptsLabel,
-            JOB_KIND_LABELS,
-            loadJobs,
-            selectJob,
-            jobCreatePointHere,
-            jobEditPoint,
-            jobCancelEdit,
-            jobGradeAdd,
-            jobGradeMove,
-            jobDragStart,
-            jobDragOver,
-            jobDragEnd,
-            BLIP_COLORS,
-            blipColor,
-            BlipSprites,
-            blipIconStyle,
-            jobGradeRemove,
-            jobGradeMembers,
-            jobSaveGrades,
-            jobSaveSettings,
-            jobCreate,
-            jobNameInput,
-            jobSaveEditedPoint,
-            jobMovePointHere,
-            jobDeletePoint,
-            jobGoto,
-            toggleJobMarkers,
-            fmtCoords,
             selectedPlayer,
             filteredPlayers,
             filteredPeds,
             can,
             setPage,
             navTabs,
+            navShown,
+            navOverflow,
+            navTitle,
+            navIcon,
+            shownToolTabs,
+            placedTools,
+            toolIcon,
+            isToolPage,
+            reloadToolFrame,
             tcTabs,
             tcLabel,
             tcMessages,
@@ -3530,7 +3224,7 @@ const app = createApp({
             jobPickerFull,
             jobPickerReady,
             jobPickerChoice,
-            formatJobSalary,
+            formatAmount,
             promptFrakBan,
             promptFrakBanRemove,
             promptGiveVehicle,
@@ -3553,6 +3247,7 @@ const app = createApp({
             copyHeading,
             toggleDuty,
             loadStaffCenter,
+            openAdminTool,
             loadPlayerVehicles,
             givePedModel,
             loadPedList,
@@ -3665,8 +3360,7 @@ const PANEL_COMPONENTS = {
     'page-staffcenter':    '#tpl-page-staffcenter',
     'page-teamchat':       '#tpl-page-teamchat',
     'page-items':          '#tpl-page-items',
-    'page-jobs':           '#tpl-page-jobs',
-    'page-world':          '#tpl-page-world',
+    'admin-tool-page':     '#tpl-admin-tool-page',
     'bundle-window':       '#tpl-bundle-window',
     'prop-editor':         '#tpl-prop-editor',
     'app-modals':          '#tpl-app-modals',
@@ -3705,3 +3399,6 @@ document.addEventListener('mouseup', function() {
     }
     _qmDrag.el = null;
 });
+
+// the client opens its windows only after this (TE.nui); the message listener above is registered by now
+if (window.TEUI) TEUI.ready();

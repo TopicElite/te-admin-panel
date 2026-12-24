@@ -54,7 +54,7 @@
                     <span th:if="${discordGuildName != null}" th:text="#{settings.discord.with-guild(${discordGuildName})}"></span>
                     <span class="t-muted" th:text="#{settings.discord.since(${#times.format(discordSince, #messages.msg('format.date-time'))})}"></span>
                 </p>
-                <p th:if="${discordFailure != null}" class="hint" style="color: var(--te-bad-text);" th:text="${discordFailure}"></p>
+                <p th:if="${discordFailure != null}" class="hint" style="color: var(--te-bad-text);" th:text="${@panelMessages.get(discordFailure)}"></p>
                 <p th:if="${discordStatus.name() == 'NOT_CONFIGURED'}" class="hint" th:text="#{settings.discord.not-configured}">Trage Bot-Token und Server-ID ein.</p>
             </div>
             <!-- Tab operation: running version and last update check (UpdateCheckService.status) -->
@@ -127,15 +127,28 @@
                                    th:placeholder="${v.stored} ? #{settings.secret.keep} : #{settings.secret.unset}">
                             <!-- Choice: values from SettingType.Choice, a text per option from the messages -->
                             <select th:if="${!s.secret and s.type.id == 'choice'}" th:id="${fid}" th:name="${s.key}" class="form-input">
+                                <!-- Without a default "not set" stays choosable: the empty value clears the setting -->
+                                <option th:if="${s.default == null}" value="" th:selected="${#strings.isEmpty(v.displayValue)}"
+                                        th:text="#{settings.choice.unset}">nicht gesetzt</option>
                                 <option th:each="o : ${s.type.options}" th:value="${o}" th:selected="${o == v.displayValue}"
                                         th:text="#{${s.type.optionKey(o)}}">Option</option>
                             </select>
+                            <div th:remove="${s.key == 'game-ui.accent'} ? none : tag" class="color-field">
                             <input th:if="${!s.secret and s.type.id != 'choice'}" th:type="${s.type.id == 'number' or s.type.id == 'color'} ? ${s.type.id} : 'text'"
                                    th:id="${fid}" th:name="${s.key}" class="form-input" th:value="${v.displayValue}"
                                    th:list="${s.type.id == 'time-zone'} ? 'te-time-zones' : null"
                                    th:placeholder="${s.explicitChoice and !v.stored} ? #{settings.explicit.unset(${s.default})} : null"
                                    th:classappend="${s.type.id == 'color'} ? 'form-input--color'">
+                            <!-- Game UI accent stays a text field (empty = not set); the picker has no name and only fills it (color-sync.js) -->
+                            <input th:if="${s.key == 'game-ui.accent'}" type="color" class="form-input form-input--color"
+                                   th:data-color-sync="${fid}" th:value="${panelAccent != null and #strings.isEmpty(v.displayValue)} ? ${panelAccent} : null"
+                                   th:aria-label="#{settings.game-ui.accent-picker}" th:title="#{settings.game-ui.accent-picker}">
                             <th:block th:if="${s.type.id == 'time-zone'}" th:insert="~{fragments/time-zones :: datalist}"></th:block>
+                            <!-- Game UI: the panel accent as a suggestion for the game accent (SettingsController, panelAccent) -->
+                            <button th:if="${panelAccent != null and s.key == 'game-ui.accent'}" type="button" class="btn btn-sm"
+                                    data-action="usePanelAccent" th:data-target="${fid}" th:data-value="${panelAccent}"
+                                    th:text="#{settings.game-ui.use-panel-accent}">Panel-Akzent übernehmen</button>
+                            </div>
                             <p class="hint">
                                 <span th:text="${help}"></span>
                                 <a th:if="${s.docs != null}" th:with="docsLink=${@handbookService.websiteLink(s.docs, #locale)}" th:href="${docsLink}" target="_blank" rel="noopener noreferrer" th:text="#{settings.docs-link}">Dokumentation</a>
@@ -374,5 +387,17 @@
 
     <footer th:replace="~{fragments/layout :: footer}"></footer>
     <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+    <script th:if="${activeTab == 'game-ui'}" th:src="@{/js/color-sync.js}"></script>
+    <script th:if="${panelAccent != null}" th:nonce="${cspNonce}">
+        TEActions.register({
+            usePanelAccent(el) {
+                const field = document.getElementById(el.dataset.target);
+                if (!field) return;
+                field.value = el.dataset.value;
+                field.dispatchEvent(new Event('input', { bubbles: true }));
+                field.focus();
+            },
+        });
+    </script>
 </body>
 </html>

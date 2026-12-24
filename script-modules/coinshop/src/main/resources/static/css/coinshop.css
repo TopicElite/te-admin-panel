@@ -1,0 +1,41 @@
+/* Styles of the script module coinshop (/fivem/coinshop), loaded by its pages through head-module. */
+.coin-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.coin-chip { display: inline-flex; gap: 6px; align-items: center; padding: 6px 12px; border: 1px solid var(--te-line); border-radius: var(--te-r-ctrl); color: var(--te-fg-2); text-decoration: none; font-size: var(--te-t-ui); }
+.coin-chip:hover, .coin-chip:focus-visible { border-color: var(--te-line-hard); color: var(--te-fg); }
+.coin-chip.active { border-color: var(--te-fg-2); color: var(--te-fg); background: var(--te-raised); }
+.coin-thumb { display: block; width: 96px; height: 54px; object-fit: cover; border-radius: var(--te-r-ctrl); background: var(--te-sunk); }
+.coin-row.is-dragging { opacity: .5; }
+.coin-row [data-coin-handle] { cursor: grab; }
+.coin-orderbar { position: sticky; top: 8px; z-index: 5; display: flex; gap: 10px; align-items: center; padding: 10px 14px; margin-bottom: 10px; border: 1px solid var(--te-line-hard); border-radius: var(--te-r-ctrl); background: var(--te-raised); }
+.coin-orderbar[hidden] { display: none; }
+.coin-preview { width: 192px; height: 108px; flex: 0 0 192px; display: grid; place-items: center; border: 1px solid var(--te-line); border-radius: var(--te-r-ctrl); background: var(--te-sunk); color: var(--te-fg-3); font-size: var(--te-t-meta); overflow: hidden; margin-top: 22px; }
+.coin-preview img { width: 100%; height: 100%; object-fit: cover; }
+.coin-preview [hidden] { display: none; }
+.coin-drop-group { border: 1px solid var(--te-line); border-radius: var(--te-r-ctrl); padding: 10px 14px; margin: 0 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 16px; }
+.coin-drop-group legend { padding: 0 6px; font-size: var(--te-t-caps); letter-spacing: var(--te-ls-caps); text-transform: uppercase; color: var(--te-fg-3); }
+.coin-drop-group [hidden] { display: none; }
+.coin-card { border: 1px solid var(--te-line); border-radius: var(--te-r-ctrl); padding: 14px 16px; background: var(--te-raised); }
+.coin-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.coin-head-text { flex: 1 1 auto; min-width: 0; }
+.coin-head-actions { flex: 0 0 auto; padding-top: 6px; }
+.coin-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.coin-bar > .form-group, .coin-bar > div > label { margin: 0; }
+.coin-bar .btn, .coin-bar .form-input, .coin-bar .search-input, .coin-bar select, .coin-bar .coin-check { height: 40px; box-sizing: border-box; }
+.coin-bar .btn { padding-top: 0; padding-bottom: 0; }
+.coin-bar .coin-check { display: inline-flex; align-items: center; margin: 0; padding: 0 12px; }
+.coin-count { display: inline-flex; align-items: center; height: 40px; color: var(--te-fg-3); font-size: var(--te-t-ui); white-space: nowrap; }
+@media (max-width: 760px) { .coin-head { flex-direction: column; } .coin-head-actions { padding-top: 0; } }
+.coin-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 16px; align-items: start; }
+.coin-grid .form-group { margin-bottom: 12px; }
+.coin-grid .form-input { width: 100%; height: 40px; box-sizing: border-box; }
+.coin-span2 { grid-column: span 2; }
+.coin-span3 { grid-column: 1 / -1; }
+.coin-image-row { display: flex; gap: 14px; align-items: flex-start; }
+.coin-image-row .coin-preview { margin-top: 0; width: 160px; height: 90px; flex-basis: 160px; }
+.coin-final { display: flex; align-items: center; height: 40px; font-weight: 600; color: var(--te-fg); }
+.coin-checks { display: flex; gap: 12px; align-items: center; align-self: start; padding-top: 25px; margin-bottom: 12px; }
+.coin-checks .permission-item { height: 40px; box-sizing: border-box; margin: 0; }
+.coin-countdown { display: inline-block; padding: 2px 8px; border: 1px solid var(--te-line-hard); border-radius: var(--te-r-ctrl); color: var(--te-fg-2); font-size: var(--te-t-meta); white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .coin-grid { grid-template-columns: minmax(0, 1fr); } .coin-span2 { grid-column: auto; } }
+.fivem-tabs.coin-tabs { flex-wrap: wrap; overflow: visible; row-gap: 2px; }
+.coin-balance { font-size: var(--te-t-h1); line-height: var(--te-lh-h1); font-weight: 600; }

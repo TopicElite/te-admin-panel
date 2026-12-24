@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>te_world</title>
+<link rel="stylesheet" href="te-ui/te-fonts.css">
+<link rel="stylesheet" href="te-ui/te-tokens.css">
+<link rel="stylesheet" href="te-ui/te-ui.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="te">
+<div class="tw-stage te-hidden" id="stage">
+  <section class="te-panel tw-window" role="dialog" aria-modal="true" aria-labelledby="tw-title">
+    <header class="te-masthead">
+      <span class="te-masthead__scale"></span>
+      <span class="te-mark" data-icon="globe"></span>
+      <div class="te-masthead__titles">
+        <div class="te-h2" id="tw-title" data-t="ui.title"></div>
+        <div class="te-masthead__sub" data-t="ui.sub"></div>
+      </div>
+      <div class="te-masthead__right">
+        <img class="te-logo" data-te-logo alt="" hidden>
+        <button type="button" class="te-btn te-btn--ghost te-btn--sm" id="tw-refresh" data-t="ui.refresh"></button>
+        <button type="button" class="te-btn te-btn--ghost te-btn--icon" id="tw-close" data-t-label="ui.close"><span data-icon="close"></span></button>
+      </div>
+    </header>
+    <div class="te-tabs" role="tablist" id="tw-tabs"></div>
+    <div class="te-panel__body tw-body" id="tw-records">
+      <div class="tw-list-col">
+        <button type="button" class="te-btn te-btn--secondary te-btn--block" id="tw-new"><span data-icon="plus"></span><span id="tw-new-text"></span></button>
+        <label class="te-field"><span data-icon="search"></span><input type="text" id="tw-search" autocomplete="off" spellcheck="false" data-t-placeholder="ui.search" data-t-label="ui.search"></label>
+        <div class="tw-list" id="tw-list"></div>
+      </div>
+      <div class="tw-form-col" id="tw-form"></div>
+    </div>
+    <div class="te-panel__body tw-body te-hidden" id="tw-population"></div>
+  </section>
+  <div class="te-scrim tw-scrim te-hidden" id="tw-dialog"></div>
+  <div class="te-toasts" id="tw-toasts" role="status" aria-live="polite"></div>
+</div>
+<script src="te-ui/te-icons.js"></script>
+<script src="te-ui/te-mesh.js"></script>
+<script src="te-ui/te-ui.js"></script>
+<script src="blip-sprites.js"></script>
+<script src="blip-colours.js"></script>
+<script src="ped-models.js"></script>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

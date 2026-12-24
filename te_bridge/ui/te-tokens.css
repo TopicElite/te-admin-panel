@@ -1,0 +1,443 @@
+/* ============================================================================
+   TE UI 5 - TOKENS (te-tokens.css)
+   Source of TE UI 5 lives in te_bridge/ui. Copies in other resources are made
+   by scripts/sync-te-ui.sh - edit the source, never a copy.
+
+   The only source for colour, type, grid, depth and motion of the in-game
+   interfaces. Components use these variables, never raw values. A missing
+   value is added HERE, not in the component.
+
+   Role names follow the admin panel (--te-panel, --te-raised, --te-sunk,
+   --te-line*, --te-ok/warn/bad/info, --te-accent-base/-solid/-text, --te-s1 …)
+   so both sides speak the same language. Game specifics stay: surfaces that
+   may be translucent over the game picture, the extra accent tones
+   (-hi/-lo/-wash/-edge/-ink) and the rem steps per resolution.
+
+   No CSS colour mixing function anywhere: FiveM's CEF (Chromium 103)
+   does not know it. The accent tones are computed by te-ui.js (TEUI.theme) and set as variables;
+   the values below are the static defaults for the slate accent, so a page
+   without JavaScript still looks right.
+
+   Switches on <html> (set by TEUI.theme):
+     data-font="fira|dm-sans"           data-corners="sharp|rounded"
+     data-motion="normal|reduced|off"   data-glow="off|on"
+     data-surface="opaque|translucent"  --te-ui-scale: 0.75 … 1.5
+   ============================================================================ */
+
+:root{
+
+  /* ==========================================================================
+     1 RAMPS
+     Raw values. Components never address these, only the roles below.
+     ========================================================================== */
+
+  /* bark - surfaces, hue 90 with S 0.03 to 0.05.
+     Practically neutral, because the colourful game world lies behind it.
+     A tinted base would clash with it. No true black: the darkest step is
+     #0c0d0c. */
+  --te-bark-950:#0c0d0c;
+  --te-bark-900:#131412;
+  --te-bark-850:#191a18;
+  --te-bark-800:#20211f;
+  --te-bark-700:#2a2c29;
+  --te-bark-600:#393b38;
+
+  /* chalk - text, hue 80 with very low saturation.
+     Contrast on bark-900: 100 = 16.3:1, 200 = 10.3:1, 300 = 6.1:1,
+     400 = 3.4:1, 500 = disabled.
+     chalk-400 is BELOW the 4.5:1 floor for text and therefore off limits for
+     anything that has to be read. It stays for chart axes, icons at rest and
+     disabled states. */
+  --te-chalk-100:#f0f1ef;
+  --te-chalk-200:#c0c2bc;
+  --te-chalk-300:#93968c;
+  --te-chalk-400:#676a62;
+  --te-chalk-500:#484a45;
+
+  /* Gauge ramps (severity) and the favourite star */
+  --te-rust-400:#da7462;
+  --te-rust-500:#cc533e;
+  --te-ochre-400:#d4a149;
+  --te-ochre-500:#bc882f;
+  --te-brass-400:#c6a753;
+
+  /* ==========================================================================
+     2 SURFACES
+     ========================================================================== */
+  --te-bg:var(--te-bark-950);        /* page / scene ground */
+  --te-panel:var(--te-bark-900);     /* window */
+  --te-pop:var(--te-bark-850);       /* floating: dropdown, toast, table head */
+  --te-raised:var(--te-bark-800);    /* selected row, key cap, active segment */
+  --te-sunk:var(--te-bark-950);      /* inputs, wells */
+  --te-panel-deep:#121417;           /* lower end of the modal gradient */
+  --te-rail:rgba(12,13,12,.14);      /* sidebar tint inside a panel */
+  --te-scrim:rgba(12,13,12,.66);     /* dimming behind a modal */
+  --te-chip-bg:rgba(10,11,13,.82);   /* price chip over an image */
+  --te-hint-bg:rgba(10,11,13,.86);   /* key hint over the game */
+
+  /* Scene = the surface behind a panel in a browser preview. */
+  --te-scene:radial-gradient(118% 108% at 50% 0%, #171915 0%, #0b0c0b 76%);
+
+  /* ==========================================================================
+     3 TEXT AND LINES
+     ========================================================================== */
+  --te-fg:var(--te-chalk-100);
+  --te-fg-2:var(--te-chalk-200);
+  --te-fg-3:var(--te-chalk-300);
+  --te-fg-4:var(--te-chalk-400);     /* not for text */
+  --te-fg-5:var(--te-chalk-500);     /* not for text */
+
+  --te-line:rgba(240,241,239,.075);
+  --te-line-soft:rgba(240,241,239,.045);
+  --te-line-hard:rgba(240,241,239,.15);
+
+  /* Focus ring, neutral on purpose: the accent is reserved for the action. */
+  --te-focus:rgba(240,241,239,.55);
+
+  /* ==========================================================================
+     4 SIGNALS - independent of the accent.
+     Otherwise a green accent would mean "active" and "ok" at the same time.
+     Same base values as the admin panel.
+       --te-x        marker: dot, icon, edge
+       --te-x-solid  filled surface for white text (above 5:1)
+       --te-x-text   readable as text on the panel (half signal, half fg)
+       --te-x-wash / -edge   tinted chip surface and border (game extras)
+     ========================================================================== */
+  --te-ok:#5eb85c;
+  --te-ok-solid:#2c6b3d;
+  --te-ok-text:#a7d5a6;
+  --te-ok-wash:rgba(94,184,92,.12);
+  --te-ok-edge:rgba(94,184,92,.38);
+
+  --te-warn:#d4a149;
+  --te-warn-solid:#7d5f1a;
+  --te-warn-text:#e2c99c;
+  --te-warn-wash:rgba(212,161,73,.12);
+  --te-warn-edge:rgba(212,161,73,.38);
+
+  --te-bad:#d9705c;
+  --te-bad-solid:#8f3a2c;
+  --te-bad-text:#e5b1a6;
+  --te-bad-wash:rgba(217,112,92,.12);
+  --te-bad-edge:rgba(217,112,92,.38);
+
+  --te-info:#6a9fd4;
+  --te-info-solid:#2b5c8f;
+  --te-info-text:#adc8e2;
+  --te-info-wash:rgba(106,159,212,.12);
+  --te-info-edge:rgba(106,159,212,.38);
+
+  --te-brass:var(--te-brass-400);    /* favourite star and coin marks only */
+
+  /* Level bars show SEVERITY, not status: light, ochre, rust. Never green. */
+  --te-gauge-ok:linear-gradient(90deg,#c0c2bc,#f0f1ef);
+  --te-gauge-warn:linear-gradient(90deg,#a8762a,#d4a149);
+  --te-gauge-crit:linear-gradient(90deg,#b34a37,#da7462);
+  --te-gauge-track:rgba(12,13,12,.42);
+
+  /* ==========================================================================
+     5 ACCENT - set by the operator, computed by te-ui.js.
+     Static values = slate #9fb0c6 (the panel default).
+       base   marker and filled primary button      (-hi hover, -lo pressed)
+       ink    text ON the base colour (dark or light, whichever reads better)
+       solid  surface for WHITE text, at least 5:1
+       text   accent as readable text on the panel, at least 4.5:1
+       wash / edge   faint tint and tinted border
+       rgb    "r,g,b" for rgba(var(--te-accent-rgb), a)
+     The accent is rationed: primary action, active tab, one mark per window.
+     ========================================================================== */
+  --te-accent-base:#9fb0c6;
+  --te-accent:#9fb0c6;
+  --te-accent-hi:#b0bed0;
+  --te-accent-lo:#7f8d9e;
+  --te-accent-ink:#0c0d0c;
+  --te-accent-solid:#636d7b;
+  --te-accent-text:#c8d1db;
+  --te-accent-rgb:159,176,198;
+  --te-accent-wash:rgba(159,176,198,.13);
+  --te-accent-edge:rgba(159,176,198,.42);
+
+  /* Glow is off by default. [data-glow="on"] below fills it. */
+  --te-glow:none;
+  --te-glow-text:none;
+
+  /* Operator logo as a CSS image (TEUI.theme sets url("…") or none) */
+  --te-logo:none;
+
+  /* ==========================================================================
+     6 MESH
+     ========================================================================== */
+  --te-mesh:rgba(240,241,239,.055);
+  --te-mesh-hard:rgba(240,241,239,.13);
+  --te-mesh-node:rgba(var(--te-accent-rgb),.34);
+  --te-mesh-size:22px;
+  --te-mesh-size-sm:12px;
+  --te-mesh-fade:72px;
+  /* Animated mesh surface, see te-mesh.js */
+  --te-mesh-line:#aeb2a6;
+  --te-mesh-line-hot:var(--te-accent-hi);
+
+  /* ==========================================================================
+     7 TYPE
+     Narrow display cut, kicker above the headline, hierarchy through size,
+     spacing and grey value instead of bold cuts. Fira comes with its own
+     mono, so everything is from one family. [data-font="dm-sans"] switches
+     to the panel's family.
+     ========================================================================== */
+  --te-font:'Fira Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --te-font-display:'Fira Sans Condensed','Fira Sans',system-ui,sans-serif;
+  --te-mono:'Fira Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+
+  /* Scale, base 16px. Each step: size, line height, tracking. */
+  --te-t-hero:2.25rem;    --te-lh-hero:1.0;    --te-ls-hero:-.03em;    /* 36, splash only */
+  --te-t-figure:2.5rem;   --te-lh-figure:1.0;  --te-ls-figure:-.035em; /* 40, the ONE leading number of a view */
+  --te-t-h1:1.5rem;       --te-lh-h1:1.05;     --te-ls-h1:-.025em;     /* 24, area name */
+  --te-t-h2:1.125rem;     --te-lh-h2:1.15;     --te-ls-h2:-.02em;      /* 18, section title */
+  --te-t-h3:0.9375rem;    --te-lh-h3:1.25;     --te-ls-h3:-.01em;      /* 15, window and card title */
+  --te-t-ui:0.875rem;     --te-lh-ui:1.3;                              /* 14, list title, button */
+  --te-t-body:0.8125rem;  --te-lh-body:1.6;                            /* 13, body text, cell */
+  --te-t-meta:0.75rem;    --te-lh-meta:1.45;                           /* 12, subline */
+  --te-t-caps:0.6875rem;  --te-lh-caps:1.2;    --te-ls-caps:.09em;     /* 11, all caps only */
+  /* All-caps document head (ID card, file): capitals as the form of the paper */
+  --te-ls-h1-caps:-.01em;
+
+  /* Weights. Nothing above 600, and 600 only for the primary label and caps. */
+  --te-w-hero:500;
+  --te-w-figure:500;
+  --te-w-head:500;
+  --te-w-title:500;
+  --te-w-ui:500;
+  --te-w-body:400;
+  --te-w-label:500;
+  --te-w-caps:600;
+  --te-w-primary:600;
+
+  /* ==========================================================================
+     8 SPACING AND SIZES
+     ========================================================================== */
+  /* One pixel of the layout. Up to 2400 px width it is a pixel; from there on the text grows with the root size,
+     and so does everything that is measured in this unit (see RESOLUTIONS). A page that pins its root size to
+     16px because it scales itself keeps real pixels. Not for hairlines, focus rings and shadows. */
+  --te-px:1px;
+
+  --te-s1:calc(4 * var(--te-px));  --te-s2:calc(8 * var(--te-px));  --te-s3:calc(12 * var(--te-px)); --te-s4:calc(16 * var(--te-px));
+  --te-s5:calc(20 * var(--te-px)); --te-s6:calc(24 * var(--te-px)); --te-s7:calc(32 * var(--te-px)); --te-s8:calc(40 * var(--te-px)); --te-s9:calc(64 * var(--te-px));
+  --te-pad-panel:calc(18 * var(--te-px));
+  --te-pad-block:calc(16 * var(--te-px));
+
+  --te-h-btn-sm:calc(28 * var(--te-px)); --te-h-btn:calc(34 * var(--te-px)); --te-h-btn-lg:calc(40 * var(--te-px));
+  --te-h-field:calc(36 * var(--te-px));
+
+  /* ==========================================================================
+     9 CORNERS - square by default (0, like the panel), [data-corners="rounded"]
+     restores the soft steps. 50 % (dots, avatars) stays fixed on purpose.
+     ========================================================================== */
+  --te-r-panel:0;
+  --te-r-ctrl:0;
+  --te-r-chip:0;
+  --te-r-btn-sm:0;
+  --te-r-btn:0;
+  --te-r-btn-lg:0;
+  --te-r-switch:0;
+
+  /* ==========================================================================
+     10 DEPTH - bevel: light inner edge on top, shadow with offset.
+     No glow unless [data-glow="on"].
+     ========================================================================== */
+  --te-shadow-panel:0 26px 60px -26px rgba(5,6,5,.85), 0 10px 26px -14px rgba(5,6,5,.5);
+  --te-shadow-pop:0 16px 40px -12px rgba(5,6,5,.66);
+  --te-shadow-lift:0 2px 8px -4px rgba(5,6,5,.6);
+  --te-shadow-sunk:inset 0 2px 5px rgba(5,6,5,.3);
+  --te-bevel:inset 0 1px 0 rgba(255,255,255,.05);
+  --te-bevel-btn:inset 0 1px 0 rgba(255,255,255,.06);
+
+  /* ==========================================================================
+     11 MOTION - two curves, four durations.
+     Upper limit for controls 300 ms. No ease-in: it starts slowly, exactly
+     when the user looks closest.
+     ========================================================================== */
+  --te-fast:110ms;    /* press feedback */
+  --te-base:160ms;    /* hover, selection, colour change */
+  --te-enter:200ms;   /* modal, popover, toast */
+  --te-slow:420ms;    /* explanatory content only, never controls */
+  --te-ease-out:cubic-bezier(.23,1,.32,1);
+  --te-ease-in-out:cubic-bezier(.77,0,.175,1);
+  /* Corner a popover or dropdown grows from; resource code may override it per element */
+  --te-origin:top center;
+
+  /* ==========================================================================
+     12 LAYERS
+     ========================================================================== */
+  --te-z-node:4; --te-z-sticky:10; --te-z-dropdown:60;
+  --te-z-modal:80; --te-z-toast:90;
+
+  /* ==========================================================================
+     13 SCALE - operator default and player value, multiplies the rem steps.
+     ========================================================================== */
+  --te-ui-scale:1;
+}
+
+/* ============================================================================
+   VARIANTS
+   ============================================================================ */
+
+/* Font: the panel's family */
+:root[data-font="dm-sans"]{
+  --te-font:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --te-font-display:'DM Sans',system-ui,sans-serif;
+  --te-mono:'DM Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+
+/* Rounded corners: soft steps, deliberately not uniform */
+:root[data-corners="rounded"]{
+  --te-r-panel:10px;
+  --te-r-ctrl:6px;
+  --te-r-chip:4px;
+  --te-r-btn-sm:5px;
+  --te-r-btn:7px;
+  --te-r-btn-lg:9px;
+  --te-r-switch:999px;
+}
+
+/* Surfaces over the game picture: translucent instead of opaque */
+:root[data-surface="translucent"]{
+  --te-panel:rgba(19,20,18,.84);
+  --te-pop:rgba(25,26,24,.9);
+  --te-raised:rgba(32,33,31,.9);
+  --te-sunk:rgba(12,13,12,.7);
+  --te-panel-deep:rgba(18,20,23,.9);
+}
+
+/* Glow and neon: only primary, active tab, selected tile, HUD rings */
+:root[data-glow="on"]{
+  --te-glow:0 0 18px rgba(var(--te-accent-rgb),.42), 0 0 4px rgba(var(--te-accent-rgb),.42);
+  --te-glow-text:0 0 12px rgba(var(--te-accent-rgb),.42);
+}
+
+/* ============================================================================
+   RESOLUTIONS
+   The scale hangs on rem: the whole UI scales with the root size, steps
+   15/16/18/21 px, multiplied by --te-ui-scale.
+   ============================================================================ */
+html{ font-size:calc(16px * var(--te-ui-scale)); }
+@media (min-width:2400px){
+  html{ font-size:calc(18px * var(--te-ui-scale)); }
+  :root{ --te-px:.0625rem; }      /* 1/16 of the root size: heights, paddings and icons keep their ratio to the text */
+}
+@media (min-width:3200px){ html{ font-size:calc(21px * var(--te-ui-scale)); } }
+@media (max-width:1500px){ html{ font-size:calc(15px * var(--te-ui-scale)); } }
+
+/* ============================================================================
+   MOTION
+   Reduced means gentler, not nothing: movement in space goes (moving,
+   scaling, continuous loops), opacity and colour changes stay, because a
+   selection that jumps without any transition is harder to follow.
+   The same rules apply to the OS setting and to [data-motion="reduced"].
+   ============================================================================ */
+:root[data-motion="reduced"] .te-dot--alert::after,
+:root[data-motion="reduced"] .te-skeleton::after,
+:root[data-motion="reduced"] .te-progress--running .te-progress__fill::after{ animation:none !important; }
+:root[data-motion="reduced"] .te-skeleton::after{ opacity:.5; transform:none !important; }
+:root[data-motion="reduced"] .te-btn:active,
+:root[data-motion="reduced"] .te-tile:active,
+:root[data-motion="reduced"] .te-star:active{ transform:none !important; }
+:root[data-motion="reduced"] .te-btn::after{ transform:none !important; }
+:root[data-motion="reduced"] .te-item__chevron{ transition:color var(--te-base) ease !important; }
+:root[data-motion="reduced"] .te-switch__track::after{ transition:background-color var(--te-base) ease !important; }
+:root[data-motion="reduced"] .te-tip{ transform:translate(-50%,0) !important; }
+:root[data-motion="reduced"] .te-modal.te-enter,
+:root[data-motion="reduced"] .te-popover.te-enter,
+:root[data-motion="reduced"] .te-dropdown__menu.te-enter,
+:root[data-motion="reduced"] .te-toast.te-enter{
+  transform:none !important;
+  transition:opacity 160ms ease !important;
+}
+:root[data-motion="reduced"] .te-modal.te-enter--in,
+:root[data-motion="reduced"] .te-popover.te-enter--in,
+:root[data-motion="reduced"] .te-dropdown__menu.te-enter--in,
+:root[data-motion="reduced"] .te-toast.te-enter--in{ transform:none !important; }
+
+@media (prefers-reduced-motion: reduce){
+  .te-dot--alert::after,
+  .te-skeleton::after,
+  .te-progress--running .te-progress__fill::after{ animation:none !important; }
+  .te-skeleton::after{ opacity:.5; transform:none !important; }
+  .te-btn:active, .te-tile:active, .te-star:active{ transform:none !important; }
+  .te-btn::after{ transform:none !important; }
+  .te-item__chevron{ transition:color var(--te-base) ease !important; }
+  .te-switch__track::after{ transition:background-color var(--te-base) ease !important; }
+  .te-tip{ transform:translate(-50%,0) !important; }
+  .te-modal.te-enter, .te-popover.te-enter,
+  .te-dropdown__menu.te-enter, .te-toast.te-enter{
+    transform:none !important;
+    transition:opacity 160ms ease !important;
+  }
+  .te-modal.te-enter--in, .te-popover.te-enter--in,
+  .te-dropdown__menu.te-enter--in, .te-toast.te-enter--in{ transform:none !important; }
+}
+
+/* Off: no animation at all. Durations are .01ms instead of 0, so
+   transitionend and animationend still fire - code that waits for them to
+   remove a closed element keeps working. */
+:root[data-motion="off"]{
+  --te-fast:.01ms; --te-base:.01ms; --te-enter:.01ms; --te-slow:.01ms;
+}
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after{
+  animation-duration:.01ms !important;
+  animation-delay:0s !important;
+  animation-iteration-count:1 !important;
+  transition-duration:.01ms !important;
+  transition-delay:0s !important;
+}
+
+/* ============================================================================
+   ALIASES
+   Older names that resources still use. They point to the new roles and go
+   once no resource uses them. New code uses only the names above.
+   ============================================================================ */
+:root{
+  /* spacing: --te-s-N -> --te-sN */
+  --te-s-1:var(--te-s1); --te-s-2:var(--te-s2); --te-s-3:var(--te-s3); --te-s-4:var(--te-s4);
+  --te-s-5:var(--te-s5); --te-s-6:var(--te-s6); --te-s-7:var(--te-s7); --te-s-8:var(--te-s8);
+
+  /* lines */
+  --te-hairline:var(--te-line);
+  --te-hairline-soft:var(--te-line-soft);
+  --te-hairline-hard:var(--te-line-hard);
+
+  /* surfaces. --te-sunken was (and stays) a SHADOW, the surface is --te-sunk */
+  --te-panel-2:var(--te-pop);
+  --te-inset:var(--te-sunk);
+  --te-sunken:var(--te-shadow-sunk);
+  --te-sidebar:var(--te-rail);
+
+  /* type */
+  --te-font-ui:var(--te-font);
+  --te-font-body:var(--te-font);
+  --te-font-mono:var(--te-mono);
+  --te-t-kicker:var(--te-t-caps);
+  --te-ls-label:var(--te-ls-caps);
+  --te-lh-head:var(--te-lh-h1);
+  --te-ls-head:var(--te-ls-h1);
+  --te-lh-title:var(--te-lh-h3);
+  --te-ls-title:var(--te-ls-h3);
+
+  /* signals */
+  --te-danger:var(--te-bad);
+  --te-danger-ink:var(--te-bad-text);
+  --te-danger-wash:var(--te-bad-wash);
+  --te-danger-edge:var(--te-bad-edge);
+  --te-negative:var(--te-bad);
+  --te-ok-ink:var(--te-ok-text);
+  --te-info-ink:var(--te-info-text);
+  --te-warn-ink:var(--te-warn-text);
+
+  /* the green ramp follows the accent */
+  --te-green-300:var(--te-accent-hi);
+  --te-green-400:var(--te-accent-hi);
+  --te-green-500:var(--te-accent);
+  --te-green-600:var(--te-accent-lo);
+  --te-green-700:var(--te-accent-lo);
+}

@@ -1,5 +1,7 @@
 package de.topicelite.admin_panel.modules
 
+import de.topicelite.admin_panel.configchannel.ConfigBlocks
+import de.topicelite.admin_panel.configchannel.GenericConfigBlock
 import de.topicelite.admin_panel.services.txadmin.TxAdminConfigService
 import de.topicelite.admin_panel.services.txadmin.TxAdminRights
 import de.topicelite.admin_panel.twitch.services.StreamerExtensions
@@ -25,6 +27,14 @@ object PanelModules {
             // Server picker of the game data pages (GameDataServers): only a pick in the session, the pages keep their modules
             "/fivem/data-server",
             "/api/fivem/server/**", "/api/fivem/player/join", "/api/fivem/player/drop", "/api/fivem/player/list", "/api/fivem/player/connect/**",
+            // Config channel of te_bridge: the blocks come from script modules and hide with them
+            "/fivem/config/**",
+        ),
+        navigation = listOf(
+            NavItem("/fivem/config", order = 90, menu = NavMenu.FIVEM_CONFIG) {
+                // Generic blocks live in the game databases; reading them for every menu would cost a query per page
+                it.bean(ConfigBlocks::class.java).visibleTo(it.user).isNotEmpty() || GenericConfigBlock.mayEditAny(it.user)
+            },
         ),
     )
     val USERS = PanelModule(
@@ -235,6 +245,13 @@ object PanelModules {
         key = "txadmin-configs", group = ModuleGroup.OPERATIONS, requires = setOf("txadmin"),
         routes = listOf("/fivem/txadmin/configs/**"),
     )
+    val RESOURCE_UPDATES = PanelModule(
+        key = "resource-updates", group = ModuleGroup.OPERATIONS,
+        routes = listOf("/fivem/updates/**"),
+        navigation = listOf(
+            NavItem("/fivem/updates", order = 105, icon = "refresh") { it.admin || it.p.canUpdateResourcesTest || it.p.canUpdateResourcesLive },
+        ),
+    )
     val GRAFANA = PanelModule(
         key = "grafana", group = ModuleGroup.OPERATIONS, enabledByDefault = false,
         routes = listOf("/admin/grafana-groups/**", "/webuser/*/grafana/**"),
@@ -309,7 +326,7 @@ object PanelModules {
         TICKETS, TICKET_FORM, SUPPORT_RATINGS, VOICE_SUPPORT, DISCORD_SANCTIONS, DISCORD_COMMUNITY, DISCORD_LOGS, EMBED_BUILDER, CHANGELOG,
         CHARACTERS, VEHICLES, STASHES, PHONE_NUMBERS, LIVEMAP, INGAME_REPORTS, MULTIJOB, FACTIONS, IC_MENU, QUEUE,
         PHONE_APPS, INVENTORY,
-        DEPLOY, TXADMIN, TXADMIN_CONFIGS, GRAFANA, TWITCH, PLANE, CHEATERSTATS, SECURITY, MASS_UNBAN, IMPORT, MAINTENANCE, SUPPORT_ACTIVITY, IMMIGRATION,
+        DEPLOY, TXADMIN, TXADMIN_CONFIGS, RESOURCE_UPDATES, GRAFANA, TWITCH, PLANE, CHEATERSTATS, SECURITY, MASS_UNBAN, IMPORT, MAINTENANCE, SUPPORT_ACTIVITY, IMMIGRATION,
     )
 
     private fun canUseEmbedBuilder(ctx: NavContext): Boolean =

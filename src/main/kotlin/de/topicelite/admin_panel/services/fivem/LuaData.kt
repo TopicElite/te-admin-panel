@@ -4,9 +4,11 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.node.ArrayNode
 import com.fasterxml.jackson.databind.node.JsonNodeFactory
 import com.fasterxml.jackson.databind.node.ObjectNode
+import de.topicelite.admin_panel.i18n.InvalidInputException
+import de.topicelite.admin_panel.i18n.UiMessage
 
 /** A Lua block that is not plain data; the message names the problem and the line. */
-class LuaDataException(message: String) : IllegalArgumentException(message)
+class LuaDataException(problem: UiMessage) : InvalidInputException(problem)
 
 /**
  * Lua data blocks (the fields of a table constructor) as JSON and back. The same subset of Lua that
@@ -31,11 +33,11 @@ object LuaData {
     }
 
     /** `null` when [text] is plain data, otherwise the problem. */
-    fun problem(text: String): String? = try {
+    fun problem(text: String): UiMessage? = try {
         LuaDataParser(normalize(text)).fields()
         null
     } catch (e: LuaDataException) {
-        e.message
+        e.problem
     }
 
     /** The fields of [obj] as Lua lines `key = value,` (sorted, one per line). */
@@ -137,9 +139,9 @@ private class LuaDataParser(private val src: String) {
 
     fun fields(): JsonNode = fieldList(closing = null)
 
-    private fun fail(what: String): Nothing {
+    private fun fail(what: UiMessage): Nothing {
         val line = src.substring(0, minOf(pos, src.length)).count { it == '\n' } + 1
-        throw LuaDataException("$what (Zeile $line)")
+        throw LuaDataException(UiMessage("inventory.lua-data.at-line", what, line.toString()))
     }
 
     private fun at(i: Int): Char? = src.getOrNull(i)
@@ -154,7 +156,7 @@ private class LuaDataParser(private val src: String) {
             when {
                 c == ' ' || c == '\t' || c == '\n' -> pos++
                 c == '-' && at(pos + 1) == '-' -> {
-                    if (at(pos + 2) == '[') fail("Block-Kommentar '--[' ist nicht erlaubt")
+                    if (at(pos + 2) == '[') fail(UiMessage("inventory.lua-data.block-comment"))
                     val nl = src.indexOf('\n', pos)
                     pos = if (nl < 0) src.length else nl
                 }
@@ -165,7 +167,7 @@ private class LuaDataParser(private val src: String) {
     }
 
     private fun expect(ch: Char) {
-        if (peek() != ch) fail("'$ch' erwartet")
+        if (peek() != ch) fail(UiMessage("inventory.lua-data.expected", ch.toString()))
         pos++
     }
 
@@ -177,7 +179,7 @@ private class LuaDataParser(private val src: String) {
             val c = peek()
             if (c == null) {
                 if (closing == null) break
-                fail("'{' wird nicht geschlossen")
+                fail(UiMessage("inventory.lua-data.open-table"))
             }
             if (closing != null && c == closing) break
             val (key, value) = field()
@@ -186,7 +188,7 @@ private class LuaDataParser(private val src: String) {
             if (s == ',' || s == ';') { pos++; continue }
             if (s == null && closing == null) break
             if (closing != null && s == closing) break
-            fail("',' erwartet")
+            fail(UiMessage("inventory.lua-data.expected", ","))
         }
         return table(entries.filterValues { it != null }.mapValues { it.value!! })
     }
@@ -214,7 +216,7 @@ private class LuaDataParser(private val src: String) {
                 val start = pos
                 val name = readName()
                 if (peek() == '=') {
-                    if (name in KEYWORDS) fail("'$name' ist ein Lua-Schlüsselwort")
+                    if (name in KEYWORDS) fail(UiMessage("inventory.lua-data.keyword", name))
                     pos++
                     name to value()
                 } else {
@@ -227,10 +229,10 @@ private class LuaDataParser(private val src: String) {
     }
 
     private fun value(): JsonNode? {
-        val c = peek() ?: fail("Wert fehlt")
+        val c = peek() ?: fail(UiMessage("inventory.lua-data.no-value"))
         return when {
             c == '{' -> {
-                if (++depth > MAX_DEPTH) fail("zu tief verschachtelt")
+                if (++depth > MAX_DEPTH) fail(UiMessage("inventory.lua-data.too-deep"))
                 pos++
                 val table = fieldList(closing = '}')
                 expect('}')
@@ -245,10 +247,10 @@ private class LuaDataParser(private val src: String) {
                     "true" -> nodes.booleanNode(true)
                     "false" -> nodes.booleanNode(false)
                     in VECTORS -> vectorCall()
-                    else -> fail("'$name' ist kein Datenwert")
+                    else -> fail(UiMessage("inventory.lua-data.no-data", name))
                 }
             }
-            else -> fail("unerwartetes Zeichen '$c'")
+            else -> fail(UiMessage("inventory.lua-data.unexpected", c.toString()))
         }
     }
 
@@ -257,7 +259,7 @@ private class LuaDataParser(private val src: String) {
         val values = nodes.arrayNode()
         while (true) {
             values.add(signedNumber())
-            if (values.size() > 4) fail("zu viele Werte im vec-Aufruf")
+            if (values.size() > 4) fail(UiMessage("inventory.lua-data.vector-size"))
             if (peek() == ',') { pos++; continue }
             expect(')')
             return nodes.objectNode().set(LuaData.VEC, values)
@@ -268,7 +270,7 @@ private class LuaDataParser(private val src: String) {
         val negative = peek() == '-'
         if (negative) pos++
         val c = peek()
-        if (!isDigit(c) && c != '.') fail("Zahl erwartet")
+        if (!isDigit(c) && c != '.') fail(UiMessage("inventory.lua-data.number-expected"))
         val start = pos
         while (isDigit(at(pos))) pos++
         if (at(pos) == '.') { pos++; while (isDigit(at(pos))) pos++ }
@@ -279,7 +281,7 @@ private class LuaDataParser(private val src: String) {
         }
         val t = src.substring(start, pos)
         // Lua reads adjacent letters and dots into the number (`3x`, `1..2` = malformed number).
-        if (!t.matches(UNSIGNED_NUMBER) || isNameChar(at(pos)) || at(pos) == '.') fail("ungültige Zahl '$t'")
+        if (!t.matches(UNSIGNED_NUMBER) || isNameChar(at(pos)) || at(pos) == '.') fail(UiMessage("inventory.lua-data.number-invalid", t))
         val signed = if (negative) "-$t" else t
         return if (t.matches(DIGITS)) {
             signed.toLongOrNull()?.let { nodes.numberNode(it) } ?: nodes.numberNode(signed.toDouble())
@@ -293,24 +295,24 @@ private class LuaDataParser(private val src: String) {
         pos++
         val out = StringBuilder()
         while (true) {
-            val c = at(pos) ?: fail("String wird nicht geschlossen")
+            val c = at(pos) ?: fail(UiMessage("inventory.lua-data.open-string"))
             when {
                 c == quote -> { pos++; return out.toString() }
-                c == '\n' -> fail("Zeilenumbruch im String")
+                c == '\n' -> fail(UiMessage("inventory.lua-data.string-break"))
                 c == '\\' -> {
                     pos++
-                    val e = at(pos) ?: fail("Backslash am Textende")
+                    val e = at(pos) ?: fail(UiMessage("inventory.lua-data.backslash"))
                     when {
-                        e == '\n' -> fail("Backslash am Zeilenende")
+                        e == '\n' -> fail(UiMessage("inventory.lua-data.backslash"))
                         e in ESCAPES -> { out.append(ESCAPES.getValue(e)); pos++ }
                         isDigit(e) -> {
                             val s = pos
                             while (pos - s < 3 && isDigit(at(pos))) pos++
                             val code = src.substring(s, pos).toInt()
-                            if (code > 255) fail("Escape '\\${src.substring(s, pos)}' über 255")
+                            if (code > 255) fail(UiMessage("inventory.lua-data.escape", "\\${src.substring(s, pos)}"))
                             out.append(code.toChar())
                         }
-                        else -> fail("unbekannte Escape-Sequenz '\\$e'")
+                        else -> fail(UiMessage("inventory.lua-data.escape", "\\$e"))
                     }
                 }
                 else -> { out.append(c); pos++ }

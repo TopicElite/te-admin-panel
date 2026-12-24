@@ -24,7 +24,7 @@ class HandbookPage(val slug: String, val group: HandbookGroup?, val mayOpen: (Ha
         val CHARACTERS = HandbookPage("characters", HandbookGroup.GAME_DATA, { it.nav("/fivem/characters", "/fivem/vehicles", "/fivem/stash") })
         val FACTIONS = HandbookPage("factions", HandbookGroup.GAME_DATA, { it.nav("/factions") })
         val GAME_CONTENT = HandbookPage("game-content", HandbookGroup.GAME_CONTENT, {
-            it.nav("/fivem/items", "/fivem/shops", "/fivem/sellshops", "/fivem/crafting")
+            it.nav("/fivem/items", "/fivem/shops", "/fivem/sellshops", "/fivem/crafting", "/fivem/config")
         })
         val IC_MENU = HandbookPage("ic-menu", HandbookGroup.GAME_CONTENT, { it.anyIcRight })
         val TEAM = HandbookPage("team", HandbookGroup.TEAM, { it.nav("/webusers", "/activity/support") })

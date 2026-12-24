@@ -92,7 +92,7 @@ class ApiV1ChangelogController(
         requireManage(principal)
         ApiV1.target(request, id)
         ApiV1.rejectUnknown(body, ENTRY_UPDATE_FIELDS)
-        if (body.isEmpty()) throw ApiRequestException(400, "EMPTY_BODY", "Nichts zu ändern. Erlaubt: ${ENTRY_UPDATE_FIELDS.sorted().joinToString(", ")}")
+        if (body.isEmpty()) throw ApiRequestException(400, "EMPTY_BODY", "Nothing to change. Allowed: ${ENTRY_UPDATE_FIELDS.sorted().joinToString(", ")}")
         val entry = openEntry(id)
         val saved = changelogEntryService.update(
             entry,
@@ -140,7 +140,7 @@ class ApiV1ChangelogController(
         val category = ApiV1.enumValue<ChangelogCategory>(body, "category", required = true)!!
         // Idempotent: a second run creates no duplicates
         changelogRepository.findAllByOrderByCreatedAtDescIdDesc().firstOrNull { it.version == version && it.title == title }?.let {
-            throw ApiRequestException(409, "DUPLICATE", "Einen Eintrag „$title“ für Version „$version“ gibt es schon (ID ${it.id}).",
+            throw ApiRequestException(409, "DUPLICATE", "There already is an entry “$title” for version “$version” (ID ${it.id}).",
                 mapOf("id" to it.id))
         }
         val saved = changelogRepository.save(
@@ -162,9 +162,9 @@ class ApiV1ChangelogController(
         requireAdmin(principal)
         ApiV1.target(request, id)
         ApiV1.rejectUnknown(body, PANEL_FIELDS)
-        if (body.isEmpty()) throw ApiRequestException(400, "EMPTY_BODY", "Nichts zu ändern. Erlaubt: ${PANEL_FIELDS.sorted().joinToString(", ")}")
+        if (body.isEmpty()) throw ApiRequestException(400, "EMPTY_BODY", "Nothing to change. Allowed: ${PANEL_FIELDS.sorted().joinToString(", ")}")
         val entry = changelogRepository.findById(id).orElse(null)
-            ?: throw ApiRequestException(404, "NOT_FOUND", "Kein Changelog-Eintrag mit dieser ID.")
+            ?: throw ApiRequestException(404, "NOT_FOUND", "There is no changelog entry with this ID.")
         panelTitle(body, required = false)?.let { entry.title = it }
         if (body.containsKey("version")) entry.version = panelVersion(body) ?: ""
         panelBody(body, required = false)?.let { entry.body = it }
@@ -180,7 +180,7 @@ class ApiV1ChangelogController(
             val principal = ApiV1.principal(authentication)
             requireAdmin(principal)
             ApiV1.target(request, id)
-            if (!changelogRepository.existsById(id)) throw ApiRequestException(404, "NOT_FOUND", "Kein Changelog-Eintrag mit dieser ID.")
+            if (!changelogRepository.existsById(id)) throw ApiRequestException(404, "NOT_FOUND", "There is no changelog entry with this ID.")
             changelogRepository.deleteById(id)
             log.info("API token {} ({}): Panel changelog {} deleted", principal.tokenId, principal.displayPrefix, id)
             linkedMapOf("id" to id, "deleted" to true)
@@ -188,16 +188,16 @@ class ApiV1ChangelogController(
 
     /** Second guard besides the scope rule: exactly the browser's right. */
     private fun requireManage(principal: ApiPrincipal) =
-        ApiV1.requireRight(principal, "Deploy-Anfragen verwalten") { it.canManageDeployRequests }
+        ApiV1.requireRight(principal, "Manage deploy requests") { it.canManageDeployRequests }
 
     private fun requireAdmin(principal: ApiPrincipal) {
-        if (!principal.administrator) throw ApiRequestException(403, "NO_PERMISSION", "Den Panel-Changelog pflegen nur Administratoren.")
+        if (!principal.administrator) throw ApiRequestException(403, "NO_PERMISSION", "Only administrators maintain the panel changelog.")
     }
 
     private fun openEntry(id: Long): ChangelogEntry {
-        val entry = changelogEntryService.get(id) ?: throw ApiRequestException(404, "NOT_FOUND", "Keine Changelog-Zeile mit dieser ID.")
+        val entry = changelogEntryService.get(id) ?: throw ApiRequestException(404, "NOT_FOUND", "There is no changelog line with this ID.")
         if (entry.status != ChangelogEntryStatus.READY) {
-            throw ApiRequestException(409, "NOT_OPEN", "Die Zeile ist nicht mehr offen (Status ${entry.status.name}).")
+            throw ApiRequestException(409, "NOT_OPEN", "The line is no longer open (status ${entry.status.name}).")
         }
         return entry
     }

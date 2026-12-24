@@ -1,6 +1,6 @@
 -- Rights of the team: groups, ACEs, ranks, character rights and the admin log.
 
-local DEFAULT_DESIGN = { theme = "pure_black", corners = "sharp", accent = "crimson" }
+local DEFAULT_DESIGN = { theme = "pure_black", corners = "sharp", accent = "panel" }
 
 local function fetchUserConfig(discordId, callback)
     Panel.request("GET", "/api/internal/admin/user-config/" .. discordId, nil, function(status, data)

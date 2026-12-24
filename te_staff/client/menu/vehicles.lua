@@ -70,7 +70,7 @@ local function spawn(data)
     Citizen.CreateThread(function()
         local modelName = (data.model or ''):lower():gsub('%s+', '')
         local model     = GetHashKey(modelName)
-        if not lib.requestModel(model, 5000) then return nuiError('vehicles.model_not_found', { model = modelName }) end
+        if not LoadModel(model) then return nuiError('vehicles.model_not_found', { model = modelName }) end
 
         local ped = PlayerPedId()
         -- Only the vehicle the admin SITS in goes, or the new one would stand inside it. `false` matters: with

@@ -1,8 +1,9 @@
 -- Business accounts of jobs (server): the money of a company or faction, apart from its members.
---   addSocietyMoney(job, amount) → true when booked
---   removeSocietyMoney(job, amount) → true when the account had enough and it was booked
+--   addSocietyMoney(job, amount, reason?) → true when booked
+--   removeSocietyMoney(job, amount, reason?) → true when the account had enough and it was booked
+--   reason: the statement text (order number and the like); only te_banking keeps it, the other scripts have no field for it
 --   getSocietyMoney(job) → balance, nil when unknown
--- A provider gets (job, amount) / (job); a banking script of your own can stand in with export:/event:
+-- A provider gets (job, amount, reason, calling resource) / (job); a banking script of your own can stand in with export:/event:
 -- for adding. Without a script nothing is booked (false / nil): the caller tells the player.
 
 Integrations.area("society", {
@@ -12,11 +13,27 @@ Integrations.area("society", {
     custom = "add",
 })
 
+--- The statement text as providers get it: a string of at most 128 characters, nil otherwise. Global for the tests.
+function Society_reason(reason)
+    return type(reason) == "string" and reason ~= "" and reason:sub(1, 128) or nil
+end
+
 --- The amount as providers get it, nil when it is not a positive whole number. Global for the tests.
 function Society_amount(amount)
     amount = math.tointeger(tonumber(amount))
     return amount and amount > 0 and amount or nil
 end
+
+-- te_banking keeps the business accounts itself (one per job, booked with its statement). An operator who names
+-- another society script in the settings keeps the money there; te_banking then books through this area.
+Integrations.provide("society", {
+    id = "te_banking",
+    resources = { "te_banking" },
+    priority = 10,
+    add = function(job, amount, reason, caller) return exports.te_banking:AddBusinessMoney(job, amount, reason, caller) == true end,
+    remove = function(job, amount, reason, caller) return exports.te_banking:RemoveBusinessMoney(job, amount, reason, caller) == true end,
+    get = function(job) return tonumber(exports.te_banking:GetBusinessMoney(job)) end,
+})
 
 Integrations.provide("society", {
     id = "Renewed-Banking",
@@ -64,16 +81,18 @@ Integrations.provide("society", {
 })
 
 if Integrations.IS_SERVER then
-    exports("addSocietyMoney", function(job, amount)
+    exports("addSocietyMoney", function(job, amount, reason)
+        local caller = GetInvokingResource()
         amount = Society_amount(amount)
         if type(job) ~= "string" or job == "" or not amount then return false end
-        local ok, booked = Integrations.call("society", "add", job, amount)
+        local ok, booked = Integrations.call("society", "add", job, amount, Society_reason(reason), caller)
         return ok and booked ~= false
     end)
-    exports("removeSocietyMoney", function(job, amount)
+    exports("removeSocietyMoney", function(job, amount, reason)
+        local caller = GetInvokingResource()
         amount = Society_amount(amount)
         if type(job) ~= "string" or job == "" or not amount then return false end
-        local ok, booked = Integrations.call("society", "remove", job, amount)
+        local ok, booked = Integrations.call("society", "remove", job, amount, Society_reason(reason), caller)
         return ok and booked == true
     end)
     exports("getSocietyMoney", function(job)
